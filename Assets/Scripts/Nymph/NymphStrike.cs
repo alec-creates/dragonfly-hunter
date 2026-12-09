@@ -1,0 +1,79 @@
+using DragonflyHunter.Core;
+using UnityEngine;
+
+namespace DragonflyHunter.Nymph
+{
+    /// <summary>
+    /// The nymph's attack. Real dragonfly nymphs shoot out a hinged lower jaw (the labium)
+    /// to grab prey in a few milliseconds. Here: press strike, the jaw extends, and any prey
+    /// inside a small sphere in front of the head is caught.
+    /// </summary>
+    public class NymphStrike : MonoBehaviour
+    {
+        [SerializeField] private float reach = 1.1f;
+        [SerializeField] private float catchRadius = 0.6f;
+        [SerializeField] private float strikeDuration = 0.12f;
+        [SerializeField] private float cooldown = 0.35f;
+
+        [Tooltip("Optional visual that stretches forward during a strike.")]
+        [SerializeField] private Transform jawVisual;
+        [SerializeField] private float jawExtendedLength = 1.2f;
+
+        private readonly Collider[] hits = new Collider[16];
+        private float strikeTimeLeft;
+        private float cooldownLeft;
+        private Vector3 jawRestScale;
+
+        private Vector3 CatchCenter => transform.position + transform.forward * reach;
+
+        private void Awake()
+        {
+            if (jawVisual != null) jawRestScale = jawVisual.localScale;
+        }
+
+        private void Update()
+        {
+            strikeTimeLeft = Mathf.Max(0f, strikeTimeLeft - Time.deltaTime);
+            cooldownLeft = Mathf.Max(0f, cooldownLeft - Time.deltaTime);
+
+            bool dead = RunState.Instance != null && RunState.Instance.IsDead;
+            if (!dead && cooldownLeft <= 0f && NymphInput.StrikePressed)
+            {
+                strikeTimeLeft = strikeDuration;
+                cooldownLeft = cooldown;
+                TryCatch();
+            }
+
+            UpdateJawVisual();
+        }
+
+        private void TryCatch()
+        {
+            int count = Physics.OverlapSphereNonAlloc(CatchCenter, catchRadius, hits, ~0, QueryTriggerInteraction.Collide);
+            for (int i = 0; i < count; i++)
+            {
+                Prey prey = hits[i].GetComponentInParent<Prey>();
+                if (prey != null)
+                {
+                    prey.GetCaught();
+                    return; // one catch per strike
+                }
+            }
+        }
+
+        private void UpdateJawVisual()
+        {
+            if (jawVisual == null) return;
+            float t = strikeTimeLeft > 0f ? 1f : 0f;
+            Vector3 scale = jawRestScale;
+            scale.z = Mathf.Lerp(jawRestScale.z, jawExtendedLength, t);
+            jawVisual.localScale = scale;
+        }
+
+        private void OnDrawGizmosSelected()
+        {
+            Gizmos.color = Color.red;
+            Gizmos.DrawWireSphere(CatchCenter, catchRadius);
+        }
+    }
+}

@@ -1,0 +1,103 @@
+using System;
+using DragonflyHunter.Core;
+using UnityEngine;
+
+namespace DragonflyHunter.Nymph
+{
+    /// <summary>
+    /// Simple prey (tadpole). Wanders slowly, flees when the nymph gets close,
+    /// and gives evolution points and growth when caught.
+    /// </summary>
+    [RequireComponent(typeof(Rigidbody))]
+    public class Prey : MonoBehaviour
+    {
+        [Header("Reward")]
+        [SerializeField] private int evolutionPoints = 5;
+        [SerializeField] private float growth = 10f;
+
+        [Header("Movement")]
+        [SerializeField] private float wanderSpeed = 1.2f;
+        [SerializeField] private float fleeSpeed = 3.3f;
+        [SerializeField] private float fleeRadius = 3f;
+        [SerializeField] private float wanderTurnInterval = 2f;
+        [SerializeField] private float turnSpeedDegrees = 360f;
+
+        [Tooltip("Prey turns back toward the centre when it gets this far from the origin on X or Z.")]
+        [SerializeField] private float arenaHalfSize = 13f;
+
+        /// <summary>Raised just before this prey is removed. The spawner uses it to keep the count up.</summary>
+        public event Action<Prey> Caught;
+
+        private Rigidbody body;
+        private Transform threat;
+        private Vector3 wanderDirection;
+        private float wanderTimer;
+
+        private void Awake()
+        {
+            body = GetComponent<Rigidbody>();
+            body.useGravity = false;
+            body.constraints = RigidbodyConstraints.FreezePositionY | RigidbodyConstraints.FreezeRotation;
+            PickWanderDirection();
+        }
+
+        private void Start()
+        {
+            NymphController nymph = FindFirstObjectByType<NymphController>();
+            if (nymph != null) threat = nymph.transform;
+        }
+
+        private void FixedUpdate()
+        {
+            Vector3 direction;
+            float speed;
+
+            Vector3 away = threat != null ? transform.position - threat.position : Vector3.positiveInfinity;
+            away.y = 0f;
+
+            if (threat != null && away.sqrMagnitude < fleeRadius * fleeRadius)
+            {
+                direction = away.normalized;
+                speed = fleeSpeed;
+            }
+            else
+            {
+                wanderTimer -= Time.fixedDeltaTime;
+                if (wanderTimer <= 0f) PickWanderDirection();
+                direction = wanderDirection;
+                speed = wanderSpeed;
+            }
+
+            // Stay inside the pond.
+            Vector3 p = transform.position;
+            if (Mathf.Abs(p.x) > arenaHalfSize || Mathf.Abs(p.z) > arenaHalfSize)
+            {
+                direction = new Vector3(-p.x, 0f, -p.z).normalized;
+                wanderDirection = direction;
+            }
+
+            body.linearVelocity = direction * speed;
+
+            if (direction.sqrMagnitude > 0.01f)
+            {
+                Quaternion facing = Quaternion.LookRotation(direction, Vector3.up);
+                body.MoveRotation(Quaternion.RotateTowards(body.rotation, facing, turnSpeedDegrees * Time.fixedDeltaTime));
+            }
+        }
+
+        private void PickWanderDirection()
+        {
+            Vector2 r = UnityEngine.Random.insideUnitCircle.normalized;
+            wanderDirection = new Vector3(r.x, 0f, r.y);
+            wanderTimer = wanderTurnInterval * UnityEngine.Random.Range(0.6f, 1.4f);
+        }
+
+        /// <summary>Called by <see cref="NymphStrike"/> when the jaw hits this prey.</summary>
+        public void GetCaught()
+        {
+            if (RunState.Instance != null) RunState.Instance.AddCatch(evolutionPoints, growth);
+            Caught?.Invoke(this);
+            Destroy(gameObject);
+        }
+    }
+}
