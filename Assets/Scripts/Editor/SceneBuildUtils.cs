@@ -1,0 +1,78 @@
+using System.Collections.Generic;
+using System.IO;
+using UnityEditor;
+using UnityEngine;
+
+namespace DragonflyHunter.EditorTools
+{
+    /// <summary>Shared helpers for the editor scripts that build greybox test scenes.</summary>
+    public static class SceneBuildUtils
+    {
+        public const string MaterialFolder = "Assets/Art/Materials";
+        public const string PrefabFolder = "Assets/Prefabs";
+
+        /// <summary>Creates or updates a lit material asset. Pass unlit for markers and effects.</summary>
+        public static Material MakeMaterial(string name, Color color, bool unlit = false)
+        {
+            EnsureFolder(MaterialFolder);
+            string path = $"{MaterialFolder}/{name}.mat";
+            Shader shader = unlit
+                ? Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Unlit/Color")
+                : Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+
+            Material mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (mat == null)
+            {
+                mat = new Material(shader);
+                AssetDatabase.CreateAsset(mat, path);
+            }
+            mat.shader = shader;
+            mat.color = color;
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
+        /// <summary>A primitive used only for looks: its collider is removed.</summary>
+        public static GameObject Visual(PrimitiveType type, Transform parent, Material mat, string name = null)
+        {
+            GameObject go = GameObject.CreatePrimitive(type);
+            Object.DestroyImmediate(go.GetComponent<Collider>());
+            if (name != null) go.name = name;
+            go.transform.SetParent(parent, false);
+            go.GetComponent<Renderer>().sharedMaterial = mat;
+            return go;
+        }
+
+        public static void SetRef(Object target, string field, Object value)
+        {
+            var so = new SerializedObject(target);
+            so.FindProperty(field).objectReferenceValue = value;
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        public static void SetRefArray(Object target, string field, IList<Transform> values)
+        {
+            var so = new SerializedObject(target);
+            SerializedProperty arr = so.FindProperty(field);
+            arr.arraySize = values.Count;
+            for (int i = 0; i < values.Count; i++) arr.GetArrayElementAtIndex(i).objectReferenceValue = values[i];
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        public static void EnsureFolder(string path)
+        {
+            if (AssetDatabase.IsValidFolder(path)) return;
+            string parent = Path.GetDirectoryName(path).Replace('\\', '/');
+            EnsureFolder(parent);
+            AssetDatabase.CreateFolder(parent, Path.GetFileName(path));
+        }
+
+        public static void AddSceneToBuildSettings(string path)
+        {
+            var scenes = new List<EditorBuildSettingsScene>(EditorBuildSettings.scenes);
+            if (scenes.Exists(s => s.path == path)) return;
+            scenes.Add(new EditorBuildSettingsScene(path, true));
+            EditorBuildSettings.scenes = scenes.ToArray();
+        }
+    }
+}

@@ -1,0 +1,94 @@
+using System;
+using System.Collections;
+using UnityEngine;
+
+namespace DragonflyHunter.Adult
+{
+    /// <summary>
+    /// Catches flies that end up inside the "leg basket" just in front of the dragonfly's head,
+    /// then plays the catch feedback: a short hit-stop, a burst, and an optional sound.
+    /// </summary>
+    [RequireComponent(typeof(DragonflyController))]
+    public class DragonflyCatcher : MonoBehaviour
+    {
+        [SerializeField] private float basketOffset = 0.7f;
+        [SerializeField] private float basketRadius = 0.9f;
+
+        [Header("Feedback")]
+        [SerializeField] private float hitStopSeconds = 0.07f;
+        [SerializeField] private float hitStopTimeScale = 0.05f;
+        [SerializeField] private Material burstMaterial;
+        [SerializeField] private AudioClip catchSound;
+
+        /// <summary>Raised after each catch with the EP it gave. The HUD uses it for the pop-up.</summary>
+        public event Action<int> CaughtFly;
+
+        public int CatchCount { get; private set; }
+
+        private DragonflyController dragonfly;
+        private AudioSource audioSource;
+        private readonly Collider[] hits = new Collider[8];
+        private Coroutine hitStop;
+
+        private Vector3 BasketCentre => transform.position + dragonfly.LookRotation * Vector3.forward * basketOffset;
+
+        private void Awake()
+        {
+            dragonfly = GetComponent<DragonflyController>();
+            audioSource = GetComponent<AudioSource>();
+        }
+
+        private void FixedUpdate()
+        {
+            int count = Physics.OverlapSphereNonAlloc(BasketCentre, basketRadius, hits, ~0, QueryTriggerInteraction.Collide);
+            for (int i = 0; i < count; i++)
+            {
+                FlyPrey fly = hits[i].GetComponentInParent<FlyPrey>();
+                if (fly == null) continue;
+
+                Vector3 where = fly.transform.position;
+                int ep = fly.EvolutionPoints;
+                fly.GetCaught();
+                CatchCount++;
+                PlayFeedback(where);
+                CaughtFly?.Invoke(ep);
+                return; // one per physics step keeps the feedback readable
+            }
+        }
+
+        private void PlayFeedback(Vector3 where)
+        {
+            if (hitStop != null) StopCoroutine(hitStop);
+            hitStop = StartCoroutine(HitStop());
+
+            CatchBurst.Spawn(where, burstMaterial);
+
+            if (catchSound != null)
+            {
+                if (audioSource != null) audioSource.PlayOneShot(catchSound);
+                else AudioSource.PlayClipAtPoint(catchSound, where);
+            }
+        }
+
+        private IEnumerator HitStop()
+        {
+            Time.timeScale = hitStopTimeScale;
+            yield return new WaitForSecondsRealtime(hitStopSeconds);
+            Time.timeScale = 1f;
+            hitStop = null;
+        }
+
+        private void OnDisable()
+        {
+            // Never leave the game in slow motion if this object goes away mid hit-stop.
+            Time.timeScale = 1f;
+        }
+
+        private void OnDrawGizmosSelected()
+        {
+            if (dragonfly == null) dragonfly = GetComponent<DragonflyController>();
+            Gizmos.color = Color.green;
+            Gizmos.DrawWireSphere(BasketCentre, basketRadius);
+        }
+    }
+}

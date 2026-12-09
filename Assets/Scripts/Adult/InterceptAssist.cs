@@ -1,0 +1,132 @@
+using UnityEngine;
+
+namespace DragonflyHunter.Adult
+{
+    /// <summary>
+    /// The dragonfly's hunting brain. Picks the fly closest to the aim line, predicts where to meet it
+    /// (real dragonflies fly to the intercept point instead of chasing), shows that point with a
+    /// marker, and gently steers the aim toward it.
+    /// </summary>
+    [RequireComponent(typeof(DragonflyController))]
+    public class InterceptAssist : MonoBehaviour
+    {
+        [SerializeField] private Transform leadMarker;
+        [SerializeField] private float targetRange = 25f;
+        [SerializeField] private float targetConeDegrees = 40f;
+
+        [Header("Aim assist")]
+        [Tooltip("0 = off. Fraction of the angle to the intercept point closed per second.")]
+        [SerializeField] private float assistStrength = 1.5f;
+        [Tooltip("Assist only kicks in when the intercept point is within this angle of the aim.")]
+        [SerializeField] private float assistConeDegrees = 15f;
+
+        private DragonflyController dragonfly;
+        private FlyPrey[] candidates = new FlyPrey[0];
+        private float refreshTimer;
+
+        public FlyPrey CurrentTarget { get; private set; }
+        public Vector3 InterceptPoint { get; private set; }
+
+        private void Awake()
+        {
+            dragonfly = GetComponent<DragonflyController>();
+        }
+
+        private void Update()
+        {
+            // Finding objects every frame is wasteful; a few times a second is plenty for a prototype.
+            refreshTimer -= Time.deltaTime;
+            if (refreshTimer <= 0f)
+            {
+                candidates = FindObjectsByType<FlyPrey>(FindObjectsSortMode.None);
+                refreshTimer = 0.25f;
+            }
+
+            CurrentTarget = PickTarget();
+            if (CurrentTarget != null)
+            {
+                InterceptPoint = PredictIntercept(transform.position, dragonfly.InterceptSpeed,
+                                                  CurrentTarget.transform.position, CurrentTarget.Velocity);
+                ApplyAimAssist();
+            }
+
+            if (leadMarker != null)
+            {
+                leadMarker.gameObject.SetActive(CurrentTarget != null);
+                if (CurrentTarget != null) leadMarker.position = InterceptPoint;
+            }
+        }
+
+        private FlyPrey PickTarget()
+        {
+            Vector3 aim = dragonfly.LookRotation * Vector3.forward;
+            FlyPrey best = null;
+            float bestAngle = targetConeDegrees;
+
+            foreach (FlyPrey fly in candidates)
+            {
+                if (fly == null) continue;
+                Vector3 to = fly.transform.position - transform.position;
+                if (to.sqrMagnitude > targetRange * targetRange) continue;
+
+                float angle = Vector3.Angle(aim, to);
+                if (angle < bestAngle)
+                {
+                    bestAngle = angle;
+                    best = fly;
+                }
+            }
+            return best;
+        }
+
+        private void ApplyAimAssist()
+        {
+            if (assistStrength <= 0f) return;
+
+            Vector3 to = InterceptPoint - transform.position;
+            if (to.sqrMagnitude < 0.01f) return;
+
+            Quaternion want = Quaternion.LookRotation(to);
+            Vector3 current = dragonfly.LookRotation.eulerAngles;
+            Vector3 wanted = want.eulerAngles;
+
+            float yawError = Mathf.DeltaAngle(current.y, wanted.y);
+            float pitchError = Mathf.DeltaAngle(current.x, wanted.x);
+            if (Mathf.Abs(yawError) > assistConeDegrees || Mathf.Abs(pitchError) > assistConeDegrees) return;
+
+            float t = Mathf.Clamp01(assistStrength * Time.deltaTime);
+            dragonfly.NudgeLook(yawError * t, pitchError * t);
+        }
+
+        /// <summary>
+        /// Where a chaser moving at <paramref name="chaserSpeed"/> meets a target moving at constant
+        /// velocity. Solves |targetPos + v*t - chaserPos| = chaserSpeed * t for the smallest t > 0.
+        /// Falls back to the target's current position when no intercept exists.
+        /// </summary>
+        public static Vector3 PredictIntercept(Vector3 chaserPos, float chaserSpeed, Vector3 targetPos, Vector3 targetVel)
+        {
+            Vector3 d = targetPos - chaserPos;
+            float a = Vector3.Dot(targetVel, targetVel) - chaserSpeed * chaserSpeed;
+            float b = 2f * Vector3.Dot(d, targetVel);
+            float c = Vector3.Dot(d, d);
+
+            float t;
+            if (Mathf.Abs(a) < 0.0001f)
+            {
+                t = Mathf.Abs(b) > 0.0001f ? -c / b : -1f;
+            }
+            else
+            {
+                float disc = b * b - 4f * a * c;
+                if (disc < 0f) return targetPos;
+                float sqrt = Mathf.Sqrt(disc);
+                float t1 = (-b - sqrt) / (2f * a);
+                float t2 = (-b + sqrt) / (2f * a);
+                t = Mathf.Min(t1, t2);
+                if (t < 0f) t = Mathf.Max(t1, t2);
+            }
+
+            return t > 0f ? targetPos + targetVel * t : targetPos;
+        }
+    }
+}

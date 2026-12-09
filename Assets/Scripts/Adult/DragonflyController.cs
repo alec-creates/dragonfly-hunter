@@ -1,0 +1,162 @@
+using UnityEngine;
+
+namespace DragonflyHunter.Adult
+{
+    /// <summary>
+    /// Arcade flight for the adult dragonfly. The player aims with the mouse or right stick and
+    /// moves relative to where they look: forward, back, strafe, climb and drop. With no input the
+    /// dragonfly brakes to a hover, like the real thing. Dart gives a short burst of speed.
+    /// </summary>
+    [RequireComponent(typeof(Rigidbody))]
+    public class DragonflyController : MonoBehaviour
+    {
+        [Header("Speed")]
+        [SerializeField] private float cruiseSpeed = 9f;
+        [SerializeField] private float strafeSpeed = 7f;
+        [SerializeField] private float verticalSpeed = 6f;
+        [SerializeField] private float acceleration = 30f;
+        [Tooltip("How fast the dragonfly brakes to a hover when there is no input.")]
+        [SerializeField] private float hoverBrake = 18f;
+
+        [Header("Dart")]
+        [SerializeField] private float dartSpeed = 24f;
+        [SerializeField] private float dartDuration = 0.25f;
+        [SerializeField] private float dartCooldown = 0.8f;
+
+        [Header("Look")]
+        [SerializeField] private float mouseSensitivity = 0.12f;
+        [SerializeField] private float stickDegreesPerSecond = 200f;
+        [SerializeField] private bool invertY;
+        [SerializeField] private float minPitch = -70f;
+        [SerializeField] private float maxPitch = 70f;
+
+        [Header("Play area")]
+        [SerializeField] private float arenaHalfSize = 45f;
+        [SerializeField] private float minHeight = 0.6f;
+        [SerializeField] private float maxHeight = 25f;
+
+        [Header("Visuals")]
+        [Tooltip("Child that holds the body mesh. It banks into turns; the root does not.")]
+        [SerializeField] private Transform model;
+        [SerializeField] private float maxBankDegrees = 35f;
+
+        private Rigidbody body;
+        private float yaw;
+        private float pitch;
+        private float yawRate;
+        private float dartTimeLeft;
+        private float dartCooldownLeft;
+        private float bank;
+
+        /// <summary>Where the player is aiming. The camera and aim assist use this.</summary>
+        public Quaternion LookRotation => Quaternion.Euler(pitch, yaw, 0f);
+        public Vector3 Velocity => body.linearVelocity;
+        public bool IsDarting => dartTimeLeft > 0f;
+        public float DartReadiness => 1f - Mathf.Clamp01(dartCooldownLeft / dartCooldown);
+        /// <summary>The speed used to work out intercept points for the lead indicator.</summary>
+        public float InterceptSpeed => cruiseSpeed;
+
+        private void Awake()
+        {
+            body = GetComponent<Rigidbody>();
+            body.useGravity = false;
+            body.interpolation = RigidbodyInterpolation.Interpolate;
+            body.constraints = RigidbodyConstraints.FreezeRotation;
+            yaw = transform.eulerAngles.y;
+        }
+
+        private void OnEnable() => LockCursor(true);
+        private void OnDisable() => LockCursor(false);
+
+        private void Update()
+        {
+            if (FlightInput.ReleaseCursorPressed) LockCursor(false);
+            else if (FlightInput.ClickPressed && Cursor.lockState != CursorLockMode.Locked) LockCursor(true);
+
+            // Look: mouse is already a per-frame delta; the stick is a rate.
+            Vector2 mouse = FlightInput.MouseLookDelta * mouseSensitivity;
+            Vector2 stick = FlightInput.StickLook * stickDegreesPerSecond * Time.deltaTime;
+            Vector2 look = mouse + stick;
+
+            float previousYaw = yaw;
+            yaw += look.x;
+            pitch += (invertY ? 1f : -1f) * look.y;
+            pitch = Mathf.Clamp(pitch, minPitch, maxPitch);
+            yawRate = Time.deltaTime > 0f ? Mathf.DeltaAngle(previousYaw, yaw) / Time.deltaTime : 0f;
+
+            dartTimeLeft = Mathf.Max(0f, dartTimeLeft - Time.deltaTime);
+            dartCooldownLeft = Mathf.Max(0f, dartCooldownLeft - Time.deltaTime);
+            if (dartCooldownLeft <= 0f && FlightInput.DartPressed)
+            {
+                dartTimeLeft = dartDuration;
+                dartCooldownLeft = dartCooldown;
+            }
+
+            UpdateBank();
+        }
+
+        private void FixedUpdate()
+        {
+            Quaternion look = LookRotation;
+            body.MoveRotation(Quaternion.Euler(0f, yaw, 0f));
+
+            Vector3 target;
+            if (IsDarting)
+            {
+                // Dart straight along the aim line: this is the "strike" that closes the gap on prey.
+                target = look * Vector3.forward * dartSpeed;
+                body.linearVelocity = Vector3.MoveTowards(body.linearVelocity, target, acceleration * 4f * Time.fixedDeltaTime);
+            }
+            else
+            {
+                Vector2 move = FlightInput.Move;
+                float vertical = FlightInput.Vertical;
+                target = look * new Vector3(move.x * strafeSpeed, 0f, move.y * cruiseSpeed)
+                         + Vector3.up * vertical * verticalSpeed;
+
+                bool hasInput = move.sqrMagnitude > 0.01f || Mathf.Abs(vertical) > 0.01f;
+                float rate = hasInput ? acceleration : hoverBrake;
+                body.linearVelocity = Vector3.MoveTowards(body.linearVelocity, target, rate * Time.fixedDeltaTime);
+            }
+
+            KeepInsideArena();
+        }
+
+        /// <summary>Small steering nudge, in degrees, used by aim assist.</summary>
+        public void NudgeLook(float yawDegrees, float pitchDegrees)
+        {
+            yaw += yawDegrees;
+            pitch = Mathf.Clamp(pitch + pitchDegrees, minPitch, maxPitch);
+        }
+
+        private void KeepInsideArena()
+        {
+            Vector3 p = body.position;
+            Vector3 v = body.linearVelocity;
+
+            if (p.y < minHeight && v.y < 0f) v.y = 0f;
+            if (p.y > maxHeight && v.y > 0f) v.y = 0f;
+            if (Mathf.Abs(p.x) > arenaHalfSize && Mathf.Sign(v.x) == Mathf.Sign(p.x)) v.x = 0f;
+            if (Mathf.Abs(p.z) > arenaHalfSize && Mathf.Sign(v.z) == Mathf.Sign(p.z)) v.z = 0f;
+
+            body.linearVelocity = v;
+        }
+
+        private void UpdateBank()
+        {
+            if (model == null) return;
+
+            // Bank into strafes and turns, and pitch the body to follow the aim.
+            float strafe = FlightInput.Move.x;
+            float targetBank = -Mathf.Clamp(strafe * 0.6f + yawRate / 360f, -1f, 1f) * maxBankDegrees;
+            bank = Mathf.Lerp(bank, targetBank, 10f * Time.deltaTime);
+            model.localRotation = Quaternion.Euler(pitch, 0f, bank);
+        }
+
+        private static void LockCursor(bool locked)
+        {
+            Cursor.lockState = locked ? CursorLockMode.Locked : CursorLockMode.None;
+            Cursor.visible = !locked;
+        }
+    }
+}

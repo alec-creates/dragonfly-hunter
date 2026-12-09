@@ -1,0 +1,125 @@
+using System;
+using DragonflyHunter.Core;
+using UnityEngine;
+
+namespace DragonflyHunter.Adult
+{
+    /// <summary>
+    /// A fly that buzzes between random points in a box, changing direction often,
+    /// and jinks sideways when the dragonfly gets close. Its velocity is public so the
+    /// lead indicator can predict where it will be.
+    /// </summary>
+    public class FlyPrey : MonoBehaviour
+    {
+        [Header("Reward")]
+        [SerializeField] private int evolutionPoints = 5;
+
+        [Header("Flight")]
+        [SerializeField] private float speed = 5.5f;
+        [SerializeField] private float turnRate = 6f;
+        [SerializeField] private float minLegTime = 0.6f;
+        [SerializeField] private float maxLegTime = 1.8f;
+        [SerializeField] private Vector3 areaCentre = new Vector3(0f, 4f, 0f);
+        [SerializeField] private Vector3 areaHalfSize = new Vector3(30f, 3.5f, 30f);
+
+        [Header("Evasion")]
+        [SerializeField] private float panicRadius = 3.5f;
+        [SerializeField] private float jinkSpeed = 10f;
+        [SerializeField] private float jinkDuration = 0.25f;
+        [SerializeField] private float jinkCooldown = 1.4f;
+
+        public event Action<FlyPrey> Caught;
+
+        public Vector3 Velocity { get; private set; }
+        public int EvolutionPoints => evolutionPoints;
+
+        private Transform hunter;
+        private Vector3 heading;
+        private float legTimer;
+        private float jinkTimeLeft;
+        private float jinkCooldownLeft;
+        private bool isCaught;
+
+        public void Configure(Vector3 centre, Vector3 halfSize)
+        {
+            areaCentre = centre;
+            areaHalfSize = halfSize;
+        }
+
+        private void Start()
+        {
+            DragonflyController dragonfly = FindFirstObjectByType<DragonflyController>();
+            if (dragonfly != null) hunter = dragonfly.transform;
+            heading = UnityEngine.Random.onUnitSphere;
+            heading.y *= 0.3f;
+            heading.Normalize();
+            PickNewLeg();
+        }
+
+        private void Update()
+        {
+            float dt = Time.deltaTime;
+            jinkCooldownLeft = Mathf.Max(0f, jinkCooldownLeft - dt);
+            jinkTimeLeft = Mathf.Max(0f, jinkTimeLeft - dt);
+
+            if (hunter != null && jinkCooldownLeft <= 0f &&
+                (hunter.position - transform.position).sqrMagnitude < panicRadius * panicRadius)
+            {
+                StartJink();
+            }
+
+            Vector3 velocity;
+            if (jinkTimeLeft > 0f)
+            {
+                velocity = heading * jinkSpeed;
+            }
+            else
+            {
+                legTimer -= dt;
+                if (legTimer <= 0f) PickNewLeg();
+                velocity = Vector3.Slerp(Velocity.sqrMagnitude > 0.01f ? Velocity.normalized : heading, heading, turnRate * dt) * speed;
+            }
+
+            Velocity = velocity;
+            transform.position += velocity * dt;
+            if (velocity.sqrMagnitude > 0.01f) transform.rotation = Quaternion.LookRotation(velocity);
+        }
+
+        private void PickNewLeg()
+        {
+            // Head to a random point in the area. Picking points (not directions) keeps flies inside the box.
+            Vector3 point = areaCentre + Vector3.Scale(new Vector3(
+                UnityEngine.Random.Range(-1f, 1f),
+                UnityEngine.Random.Range(-1f, 1f),
+                UnityEngine.Random.Range(-1f, 1f)), areaHalfSize);
+
+            Vector3 toPoint = point - transform.position;
+            if (toPoint.sqrMagnitude > 0.01f) heading = toPoint.normalized;
+            legTimer = UnityEngine.Random.Range(minLegTime, maxLegTime);
+        }
+
+        private void StartJink()
+        {
+            // Dodge sideways relative to the hunter's approach, with a little up or down.
+            Vector3 away = (transform.position - hunter.position).normalized;
+            Vector3 side = Vector3.Cross(away, Vector3.up);
+            if (side.sqrMagnitude < 0.01f) side = Vector3.right;
+            side.Normalize();
+            if (UnityEngine.Random.value < 0.5f) side = -side;
+
+            heading = (side + away * 0.5f + Vector3.up * UnityEngine.Random.Range(-0.4f, 0.4f)).normalized;
+            jinkTimeLeft = jinkDuration;
+            jinkCooldownLeft = jinkCooldown;
+        }
+
+        /// <summary>Called by <see cref="DragonflyCatcher"/>.</summary>
+        public void GetCaught()
+        {
+            if (isCaught) return;
+            isCaught = true;
+            if (RunState.Instance != null) RunState.Instance.AddCatch(evolutionPoints, 0f);
+            Caught?.Invoke(this);
+            Destroy(gameObject);
+        }
+    }
+}
