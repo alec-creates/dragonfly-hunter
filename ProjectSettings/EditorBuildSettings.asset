@@ -11,5 +11,8 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/NymphTest.unity
     guid: ee9e1d7e3e270df46b3727ae866a267e
+  - enabled: 1
+    path: Assets/Scenes/FlightTest.unity
+    guid: d0c8bbac98f0de44aa14869fb90bda9d
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
