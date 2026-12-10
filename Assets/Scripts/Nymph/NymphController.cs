@@ -7,10 +7,23 @@ namespace DragonflyHunter.Nymph
     /// Moves the dragonfly nymph on a flat underwater plane (X/Z), seen from a top-down camera.
     /// Swims with smooth acceleration, turns to face its movement, and can do a short dash
     /// (real nymphs jet water out of their abdomen to escape).
+    ///
+    /// Two control schemes:
+    /// - Tank (default): W/S swim forward and back along the way the nymph faces, A/D turn it.
+    /// - CameraRelative: the stick or WASD points the direction to swim on screen.
     /// </summary>
     [RequireComponent(typeof(Rigidbody))]
     public class NymphController : MonoBehaviour
     {
+        public enum ControlScheme { Tank, CameraRelative }
+
+        [Header("Controls")]
+        [SerializeField] private ControlScheme controlScheme = ControlScheme.Tank;
+        [Tooltip("Tank controls: how fast A/D turn the nymph.")]
+        [SerializeField] private float tankTurnDegreesPerSecond = 220f;
+        [Tooltip("Tank controls: swimming backward is slower than forward.")]
+        [SerializeField] private float backwardSpeedMultiplier = 0.5f;
+
         [Header("Swimming")]
         [SerializeField] private float swimSpeed = 4f;
         [SerializeField] private float acceleration = 14f;
@@ -52,15 +65,43 @@ namespace DragonflyHunter.Nymph
 
             if (!dead && dashCooldownLeft <= 0f && NymphInput.DashPressed)
             {
-                // Dash toward the stick direction, or straight ahead if no input.
+                // Tank: dash where the nymph faces. Camera-relative: toward the input, or ahead if none.
                 Vector3 input = new Vector3(moveInput.x, 0f, moveInput.y);
-                dashDirection = input.sqrMagnitude > 0.01f ? input.normalized : transform.forward;
+                dashDirection = controlScheme == ControlScheme.CameraRelative && input.sqrMagnitude > 0.01f
+                    ? input.normalized
+                    : transform.forward;
                 dashTimeLeft = dashDuration;
                 dashCooldownLeft = dashCooldown;
             }
         }
 
         private void FixedUpdate()
+        {
+            if (controlScheme == ControlScheme.Tank) TankMove();
+            else CameraRelativeMove();
+        }
+
+        /// <summary>A/D turn the nymph; W/S swim along the way it faces.</summary>
+        private void TankMove()
+        {
+            float turn = moveInput.x * tankTurnDegreesPerSecond * Time.fixedDeltaTime;
+            Quaternion rotation = body.rotation * Quaternion.Euler(0f, turn, 0f);
+            body.MoveRotation(rotation);
+
+            Vector3 forward = rotation * Vector3.forward;
+            if (dashTimeLeft > 0f)
+            {
+                body.linearVelocity = dashDirection * dashSpeed;
+                return;
+            }
+
+            float throttle = moveInput.y >= 0f ? moveInput.y : moveInput.y * backwardSpeedMultiplier;
+            Vector3 target = forward * throttle * swimSpeed;
+            body.linearVelocity = Vector3.MoveTowards(body.linearVelocity, target, acceleration * Time.fixedDeltaTime);
+        }
+
+        /// <summary>Input points the swim direction on screen; the nymph turns to face where it goes.</summary>
+        private void CameraRelativeMove()
         {
             if (dashTimeLeft > 0f)
             {
@@ -72,7 +113,6 @@ namespace DragonflyHunter.Nymph
                 body.linearVelocity = Vector3.MoveTowards(body.linearVelocity, target, acceleration * Time.fixedDeltaTime);
             }
 
-            // Face the direction of travel.
             Vector3 flat = body.linearVelocity;
             flat.y = 0f;
             if (flat.sqrMagnitude > 0.05f)

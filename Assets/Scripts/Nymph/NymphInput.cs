@@ -7,8 +7,8 @@ namespace DragonflyHunter.Nymph
     /// Reads nymph controls straight from keyboard, mouse and gamepad (Input System package).
     /// Kept in one place so it is easy to swap for an Input Actions asset later.
     ///
-    /// Keyboard/mouse: WASD or arrows to swim, Shift to dash, Space or left click to strike.
-    /// Gamepad: left stick to swim, B/Circle to dash, A/Cross to strike.
+    /// Keyboard/mouse: W/S (or up/down) to swim forward and back, A/D (or left/right) to turn, Shift to dash, Space or left click to strike.
+    /// Gamepad: left stick up/down to swim, left/right to turn, B/Circle to dash, A/Cross to strike.
     /// Interact (molt) and restart live in <see cref="DragonflyHunter.Core.CommonInput"/>.
     /// </summary>
     public static class NymphInput

@@ -43,11 +43,14 @@ Dying at any point ends the lineage; press **R** to start a new one. Evolution p
 
 | Action | Keyboard and mouse | Gamepad |
 | --- | --- | --- |
-| Swim | WASD or arrows | Left stick |
+| Swim forward / back | W / S | Left stick up / down |
+| Turn | A / D | Left stick left / right |
 | Jet dash | Left Shift | B / Circle |
 | Strike (jaw) | Space or left click | A / Cross |
 | Molt (grown, in reeds) | E | Y / Triangle |
 | Restart after death | R | Start |
+
+The nymph uses tank controls by default. To switch back to screen-direction controls, select the Nymph and set **Control Scheme** to Camera Relative.
 
 Catch tadpoles to earn evolution points and grow. Hide in the reeds when the fish comes. Fill the growth bar to reach the molt prompt.
 
