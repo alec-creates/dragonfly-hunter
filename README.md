@@ -2,7 +2,7 @@
 
 A dragonfly life-cycle roguelike made in Unity with C#. You start each generation as a nymph hunting underwater, molt into an adult dragonfly, fly off to find a better pond, and evolve your lineage over many generations.
 
-**Status:** Milestones 1 and 2 done (nymph hunt, adult flight). Milestone 3 (one full generation) in progress, greybox.
+**Status:** Milestones 1 to 3 done (nymph hunt, adult flight, one full generation). Milestone 4 (evolution and the generational roguelike loop) in progress, greybox.
 
 ## Requirements
 
@@ -36,7 +36,19 @@ The repo holds `Assets/` and Git config only. Unity makes `ProjectSettings/` and
 
 Before laying eggs the adult must have eaten 3 flies this generation.
 
-Dying at any point ends the lineage; press **R** to start a new one. Evolution points carry over from nymph to adult and between generations (spending them comes in Milestone 4).
+Dying at any point ends the lineage; press **R** to start a new one. Evolution points carry over from nymph to adult and between generations.
+
+## Evolution between generations
+
+After laying eggs, the evolution screen opens (mouse or trackpad):
+
+- **Body parts:** spend EP to raise Eyes, Wings, Jaws or Legs, up to tier III (10 / 20 / 35 EP). Each tier stacks its bonus again.
+- **Mutation:** pick 1 of 3 random mutations (for example Thick Exoskeleton survives one predator attack per life stage). You must pick one to hatch.
+- **Family tree:** every generation's mutation and upgrades are listed.
+
+Death ends the lineage and earns **genetic memory** (5 per generation completed, plus 1 per 10 EP). New lineages start with bonus EP equal to your genetic memory, up to 50.
+
+Progress saves automatically to `lineage.json` in Unity's persistent data folder. **Dragonfly Hunter > Delete Save Data** wipes it. All parts and mutations are defined in `Assets/Scripts/Core/Evolution.cs`.
 
 ## Quick Test Mode
 
@@ -87,10 +99,10 @@ The gold marker shows where to meet the targeted fly, not where it is now. Fly o
 
 | Folder | What lives there |
 | --- | --- |
-| `Assets/Scripts/Core` | `GameSession` (generation, banked EP, phase changes, end screens; survives scene loads), `RunState` (per-scene EP, growth, death), shared input |
+| `Assets/Scripts/Core` | `GameSession` (lineage, phase changes, evolution, saving; survives scene loads), `RunState` (per-scene EP, growth, death, shields), `Evolution` (body parts, mutations, `Traits.Get`), `SaveSystem` (JSON save), shared input, Quick Test Mode |
 | `Assets/Scripts/Adult` | Dragonfly flight, chase camera, fly prey and spawner, intercept prediction and aim assist, catch and feedback, hunger, diving birds, the better pond |
 | `Assets/Scripts/Nymph` | Nymph movement, jaw strike, prey, prey spawner, fish predator, cover, camera |
-| `Assets/Scripts/UI` | Placeholder HUD (IMGUI, swapped for real UI in Milestone 6) |
+| `Assets/Scripts/UI` | Placeholder HUDs, evolution and lineage-over screens (IMGUI, swapped for real UI in Milestone 6) |
 | `Assets/Scripts/Editor` | Scene builders that wire up the greybox test scenes from code |
 
 ## Tuning

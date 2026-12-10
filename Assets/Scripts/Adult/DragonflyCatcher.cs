@@ -31,7 +31,8 @@ namespace DragonflyHunter.Adult
         private readonly Collider[] hits = new Collider[8];
         private Coroutine hitStop;
 
-        private float BasketRadius => QuickTest.Enabled ? basketRadius * QuickTest.CatchRadiusMultiplier : basketRadius;
+        private float BasketRadius =>
+            basketRadius * Traits.Get(Stat.CatchRadius) * (QuickTest.Enabled ? QuickTest.CatchRadiusMultiplier : 1f);
 
         private Vector3 BasketCentre => transform.position + dragonfly.LookRotation * Vector3.forward * basketOffset;
 

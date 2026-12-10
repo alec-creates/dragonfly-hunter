@@ -31,7 +31,7 @@ namespace DragonflyHunter.Adult
         public event Action<FlyPrey> Caught;
 
         public Vector3 Velocity { get; private set; }
-        public int EvolutionPoints => evolutionPoints;
+        public int EvolutionPoints => Mathf.RoundToInt(evolutionPoints * Traits.Get(Stat.EvolutionPointsPerCatch));
 
         private Transform hunter;
         private Vector3 heading;
@@ -117,7 +117,7 @@ namespace DragonflyHunter.Adult
         {
             if (isCaught) return;
             isCaught = true;
-            if (RunState.Instance != null) RunState.Instance.AddCatch(evolutionPoints, 0f);
+            if (RunState.Instance != null) RunState.Instance.AddCatch(EvolutionPoints, 0f);
             Caught?.Invoke(this);
             Destroy(gameObject);
         }

@@ -24,6 +24,15 @@ namespace DragonflyHunter.Core
         public bool IsDead { get; private set; }
         public string DeathCause { get; private set; }
 
+        /// <summary>Predator hits this life stage can still survive (Thick Exoskeleton mutation).</summary>
+        public int ShieldsLeft { get; private set; }
+        public bool IsInvulnerable => Time.time < invulnerableUntil;
+        /// <summary>Unscaled time when a shield last saved the player, for the HUD flash.</summary>
+        public float LastShieldTime { get; private set; } = -100f;
+
+        private const float InvulnerableSeconds = 2f;
+        private float invulnerableUntil;
+
         /// <summary>Raised whenever EP or growth changes.</summary>
         public event Action Changed;
         /// <summary>Raised once, the moment growth first reaches the molt threshold.</summary>
@@ -42,6 +51,7 @@ namespace DragonflyHunter.Core
 
             // Carry evolution points over from the previous phase or generation.
             if (GameSession.Exists) EvolutionPoints = GameSession.Instance.EvolutionPoints;
+            ShieldsLeft = Traits.ShieldsPerStage;
         }
 
         private void OnDestroy()
@@ -62,12 +72,28 @@ namespace DragonflyHunter.Core
             if (!wasReady && ReadyToMolt) MoltReady?.Invoke();
         }
 
-        /// <summary>Ends the run. Safe to call more than once; only the first call counts.</summary>
-        public void Kill(string cause)
+        /// <summary>
+        /// Ends the run, unless a shield absorbs it. Predators pass shieldable = true; starvation does not.
+        /// Safe to call more than once; only the first death counts.
+        /// </summary>
+        public void Kill(string cause, bool shieldable = true)
         {
             if (IsDead) return;
+            if (shieldable)
+            {
+                if (IsInvulnerable) return;
+                if (ShieldsLeft > 0)
+                {
+                    ShieldsLeft--;
+                    invulnerableUntil = Time.time + InvulnerableSeconds;
+                    LastShieldTime = Time.unscaledTime;
+                    return;
+                }
+            }
+
             IsDead = true;
             DeathCause = cause;
+            if (GameSession.Exists) GameSession.Instance.OnPlayerDied();
             Died?.Invoke();
         }
 

@@ -1,0 +1,195 @@
+using DragonflyHunter.Core;
+using UnityEngine;
+
+namespace DragonflyHunter.UI
+{
+    /// <summary>
+    /// Screens shared by every scene, drawn over the HUDs: the evolution screen after eggs are laid,
+    /// the lineage-over screen after death, and the flash when an exoskeleton saves the player.
+    /// Created automatically and kept across scene loads. IMGUI for now (mouse and trackpad friendly);
+    /// moves to proper UI in Milestone 6.
+    /// </summary>
+    public class RunScreens : MonoBehaviour
+    {
+        private const float PanelWidth = 860f;
+
+        private GUIStyle title;
+        private GUIStyle heading;
+        private GUIStyle body;
+        private GUIStyle quiet;
+        private GUIStyle button;
+        private GUIStyle bigButton;
+        private Vector2 historyScroll;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        private static void Bootstrap()
+        {
+            var go = new GameObject("RunScreens");
+            go.AddComponent<RunScreens>();
+            DontDestroyOnLoad(go);
+        }
+
+        private void OnGUI()
+        {
+            if (!GameSession.Exists) return;
+            GameSession session = GameSession.Instance;
+            if (session.IsTransitioning) return;
+
+            GUI.depth = -50; // above scene HUDs, below the fade
+            MakeStyles();
+
+            RunState run = RunState.Instance;
+            if (run != null && run.IsDead) DrawLineageOver(session, run);
+            else if (session.GenerationComplete) DrawEvolution(session);
+
+            if (run != null && Time.unscaledTime - run.LastShieldTime < 1.5f) DrawShieldFlash(run);
+        }
+
+        // ---------- Evolution ----------
+
+        private void DrawEvolution(GameSession session)
+        {
+            Dim(0.75f);
+            LineageData lineage = session.Lineage;
+
+            GUILayout.BeginArea(new Rect((Screen.width - PanelWidth) / 2f, 30, PanelWidth, Screen.height - 60));
+            GUILayout.Label($"Generation {lineage.Generation} complete", title);
+            GUILayout.Label("Your eggs are safe in a better pond. Evolve the next generation.", quiet);
+            GUILayout.Space(8);
+            GUILayout.Label($"Evolution points: {lineage.EvolutionPoints}", heading);
+            GUILayout.Space(6);
+
+            // Body parts
+            GUILayout.Label("Body parts", heading);
+            foreach (PartDefinition part in EvolutionCatalog.Parts)
+            {
+                int tier = lineage.TierOf(part.Part);
+                int cost = session.NextTierCost(part.Part);
+
+                GUILayout.BeginHorizontal();
+                GUILayout.Label(part.Name, body, GUILayout.Width(80));
+                GUILayout.Label(Pips(tier), body, GUILayout.Width(90));
+                GUILayout.Label(part.Summary, quiet, GUILayout.Width(470));
+                if (cost < 0)
+                {
+                    GUILayout.Label("Max", body, GUILayout.Width(170));
+                }
+                else
+                {
+                    GUI.enabled = lineage.EvolutionPoints >= cost;
+                    if (GUILayout.Button($"Evolve to {GameSession.Roman(tier + 1)} ({cost} EP)", button, GUILayout.Width(170), GUILayout.Height(32)))
+                        session.TryBuyPart(part.Part);
+                    GUI.enabled = true;
+                }
+                GUILayout.EndHorizontal();
+            }
+
+            // Mutation
+            GUILayout.Space(14);
+            if (lineage.PendingOffer.Count > 0)
+            {
+                GUILayout.Label("Pick one mutation", heading);
+                GUILayout.BeginHorizontal();
+                foreach (string id in lineage.PendingOffer.ToArray())
+                {
+                    MutationDefinition m = EvolutionCatalog.GetMutation(id);
+                    if (m == null) continue;
+                    if (GUILayout.Button($"{m.Name}\n\n{m.Description}", button, GUILayout.Width(276), GUILayout.Height(96)))
+                        session.PickMutation(id);
+                }
+                GUILayout.EndHorizontal();
+            }
+            else
+            {
+                string latest = lineage.Mutations.Count > 0
+                    ? EvolutionCatalog.GetMutation(lineage.Mutations[lineage.Mutations.Count - 1])?.Name
+                    : null;
+                GUILayout.Label(latest != null ? $"Mutation: {latest}" : "Mutation chosen", heading);
+            }
+
+            // Hatch
+            GUILayout.Space(14);
+            GUI.enabled = session.CanHatch;
+            string hatch = session.CanHatch ? "Hatch the next generation  (R)" : "Pick a mutation to hatch";
+            if (GUILayout.Button(hatch, bigButton, GUILayout.Height(48))) session.NextGeneration();
+            GUI.enabled = true;
+
+            // History
+            GUILayout.Space(10);
+            DrawHistory(lineage, 120);
+            GUILayout.EndArea();
+        }
+
+        // ---------- Death ----------
+
+        private void DrawLineageOver(GameSession session, RunState run)
+        {
+            Dim(0.7f);
+            LineageData fallen = session.FallenLineage;
+            int completed = fallen != null ? fallen.Generation - 1 : 0;
+
+            GUILayout.BeginArea(new Rect((Screen.width - PanelWidth) / 2f, Screen.height * 0.18f, PanelWidth, Screen.height * 0.75f));
+            GUILayout.Label(run.DeathCause ?? "You died", title);
+            GUILayout.Label($"Your lineage ends. Generations completed: {completed}.   Best ever: {session.BestGeneration}", body);
+            GUILayout.Space(8);
+            GUILayout.Label($"Genetic memory +{session.MemoryEarned}  (total {session.GeneticMemory})", heading);
+            GUILayout.Label($"Your next lineage starts with {session.StartingBonus} bonus EP.", quiet);
+            GUILayout.Space(12);
+            if (GUILayout.Button("Begin a new lineage  (R)", bigButton, GUILayout.Height(48))) session.NewLineage();
+            GUILayout.Space(10);
+            if (fallen != null) DrawHistory(fallen, 160);
+            GUILayout.EndArea();
+        }
+
+        // ---------- Pieces ----------
+
+        private void DrawHistory(LineageData lineage, float height)
+        {
+            if (lineage.History.Count == 0) return;
+            GUILayout.Label("Family tree", heading);
+            historyScroll = GUILayout.BeginScrollView(historyScroll, GUILayout.Height(height));
+            for (int i = lineage.History.Count - 1; i >= 0; i--)
+            {
+                GenerationRecord r = lineage.History[i];
+                string mutation = EvolutionCatalog.GetMutation(r.MutationId)?.Name ?? "no mutation";
+                string parts = string.IsNullOrEmpty(r.PartsBought) ? "no upgrades" : r.PartsBought;
+                GUILayout.Label($"Gen {r.Generation}:  {mutation}  ·  {parts}", quiet);
+            }
+            GUILayout.EndScrollView();
+        }
+
+        private void DrawShieldFlash(RunState run)
+        {
+            Color old = GUI.color;
+            GUI.color = new Color(0.6f, 0.9f, 1f);
+            GUI.Label(new Rect(0, Screen.height * 0.25f, Screen.width, 50),
+                $"Your exoskeleton saved you!  ({run.ShieldsLeft} left)", title);
+            GUI.color = old;
+        }
+
+        private static string Pips(int tier)
+        {
+            string s = "";
+            for (int i = 0; i < EvolutionCatalog.MaxTier; i++) s += i < tier ? "[x] " : "[ ] ";
+            return s;
+        }
+
+        private static void Dim(float alpha)
+        {
+            Color old = GUI.color;
+            GUI.color = new Color(0f, 0f, 0f, alpha);
+            GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture);
+            GUI.color = old;
+        }
+
+        private void MakeStyles()
+        {
+            title ??= new GUIStyle(GUI.skin.label) { fontSize = 34, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, wordWrap = true };
+            heading ??= new GUIStyle(GUI.skin.label) { fontSize = 20, fontStyle = FontStyle.Bold };
+            body ??= new GUIStyle(GUI.skin.label) { fontSize = 17, wordWrap = true };
+            quiet ??= new GUIStyle(GUI.skin.label) { fontSize = 15, wordWrap = true, normal = { textColor = new Color(0.85f, 0.85f, 0.85f) } };
+            button ??= new GUIStyle(GUI.skin.button) { fontSize = 15, wordWrap = true };
+            bigButton ??= new GUIStyle(GUI.skin.button) { fontSize = 20, fontStyle = FontStyle.Bold };
+        }
+    }
+}

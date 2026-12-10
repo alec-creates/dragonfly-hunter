@@ -30,7 +30,7 @@ namespace DragonflyHunter.Adult
         private void OnEnable() => catcher.CaughtFly += OnCaughtFly;
         private void OnDisable() => catcher.CaughtFly -= OnCaughtFly;
 
-        private void OnCaughtFly(int evolutionPoints) => Food = Mathf.Min(maxFood, Food + foodPerFly);
+        private void OnCaughtFly(int evolutionPoints) => Food = Mathf.Min(maxFood, Food + foodPerFly * Traits.Get(Stat.FoodPerFly));
 
         private void Update()
         {
@@ -44,7 +44,7 @@ namespace DragonflyHunter.Adult
             if (Food <= 0f)
             {
                 Food = 0f;
-                run.Kill("Starved");
+                run.Kill("Starved", shieldable: false);
             }
         }
     }

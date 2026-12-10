@@ -95,7 +95,11 @@ namespace DragonflyHunter.Nymph
         /// <summary>Called by <see cref="NymphStrike"/> when the jaw hits this prey.</summary>
         public void GetCaught()
         {
-            if (RunState.Instance != null) RunState.Instance.AddCatch(evolutionPoints, growth);
+            if (RunState.Instance != null)
+            {
+                int ep = Mathf.RoundToInt(evolutionPoints * Traits.Get(Stat.EvolutionPointsPerCatch));
+                RunState.Instance.AddCatch(ep, growth * Traits.Get(Stat.NymphGrowthPerCatch));
+            }
             Caught?.Invoke(this);
             Destroy(gameObject);
         }

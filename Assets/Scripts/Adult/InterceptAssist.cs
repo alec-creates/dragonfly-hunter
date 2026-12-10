@@ -1,3 +1,4 @@
+using DragonflyHunter.Core;
 using UnityEngine;
 
 namespace DragonflyHunter.Adult
@@ -77,7 +78,7 @@ namespace DragonflyHunter.Adult
         {
             if (fly == null) return false;
             Vector3 to = fly.transform.position - transform.position;
-            float keepRange = targetRange * keepRangeMultiplier;
+            float keepRange = targetRange * Traits.Get(Stat.TargetRange) * keepRangeMultiplier;
             if (to.sqrMagnitude > keepRange * keepRange) return false;
             return Vector3.Angle(dragonfly.LookRotation * Vector3.forward, to) <= keepConeDegrees;
         }
@@ -106,7 +107,8 @@ namespace DragonflyHunter.Adult
             {
                 if (fly == null) continue;
                 Vector3 to = fly.transform.position - transform.position;
-                if (to.sqrMagnitude > targetRange * targetRange) continue;
+                float range = targetRange * Traits.Get(Stat.TargetRange);
+                if (to.sqrMagnitude > range * range) continue;
 
                 float angle = Vector3.Angle(aim, to);
                 if (angle < bestAngle)
@@ -133,7 +135,7 @@ namespace DragonflyHunter.Adult
             float pitchError = Mathf.DeltaAngle(current.x, wanted.x);
             if (Mathf.Abs(yawError) > assistConeDegrees || Mathf.Abs(pitchError) > assistConeDegrees) return;
 
-            float t = Mathf.Clamp01(assistStrength * Time.deltaTime);
+            float t = Mathf.Clamp01(assistStrength * Traits.Get(Stat.AimAssist) * Time.deltaTime);
             dragonfly.NudgeLook(yawError * t, pitchError * t);
         }
 

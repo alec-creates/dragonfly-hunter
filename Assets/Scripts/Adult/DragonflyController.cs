@@ -1,3 +1,4 @@
+using DragonflyHunter.Core;
 using UnityEngine;
 
 namespace DragonflyHunter.Adult
@@ -56,9 +57,9 @@ namespace DragonflyHunter.Adult
         public Quaternion LookRotation => Quaternion.Euler(pitch, yaw, 0f);
         public Vector3 Velocity => body.linearVelocity;
         public bool IsDarting => dartTimeLeft > 0f;
-        public float DartReadiness => 1f - Mathf.Clamp01(dartCooldownLeft / dartCooldown);
+        public float DartReadiness => 1f - Mathf.Clamp01(dartCooldownLeft / DartCooldown);
         /// <summary>The speed used to work out intercept points for the lead indicator.</summary>
-        public float InterceptSpeed => cruiseSpeed;
+        public float InterceptSpeed => cruiseSpeed * SpeedScale;
         /// <summary>Current visual bank in degrees (negative = rolling right). The camera leans with it.</summary>
         public float Bank => bank;
 
@@ -71,11 +72,33 @@ namespace DragonflyHunter.Adult
             yaw = transform.eulerAngles.y;
         }
 
+        private static float SpeedScale => Traits.Get(Stat.FlySpeed);
+        private float DartCooldown => dartCooldown * Traits.Get(Stat.DartCooldown);
+
+        /// <summary>No flying while dead, between generations or during a fade.</summary>
+        private static bool InputBlocked
+        {
+            get
+            {
+                if (RunState.Instance != null && RunState.Instance.IsDead) return true;
+                return GameSession.Exists && (GameSession.Instance.GenerationComplete || GameSession.Instance.IsTransitioning);
+            }
+        }
+
         private void OnEnable() => LockCursor(true);
         private void OnDisable() => LockCursor(false);
 
         private void Update()
         {
+            if (InputBlocked)
+            {
+                // Free the mouse for the evolution and end screens.
+                if (Cursor.lockState == CursorLockMode.Locked) LockCursor(false);
+                dartTimeLeft = 0f;
+                UpdateBank();
+                return;
+            }
+
             if (FlightInput.ReleaseCursorPressed) LockCursor(false);
             else if (FlightInput.ClickPressed && Cursor.lockState != CursorLockMode.Locked) LockCursor(true);
 
@@ -95,7 +118,7 @@ namespace DragonflyHunter.Adult
             if (dartCooldownLeft <= 0f && FlightInput.DartPressed)
             {
                 dartTimeLeft = dartDuration;
-                dartCooldownLeft = dartCooldown;
+                dartCooldownLeft = DartCooldown;
             }
 
             UpdateBank();
@@ -110,15 +133,15 @@ namespace DragonflyHunter.Adult
             if (IsDarting)
             {
                 // Dart straight along the aim line: this is the "strike" that closes the gap on prey.
-                target = look * Vector3.forward * dartSpeed;
+                target = look * Vector3.forward * dartSpeed * SpeedScale;
                 body.linearVelocity = Vector3.MoveTowards(body.linearVelocity, target, acceleration * 4f * Time.fixedDeltaTime);
             }
             else
             {
-                Vector2 move = FlightInput.Move;
-                float vertical = FlightInput.Vertical;
-                target = look * new Vector3(move.x * strafeSpeed, 0f, move.y * cruiseSpeed)
-                         + Vector3.up * vertical * verticalSpeed;
+                Vector2 move = InputBlocked ? Vector2.zero : FlightInput.Move;
+                float vertical = InputBlocked ? 0f : FlightInput.Vertical;
+                target = (look * new Vector3(move.x * strafeSpeed, 0f, move.y * cruiseSpeed)
+                          + Vector3.up * vertical * verticalSpeed) * SpeedScale;
 
                 bool hasInput = move.sqrMagnitude > 0.01f || Mathf.Abs(vertical) > 0.01f;
                 float rate = hasInput ? acceleration : hoverBrake;
@@ -153,7 +176,7 @@ namespace DragonflyHunter.Adult
             if (model == null) return;
 
             // Bank into strafes and turns, and pitch the body to follow the aim.
-            float strafe = FlightInput.Move.x;
+            float strafe = InputBlocked ? 0f : FlightInput.Move.x;
             float targetBank = -Mathf.Clamp(strafe * strafeBankWeight + yawRate / 300f, -1f, 1f) * maxBankDegrees;
             bank = Mathf.Lerp(bank, targetBank, 1f - Mathf.Exp(-bankResponsiveness * Time.deltaTime));
             model.localRotation = Quaternion.Euler(pitch, 0f, bank);

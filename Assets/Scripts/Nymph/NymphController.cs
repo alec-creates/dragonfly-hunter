@@ -34,6 +34,8 @@ namespace DragonflyHunter.Nymph
         [SerializeField] private float dashDuration = 0.18f;
         [SerializeField] private float dashCooldown = 0.9f;
 
+        private float SwimSpeed => swimSpeed * Traits.Get(Stat.NymphSwimSpeed);
+
         private Rigidbody body;
         private Vector2 moveInput;
         private Vector3 dashDirection;
@@ -57,7 +59,8 @@ namespace DragonflyHunter.Nymph
 
         private void Update()
         {
-            bool dead = RunState.Instance != null && RunState.Instance.IsDead;
+            bool dead = (RunState.Instance != null && RunState.Instance.IsDead) ||
+                        (GameSession.Exists && (GameSession.Instance.GenerationComplete || GameSession.Instance.IsTransitioning));
             moveInput = dead ? Vector2.zero : NymphInput.Move;
 
             dashCooldownLeft = Mathf.Max(0f, dashCooldownLeft - Time.deltaTime);
@@ -96,7 +99,7 @@ namespace DragonflyHunter.Nymph
             }
 
             float throttle = moveInput.y >= 0f ? moveInput.y : moveInput.y * backwardSpeedMultiplier;
-            Vector3 target = forward * throttle * swimSpeed;
+            Vector3 target = forward * throttle * SwimSpeed;
             body.linearVelocity = Vector3.MoveTowards(body.linearVelocity, target, acceleration * Time.fixedDeltaTime);
         }
 
@@ -109,7 +112,7 @@ namespace DragonflyHunter.Nymph
             }
             else
             {
-                Vector3 target = new Vector3(moveInput.x, 0f, moveInput.y) * swimSpeed;
+                Vector3 target = new Vector3(moveInput.x, 0f, moveInput.y) * SwimSpeed;
                 body.linearVelocity = Vector3.MoveTowards(body.linearVelocity, target, acceleration * Time.fixedDeltaTime);
             }
 

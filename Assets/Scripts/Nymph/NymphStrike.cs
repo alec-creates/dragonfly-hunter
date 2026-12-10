@@ -24,7 +24,9 @@ namespace DragonflyHunter.Nymph
         private float cooldownLeft;
         private Vector3 jawRestScale;
 
-        private Vector3 CatchCenter => transform.position + transform.forward * reach;
+        private float Reach => reach * Traits.Get(Stat.NymphStrikeReach);
+        private float CatchRadius => catchRadius * Traits.Get(Stat.NymphStrikeReach);
+        private Vector3 CatchCenter => transform.position + transform.forward * Reach;
 
         private void Awake()
         {
@@ -36,11 +38,12 @@ namespace DragonflyHunter.Nymph
             strikeTimeLeft = Mathf.Max(0f, strikeTimeLeft - Time.deltaTime);
             cooldownLeft = Mathf.Max(0f, cooldownLeft - Time.deltaTime);
 
-            bool dead = RunState.Instance != null && RunState.Instance.IsDead;
+            bool dead = (RunState.Instance != null && RunState.Instance.IsDead) ||
+                        (GameSession.Exists && (GameSession.Instance.GenerationComplete || GameSession.Instance.IsTransitioning));
             if (!dead && cooldownLeft <= 0f && NymphInput.StrikePressed)
             {
                 strikeTimeLeft = strikeDuration;
-                cooldownLeft = cooldown;
+                cooldownLeft = cooldown * Traits.Get(Stat.NymphStrikeCooldown);
                 TryCatch();
             }
 
@@ -49,7 +52,7 @@ namespace DragonflyHunter.Nymph
 
         private void TryCatch()
         {
-            int count = Physics.OverlapSphereNonAlloc(CatchCenter, catchRadius, hits, ~0, QueryTriggerInteraction.Collide);
+            int count = Physics.OverlapSphereNonAlloc(CatchCenter, CatchRadius, hits, ~0, QueryTriggerInteraction.Collide);
             for (int i = 0; i < count; i++)
             {
                 Prey prey = hits[i].GetComponentInParent<Prey>();
@@ -73,7 +76,7 @@ namespace DragonflyHunter.Nymph
         private void OnDrawGizmosSelected()
         {
             Gizmos.color = Color.red;
-            Gizmos.DrawWireSphere(CatchCenter, catchRadius);
+            Gizmos.DrawWireSphere(CatchCenter, CatchRadius);
         }
     }
 }

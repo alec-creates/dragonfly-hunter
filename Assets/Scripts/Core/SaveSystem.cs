@@ -1,0 +1,86 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using UnityEngine;
+
+namespace DragonflyHunter.Core
+{
+    /// <summary>What one generation chose, for the lineage history.</summary>
+    [Serializable]
+    public class GenerationRecord
+    {
+        public int Generation;
+        public string MutationId;
+        public string PartsBought;
+    }
+
+    /// <summary>The living lineage. Wiped when it dies.</summary>
+    [Serializable]
+    public class LineageData
+    {
+        public int Generation = 1;
+        public int EvolutionPoints;
+        public int[] PartTiers = new int[4];
+        public List<string> Mutations = new List<string>();
+        public List<GenerationRecord> History = new List<GenerationRecord>();
+
+        /// <summary>True between laying eggs and hatching the next generation.</summary>
+        public bool AwaitingEvolution;
+        /// <summary>The three mutations on offer. Saved so quitting can't reroll them.</summary>
+        public List<string> PendingOffer = new List<string>();
+        public string PartsBoughtThisGeneration = "";
+
+        public int TierOf(BodyPart part) => PartTiers[(int)part];
+    }
+
+    /// <summary>Everything written to disk: the current lineage plus progress that survives death.</summary>
+    [Serializable]
+    public class SaveData
+    {
+        public LineageData Lineage = new LineageData();
+        /// <summary>Meta currency earned when a lineage ends. New lineages start with bonus EP from it.</summary>
+        public int GeneticMemory;
+        public int BestGeneration;
+    }
+
+    /// <summary>Reads and writes <see cref="SaveData"/> as JSON in the player's persistent data folder.</summary>
+    public static class SaveSystem
+    {
+        private static string FilePath => Path.Combine(Application.persistentDataPath, "lineage.json");
+
+        public static SaveData Load()
+        {
+            try
+            {
+                if (File.Exists(FilePath))
+                {
+                    SaveData data = JsonUtility.FromJson<SaveData>(File.ReadAllText(FilePath));
+                    if (data != null && data.Lineage != null && data.Lineage.PartTiers != null && data.Lineage.PartTiers.Length == 4)
+                        return data;
+                }
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning($"Dragonfly Hunter: couldn't read save, starting fresh. {e.Message}");
+            }
+            return new SaveData();
+        }
+
+        public static void Save(SaveData data)
+        {
+            try
+            {
+                File.WriteAllText(FilePath, JsonUtility.ToJson(data, true));
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning($"Dragonfly Hunter: couldn't write save. {e.Message}");
+            }
+        }
+
+        public static void Delete()
+        {
+            if (File.Exists(FilePath)) File.Delete(FilePath);
+        }
+    }
+}

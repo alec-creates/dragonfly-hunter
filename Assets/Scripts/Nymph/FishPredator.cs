@@ -48,7 +48,9 @@ namespace DragonflyHunter.Nymph
 
         private void FixedUpdate()
         {
-            bool playerDead = RunState.Instance != null && RunState.Instance.IsDead;
+            // Treat menus and fades like death: the fish stops hunting.
+            bool playerDead = (RunState.Instance != null && RunState.Instance.IsDead) ||
+                              (GameSession.Exists && (GameSession.Instance.GenerationComplete || GameSession.Instance.IsTransitioning));
             Vector3 toNymph = nymph != null ? Flat(nymph.transform.position - transform.position) : Vector3.zero;
 
             UpdateState(toNymph, playerDead);
@@ -85,7 +87,7 @@ namespace DragonflyHunter.Nymph
                 return;
             }
 
-            bool inRange = toNymph.magnitude <= sightRange;
+            bool inRange = toNymph.magnitude <= sightRange * Traits.Get(Stat.FishSight);
             bool visible = inRange && !nymph.IsHidden;
 
             if (state == State.Patrol)

@@ -127,7 +127,7 @@ namespace DragonflyHunter.Adult
         {
             if (prey == null || PreyOffLimits()) return false;
             Vector3 to = prey.transform.position - transform.position;
-            return to.magnitude <= detectRange && prey.transform.position.y < transform.position.y - 1f;
+            return to.magnitude <= detectRange * Traits.Get(Stat.BirdDetect) && prey.transform.position.y < transform.position.y - 1f;
         }
 
         private static bool PreyOffLimits()
