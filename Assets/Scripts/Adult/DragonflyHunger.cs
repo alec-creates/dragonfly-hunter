@@ -38,6 +38,8 @@ namespace DragonflyHunter.Adult
             if (run == null || run.IsDead) return;
             if (GameSession.Exists && (GameSession.Instance.GenerationComplete || GameSession.Instance.IsTransitioning)) return;
 
+            if (QuickTest.Enabled) return; // can't starve while testing
+
             Food -= drainPerSecond * Time.deltaTime;
             if (Food <= 0f)
             {

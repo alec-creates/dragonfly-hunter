@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using DragonflyHunter.Core;
 using UnityEngine;
 
 namespace DragonflyHunter.Adult
@@ -30,6 +31,8 @@ namespace DragonflyHunter.Adult
         private readonly Collider[] hits = new Collider[8];
         private Coroutine hitStop;
 
+        private float BasketRadius => QuickTest.Enabled ? basketRadius * QuickTest.CatchRadiusMultiplier : basketRadius;
+
         private Vector3 BasketCentre => transform.position + dragonfly.LookRotation * Vector3.forward * basketOffset;
 
         private void Awake()
@@ -40,7 +43,7 @@ namespace DragonflyHunter.Adult
 
         private void FixedUpdate()
         {
-            int count = Physics.OverlapSphereNonAlloc(BasketCentre, basketRadius, hits, ~0, QueryTriggerInteraction.Collide);
+            int count = Physics.OverlapSphereNonAlloc(BasketCentre, BasketRadius, hits, ~0, QueryTriggerInteraction.Collide);
             for (int i = 0; i < count; i++)
             {
                 FlyPrey fly = hits[i].GetComponentInParent<FlyPrey>();
@@ -88,7 +91,7 @@ namespace DragonflyHunter.Adult
         {
             if (dragonfly == null) dragonfly = GetComponent<DragonflyController>();
             Gizmos.color = Color.green;
-            Gizmos.DrawWireSphere(BasketCentre, basketRadius);
+            Gizmos.DrawWireSphere(BasketCentre, BasketRadius);
         }
     }
 }

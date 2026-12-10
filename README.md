@@ -34,7 +34,20 @@ The repo holds `Assets/` and Git config only. Unity makes `ProjectSettings/` and
 4. As an adult in the marsh, keep your food bar up by catching flies, dart away from diving birds, and follow the light column to the better pond.
 5. Hover in the pond and hold **E** (or **Y**) to lay eggs. Press **R** (or **Start**) to hatch the next generation.
 
+Before laying eggs the adult must have eaten 3 flies this generation.
+
 Dying at any point ends the lineage; press **R** to start a new one. Evolution points carry over from nymph to adult and between generations (spending them comes in Milestone 4).
+
+## Quick Test Mode
+
+For fast playtesting, tick **Dragonfly Hunter > Quick Test Mode** in the editor. It is off by default, saved per machine, and always off in builds. While it is on:
+
+- the nymph is ready to molt after 3 tadpoles
+- the adult only needs 1 fly before it can lay eggs
+- the fly catch zone is twice as big
+- the adult can't starve
+
+A "QUICK TEST MODE" badge shows in the corner while it is on.
 
 ## Play the nymph prototype
 

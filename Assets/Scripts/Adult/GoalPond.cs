@@ -11,10 +11,23 @@ namespace DragonflyHunter.Adult
     public class GoalPond : MonoBehaviour
     {
         [SerializeField] private float layEggsSeconds = 2f;
+        [Tooltip("Flies the adult must eat this generation before it has the energy to lay eggs.")]
+        [SerializeField] private int fliesToLayEggs = 3;
+
+        private DragonflyCatcher catcher;
 
         public bool PlayerInside { get; private set; }
         public float Progress { get; private set; }
         public bool EggsLaid { get; private set; }
+        public int FliesNeeded => QuickTest.Enabled ? QuickTest.FliesToLayEggs : fliesToLayEggs;
+        public int FliesEaten => catcher != null ? catcher.CatchCount : 0;
+        public bool WellFed => FliesEaten >= FliesNeeded;
+
+        private void Start()
+        {
+            DragonflyController dragonfly = FindFirstObjectByType<DragonflyController>();
+            if (dragonfly != null) catcher = dragonfly.GetComponent<DragonflyCatcher>();
+        }
 
         private void Reset() => GetComponent<Collider>().isTrigger = true;
 
@@ -33,7 +46,7 @@ namespace DragonflyHunter.Adult
             if (EggsLaid) return;
             bool dead = RunState.Instance != null && RunState.Instance.IsDead;
 
-            if (PlayerInside && !dead && CommonInput.InteractHeld)
+            if (PlayerInside && !dead && WellFed && CommonInput.InteractHeld)
             {
                 Progress += Time.deltaTime / layEggsSeconds;
                 if (Progress >= 1f)

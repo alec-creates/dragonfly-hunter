@@ -51,6 +51,8 @@ namespace DragonflyHunter.UI
                 if (nymph.IsHidden) GUI.Label(new Rect(20, 120, 300, 30), "Hidden in the reeds", label);
             }
 
+            FlightHUD.DrawQuickTestBadge(label);
+
             if (run.ReadyToMolt && !run.IsDead)
             {
                 Rect top = new Rect(0, Screen.height * 0.12f, Screen.width, 50);

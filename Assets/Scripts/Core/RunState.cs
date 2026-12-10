@@ -13,11 +13,14 @@ namespace DragonflyHunter.Core
 
         [Tooltip("Growth needed before the nymph can molt into an adult.")]
         [SerializeField] private float growthToMolt = 100f;
+        [Tooltip("Growth each tadpole gives. Quick Test Mode uses it to molt after a few catches.")]
+        [SerializeField] private float growthPerTadpole = 10f;
 
         public int EvolutionPoints { get; private set; }
         public float Growth { get; private set; }
-        public float GrowthNormalized => Mathf.Clamp01(Growth / growthToMolt);
-        public bool ReadyToMolt => Growth >= growthToMolt;
+        public float GrowthToMolt => QuickTest.Enabled ? growthPerTadpole * QuickTest.TadpolesToMolt : growthToMolt;
+        public float GrowthNormalized => Mathf.Clamp01(Growth / GrowthToMolt);
+        public bool ReadyToMolt => Growth >= GrowthToMolt;
         public bool IsDead { get; private set; }
         public string DeathCause { get; private set; }
 

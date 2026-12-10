@@ -104,6 +104,8 @@ namespace DragonflyHunter.UI
                 GUI.color = old;
             }
 
+            DrawQuickTestBadge(label);
+
             if (Cursor.lockState != CursorLockMode.Locked)
                 GUI.Label(new Rect(0, Screen.height - 50, Screen.width, 40), "Click to capture the mouse", centre);
         }
@@ -111,6 +113,14 @@ namespace DragonflyHunter.UI
         private void DrawGoal()
         {
             if (goal == null || dragonfly == null || cam == null) return;
+
+            if (goal.PlayerInside && !goal.EggsLaid && !goal.WellFed)
+            {
+                int left = goal.FliesNeeded - goal.FliesEaten;
+                GUI.Label(new Rect(0, Screen.height * 0.68f, Screen.width, 34),
+                    $"Too hungry to lay eggs. Catch {left} more fl{(left == 1 ? "y" : "ies")}.", centre);
+                return;
+            }
 
             if (goal.PlayerInside && !goal.EggsLaid)
             {
@@ -121,7 +131,8 @@ namespace DragonflyHunter.UI
 
             float distance = Vector3.Distance(dragonfly.transform.position, goal.transform.position);
             Vector3 sp = cam.WorldToScreenPoint(goal.transform.position + Vector3.up * 4f);
-            string text = $"Better pond  {distance:0} m";
+            string fed = goal.WellFed ? "" : $"  (eat {goal.FliesNeeded - goal.FliesEaten} more first)";
+            string text = $"Better pond  {distance:0} m{fed}";
 
             if (sp.z > 0f)
             {
@@ -149,6 +160,15 @@ namespace DragonflyHunter.UI
                 GUI.color = old;
                 return;
             }
+        }
+
+        internal static void DrawQuickTestBadge(GUIStyle style)
+        {
+            if (!QuickTest.Enabled) return;
+            Color old = GUI.color;
+            GUI.color = new Color(1f, 0.6f, 0.2f);
+            GUI.Label(new Rect(Screen.width - 220, 16, 200, 30), "QUICK TEST MODE", style);
+            GUI.color = old;
         }
 
         private static void DrawBar(Rect rect, float fill, Color color)
