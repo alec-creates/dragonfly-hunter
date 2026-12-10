@@ -31,7 +31,8 @@ namespace DragonflyHunter.Adult
         [SerializeField] private float maxPitch = 70f;
 
         [Header("Play area")]
-        [SerializeField] private float arenaHalfSize = 45f;
+        [Tooltip("Half the size of the flyable area on X (x) and Z (y), centred on the world origin.")]
+        [SerializeField] private Vector2 arenaHalfSize = new Vector2(45f, 45f);
         [SerializeField] private float minHeight = 0.6f;
         [SerializeField] private float maxHeight = 25f;
 
@@ -141,8 +142,8 @@ namespace DragonflyHunter.Adult
 
             if (p.y < minHeight && v.y < 0f) v.y = 0f;
             if (p.y > maxHeight && v.y > 0f) v.y = 0f;
-            if (Mathf.Abs(p.x) > arenaHalfSize && Mathf.Sign(v.x) == Mathf.Sign(p.x)) v.x = 0f;
-            if (Mathf.Abs(p.z) > arenaHalfSize && Mathf.Sign(v.z) == Mathf.Sign(p.z)) v.z = 0f;
+            if (Mathf.Abs(p.x) > arenaHalfSize.x && Mathf.Sign(v.x) == Mathf.Sign(p.x)) v.x = 0f;
+            if (Mathf.Abs(p.z) > arenaHalfSize.y && Mathf.Sign(v.z) == Mathf.Sign(p.z)) v.z = 0f;
 
             body.linearVelocity = v;
         }

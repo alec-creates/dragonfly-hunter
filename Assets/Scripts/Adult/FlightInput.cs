@@ -7,8 +7,9 @@ namespace DragonflyHunter.Adult
     /// Reads adult dragonfly controls from keyboard, mouse and gamepad (Input System package).
     ///
     /// Keyboard/mouse: mouse to look, WASD to fly forward/back and strafe, Space to climb, Ctrl or C to drop,
-    /// Shift to dart, R to restart, Esc to free the cursor.
-    /// Gamepad: right stick to look, left stick to fly, RB climb, LB drop, A/Cross or RT to dart, Start to restart.
+    /// Shift to dart, Esc to free the cursor.
+    /// Gamepad: right stick to look, left stick to fly, RB climb, LB drop, A/Cross or RT to dart.
+    /// Interact (lay eggs) and restart live in <see cref="DragonflyHunter.Core.CommonInput"/>.
     /// </summary>
     public static class FlightInput
     {
@@ -67,9 +68,6 @@ namespace DragonflyHunter.Adult
             (Keyboard.current != null && Keyboard.current.leftShiftKey.wasPressedThisFrame) ||
             (Gamepad.current != null && (Gamepad.current.buttonSouth.wasPressedThisFrame || Gamepad.current.rightTrigger.wasPressedThisFrame));
 
-        public static bool RestartPressed =>
-            (Keyboard.current != null && Keyboard.current.rKey.wasPressedThisFrame) ||
-            (Gamepad.current != null && Gamepad.current.startButton.wasPressedThisFrame);
 
         public static bool ReleaseCursorPressed => Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame;
 

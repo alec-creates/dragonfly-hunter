@@ -54,15 +54,7 @@ namespace DragonflyHunter.EditorTools
 
             DragonflyController dragonfly = BuildDragonfly(dragonflyBody, dragonflyEyes, wing, marker.transform, burstMat);
 
-            var camGo = new GameObject("Main Camera");
-            camGo.tag = "MainCamera";
-            var cam = camGo.AddComponent<Camera>();
-            cam.clearFlags = CameraClearFlags.SolidColor;
-            cam.backgroundColor = new Color(0.62f, 0.80f, 0.90f);
-            cam.nearClipPlane = 0.05f;
-            camGo.AddComponent<AudioListener>();
-            camGo.transform.position = dragonfly.transform.position + new Vector3(0, 1.2f, -4.5f);
-            camGo.AddComponent<ChaseCamera>().SetTarget(dragonfly);
+            BuildChaseCamera(dragonfly);
 
             FlyPrey flyPrefab = BuildFlyPrefab(flyMat, wing);
             var spawner = new GameObject("FlySpawner").AddComponent<FlySpawner>();
@@ -74,6 +66,21 @@ namespace DragonflyHunter.EditorTools
 
             Debug.Log("Dragonfly Hunter: built " + ScenePath + ". Press Play, click the Game view to capture the mouse. " +
                       "Mouse to aim, WASD to fly, Space/Ctrl up/down, Shift to dart.");
+        }
+
+        internal static Camera BuildChaseCamera(DragonflyController dragonfly)
+        {
+            var camGo = new GameObject("Main Camera");
+            camGo.tag = "MainCamera";
+            var cam = camGo.AddComponent<Camera>();
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = new Color(0.62f, 0.80f, 0.90f);
+            cam.nearClipPlane = 0.05f;
+            cam.farClipPlane = 400f;
+            camGo.AddComponent<AudioListener>();
+            camGo.transform.position = dragonfly.transform.position - dragonfly.transform.forward * 4.5f + Vector3.up * 1.2f;
+            camGo.AddComponent<ChaseCamera>().SetTarget(dragonfly);
+            return cam;
         }
 
         private static void BuildPond(Material water, Material lilyPad, Material reed)
@@ -117,7 +124,7 @@ namespace DragonflyHunter.EditorTools
             }
         }
 
-        private static DragonflyController BuildDragonfly(Material bodyMat, Material eyeMat, Material wingMat,
+        internal static DragonflyController BuildDragonfly(Material bodyMat, Material eyeMat, Material wingMat,
                                                           Transform leadMarker, Material burstMat)
         {
             var root = new GameObject("Dragonfly");
@@ -181,7 +188,7 @@ namespace DragonflyHunter.EditorTools
             return pivot;
         }
 
-        private static FlyPrey BuildFlyPrefab(Material bodyMat, Material wingMat)
+        internal static FlyPrey BuildFlyPrefab(Material bodyMat, Material wingMat)
         {
             var root = new GameObject("Fly");
             var col = root.AddComponent<SphereCollider>();

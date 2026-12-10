@@ -2,7 +2,7 @@
 
 A dragonfly life-cycle roguelike made in Unity with C#. You start each generation as a nymph hunting underwater, molt into an adult dragonfly, fly off to find a better pond, and evolve your lineage over many generations.
 
-**Status:** Milestone 1 (nymph hunt loop) done. Milestone 2 (adult flight and intercept catch) in progress, greybox.
+**Status:** Milestones 1 and 2 done (nymph hunt, adult flight). Milestone 3 (one full generation) in progress, greybox.
 
 ## Requirements
 
@@ -26,6 +26,16 @@ The repo holds `Assets/` and Git config only. Unity makes `ProjectSettings/` and
 3. Reopen the project. If Unity asks to enable the new Input System backends, say yes.
 4. Commit `ProjectSettings/` and `Packages/` once so future clones open straight away.
 
+## Play a full generation
+
+1. Run all three builders once: **Dragonfly Hunter > Build Nymph Test Scene**, **Build Flight Test Scene** and **Build Marsh Run Scene**. Each adds its scene to the build list.
+2. Open `NymphTest` and press Play.
+3. Hunt as a nymph until the growth bar is full, swim into a reed bed and press **E** (or **Y**) to climb out and molt.
+4. As an adult in the marsh, keep your food bar up by catching flies, dart away from diving birds, and follow the light column to the better pond.
+5. Hover in the pond and hold **E** (or **Y**) to lay eggs. Press **R** (or **Start**) to hatch the next generation.
+
+Dying at any point ends the lineage; press **R** to start a new one. Evolution points carry over from nymph to adult and between generations (spending them comes in Milestone 4).
+
 ## Play the nymph prototype
 
 1. Menu **Dragonfly Hunter > Build Nymph Test Scene**. This builds `Assets/Scenes/NymphTest.unity` with the pond, nymph, tadpoles, a fish, and reed beds.
@@ -36,7 +46,8 @@ The repo holds `Assets/` and Git config only. Unity makes `ProjectSettings/` and
 | Swim | WASD or arrows | Left stick |
 | Jet dash | Left Shift | B / Circle |
 | Strike (jaw) | Space or left click | A / Cross |
-| Restart | R | Start |
+| Molt (grown, in reeds) | E | Y / Triangle |
+| Restart after death | R | Start |
 
 Catch tadpoles to earn evolution points and grow. Hide in the reeds when the fish comes. Fill the growth bar to reach the molt prompt.
 
@@ -51,7 +62,8 @@ Catch tadpoles to earn evolution points and grow. Hide in the reeds when the fis
 | Fly forward/back, strafe | WASD | Left stick |
 | Climb / drop | Space / Ctrl or C | RB / LB |
 | Dart | Left Shift | A / Cross or RT |
-| Restart | R | Start |
+| Lay eggs (in the better pond) | Hold E | Hold Y / Triangle |
+| Next generation / restart | R | Start |
 
 The gold marker shows where to meet the targeted fly, not where it is now. Fly or dart into that point; a fly that enters the green "leg basket" in front of your head is caught. Light aim assist pulls your aim toward the marker when you're already close.
 
@@ -59,8 +71,8 @@ The gold marker shows where to meet the targeted fly, not where it is now. Fly o
 
 | Folder | What lives there |
 | --- | --- |
-| `Assets/Scripts/Core` | `RunState`: EP, growth, death and restart for the current run |
-| `Assets/Scripts/Adult` | Dragonfly flight, chase camera, fly prey and spawner, intercept prediction and aim assist, catch and feedback |
+| `Assets/Scripts/Core` | `GameSession` (generation, banked EP, phase changes, end screens; survives scene loads), `RunState` (per-scene EP, growth, death), shared input |
+| `Assets/Scripts/Adult` | Dragonfly flight, chase camera, fly prey and spawner, intercept prediction and aim assist, catch and feedback, hunger, diving birds, the better pond |
 | `Assets/Scripts/Nymph` | Nymph movement, jaw strike, prey, prey spawner, fish predator, cover, camera |
 | `Assets/Scripts/UI` | Placeholder HUD (IMGUI, swapped for real UI in Milestone 6) |
 | `Assets/Scripts/Editor` | Scene builders that wire up the greybox test scenes from code |

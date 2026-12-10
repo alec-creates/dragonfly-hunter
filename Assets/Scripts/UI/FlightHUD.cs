@@ -5,17 +5,24 @@ using UnityEngine;
 namespace DragonflyHunter.UI
 {
     /// <summary>
-    /// Placeholder HUD for the flight test: crosshair, EP, catch count, dart meter,
-    /// and a "+EP" pop-up on each catch. IMGUI so it needs no Canvas setup.
+    /// Placeholder HUD for the adult phase: crosshair, EP, catches, dart meter, a "+EP" pop-up,
+    /// and, when the scene has them, the hunger bar, a marker for the better pond, the egg-laying
+    /// prompt and a warning when a bird dives. IMGUI so it needs no Canvas setup.
     /// </summary>
     public class FlightHUD : MonoBehaviour
     {
         private DragonflyController dragonfly;
         private DragonflyCatcher catcher;
         private InterceptAssist assist;
+        private DragonflyHunger hunger;
+        private GoalPond goal;
+        private BirdPredator[] birds = new BirdPredator[0];
+        private Camera cam;
+
         private GUIStyle label;
         private GUIStyle centre;
         private GUIStyle popup;
+        private GUIStyle warning;
         private string popupText;
         private float popupTime;
 
@@ -26,8 +33,13 @@ namespace DragonflyHunter.UI
             {
                 catcher = dragonfly.GetComponent<DragonflyCatcher>();
                 assist = dragonfly.GetComponent<InterceptAssist>();
+                hunger = dragonfly.GetComponent<DragonflyHunger>();
             }
             if (catcher != null) catcher.CaughtFly += OnCaught;
+
+            goal = FindFirstObjectByType<GoalPond>();
+            birds = FindObjectsByType<BirdPredator>(FindObjectsSortMode.None);
+            cam = Camera.main;
         }
 
         private void OnDestroy()
@@ -41,29 +53,48 @@ namespace DragonflyHunter.UI
             popupTime = Time.unscaledTime;
         }
 
-        private void Update()
-        {
-            if (FlightInput.RestartPressed && RunState.Instance != null) RunState.Instance.Restart();
-        }
-
         private void OnGUI()
         {
             label ??= new GUIStyle(GUI.skin.label) { fontSize = 20 };
-            centre ??= new GUIStyle(GUI.skin.label) { fontSize = 28, alignment = TextAnchor.MiddleCenter };
+            centre ??= new GUIStyle(GUI.skin.label) { fontSize = 24, alignment = TextAnchor.MiddleCenter };
             popup ??= new GUIStyle(GUI.skin.label) { fontSize = 32, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
+            warning ??= new GUIStyle(GUI.skin.label) { fontSize = 30, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
 
-            // Crosshair: turns gold when a target is locked.
             Color old = GUI.color;
+
+            // Crosshair: gold when a target is locked.
             GUI.color = assist != null && assist.CurrentTarget != null ? new Color(1f, 0.85f, 0.2f) : Color.white;
             GUI.Label(new Rect(Screen.width / 2f - 20, Screen.height / 2f - 20, 40, 40), "+", centre);
             GUI.color = old;
 
+            // Top-left stats.
+            float y = 16;
+            if (GameSession.Exists)
+            {
+                GUI.Label(new Rect(20, y, 400, 30), $"Generation {GameSession.Instance.Generation}", label);
+                y += 28;
+            }
             if (RunState.Instance != null)
-                GUI.Label(new Rect(20, 16, 400, 30), $"Evolution points: {RunState.Instance.EvolutionPoints}", label);
+            {
+                GUI.Label(new Rect(20, y, 400, 30), $"Evolution points: {RunState.Instance.EvolutionPoints}", label);
+                y += 28;
+            }
             if (catcher != null)
-                GUI.Label(new Rect(20, 44, 400, 30), $"Flies caught: {catcher.CatchCount}", label);
-            if (dragonfly != null)
-                DrawBar(new Rect(20, 80, 200, 10), dragonfly.DartReadiness, new Color(0.3f, 0.6f, 1f));
+            {
+                GUI.Label(new Rect(20, y, 400, 30), $"Flies caught: {catcher.CatchCount}", label);
+                y += 34;
+            }
+            if (hunger != null)
+            {
+                Color food = hunger.Normalized < 0.25f ? new Color(1f, 0.3f, 0.2f) : new Color(0.95f, 0.65f, 0.2f);
+                DrawBar(new Rect(20, y, 220, 16), hunger.Normalized, food);
+                GUI.Label(new Rect(248, y - 5, 120, 26), "Food");
+                y += 24;
+            }
+            if (dragonfly != null) DrawBar(new Rect(20, y, 220, 8), dragonfly.DartReadiness, new Color(0.3f, 0.6f, 1f));
+
+            DrawGoal();
+            DrawBirdWarning();
 
             float since = Time.unscaledTime - popupTime;
             if (!string.IsNullOrEmpty(popupText) && since < 0.8f)
@@ -74,7 +105,50 @@ namespace DragonflyHunter.UI
             }
 
             if (Cursor.lockState != CursorLockMode.Locked)
-                GUI.Label(new Rect(0, Screen.height - 60, Screen.width, 40), "Click to capture the mouse", centre);
+                GUI.Label(new Rect(0, Screen.height - 50, Screen.width, 40), "Click to capture the mouse", centre);
+        }
+
+        private void DrawGoal()
+        {
+            if (goal == null || dragonfly == null || cam == null) return;
+
+            if (goal.PlayerInside && !goal.EggsLaid)
+            {
+                GUI.Label(new Rect(0, Screen.height * 0.68f, Screen.width, 34), "Hold E (or Y) to lay your eggs", centre);
+                DrawBar(new Rect(Screen.width / 2f - 150, Screen.height * 0.68f + 38, 300, 14), goal.Progress, new Color(0.4f, 0.9f, 0.9f));
+                return;
+            }
+
+            float distance = Vector3.Distance(dragonfly.transform.position, goal.transform.position);
+            Vector3 sp = cam.WorldToScreenPoint(goal.transform.position + Vector3.up * 4f);
+            string text = $"Better pond  {distance:0} m";
+
+            if (sp.z > 0f)
+            {
+                // IMGUI's y runs top to bottom; screen space runs bottom to top.
+                float x = Mathf.Clamp(sp.x, 120, Screen.width - 120);
+                float gy = Mathf.Clamp(Screen.height - sp.y, 60, Screen.height - 60);
+                GUI.Label(new Rect(x - 120, gy - 15, 240, 30), "[ " + text + " ]", centre);
+            }
+            else
+            {
+                GUI.Label(new Rect(0, Screen.height - 90, Screen.width, 30), text + " (behind you)", centre);
+            }
+        }
+
+        private void DrawBirdWarning()
+        {
+            foreach (BirdPredator bird in birds)
+            {
+                if (bird == null || !bird.IsDiving) continue;
+                bool flash = Mathf.Repeat(Time.unscaledTime * 4f, 1f) < 0.6f;
+                if (!flash) return;
+                Color old = GUI.color;
+                GUI.color = new Color(1f, 0.25f, 0.2f);
+                GUI.Label(new Rect(0, 70, Screen.width, 40), "BIRD DIVING - DART!", warning);
+                GUI.color = old;
+                return;
+            }
         }
 
         private static void DrawBar(Rect rect, float fill, Color color)

@@ -1,6 +1,5 @@
 using System;
 using UnityEngine;
-using UnityEngine.SceneManagement;
 
 namespace DragonflyHunter.Core
 {
@@ -37,6 +36,9 @@ namespace DragonflyHunter.Core
                 return;
             }
             Instance = this;
+
+            // Carry evolution points over from the previous phase or generation.
+            if (GameSession.Exists) EvolutionPoints = GameSession.Instance.EvolutionPoints;
         }
 
         private void OnDestroy()
@@ -66,10 +68,5 @@ namespace DragonflyHunter.Core
             Died?.Invoke();
         }
 
-        /// <summary>Reloads the current scene for a fresh run.</summary>
-        public void Restart()
-        {
-            SceneManager.LoadScene(SceneManager.GetActiveScene().name);
-        }
     }
 }
