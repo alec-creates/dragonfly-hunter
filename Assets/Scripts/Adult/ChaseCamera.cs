@@ -14,6 +14,8 @@ namespace DragonflyHunter.Adult
         [SerializeField] private float height = 1.2f;
         [SerializeField] private float lookAhead = 6f;
         [SerializeField] private float positionSmoothTime = 0.06f;
+        [Tooltip("Fraction of the dragonfly's bank the camera rolls with. 0 = level horizon.")]
+        [SerializeField] private float bankFollow = 0.25f;
 
         [Header("Field of view")]
         [SerializeField] private float baseFov = 70f;
@@ -41,7 +43,8 @@ namespace DragonflyHunter.Adult
 
             transform.position = Vector3.SmoothDamp(transform.position, desired, ref velocity, positionSmoothTime);
             Vector3 aimPoint = pivot + look * Vector3.forward * lookAhead;
-            transform.rotation = Quaternion.LookRotation(aimPoint - transform.position, Vector3.up);
+            transform.rotation = Quaternion.LookRotation(aimPoint - transform.position, Vector3.up)
+                                 * Quaternion.Euler(0f, 0f, target.Bank * bankFollow);
 
             float fov = target.IsDarting ? dartFov : baseFov;
             cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, fov, fovLerpSpeed * Time.deltaTime);

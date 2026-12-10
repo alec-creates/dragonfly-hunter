@@ -38,7 +38,10 @@ namespace DragonflyHunter.Adult
         [Header("Visuals")]
         [Tooltip("Child that holds the body mesh. It banks into turns; the root does not.")]
         [SerializeField] private Transform model;
-        [SerializeField] private float maxBankDegrees = 35f;
+        [SerializeField] private float maxBankDegrees = 55f;
+        [Tooltip("How much of the bank comes from A/D strafing (the rest comes from turning with the mouse).")]
+        [SerializeField] private float strafeBankWeight = 1f;
+        [SerializeField] private float bankResponsiveness = 8f;
 
         private Rigidbody body;
         private float yaw;
@@ -55,6 +58,8 @@ namespace DragonflyHunter.Adult
         public float DartReadiness => 1f - Mathf.Clamp01(dartCooldownLeft / dartCooldown);
         /// <summary>The speed used to work out intercept points for the lead indicator.</summary>
         public float InterceptSpeed => cruiseSpeed;
+        /// <summary>Current visual bank in degrees (negative = rolling right). The camera leans with it.</summary>
+        public float Bank => bank;
 
         private void Awake()
         {
@@ -148,8 +153,8 @@ namespace DragonflyHunter.Adult
 
             // Bank into strafes and turns, and pitch the body to follow the aim.
             float strafe = FlightInput.Move.x;
-            float targetBank = -Mathf.Clamp(strafe * 0.6f + yawRate / 360f, -1f, 1f) * maxBankDegrees;
-            bank = Mathf.Lerp(bank, targetBank, 10f * Time.deltaTime);
+            float targetBank = -Mathf.Clamp(strafe * strafeBankWeight + yawRate / 300f, -1f, 1f) * maxBankDegrees;
+            bank = Mathf.Lerp(bank, targetBank, 1f - Mathf.Exp(-bankResponsiveness * Time.deltaTime));
             model.localRotation = Quaternion.Euler(pitch, 0f, bank);
         }
 

@@ -14,6 +14,16 @@ namespace DragonflyHunter.Adult
         [SerializeField] private float targetRange = 25f;
         [SerializeField] private float targetConeDegrees = 40f;
 
+        [Header("Target lock")]
+        [Tooltip("Once locked, a target is kept until it leaves this wider cone...")]
+        [SerializeField] private float keepConeDegrees = 75f;
+        [Tooltip("...or gets this much further than the pick-up range.")]
+        [SerializeField] private float keepRangeMultiplier = 1.4f;
+        [Tooltip("Seconds the marker lingers at the last intercept point after the lock is lost.")]
+        [SerializeField] private float markerLinger = 0.5f;
+        [Tooltip("How quickly the marker slides to a new intercept point. Higher = snappier.")]
+        [SerializeField] private float markerFollowSpeed = 18f;
+
         [Header("Aim assist")]
         [Tooltip("0 = off. Fraction of the angle to the intercept point closed per second.")]
         [SerializeField] private float assistStrength = 1.5f;
@@ -23,6 +33,8 @@ namespace DragonflyHunter.Adult
         private DragonflyController dragonfly;
         private FlyPrey[] candidates = new FlyPrey[0];
         private float refreshTimer;
+        private float lingerLeft;
+        private Vector3 markerPosition;
 
         public FlyPrey CurrentTarget { get; private set; }
         public Vector3 InterceptPoint { get; private set; }
@@ -42,19 +54,46 @@ namespace DragonflyHunter.Adult
                 refreshTimer = 0.25f;
             }
 
-            CurrentTarget = PickTarget();
+            // Keep the current lock while it is still roughly ahead, so the marker doesn't flicker
+            // between flies or vanish the moment a fly jinks out of the narrow pick-up cone.
+            if (!StillValid(CurrentTarget)) CurrentTarget = PickTarget();
+
             if (CurrentTarget != null)
             {
                 InterceptPoint = PredictIntercept(transform.position, dragonfly.InterceptSpeed,
                                                   CurrentTarget.transform.position, CurrentTarget.Velocity);
+                lingerLeft = markerLinger;
                 ApplyAimAssist();
             }
-
-            if (leadMarker != null)
+            else
             {
-                leadMarker.gameObject.SetActive(CurrentTarget != null);
-                if (CurrentTarget != null) leadMarker.position = InterceptPoint;
+                lingerLeft = Mathf.Max(0f, lingerLeft - Time.deltaTime);
             }
+
+            UpdateMarker();
+        }
+
+        private bool StillValid(FlyPrey fly)
+        {
+            if (fly == null) return false;
+            Vector3 to = fly.transform.position - transform.position;
+            float keepRange = targetRange * keepRangeMultiplier;
+            if (to.sqrMagnitude > keepRange * keepRange) return false;
+            return Vector3.Angle(dragonfly.LookRotation * Vector3.forward, to) <= keepConeDegrees;
+        }
+
+        private void UpdateMarker()
+        {
+            if (leadMarker == null) return;
+
+            bool show = lingerLeft > 0f;
+            if (show && !leadMarker.gameObject.activeSelf) markerPosition = InterceptPoint; // appear in place, don't slide in
+            leadMarker.gameObject.SetActive(show);
+            if (!show) return;
+
+            // Smooth the marker: the raw intercept point jumps whenever a fly changes direction.
+            markerPosition = Vector3.Lerp(markerPosition, InterceptPoint, 1f - Mathf.Exp(-markerFollowSpeed * Time.deltaTime));
+            leadMarker.position = markerPosition;
         }
 
         private FlyPrey PickTarget()
