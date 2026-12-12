@@ -129,8 +129,8 @@ namespace DragonflyHunter.UI
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void EnsurePresent()
         {
-            if (FindFirstObjectByType<ThreatFeedback>() != null) return;
-            if (FindFirstObjectByType<RunState>() == null) return;
+            if (FindAnyObjectByType<ThreatFeedback>() != null) return;
+            if (FindAnyObjectByType<RunState>() == null) return;
             var go = new GameObject("ThreatFeedback");
             go.AddComponent<ThreatFeedback>();
         }
@@ -139,7 +139,7 @@ namespace DragonflyHunter.UI
         {
             // The load hook can add a second copy if a scene already has one. Keep the scene copy:
             // destroying the extra here would otherwise stack two vignettes.
-            ThreatFeedback[] found = FindObjectsByType<ThreatFeedback>(FindObjectsSortMode.None);
+            ThreatFeedback[] found = FindObjectsByType<ThreatFeedback>();
             if (found.Length > 1 && gameObject.name == "ThreatFeedback")
             {
                 // Destroy is end-of-frame. Disable now so this copy does not subscribe or draw before then.
@@ -149,11 +149,11 @@ namespace DragonflyHunter.UI
             }
 
             Subscribe();
-            if (topDownCamera == null) topDownCamera = FindFirstObjectByType<TopDownCamera>();
-            if (chaseCamera == null) chaseCamera = FindFirstObjectByType<ChaseCamera>();
-            fish = FindObjectsByType<FishPredator>(FindObjectsSortMode.None);
-            birds = FindObjectsByType<BirdPredator>(FindObjectsSortMode.None);
-            hunger = FindFirstObjectByType<DragonflyHunger>();
+            if (topDownCamera == null) topDownCamera = FindAnyObjectByType<TopDownCamera>();
+            if (chaseCamera == null) chaseCamera = FindAnyObjectByType<ChaseCamera>();
+            fish = FindObjectsByType<FishPredator>();
+            birds = FindObjectsByType<BirdPredator>();
+            hunger = FindAnyObjectByType<DragonflyHunger>();
             CreateEdgeTexture();
             EnsureVolume();
             EnablePostProcessing();
