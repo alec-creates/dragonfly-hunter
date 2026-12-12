@@ -44,7 +44,7 @@ namespace DragonflyHunter.Adult
             audioSource = GetComponent<AudioSource>();
         }
 
-        private void Start() => goal = FindFirstObjectByType<GoalPond>();
+        private void Start() => goal = FindAnyObjectByType<GoalPond>();
 
         private void FixedUpdate()
         {

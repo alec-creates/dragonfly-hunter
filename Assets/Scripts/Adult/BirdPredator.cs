@@ -67,7 +67,7 @@ namespace DragonflyHunter.Adult
         private void Start()
         {
             prey = FindFirstObjectByType<DragonflyController>();
-            goal = FindFirstObjectByType<GoalPond>();
+            goal = FindAnyObjectByType<GoalPond>();
             if (prey != null) clutchCatcher = prey.GetComponent<DragonflyCatcher>();
             centre = new Vector3(transform.position.x, 0f, transform.position.z);
             angle = Random.Range(0f, Mathf.PI * 2f);
