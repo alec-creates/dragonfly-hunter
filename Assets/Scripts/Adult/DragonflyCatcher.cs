@@ -55,6 +55,7 @@ namespace DragonflyHunter.Adult
                 fly.GetCaught();
                 CatchCount++;
                 PlayFeedback(where);
+                if (RunState.Instance != null) RunState.Instance.RaiseFeedback(ThreatBeat.FlyCatch);
                 CaughtFly?.Invoke(ep);
                 return; // one per physics step keeps the feedback readable
             }

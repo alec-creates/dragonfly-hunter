@@ -68,7 +68,8 @@ namespace DragonflyHunter.EditorTools
             so.FindProperty("arenaHalfSize").vector2Value = new Vector2(HalfWidth - 2f, HalfLength - 2f);
             so.ApplyModifiedPropertiesWithoutUndo();
 
-            FlightTestSceneBuilder.BuildChaseCamera(dragonfly);
+            Camera cam = FlightTestSceneBuilder.BuildChaseCamera(dragonfly);
+            AttachThreatFeedback(systems, cam, null, cam.GetComponent<ChaseCamera>());
 
             // Flies along the whole route so there is always food ahead.
             FlyPrey flyPrefab = FlightTestSceneBuilder.BuildFlyPrefab(flyMat, wing);

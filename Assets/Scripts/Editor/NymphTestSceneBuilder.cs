@@ -75,7 +75,9 @@ namespace DragonflyHunter.EditorTools
             camGo.AddComponent<AudioListener>();
             camGo.transform.position = nymph.transform.position + new Vector3(0, 14, -8);
             camGo.transform.LookAt(nymph.transform);
-            camGo.AddComponent<TopDownCamera>().SetTarget(nymph.transform);
+            var topDown = camGo.AddComponent<TopDownCamera>();
+            topDown.SetTarget(nymph.transform);
+            SceneBuildUtils.AttachThreatFeedback(systems, cam, topDown, null);
 
             // Cover: a few reed beds
             var reeds = new GameObject("ReedBeds").transform;

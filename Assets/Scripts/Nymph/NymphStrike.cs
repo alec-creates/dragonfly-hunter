@@ -44,6 +44,7 @@ namespace DragonflyHunter.Nymph
             {
                 strikeTimeLeft = strikeDuration;
                 cooldownLeft = cooldown * Traits.Get(Stat.NymphStrikeCooldown);
+                if (RunState.Instance != null) RunState.Instance.RaiseFeedback(ThreatBeat.JawStrike);
                 TryCatch();
             }
 
@@ -58,6 +59,7 @@ namespace DragonflyHunter.Nymph
                 Prey prey = hits[i].GetComponentInParent<Prey>();
                 if (prey != null)
                 {
+                    if (RunState.Instance != null) RunState.Instance.RaiseFeedback(ThreatBeat.PreyCatch);
                     prey.GetCaught();
                     return; // one catch per strike
                 }

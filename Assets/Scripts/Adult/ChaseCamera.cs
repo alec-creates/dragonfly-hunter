@@ -22,10 +22,47 @@ namespace DragonflyHunter.Adult
         [SerializeField] private float dartFov = 88f;
         [SerializeField] private float fovLerpSpeed = 8f;
 
+        [Header("Feel")]
+        [Tooltip("How fast punches, fov kicks, and pitch kicks return. Higher is snappier.")]
+        [SerializeField] private float feelSharpness = 8f;
+        [SerializeField] private float maxPunch = 0.28f;
+
         private Camera cam;
         private Vector3 velocity;
+        private Vector3 appliedOffset;
+        private Vector3 impulse;
+        private float appliedFovKick;
+        private float fovKick;
+        private float pitchKick;
+        private float rumbleAmplitude;
+        private float rumbleFrequency = 1.5f;
+        private float rumblePhase;
 
         public void SetTarget(DragonflyController newTarget) => target = newTarget;
+
+        /// <summary>World-unit rumble added after the chase follow. Call every frame; amplitude 0 clears it.</summary>
+        public void SetRumble(float amplitude, float frequency)
+        {
+            rumbleAmplitude = amplitude > 0f ? amplitude : 0f;
+            if (frequency > 0f) rumbleFrequency = frequency;
+        }
+
+        /// <summary>A short kick in the view plane.</summary>
+        public void Punch(float amplitude)
+        {
+            if (amplitude <= 0f) return;
+            Vector2 disk = UnityEngine.Random.insideUnitCircle;
+            impulse += transform.right * (disk.x * amplitude) + transform.up * (disk.y * amplitude);
+            if (maxPunch > 0f && impulse.sqrMagnitude > maxPunch * maxPunch)
+                impulse *= maxPunch / impulse.magnitude;
+        }
+
+        /// <summary>Widens fov and pitches the camera. The larger request wins until it decays.</summary>
+        public void KickFov(float degrees, float pitchDegrees)
+        {
+            if (degrees > fovKick) fovKick = degrees;
+            if (Mathf.Abs(pitchDegrees) >= Mathf.Abs(pitchKick)) pitchKick = pitchDegrees;
+        }
 
         private void Awake()
         {
@@ -33,9 +70,19 @@ namespace DragonflyHunter.Adult
             cam.fieldOfView = baseFov;
         }
 
+        private void OnDisable() => ClearFeel();
+
         private void LateUpdate()
         {
-            if (target == null) return;
+            if (target == null)
+            {
+                ClearFeel();
+                return;
+            }
+
+            // Pull last frame's shake off before the follow, or SmoothDamp treats it as real movement.
+            transform.position -= appliedOffset;
+            float unshakenFov = cam.fieldOfView - appliedFovKick;
 
             Quaternion look = target.LookRotation;
             Vector3 pivot = target.transform.position;
@@ -43,11 +90,54 @@ namespace DragonflyHunter.Adult
 
             transform.position = Vector3.SmoothDamp(transform.position, desired, ref velocity, positionSmoothTime);
             Vector3 aimPoint = pivot + look * Vector3.forward * lookAhead;
-            transform.rotation = Quaternion.LookRotation(aimPoint - transform.position, Vector3.up)
+            Quaternion follow = Quaternion.LookRotation(aimPoint - transform.position, Vector3.up)
                                  * Quaternion.Euler(0f, 0f, target.Bank * bankFollow);
 
-            float fov = target.IsDarting ? dartFov : baseFov;
-            cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, fov, fovLerpSpeed * Time.deltaTime);
+            appliedOffset = FeelOffset();
+            transform.position += appliedOffset;
+            transform.rotation = follow * Quaternion.Euler(pitchKick, 0f, 0f);
+            pitchKick = Decay(pitchKick);
+
+            float targetFov = target.IsDarting ? dartFov : baseFov;
+            unshakenFov = Mathf.Lerp(unshakenFov, targetFov, fovLerpSpeed * Time.deltaTime);
+            appliedFovKick = fovKick;
+            cam.fieldOfView = unshakenFov + appliedFovKick;
+            fovKick = Decay(fovKick);
+        }
+
+        private void ClearFeel()
+        {
+            transform.position -= appliedOffset;
+            appliedOffset = Vector3.zero;
+            impulse = Vector3.zero;
+            rumbleAmplitude = 0f;
+            if (cam != null) cam.fieldOfView -= appliedFovKick;
+            appliedFovKick = 0f;
+            fovKick = 0f;
+            pitchKick = 0f;
+        }
+
+        private Vector3 FeelOffset()
+        {
+            impulse = Decay(impulse);
+            if (rumbleAmplitude <= 0.0001f) return impulse;
+
+            rumblePhase += Time.unscaledDeltaTime * rumbleFrequency;
+            float along = Mathf.Sin(rumblePhase * 6.2831853f);
+            float up = Mathf.Sin(rumblePhase * 4.586f + 1.3f);
+            return impulse + transform.right * (along * rumbleAmplitude) + transform.up * (up * rumbleAmplitude * 0.65f);
+        }
+
+        private float Decay(float value)
+        {
+            if (feelSharpness <= 0f) return 0f;
+            return value * Mathf.Exp(-feelSharpness * Time.unscaledDeltaTime);
+        }
+
+        private Vector3 Decay(Vector3 value)
+        {
+            if (feelSharpness <= 0f) return Vector3.zero;
+            return value * Mathf.Exp(-feelSharpness * Time.unscaledDeltaTime);
         }
     }
 }

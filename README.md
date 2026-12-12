@@ -2,7 +2,7 @@
 
 A dragonfly life-cycle roguelike made in Unity with C#. You start each generation as a nymph hunting underwater, molt into an adult dragonfly, fly off to find a better pond, and evolve your lineage over many generations.
 
-**Status:** Milestones 1 to 3 done (nymph hunt, adult flight, one full generation). Milestone 4 (evolution and the generational roguelike loop) in progress, greybox.
+**Status:** Milestones 1 to 3 done (nymph hunt, adult flight, one full generation). Milestone 4 (evolution and the generational roguelike loop) in progress, greybox. Milestone 5 (threat and game feel) is in code; rebuild the test scenes so the threat presenter and volume are in the hierarchy.
 
 ## Requirements
 
@@ -99,12 +99,24 @@ The gold marker shows where to meet the targeted fly, not where it is now. Fly o
 
 | Folder | What lives there |
 | --- | --- |
-| `Assets/Scripts/Core` | `GameSession` (lineage, phase changes, evolution, saving; survives scene loads), `RunState` (per-scene EP, growth, death, shields), `Evolution` (body parts, mutations, `Traits.Get`), `SaveSystem` (JSON save), shared input, Quick Test Mode |
+| `Assets/Scripts/Core` | `GameSession` (lineage, phase changes, evolution, saving; survives scene loads), `RunState` (per-scene EP, growth, death, shields, threat intensity and feedback beats), `Evolution` (body parts, mutations, `Traits.Get`), `SaveSystem` (JSON save), shared input, Quick Test Mode |
 | `Assets/Scripts/Adult` | Dragonfly flight, chase camera, fly prey and spawner, intercept prediction and aim assist, catch and feedback, hunger, diving birds, the better pond |
 | `Assets/Scripts/Nymph` | Nymph movement, jaw strike, prey, prey spawner, fish predator, cover, camera |
-| `Assets/Scripts/UI` | Placeholder HUDs, evolution and lineage-over screens (IMGUI, swapped for real UI in Milestone 6) |
+| `Assets/Scripts/UI` | Placeholder HUDs, evolution and lineage-over screens (IMGUI, swapped for real UI in Milestone 6), `ThreatFeedback` (vignette, rumble, impact punches) |
 | `Assets/Scripts/Editor` | Scene builders that wire up the greybox test scenes from code |
+
+## Threat and game feel
+
+Predator pressure, starvation, and hits share `RunState`: `ThreatIntensity` (0 to 1) and the `Feedback` event (`ThreatBeat` — lock, dive, shield, jaw strike, prey catch, fly catch). `ThreatFeedback` on RunSystems turns that into a red edge, camera rumble, and short punches. It drives a URP Volume when one is present (vignette, color, chromatic aberration, and hunger desaturation) and always draws a screen-edge overlay from a texture it builds once, so greybox scenes read before that volume is tuned.
+
+Playing a scene that already has a fish, bird, or hunger bar shows the effect without a rebuild: the presenter adds itself on load. Rebuild so the presenter and the global volume sit in the hierarchy, where you can tune them:
+
+- **Dragonfly Hunter > Build Nymph Test Scene** — swim in front of the fish. The edge pulses faster as it closes; hide in reeds or break away and it eases off. Strike near a tadpole for the jaw and catch ticks.
+- **Dragonfly Hunter > Build Marsh Run Scene** — fly low until a bird locks, then dives (red flash and a fov kick). Turn Quick Test Mode off and skip flies to watch the edge close in and the picture desaturate as food runs out.
+- Thick Exoskeleton: finish a generation, pick that mutation, hatch, and take a predator hit. The shield punch is cyan, and the run continues.
+
+Colors, pulse speed, rumble, fov kicks, and the hunger threshold are serialized on `ThreatFeedback`. How hard a chase or dive reports is serialized on the Fish and the Bird.
 
 ## Tuning
 
-Every gameplay number is a serialized field. Select the Nymph, Fish, or a Tadpole prefab and adjust in the Inspector while playing to find the feel, then copy good values back into the defaults.
+Every gameplay number is a serialized field. Select the Nymph, Fish, Bird, or `ThreatFeedback` and adjust in the Inspector while playing to find the feel, then copy good values back into the defaults.
