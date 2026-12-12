@@ -1,0 +1,118 @@
+# AGENTS.md — Shared Engineering Playbook
+
+Single source of truth for every coding agent working on this repository:
+**Claude Code** (local Lead + subagents), **Grok Build** (cloud agents), and **Cursor**.
+`CLAUDE.md` points here; Cursor users can reference this file from `.cursor/rules/`.
+
+## 1. Project target
+
+- **Game:** Dragonfly Hunter, a dragonfly life-cycle roguelike (nymph hunt, adult flight, generational evolution).
+- **Engine target for this agent kit:** Unity 6, editor `6000.6.7f1`.
+- **Checked-in editor:** `ProjectSettings/ProjectVersion.txt` is `6000.6.6f1` (`d20c9ac777da`). That file is the source of truth for which Editor opens the project. Report the difference; do not edit `ProjectVersion.txt` to match `6000.6.7f1`.
+- **Language:** C# (Unity 6 runtime).
+- **Project root:** this repository root. `Assets/`, `Packages/`, and `ProjectSettings/` sit next to this file. There is no Unity subfolder and no `Assets/_Project/` tree.
+- **Packages in use:** Universal Render Pipeline (`com.unity.render-pipelines.universal`), Input System (`com.unity.inputsystem`), uGUI (`com.unity.ugui`). Check `Packages/manifest.json` before relying on any other package. Unity Test Framework is not a direct dependency (it only appears transitively in `Packages/packages-lock.json`). There is no `Assets/Tests/` folder.
+- **Solution:** `dragonfly-hunter.slnx` lists the default `Assembly-CSharp` and `Assembly-CSharp-Editor` projects. There are no `.asmdef` files.
+
+## 2. Where code and content live
+
+Match the folders that already exist. Do not introduce `Assets/_Project/`.
+
+| Area | Path | What belongs there | Namespace |
+| :- | :- | :- | :- |
+| **Shared rules and session** | `Assets/Scripts/Core/` | Lineage session, run state, evolution catalog, traits, save models, shared input, Quick Test Mode. `Evolution` and `SaveSystem` are plain C#. `GameSession` and `RunState` are `MonoBehaviour`s. | `DragonflyHunter.Core` |
+| **Nymph gameplay** | `Assets/Scripts/Nymph/` | Underwater movement, strike, prey, fish, cover, top-down camera. | `DragonflyHunter.Nymph` |
+| **Adult gameplay** | `Assets/Scripts/Adult/` | Flight, chase camera, flies, intercept assist, catch, hunger, birds, the better pond. | `DragonflyHunter.Adult` |
+| **HUD** | `Assets/Scripts/UI/` | Placeholder HUDs and run screens drawn with IMGUI (`OnGUI`). Not UI Toolkit. | `DragonflyHunter.UI` |
+| **Editor tools** | `Assets/Scripts/Editor/` | Scene builders (`Dragonfly Hunter > Build … Scene`) and save / Quick Test menus. | `DragonflyHunter.EditorTools` |
+| **Scenes** | `Assets/Scenes/` | `NymphTest`, `FlightTest`, `MarshRun`, `SampleScene`. | — |
+| **Prefabs** | `Assets/Prefabs/` | `Fly`, `Tadpole`. | — |
+| **Art and rendering** | `Assets/Art/`, `Assets/Settings/` | Materials and URP pipeline assets. | — |
+| **Input asset** | `Assets/InputSystem_Actions.inputactions` | Template Input System asset. Gameplay currently reads devices in `NymphInput`, `FlightInput`, and `CommonInput`. | — |
+
+Rules:
+- New nymph behaviour goes in `Assets/Scripts/Nymph/`, adult behaviour in `Assets/Scripts/Adult/`, HUD in `Assets/Scripts/UI/`, and shared session, evolution, or save logic in `Assets/Scripts/Core/`.
+- Prefer plain C# (constructed with `new`, no scene lookups) for new rules that do not need a `GameObject`, following `Evolution` and `SaveSystem`. Leave existing `MonoBehaviour` gameplay where it is unless a task asks to move it.
+- A `MonoBehaviour` that only forwards input into a plain C# type should stay thin. Do not invent a parallel `Runtime/` or `Data/` tree.
+- Prefer composition over deep inheritance. Prefer interfaces for dependencies so tests can use fakes.
+- Communicate across systems with C# events (`event Action<T>`) or the existing session/run objects. Avoid new global static state. `RunState.Instance` and `GameSession.Instance` are the current exceptions; do not add more singletons.
+- Namespaces follow the table above. Editor code uses `DragonflyHunter.EditorTools`, not `DragonflyHunter.Editor`.
+
+## 3. Data and tuning
+
+- Gameplay numbers on components are `[SerializeField] private` fields so they can be tuned in the Inspector. See the README section "Tuning".
+- The evolution catalog in `Assets/Scripts/Core/Evolution.cs` is code, not a set of `ScriptableObject` assets. Extend that catalog for new parts, mutations, and stats unless a task explicitly asks for assets.
+- When a task does add a `ScriptableObject`, mark it with `[CreateAssetMenu]`, keep the asset data-only, and copy per-instance runtime state (health, timers, current EP) into a runtime object. Never store that state in a shared asset.
+- Expose Inspector values through read-only properties when other types need them: `public float Speed => swimSpeed;`
+
+## 4. Serialization safety
+
+- Use `[SerializeField] private` fields, not public fields, for Inspector values.
+- Match existing field names: camelCase with **no** leading underscore (`swimSpeed`, `dashCooldown`), as in `NymphController`. Do not rename fields to `_camelCase`.
+- Renaming a serialized field breaks existing scene and prefab data. Add `[FormerlySerializedAs("oldName")]` (namespace `UnityEngine.Serialization`) when renaming.
+- Unity cannot serialize interfaces, dictionaries, or most generic collections of polymorphic types. Use `[SerializeField] private List<ConcreteType>`, or `[SerializeReference]` only when polymorphism is truly needed.
+- Never hand-edit GUIDs in `.meta` files. Every asset must keep its `.meta` file next to it.
+
+## 5. Performance rules
+
+- **No allocations in `Update()`, `FixedUpdate()`, `LateUpdate()`, or frequently fired callbacks.** Avoid `new` of reference types, LINQ, string concatenation, closures, and boxing there.
+- Cache component references in `Awake()`; do not call `GetComponent` every frame.
+- Reuse collections and buffers (clear and refill) instead of reallocating.
+- Use `CompareTag("...")` instead of `tag == "..."`.
+- Read input through the existing Input System helpers (`NymphInput`, `FlightInput`, `CommonInput`) or cached `InputAction`s. Do not add legacy `Input.GetKey` calls.
+- Use object pooling for frequently spawned and destroyed objects (prey, VFX) when a spawner runs continuously.
+
+## 6. Naming conventions
+
+| Item | Style | Example |
+| :- | :- | :- |
+| Classes, structs, enums, methods, properties, events | `PascalCase` | `NymphController`, `Molt()`, `IsHidden` |
+| Interfaces | `I` + `PascalCase` | `IDamageable` |
+| Private fields, including serialized | `camelCase` (no underscore) | `swimSpeed`, `body` |
+| Local variables, parameters | `camelCase` | `deltaTime` |
+| Constants, static readonly | `PascalCase` | `MaxLives` |
+| Booleans | question form | `IsHidden`, `ReadyToMolt` |
+| Files | Match the main type name | `NymphController.cs` |
+
+- One public top-level type per file. `Evolution.cs` is the existing exception (catalog types live together); do not add further multi-type files.
+- Comments explain **why**, not what. Keep public APIs self-explanatory.
+
+## 7. Assembly definitions (`.asmdef`)
+
+This project does not use assembly definitions. Do not add one unless the task asks for it.
+
+If a task does ask:
+
+| Assembly | Location | References |
+| :- | :- | :- |
+| `DragonflyHunter.Core` | `Assets/Scripts/Core/` | none, or engine assemblies it already needs (`GameSession` uses `UnityEngine`) |
+| `DragonflyHunter.Nymph` | `Assets/Scripts/Nymph/` | Core |
+| `DragonflyHunter.Adult` | `Assets/Scripts/Adult/` | Core |
+| `DragonflyHunter.UI` | `Assets/Scripts/UI/` | Core, Nymph, Adult |
+| `DragonflyHunter.Editor` | `Assets/Scripts/Editor/` | the runtime assemblies; `"includePlatforms": ["Editor"]` |
+
+- Dependencies point inward (Nymph and Adult reference Core, never the reverse).
+- Commit the `.asmdef` and its `.meta` together.
+- EditMode and PlayMode tests, if added later, belong in `Assets/Tests/EditMode/` and `Assets/Tests/PlayMode/` and need `com.unity.test-framework` added to `Packages/manifest.json` on purpose. Do not add that package as a side effect of unrelated work.
+
+## 8. Branch and file ownership (hybrid team)
+
+- **Cloud agents (Grok Build) and Cursor branch work:**
+  - Work on separate branches named `agent/<short-task>` and open a pull request.
+  - Edit C# under `Assets/Scripts/` and plain text docs (`AGENTS.md`, `CLAUDE.md`, `README.md`).
+  - **Do not** edit `.unity`, `.prefab`, `.mat`, other scene or prefab `.asset` data, `.meta`, `ProjectSettings/`, or `Packages/` unless the task explicitly says so.
+  - Scene builders in `Assets/Scripts/Editor/` are C# and may be edited. The scenes they write under `Assets/Scenes/` stay with local Editor work.
+- **Local Claude Code (with Unity Editor open):**
+  - Owns scenes, prefabs, materials, URP settings, Input Action assets, PlayMode testing, builds, and live Editor actions through Unity MCP or the Unity Claude Code plugin.
+  - Merges cloud PRs and does the scene or prefab wiring they need.
+- **Handoff:** When cloud work needs Editor wiring, the PR description lists the required steps (for example, "Run **Dragonfly Hunter > Build Nymph Test Scene**" or "Assign the fly prefab on `FlySpawner`").
+- Rebase or merge `main` before opening a PR. Keep PRs small and focused on one task.
+
+## 9. Quality bar
+
+- Code compiles with **zero errors and no new warnings**.
+- New plain-C# rules in `Assets/Scripts/Core/` should gain EditMode tests once a test assembly exists. Until then, say how to verify in the Editor (which scene, which menu, what to play).
+- No dead code, commented-out blocks, debug `Debug.Log` spam, or TODO placeholders left behind.
+- Keep changes minimal and consistent with existing patterns.
+- Never commit `Library/`, `Temp/`, `Logs/`, `obj/`, `Build/`, `Builds/`, or `UserSettings/`. `.claude/agents/` and `.claude/settings.json` are tracked on purpose.
+- Commit messages: imperative, concise, for example `Add coyote-time to the nymph dash`.
