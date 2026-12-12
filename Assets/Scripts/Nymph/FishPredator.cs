@@ -56,12 +56,18 @@ namespace DragonflyHunter.Nymph
 
         private void FixedUpdate()
         {
-            // Treat menus and fades like death: the fish stops hunting.
-            bool playerDead = (RunState.Instance != null && RunState.Instance.IsDead) ||
-                              (GameSession.Exists && (GameSession.Instance.GenerationComplete || GameSession.Instance.IsTransitioning));
-            Vector3 toNymph = nymph != null ? Flat(nymph.transform.position - transform.position) : Vector3.zero;
+            // Menus, fades, and a husk stun: stop and do not bite. A stun drops the chase so it has to spot the nymph again.
+            bool hold = GameSession.GameplayPaused || (RunState.Instance != null && RunState.Instance.PredatorsStunned);
+            if (hold)
+            {
+                state = State.Patrol;
+                threat = 0f;
+                body.linearVelocity = Vector3.zero;
+                return;
+            }
 
-            UpdateState(toNymph, playerDead);
+            Vector3 toNymph = nymph != null ? Flat(nymph.transform.position - transform.position) : Vector3.zero;
+            UpdateState(toNymph);
 
             Vector3 target;
             float speed;
@@ -72,10 +78,8 @@ namespace DragonflyHunter.Nymph
 
                 Vector3 mouth = transform.position + transform.forward * mouthOffset;
                 bool inBiteRange = Flat(nymph.transform.position - mouth).magnitude <= biteRange;
-                if (!playerDead && !nymph.IsHidden && inBiteRange && RunState.Instance != null)
-                {
-                    RunState.Instance.Kill("Eaten by a fish");
-                }
+                if (!nymph.IsHidden && inBiteRange && RunState.Instance != null)
+                    RunState.Instance.KillFromThreat("Eaten by a fish", mouth, nymph.transform.position);
             }
             else
             {
@@ -87,9 +91,9 @@ namespace DragonflyHunter.Nymph
             SteerToward(target, speed);
         }
 
-        private void UpdateState(Vector3 toNymph, bool playerDead)
+        private void UpdateState(Vector3 toNymph)
         {
-            if (nymph == null || playerDead)
+            if (nymph == null)
             {
                 state = State.Patrol;
                 threat = 0f;

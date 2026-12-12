@@ -19,6 +19,17 @@ namespace DragonflyHunter.Core
         FoodPerFly,
         FishSight,
         BirdDetect,
+        HungerDrain,
+    }
+
+    /// <summary>Mechanical mutations that gameplay scripts ask about by name. Stat bumps stay on <see cref="StatModifier"/>.</summary>
+    [System.Flags]
+    public enum MutationHook
+    {
+        None = 0,
+        ReedAmbush = 1,
+        MoltHusk = 2,
+        ThermalGlide = 4,
     }
 
     public enum BodyPart { Eyes, Wings, Jaws, Legs }
@@ -56,6 +67,8 @@ namespace DragonflyHunter.Core
         public StatModifier[] Modifiers = Array.Empty<StatModifier>();
         /// <summary>Predator hits survived per life stage (nymph, adult).</summary>
         public int Shields;
+        /// <summary>Build-defining behaviour, separate from the percentage modifiers.</summary>
+        public MutationHook Hook;
     }
 
     /// <summary>
@@ -107,6 +120,9 @@ namespace DragonflyHunter.Core
                 },
             },
         };
+
+        /// <summary>Bonus EP when Reed Ambush catches a tadpole from cover.</summary>
+        public const int ReedAmbushBonusEp = 4;
 
         public static readonly MutationDefinition[] Mutations =
         {
@@ -164,11 +180,47 @@ namespace DragonflyHunter.Core
                 Description = "Survive one predator attack in each life stage.",
                 Shields = 1,
             },
+            new MutationDefinition
+            {
+                Id = "reed_ambush", Name = "Reed Ambush",
+                Description = "Strike a tadpole while hidden in reeds, or just after leaving them, for +4 EP and a fresh jet dash.",
+                Hook = MutationHook.ReedAmbush,
+            },
+            new MutationDefinition
+            {
+                Id = "molt_husk", Name = "Molt Husk",
+                Description = "Survive one predator hit each life stage. The shed husk stuns that predator and throws you clear.",
+                Shields = 1,
+                Hook = MutationHook.MoltHusk,
+            },
+            new MutationDefinition
+            {
+                Id = "hyper_metabolism", Name = "Hyper Metabolism",
+                Description = "Fly 18% faster and recharge the dart 20% sooner, but hunger drains 40% faster.",
+                Modifiers = new[]
+                {
+                    new StatModifier(Stat.FlySpeed, 0.18f),
+                    new StatModifier(Stat.DartCooldown, -0.2f),
+                    new StatModifier(Stat.HungerDrain, 0.4f),
+                },
+            },
+            new MutationDefinition
+            {
+                Id = "thermal_glide", Name = "Thermal Glide",
+                Description = "While hovering or gliding slowly, hunger drains much less and the dart recharges faster.",
+                Hook = MutationHook.ThermalGlide,
+            },
         };
 
         public static PartDefinition GetPart(BodyPart part) => Parts[(int)part];
 
-        public static MutationDefinition GetMutation(string id) => Array.Find(Mutations, m => m.Id == id);
+        public static MutationDefinition GetMutation(string id)
+        {
+            if (string.IsNullOrEmpty(id)) return null;
+            for (int i = 0; i < Mutations.Length; i++)
+                if (Mutations[i].Id == id) return Mutations[i];
+            return null;
+        }
     }
 
     /// <summary>
@@ -191,16 +243,30 @@ namespace DragonflyHunter.Core
                     if (mod.Stat == stat) bonus += mod.Bonus * tier;
             }
 
-            foreach (string id in lineage.Mutations)
+            for (int m = 0; m < lineage.Mutations.Count; m++)
             {
-                MutationDefinition mutation = EvolutionCatalog.GetMutation(id);
+                MutationDefinition mutation = EvolutionCatalog.GetMutation(lineage.Mutations[m]);
                 if (mutation == null) continue;
-                foreach (StatModifier mod in mutation.Modifiers)
-                    if (mod.Stat == stat) bonus += mod.Bonus;
+                for (int i = 0; i < mutation.Modifiers.Length; i++)
+                    if (mutation.Modifiers[i].Stat == stat) bonus += mutation.Modifiers[i].Bonus;
             }
+
+            bonus += MidRunPerks.StatBonus(lineage, stat);
 
             // Never let stacked penalties reach zero or flip sign.
             return Mathf.Max(0.2f, 1f + bonus);
+        }
+
+        public static bool HasHook(MutationHook hook)
+        {
+            if (hook == MutationHook.None || !GameSession.Exists) return false;
+            LineageData lineage = GameSession.Instance.Lineage;
+            for (int i = 0; i < lineage.Mutations.Count; i++)
+            {
+                MutationDefinition mutation = EvolutionCatalog.GetMutation(lineage.Mutations[i]);
+                if (mutation != null && (mutation.Hook & hook) != 0) return true;
+            }
+            return false;
         }
 
         public static int ShieldsPerStage

@@ -49,6 +49,12 @@ namespace DragonflyHunter.Nymph
 
         private void FixedUpdate()
         {
+            if (GameSession.GameplayPaused)
+            {
+                body.linearVelocity = Vector3.zero;
+                return;
+            }
+
             Vector3 direction;
             float speed;
 

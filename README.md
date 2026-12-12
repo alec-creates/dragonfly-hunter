@@ -2,7 +2,7 @@
 
 A dragonfly life-cycle roguelike made in Unity with C#. You start each generation as a nymph hunting underwater, molt into an adult dragonfly, fly off to find a better pond, and evolve your lineage over many generations.
 
-**Status:** Milestones 1 to 3 done (nymph hunt, adult flight, one full generation). Milestone 4 (evolution and the generational roguelike loop) in progress, greybox. Milestone 5 (threat and game feel) is in code; rebuild the test scenes so the threat presenter and volume are in the hierarchy.
+**Status:** Milestones 1 to 5 are in code (nymph hunt, adult flight, a full generation, evolution, threat and game feel). Milestone 6 adds mid-run instar and emergence perks, a push-your-luck clutch, mechanical mutations, and mutation rerolls. Still greybox. The checked-in editor in `ProjectSettings/ProjectVersion.txt` is Unity `6000.6.6f1`. Rebuild the test scenes so the threat presenter and volume are in the hierarchy.
 
 ## Requirements
 
@@ -30,11 +30,14 @@ The repo holds `Assets/` and Git config only. Unity makes `ProjectSettings/` and
 
 1. Run all three builders once: **Dragonfly Hunter > Build Nymph Test Scene**, **Build Flight Test Scene** and **Build Marsh Run Scene**. Each adds its scene to the build list.
 2. Open `NymphTest` and press Play.
-3. Hunt as a nymph until the growth bar is full, swim into a reed bed and press **E** (or **Y**) to climb out and molt.
-4. As an adult in the marsh, keep your food bar up by catching flies, dart away from diving birds, and follow the light column to the better pond.
-5. Hover in the pond and hold **E** (or **Y**) to lay eggs. Press **R** (or **Start**) to hatch the next generation.
+3. Hunt as a nymph. At halfway on the growth bar an **Instar molt** card pauses the pond: pick 1 of 3 temporary perks (click, or keys **1** / **2** / **3**). The white tick on the growth bar is that halfway mark. It also fires in Quick Test Mode, usually on the second tadpole.
+4. Fill the growth bar, swim into a reed bed and press **E** (or **Y**) to climb out and molt.
+5. After the molt fade (or as soon as you press Play on `MarshRun`), an **Emergence** card offers 1 of 3 temporary perks for that flight. Same controls.
+6. As an adult, keep your food bar up by catching flies, dart away from diving birds, and follow the light column to the better pond.
+7. Once you have enough flies (3 normally, 1 in Quick Test Mode), hover in the pond and hold **E** (or **Y**) to lay eggs safely. Or keep hunting: each extra fly builds a **clutch bonus** (EP banked when you lay, and every second extra fly earns a mutation reroll) while birds hunt harder.
+8. On the evolution screen, spend a free reroll or 8 EP to roll a fresh mutation offer. Press **R** (or **Start**) to hatch the next generation.
 
-Before laying eggs the adult must have eaten 3 flies this generation.
+Temporary perks are not lineage mutations. They end when the next generation hatches. Laying eggs at the quota, with no extra flies, works exactly as before.
 
 Dying at any point ends the lineage; press **R** to start a new one. Evolution points carry over from nymph to adult and between generations.
 
@@ -43,7 +46,9 @@ Dying at any point ends the lineage; press **R** to start a new one. Evolution p
 After laying eggs, the evolution screen opens (mouse or trackpad):
 
 - **Body parts:** spend EP to raise Eyes, Wings, Jaws or Legs, up to tier III (10 / 20 / 35 EP). Each tier stacks its bonus again.
-- **Mutation:** pick 1 of 3 random mutations (for example Thick Exoskeleton survives one predator attack per life stage). You must pick one to hatch.
+- **Mutation:** pick 1 of 3 random mutations you do not already own. You must pick one to hatch, unless every mutation is already in the lineage.
+- **Reroll:** spend a clutch reroll, or 8 EP, to replace that offer. The button stays off when the offer already contains every mutation you do not own.
+- Mechanical mutations sit alongside the stat bumps: **Reed Ambush** (bonus EP and a fresh jet dash from the reeds), **Molt Husk** (one shield per life stage, then a stun and a burst away), **Hyper Metabolism** (faster flight and dart, hungrier), **Thermal Glide** (hovering or gliding slowly eases hunger and recharges the dart).
 - **Family tree:** every generation's mutation and upgrades are listed.
 
 Death ends the lineage and earns **genetic memory** (5 per generation completed, plus 1 per 10 EP). New lineages start with bonus EP equal to your genetic memory, up to 50.
@@ -54,10 +59,10 @@ Progress saves automatically to `lineage.json` in Unity's persistent data folder
 
 For fast playtesting, tick **Dragonfly Hunter > Quick Test Mode** in the editor. It is off by default, saved per machine, and always off in builds. While it is on:
 
-- the nymph is ready to molt after 3 tadpoles
-- the adult only needs 1 fly before it can lay eggs
+- the nymph is ready to molt after 3 tadpoles, and the instar card still opens once growth passes halfway (the second tadpole)
+- the adult only needs 1 fly before it can lay eggs; the next flies are clutch bonus
 - the fly catch zone is twice as big
-- the adult can't starve
+- the adult can't starve, so Hyper Metabolism's hunger cost and Thermal Glide's hunger relief do not show. Turn Quick Test Mode off to feel those. Speed, dart, and the rest of the mutations still apply.
 
 A "QUICK TEST MODE" badge shows in the corner while it is on.
 
@@ -99,15 +104,15 @@ The gold marker shows where to meet the targeted fly, not where it is now. Fly o
 
 | Folder | What lives there |
 | --- | --- |
-| `Assets/Scripts/Core` | `GameSession` (lineage, phase changes, evolution, saving; survives scene loads), `RunState` (per-scene EP, growth, death, shields, threat intensity and feedback beats), `Evolution` (body parts, mutations, `Traits.Get`), `SaveSystem` (JSON save), shared input, Quick Test Mode |
+| `Assets/Scripts/Core` | `GameSession` (lineage, phase changes, evolution, mid-run perk cards, rerolls, saving), `RunState` (per-scene EP, growth, death, shields, husk burst, threat intensity and feedback beats), `Evolution` (body parts, mutations, `Traits.Get`), `MidRunPerks`, `ClutchBonus`, `SaveSystem` (JSON save; new fields default safely on old `lineage.json` files), shared input, Quick Test Mode |
 | `Assets/Scripts/Adult` | Dragonfly flight, chase camera, fly prey and spawner, intercept prediction and aim assist, catch and feedback, hunger, diving birds, the better pond |
 | `Assets/Scripts/Nymph` | Nymph movement, jaw strike, prey, prey spawner, fish predator, cover, camera |
-| `Assets/Scripts/UI` | Placeholder HUDs, evolution and lineage-over screens (IMGUI, swapped for real UI in Milestone 6), `ThreatFeedback` (vignette, rumble, impact punches) |
+| `Assets/Scripts/UI` | Placeholder HUDs, instar and emergence cards, clutch readout, evolution screen with reroll, lineage-over screen (IMGUI, no scene wiring), `ThreatFeedback` (vignette, rumble, impact punches) |
 | `Assets/Scripts/Editor` | Scene builders that wire up the greybox test scenes from code |
 
 ## Threat and game feel
 
-Predator pressure, starvation, and hits share `RunState`: `ThreatIntensity` (0 to 1) and the `Feedback` event (`ThreatBeat` — lock, dive, shield, jaw strike, prey catch, fly catch). `ThreatFeedback` on RunSystems turns that into a red edge, camera rumble, and short punches. It drives a URP Volume when one is present (vignette, color, chromatic aberration, and hunger desaturation) and always draws a screen-edge overlay from a texture it builds once, so greybox scenes read before that volume is tuned.
+Predator pressure, starvation, and hits share `RunState`: `ThreatIntensity` (0 to 1) and the `Feedback` event (`ThreatBeat`: lock, dive, shield, husk burst, jaw strike, catches, reed ambush, clutch heat). `ThreatFeedback` on RunSystems turns that into a red edge, camera rumble, and short punches. Hunting past the egg quota raises the bird's threat floor, so the edge creeps in before the next dive. It drives a URP Volume when one is present (vignette, color, chromatic aberration, and hunger desaturation) and always draws a screen-edge overlay from a texture it builds once, so greybox scenes read before that volume is tuned.
 
 Playing a scene that already has a fish, bird, or hunger bar shows the effect without a rebuild: the presenter adds itself on load. Rebuild so the presenter and the global volume sit in the hierarchy, where you can tune them:
 

@@ -33,8 +33,16 @@ namespace DragonflyHunter.Core
         /// <summary>Unscaled time when a shield last saved the player, for the HUD flash.</summary>
         public float LastShieldTime { get; private set; } = -100f;
 
+        public bool PredatorsStunned => Time.time < predatorsStunnedUntil;
+        public bool HuskBurstActive => Time.time < huskBurstUntil;
+        public Vector3 HuskBurstDirection { get; private set; }
+
         private const float InvulnerableSeconds = 2f;
+        private const float HuskStunSeconds = 1.35f;
+        private const float HuskBurstSeconds = 0.5f;
         private float invulnerableUntil;
+        private float predatorsStunnedUntil;
+        private float huskBurstUntil;
 
         /// <summary>Raised whenever EP or growth changes.</summary>
         public event Action Changed;
@@ -47,8 +55,10 @@ namespace DragonflyHunter.Core
         public float ThreatIntensity { get; private set; }
         /// <summary>Raised when <see cref="ThreatIntensity"/> changes by a visible step.</summary>
         public event Action<float> ThreatChanged;
-        /// <summary>Lock-on, dive, shield, strike, and catch moments. Not raised for sustained threat.</summary>
+        /// <summary>Lock-on, dive, shield, strike, catch, and mid-run moments. Not raised for sustained threat.</summary>
         public event Action<ThreatBeat> Feedback;
+        public ThreatBeat LastBeat { get; private set; }
+        public float LastBeatUnscaledTime { get; private set; } = -100f;
 
         private void Awake()
         {
@@ -79,14 +89,37 @@ namespace DragonflyHunter.Core
             Growth += growth;
             Changed?.Invoke();
 
+            // Halfway growth is an instar molt. OfferInstar ignores repeats, and a catch that
+            // jumps past the mark still opens it, including in Quick Test Mode.
+            if (GrowthToMolt > 0f && GrowthNormalized >= 0.5f && GameSession.Exists && !GameSession.Instance.InAdultScene)
+                GameSession.Instance.OfferInstar();
+
             if (!wasReady && ReadyToMolt) MoltReady?.Invoke();
+        }
+
+        /// <summary>EP that does not move the growth bar (ambush bonus, clutch bonus).</summary>
+        public void AddEvolutionPoints(int points)
+        {
+            if (IsDead || points <= 0) return;
+            EvolutionPoints += points;
+            Changed?.Invoke();
         }
 
         /// <summary>
         /// Ends the run, unless a shield absorbs it. Predators pass shieldable = true; starvation does not.
         /// Safe to call more than once; only the first death counts.
         /// </summary>
-        public void Kill(string cause, bool shieldable = true)
+        public void Kill(string cause, bool shieldable = true) => ResolveKill(cause, shieldable, Vector3.zero, false);
+
+        /// <summary>Predator hit. The positions let Molt Husk throw the player away from the attacker.</summary>
+        public void KillFromThreat(string cause, Vector3 threatPosition, Vector3 victimPosition)
+        {
+            Vector3 away = victimPosition - threatPosition;
+            away.y = 0f;
+            ResolveKill(cause, true, away, true);
+        }
+
+        private void ResolveKill(string cause, bool shieldable, Vector3 away, bool hasAway)
         {
             if (IsDead) return;
             if (shieldable)
@@ -98,6 +131,13 @@ namespace DragonflyHunter.Core
                     invulnerableUntil = Time.time + InvulnerableSeconds;
                     LastShieldTime = Time.unscaledTime;
                     RaiseFeedback(ThreatBeat.ShieldAbsorb);
+                    if (Traits.HasHook(MutationHook.MoltHusk))
+                    {
+                        HuskBurstDirection = hasAway && away.sqrMagnitude > 0.0001f ? away.normalized : Vector3.zero;
+                        huskBurstUntil = Time.time + HuskBurstSeconds;
+                        predatorsStunnedUntil = Time.time + HuskStunSeconds;
+                        RaiseFeedback(ThreatBeat.HuskBurst);
+                    }
                     return;
                 }
             }
@@ -119,7 +159,15 @@ namespace DragonflyHunter.Core
         }
 
         /// <summary>Raises a one-shot beat. Gameplay calls this; presentation listens.</summary>
-        public void RaiseFeedback(ThreatBeat beat) => Feedback?.Invoke(beat);
+        public void RaiseFeedback(ThreatBeat beat)
+        {
+            LastBeat = beat;
+            LastBeatUnscaledTime = Time.unscaledTime;
+            Feedback?.Invoke(beat);
+        }
+
+        public bool FeedbackFresh(ThreatBeat beat, float seconds) =>
+            LastBeat == beat && Time.unscaledTime - LastBeatUnscaledTime <= seconds;
 
     }
 }

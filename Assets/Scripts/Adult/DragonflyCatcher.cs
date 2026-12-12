@@ -28,8 +28,10 @@ namespace DragonflyHunter.Adult
 
         private DragonflyController dragonfly;
         private AudioSource audioSource;
+        private GoalPond goal;
         private readonly Collider[] hits = new Collider[8];
         private Coroutine hitStop;
+        private int lastExtraFlies;
 
         private float BasketRadius =>
             basketRadius * Traits.Get(Stat.CatchRadius) * (QuickTest.Enabled ? QuickTest.CatchRadiusMultiplier : 1f);
@@ -42,8 +44,11 @@ namespace DragonflyHunter.Adult
             audioSource = GetComponent<AudioSource>();
         }
 
+        private void Start() => goal = FindFirstObjectByType<GoalPond>();
+
         private void FixedUpdate()
         {
+            if (GameSession.GameplayPaused) return;
             int count = Physics.OverlapSphereNonAlloc(BasketCentre, BasketRadius, hits, ~0, QueryTriggerInteraction.Collide);
             for (int i = 0; i < count; i++)
             {
@@ -54,11 +59,20 @@ namespace DragonflyHunter.Adult
                 int ep = fly.EvolutionPoints;
                 fly.GetCaught();
                 CatchCount++;
+                NoteClutchPressure();
                 PlayFeedback(where);
                 if (RunState.Instance != null) RunState.Instance.RaiseFeedback(ThreatBeat.FlyCatch);
                 CaughtFly?.Invoke(ep);
                 return; // one per physics step keeps the feedback readable
             }
+        }
+
+        private void NoteClutchPressure()
+        {
+            if (goal == null || RunState.Instance == null) return;
+            int extra = ClutchBonus.ExtraFlies(CatchCount, goal.FliesNeeded);
+            if (extra > lastExtraFlies) RunState.Instance.RaiseFeedback(ThreatBeat.ClutchHeat);
+            lastExtraFlies = extra;
         }
 
         private void PlayFeedback(Vector3 where)

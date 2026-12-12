@@ -20,6 +20,7 @@ namespace DragonflyHunter.Nymph
         [SerializeField] private float jawExtendedLength = 1.2f;
 
         private readonly Collider[] hits = new Collider[16];
+        private NymphController nymph;
         private float strikeTimeLeft;
         private float cooldownLeft;
         private Vector3 jawRestScale;
@@ -30,6 +31,7 @@ namespace DragonflyHunter.Nymph
 
         private void Awake()
         {
+            nymph = GetComponent<NymphController>();
             if (jawVisual != null) jawRestScale = jawVisual.localScale;
         }
 
@@ -38,9 +40,13 @@ namespace DragonflyHunter.Nymph
             strikeTimeLeft = Mathf.Max(0f, strikeTimeLeft - Time.deltaTime);
             cooldownLeft = Mathf.Max(0f, cooldownLeft - Time.deltaTime);
 
-            bool dead = (RunState.Instance != null && RunState.Instance.IsDead) ||
-                        (GameSession.Exists && (GameSession.Instance.GenerationComplete || GameSession.Instance.IsTransitioning));
-            if (!dead && cooldownLeft <= 0f && NymphInput.StrikePressed)
+            if (GameSession.GameplayPaused)
+            {
+                UpdateJawVisual();
+                return;
+            }
+
+            if (cooldownLeft <= 0f && NymphInput.StrikePressed)
             {
                 strikeTimeLeft = strikeDuration;
                 cooldownLeft = cooldown * Traits.Get(Stat.NymphStrikeCooldown);
@@ -59,8 +65,15 @@ namespace DragonflyHunter.Nymph
                 Prey prey = hits[i].GetComponentInParent<Prey>();
                 if (prey != null)
                 {
+                    bool ambush = nymph != null && nymph.InAmbushWindow && Traits.HasHook(MutationHook.ReedAmbush);
                     if (RunState.Instance != null) RunState.Instance.RaiseFeedback(ThreatBeat.PreyCatch);
                     prey.GetCaught();
+                    if (ambush && RunState.Instance != null && !RunState.Instance.IsDead)
+                    {
+                        RunState.Instance.AddEvolutionPoints(EvolutionCatalog.ReedAmbushBonusEp);
+                        nymph.ResetDashCooldown();
+                        RunState.Instance.RaiseFeedback(ThreatBeat.ReedAmbush);
+                    }
                     return; // one catch per strike
                 }
             }

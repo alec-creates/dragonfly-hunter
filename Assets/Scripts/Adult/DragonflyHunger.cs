@@ -15,8 +15,11 @@ namespace DragonflyHunter.Adult
         [Tooltip("Food lost per second. 2.5 means a full stomach lasts 40 seconds.")]
         [SerializeField] private float drainPerSecond = 2.5f;
         [SerializeField] private float foodPerFly = 25f;
+        [Tooltip("Hunger drain while Thermal Glide is active and the dragonfly is hovering or gliding slowly.")]
+        [SerializeField] private float glideHungerMultiplier = 0.4f;
 
         private DragonflyCatcher catcher;
+        private DragonflyController dragonfly;
 
         public float Food { get; private set; }
         public float Normalized => Mathf.Clamp01(Food / maxFood);
@@ -24,6 +27,7 @@ namespace DragonflyHunter.Adult
         private void Awake()
         {
             catcher = GetComponent<DragonflyCatcher>();
+            dragonfly = GetComponent<DragonflyController>();
             Food = startFood;
         }
 
@@ -35,12 +39,15 @@ namespace DragonflyHunter.Adult
         private void Update()
         {
             RunState run = RunState.Instance;
-            if (run == null || run.IsDead) return;
-            if (GameSession.Exists && (GameSession.Instance.GenerationComplete || GameSession.Instance.IsTransitioning)) return;
+            if (run == null || GameSession.GameplayPaused) return;
 
             if (QuickTest.Enabled) return; // can't starve while testing
 
-            Food -= drainPerSecond * Time.deltaTime;
+            float drain = drainPerSecond * Traits.Get(Stat.HungerDrain);
+            if (dragonfly != null && dragonfly.IsGliding && Traits.HasHook(MutationHook.ThermalGlide))
+                drain *= glideHungerMultiplier;
+
+            Food -= drain * Time.deltaTime;
             if (Food <= 0f)
             {
                 Food = 0f;

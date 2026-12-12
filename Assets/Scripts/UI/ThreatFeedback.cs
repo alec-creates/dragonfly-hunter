@@ -264,6 +264,20 @@ namespace DragonflyHunter.UI
                     Spike(flyCatchFlash, catchFlashColor);
                     KickAdult(catchFovKick, catchPitchKick, adultCatchPunch);
                     break;
+                case ThreatBeat.HuskBurst:
+                    // Stronger than a plain shield absorb, and raised just after it, so this punch wins the frame.
+                    Spike(Mathf.Min(1f, shieldFlash + 0.14f), shieldFlashColor);
+                    if (topDownCamera != null) topDownCamera.Punch(nymphShieldPunch * 1.35f);
+                    KickAdult(shieldFovKick * 1.25f, shieldPitchKick, adultShieldPunch * 1.4f);
+                    break;
+                case ThreatBeat.ReedAmbush:
+                    Spike(preyCatchFlash + 0.18f, catchFlashColor);
+                    if (topDownCamera != null) topDownCamera.Punch(nymphCatchPunch * 1.3f);
+                    break;
+                case ThreatBeat.ClutchHeat:
+                    Spike(lockFlash, aggroFlashColor);
+                    KickAdult(lockFovKick, lockPitchKick, adultLockPunch);
+                    break;
             }
         }
 

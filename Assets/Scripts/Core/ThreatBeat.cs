@@ -11,6 +11,9 @@ namespace DragonflyHunter.Core
         ShieldAbsorb,
         JawStrike,
         PreyCatch,
-        FlyCatch
+        FlyCatch,
+        HuskBurst,
+        ReedAmbush,
+        ClutchHeat
     }
 }

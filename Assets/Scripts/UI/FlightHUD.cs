@@ -81,9 +81,16 @@ namespace DragonflyHunter.UI
             }
             if (catcher != null)
             {
-                GUI.Label(new Rect(20, y, 400, 30), $"Flies caught: {catcher.CatchCount}", label);
-                y += 34;
+                string quota = goal != null ? $" / {goal.FliesNeeded}" : "";
+                GUI.Label(new Rect(20, y, 400, 30), $"Flies caught: {catcher.CatchCount}{quota}", label);
+                y += 28;
+                if (goal != null && goal.WellFed)
+                {
+                    GUI.Label(new Rect(20, y, 920, 30), ClutchLine(), label);
+                    y += 28;
+                }
             }
+            DrawActivePerks(ref y);
             if (hunger != null)
             {
                 Color food = hunger.Normalized < 0.25f ? new Color(1f, 0.3f, 0.2f) : new Color(0.95f, 0.65f, 0.2f);
@@ -95,6 +102,7 @@ namespace DragonflyHunter.UI
 
             DrawGoal();
             DrawBirdWarning();
+            DrawClutchHeat();
 
             float since = Time.unscaledTime - popupTime;
             if (!string.IsNullOrEmpty(popupText) && since < 0.8f)
@@ -106,7 +114,7 @@ namespace DragonflyHunter.UI
 
             DrawQuickTestBadge(label);
 
-            if (Cursor.lockState != CursorLockMode.Locked)
+            if (!GameSession.GameplayPaused && Cursor.lockState != CursorLockMode.Locked)
                 GUI.Label(new Rect(0, Screen.height - 50, Screen.width, 40), "Click to capture the mouse", centre);
         }
 
@@ -124,7 +132,9 @@ namespace DragonflyHunter.UI
 
             if (goal.PlayerInside && !goal.EggsLaid)
             {
-                GUI.Label(new Rect(0, Screen.height * 0.68f, Screen.width, 34), "Hold E (or Y) to lay your eggs", centre);
+                int extra = ClutchBonus.ExtraFlies(goal.FliesEaten, goal.FliesNeeded);
+                string clutch = extra > 0 ? $"   ·   clutch +{ClutchBonus.BonusEp(extra)} EP" : "   ·   or keep hunting";
+                GUI.Label(new Rect(0, Screen.height * 0.68f, Screen.width, 34), "Hold E (or Y) to lay your eggs" + clutch, centre);
                 DrawBar(new Rect(Screen.width / 2f - 150, Screen.height * 0.68f + 38, 300, 14), goal.Progress, new Color(0.4f, 0.9f, 0.9f));
                 return;
             }
@@ -160,6 +170,65 @@ namespace DragonflyHunter.UI
                 GUI.color = old;
                 return;
             }
+        }
+
+        private string ClutchLine()
+        {
+            int extra = ClutchBonus.ExtraFlies(catcher.CatchCount, goal.FliesNeeded);
+            int until = ClutchBonus.FliesUntilNextReroll(extra);
+            if (extra <= 0) return $"Quota met. Keep hunting ({until} more flies for a reroll)";
+            int rerolls = ClutchBonus.RerollsFrom(extra);
+            string reroll = rerolls > 0 ? $" · {rerolls} reroll{(rerolls == 1 ? "" : "s")}" : "";
+            return $"Clutch +{ClutchBonus.BonusEp(extra)} EP{reroll} · {until} more for the next · {BirdMood(extra)}";
+        }
+
+        private static string BirdMood(int extra)
+        {
+            if (extra >= 4) return "birds furious";
+            if (extra >= 2) return "birds hunting harder";
+            return "birds growing restless";
+        }
+
+        private void DrawActivePerks(ref float y)
+        {
+            if (!GameSession.Exists) return;
+            LineageData lineage = GameSession.Instance.Lineage;
+            DrawPerk(ref y, lineage.InstarPerkId, "Instar");
+            if (GameSession.Instance.InAdultScene) DrawPerk(ref y, lineage.EmergencePerkId, "Emergence");
+            if (dragonfly != null && dragonfly.IsGliding && Traits.HasHook(MutationHook.ThermalGlide))
+            {
+                GUI.Label(new Rect(20, y, 400, 26), "Thermal glide", label);
+                y += 24;
+            }
+        }
+
+        private void DrawPerk(ref float y, string id, string kind)
+        {
+            MidRunPerks.Definition perk = MidRunPerks.Get(id);
+            if (perk == null) return;
+            GUI.Label(new Rect(20, y, 480, 26), $"{kind}: {perk.Name} (temporary)", label);
+            y += 24;
+        }
+
+        private void DrawClutchHeat()
+        {
+            if (goal == null || catcher == null || !goal.WellFed) return;
+            if (AnyBirdDiving()) return;
+            int extra = ClutchBonus.ExtraFlies(catcher.CatchCount, goal.FliesNeeded);
+            if (extra <= 0) return;
+            if (RunState.Instance == null || !RunState.Instance.FeedbackFresh(ThreatBeat.ClutchHeat, 0.9f)) return;
+
+            Color old = GUI.color;
+            GUI.color = new Color(1f, 0.45f, 0.2f);
+            GUI.Label(new Rect(0, Screen.height * 0.22f, Screen.width, 36), "CLUTCH HEAT", warning);
+            GUI.color = old;
+        }
+
+        private bool AnyBirdDiving()
+        {
+            for (int i = 0; i < birds.Length; i++)
+                if (birds[i] != null && birds[i].IsDiving) return true;
+            return false;
         }
 
         internal static void DrawQuickTestBadge(GUIStyle style)
