@@ -30,14 +30,24 @@ namespace DragonflyHunter.Adult
         [SerializeField] private float recoverSpeed = 8f;
         [SerializeField] private float restSeconds = 3f;
 
+        [Header("Threat")]
+        [Tooltip("Threat while the bird can see the dragonfly but has not dived.")]
+        [SerializeField] private float lockThreat = 0.34f;
+        [Tooltip("Threat at the start of a dive. It ramps from here to 1 at catch range.")]
+        [SerializeField] private float diveThreatFloor = 0.72f;
+
         private DragonflyController prey;
         private Vector3 centre;
         private Vector3 velocity;
         private State state = State.Circle;
         private float angle;
         private float timer;
+        private float threat;
+        private bool hadSight;
 
         public bool IsDiving => state == State.Dive;
+        /// <summary>0 while circling unseen, a lock level once the bird has sight, up to 1 at the bottom of a dive.</summary>
+        public float Threat => threat;
 
         private void Start()
         {
@@ -58,6 +68,7 @@ namespace DragonflyHunter.Adult
             }
 
             if (velocity.sqrMagnitude > 0.01f) transform.rotation = Quaternion.LookRotation(velocity);
+            PublishThreat();
         }
 
         private Vector3 CirclePoint() =>
@@ -74,6 +85,8 @@ namespace DragonflyHunter.Adult
                 state = State.Dive;
                 timer = maxDiveSeconds;
                 velocity = (prey.transform.position - transform.position).normalized * diveSpeed;
+                // PublishThreat sees Dive and will not also emit a lock on this frame.
+                if (RunState.Instance != null) RunState.Instance.RaiseFeedback(ThreatBeat.PredatorDive);
             }
         }
 
@@ -121,6 +134,34 @@ namespace DragonflyHunter.Adult
             Vector3 next = Vector3.MoveTowards(transform.position, target, speed * dt);
             velocity = dt > 0f ? (next - transform.position) / dt : Vector3.zero;
             transform.position = next;
+        }
+
+        private void PublishThreat()
+        {
+            if (state == State.Dive && prey != null && !PreyOffLimits())
+            {
+                hadSight = false;
+                float range = detectRange * Traits.Get(Stat.BirdDetect);
+                float span = range - catchRadius;
+                float dist = (prey.transform.position - transform.position).magnitude;
+                float closeness = span > 0.01f ? 1f - Mathf.Clamp01((dist - catchRadius) / span) : 1f;
+                threat = Mathf.Clamp01(Mathf.Lerp(diveThreatFloor, 1f, closeness));
+                return;
+            }
+
+            if (state == State.Circle && CanSeePrey())
+            {
+                threat = Mathf.Clamp01(lockThreat);
+                if (!hadSight)
+                {
+                    hadSight = true;
+                    if (RunState.Instance != null) RunState.Instance.RaiseFeedback(ThreatBeat.PredatorLock);
+                }
+                return;
+            }
+
+            hadSight = false;
+            threat = 0f;
         }
 
         private bool CanSeePrey()

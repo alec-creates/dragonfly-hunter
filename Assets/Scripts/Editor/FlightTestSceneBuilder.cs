@@ -54,7 +54,8 @@ namespace DragonflyHunter.EditorTools
 
             DragonflyController dragonfly = BuildDragonfly(dragonflyBody, dragonflyEyes, wing, marker.transform, burstMat);
 
-            BuildChaseCamera(dragonfly);
+            Camera cam = BuildChaseCamera(dragonfly);
+            AttachThreatFeedback(systems, cam, null, cam.GetComponent<ChaseCamera>());
 
             FlyPrey flyPrefab = BuildFlyPrefab(flyMat, wing);
             var spawner = new GameObject("FlySpawner").AddComponent<FlySpawner>();

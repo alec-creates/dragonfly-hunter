@@ -6,7 +6,10 @@ namespace DragonflyHunter.Core
     /// <summary>
     /// Holds the state of the current run: evolution points, growth, and whether the player is alive.
     /// One instance per scene. Other scripts read it through <see cref="Instance"/> and listen to its events.
+    /// Threat intensity and one-shot feedback beats travel through here too, so presentation can listen
+    /// without a second singleton. Awake runs early so listeners can subscribe before the first FixedUpdate.
     /// </summary>
+    [DefaultExecutionOrder(-200)]
     public class RunState : MonoBehaviour
     {
         public static RunState Instance { get; private set; }
@@ -39,6 +42,13 @@ namespace DragonflyHunter.Core
         public event Action MoltReady;
         /// <summary>Raised once when the player dies.</summary>
         public event Action Died;
+
+        /// <summary>Smoothed danger, 0 calm to 1 critical. The threat presenter writes this each frame.</summary>
+        public float ThreatIntensity { get; private set; }
+        /// <summary>Raised when <see cref="ThreatIntensity"/> changes by a visible step.</summary>
+        public event Action<float> ThreatChanged;
+        /// <summary>Lock-on, dive, shield, strike, and catch moments. Not raised for sustained threat.</summary>
+        public event Action<ThreatBeat> Feedback;
 
         private void Awake()
         {
@@ -87,6 +97,7 @@ namespace DragonflyHunter.Core
                     ShieldsLeft--;
                     invulnerableUntil = Time.time + InvulnerableSeconds;
                     LastShieldTime = Time.unscaledTime;
+                    RaiseFeedback(ThreatBeat.ShieldAbsorb);
                     return;
                 }
             }
@@ -96,6 +107,19 @@ namespace DragonflyHunter.Core
             if (GameSession.Exists) GameSession.Instance.OnPlayerDied();
             Died?.Invoke();
         }
+
+        /// <summary>Publishes the aggregated threat. Small steps are ignored so listeners are not woken every frame.</summary>
+        public void SetThreatIntensity(float value)
+        {
+            value = Mathf.Clamp01(value);
+            if (value <= 0.0001f) value = 0f;
+            if (Mathf.Abs(value - ThreatIntensity) < 0.01f && !(ThreatIntensity > 0f && value <= 0f)) return;
+            ThreatIntensity = value;
+            ThreatChanged?.Invoke(value);
+        }
+
+        /// <summary>Raises a one-shot beat. Gameplay calls this; presentation listens.</summary>
+        public void RaiseFeedback(ThreatBeat beat) => Feedback?.Invoke(beat);
 
     }
 }

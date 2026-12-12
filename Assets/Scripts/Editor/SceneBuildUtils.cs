@@ -1,7 +1,12 @@
 using System.Collections.Generic;
 using System.IO;
+using DragonflyHunter.Adult;
+using DragonflyHunter.Nymph;
+using DragonflyHunter.UI;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 
 namespace DragonflyHunter.EditorTools
 {
@@ -73,6 +78,33 @@ namespace DragonflyHunter.EditorTools
             if (scenes.Exists(s => s.path == path)) return;
             scenes.Add(new EditorBuildSettingsScene(path, true));
             EditorBuildSettings.scenes = scenes.ToArray();
+        }
+
+        /// <summary>
+        /// Adds the threat presenter and a global volume. The presenter builds the volume profile
+        /// at play time, so this does not write a profile asset.
+        /// </summary>
+        public static void AttachThreatFeedback(GameObject systems, Camera camera, TopDownCamera topDown, ChaseCamera chase)
+        {
+            if (camera != null)
+                camera.GetUniversalAdditionalCameraData().renderPostProcessing = true;
+
+            var feedback = systems.AddComponent<ThreatFeedback>();
+            Volume volume = CreateThreatVolume();
+            volume.transform.SetParent(systems.transform, false);
+            SetRef(feedback, "volume", volume);
+            if (topDown != null) SetRef(feedback, "topDownCamera", topDown);
+            if (chase != null) SetRef(feedback, "chaseCamera", chase);
+        }
+
+        public static Volume CreateThreatVolume()
+        {
+            var go = new GameObject("ThreatVolume");
+            var volume = go.AddComponent<Volume>();
+            volume.isGlobal = true;
+            volume.priority = 100f;
+            volume.weight = 1f;
+            return volume;
         }
     }
 }

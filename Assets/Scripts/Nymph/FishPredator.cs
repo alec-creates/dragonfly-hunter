@@ -27,11 +27,19 @@ namespace DragonflyHunter.Nymph
         [Tooltip("Distance from the fish's centre to its mouth.")]
         [SerializeField] private float mouthOffset = 1.0f;
 
+        [Header("Threat")]
+        [Tooltip("How threatening a chase already feels at the edge of sight. Bite range is 1.")]
+        [SerializeField] private float chaseThreatFloor = 0.28f;
+
         private Rigidbody body;
         private NymphController nymph;
         private State state = State.Patrol;
         private int patrolIndex;
         private float lostSightTimer;
+        private float threat;
+
+        /// <summary>0 when the nymph is unseen or hidden, up to 1 as a chase reaches bite range.</summary>
+        public float Threat => threat;
 
         private void Awake()
         {
@@ -84,11 +92,14 @@ namespace DragonflyHunter.Nymph
             if (nymph == null || playerDead)
             {
                 state = State.Patrol;
+                threat = 0f;
                 return;
             }
 
-            bool inRange = toNymph.magnitude <= sightRange * Traits.Get(Stat.FishSight);
+            float range = sightRange * Traits.Get(Stat.FishSight);
+            bool inRange = toNymph.magnitude <= range;
             bool visible = inRange && !nymph.IsHidden;
+            bool beganChase = false;
 
             if (state == State.Patrol)
             {
@@ -97,6 +108,7 @@ namespace DragonflyHunter.Nymph
                 {
                     state = State.Chase;
                     lostSightTimer = giveUpTime;
+                    beganChase = true;
                 }
             }
             else
@@ -104,6 +116,21 @@ namespace DragonflyHunter.Nymph
                 lostSightTimer = visible ? giveUpTime : lostSightTimer - Time.fixedDeltaTime;
                 if (lostSightTimer <= 0f) state = State.Patrol;
             }
+
+            // Relief follows sight, not the give-up timer. Hiding or leaving range drops the
+            // signal immediately; the presenter eases the vignette out while the fish is still turning away.
+            if (state == State.Chase && visible)
+            {
+                float closeness = 1f - Mathf.Clamp01(Mathf.InverseLerp(biteRange, range, toNymph.magnitude));
+                threat = Mathf.Clamp01(Mathf.Lerp(chaseThreatFloor, 1f, closeness));
+            }
+            else
+            {
+                threat = 0f;
+            }
+
+            if (beganChase && RunState.Instance != null)
+                RunState.Instance.RaiseFeedback(ThreatBeat.PredatorLock);
         }
 
         private void SteerToward(Vector3 target, float speed)
