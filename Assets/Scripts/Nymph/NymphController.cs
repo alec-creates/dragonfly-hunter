@@ -33,6 +33,12 @@ namespace DragonflyHunter.Nymph
         [SerializeField] private float dashSpeed = 11f;
         [SerializeField] private float dashDuration = 0.18f;
         [SerializeField] private float dashCooldown = 0.9f;
+        [Tooltip("After leaving reeds, this long still counts as cover for the Reed Ambush mutation.")]
+        [SerializeField] private float ambushGraceSeconds = 0.45f;
+
+        [Header("Molt husk")]
+        [Tooltip("Speed of the burst away from a predator when Molt Husk spends a shield.")]
+        [SerializeField] private float huskBurstSpeed = 14f;
 
         private float SwimSpeed => swimSpeed * Traits.Get(Stat.NymphSwimSpeed);
 
@@ -41,10 +47,13 @@ namespace DragonflyHunter.Nymph
         private Vector3 dashDirection;
         private float dashTimeLeft;
         private float dashCooldownLeft;
+        private float coverGraceLeft;
         private int coverCount;
 
         /// <summary>True while the nymph is inside at least one cover zone (reeds, weeds).</summary>
         public bool IsHidden => coverCount > 0;
+        /// <summary>Hidden, or just left the reeds. Reed Ambush pays off in this window.</summary>
+        public bool InAmbushWindow => IsHidden || coverGraceLeft > 0f;
 
         /// <summary>0 to 1: how ready the dash is. Used by the HUD.</summary>
         public float DashReadiness => 1f - Mathf.Clamp01(dashCooldownLeft / dashCooldown);
@@ -59,14 +68,20 @@ namespace DragonflyHunter.Nymph
 
         private void Update()
         {
-            bool dead = (RunState.Instance != null && RunState.Instance.IsDead) ||
-                        (GameSession.Exists && (GameSession.Instance.GenerationComplete || GameSession.Instance.IsTransitioning));
-            moveInput = dead ? Vector2.zero : NymphInput.Move;
+            if (GameSession.GameplayPaused)
+            {
+                moveInput = Vector2.zero;
+                dashTimeLeft = 0f;
+                return;
+            }
+
+            moveInput = NymphInput.Move;
+            coverGraceLeft = Mathf.Max(0f, coverGraceLeft - Time.deltaTime);
 
             dashCooldownLeft = Mathf.Max(0f, dashCooldownLeft - Time.deltaTime);
             dashTimeLeft = Mathf.Max(0f, dashTimeLeft - Time.deltaTime);
 
-            if (!dead && dashCooldownLeft <= 0f && NymphInput.DashPressed)
+            if (dashCooldownLeft <= 0f && NymphInput.DashPressed)
             {
                 // Tank: dash where the nymph faces. Camera-relative: toward the input, or ahead if none.
                 Vector3 input = new Vector3(moveInput.x, 0f, moveInput.y);
@@ -80,9 +95,27 @@ namespace DragonflyHunter.Nymph
 
         private void FixedUpdate()
         {
+            if (GameSession.GameplayPaused)
+            {
+                body.linearVelocity = Vector3.zero;
+                return;
+            }
+            if (ApplyHuskBurst()) return;
             if (controlScheme == ControlScheme.Tank) TankMove();
             else CameraRelativeMove();
         }
+
+        private bool ApplyHuskBurst()
+        {
+            RunState run = RunState.Instance;
+            if (run == null || !run.HuskBurstActive) return false;
+            Vector3 dir = run.HuskBurstDirection;
+            if (dir.sqrMagnitude < 0.01f) dir = transform.forward;
+            body.linearVelocity = dir * huskBurstSpeed;
+            return true;
+        }
+
+        public void ResetDashCooldown() => dashCooldownLeft = 0f;
 
         /// <summary>A/D turn the nymph; W/S swim along the way it faces.</summary>
         private void TankMove()
@@ -126,6 +159,11 @@ namespace DragonflyHunter.Nymph
         }
 
         public void EnterCover() => coverCount++;
-        public void ExitCover() => coverCount = Mathf.Max(0, coverCount - 1);
+
+        public void ExitCover()
+        {
+            coverCount = Mathf.Max(0, coverCount - 1);
+            if (coverCount == 0) coverGraceLeft = ambushGraceSeconds;
+        }
     }
 }

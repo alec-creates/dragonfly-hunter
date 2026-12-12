@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 
 namespace DragonflyHunter.Core
@@ -22,6 +23,8 @@ namespace DragonflyHunter.Core
         /// <summary>The most bonus EP a new lineage can start with.</summary>
         public const int MaxStartingBonus = 50;
         public const int MutationChoices = 3;
+        /// <summary>EP cost of a mutation reroll once free clutch rerolls are spent.</summary>
+        public const int RerollEpCost = 8;
 
         private const float FadeSeconds = 0.6f;
 
@@ -57,6 +60,30 @@ namespace DragonflyHunter.Core
         /// <summary>The next generation can hatch once the mutation is picked.</summary>
         public bool CanHatch => GenerationComplete && Lineage.PendingOffer.Count == 0;
 
+        public int MutationRerolls => Lineage.MutationRerolls;
+        public bool ChoosingInstar { get; private set; }
+        public bool ChoosingEmergence { get; private set; }
+        /// <summary>True while an instar or emergence card is up. Gameplay treats this like the evolution screen.</summary>
+        public bool MidRunChoiceOpen => ChoosingInstar || ChoosingEmergence;
+        public IReadOnlyList<string> MidRunOffer => midRunOffer;
+        /// <summary>True once the loaded scene is the adult marsh. Set on scene load, not every frame.</summary>
+        public bool InAdultScene => inAdultScene;
+
+        /// <summary>Death, the evolution screen, a fade, or a mid-run perk card. Actors should hold still.</summary>
+        public static bool GameplayPaused
+        {
+            get
+            {
+                if (RunState.Instance != null && RunState.Instance.IsDead) return true;
+                if (!Exists) return false;
+                return Instance.GenerationComplete || Instance.IsTransitioning || Instance.MidRunChoiceOpen;
+            }
+        }
+
+        private readonly List<string> midRunOffer = new List<string>(3);
+        private bool inAdultScene;
+        private bool sceneHooked;
+
         private float fade;
         private string fadeText;
         private GUIStyle big;
@@ -75,24 +102,55 @@ namespace DragonflyHunter.Core
             instance = this;
             DontDestroyOnLoad(gameObject);
             save = SaveSystem.Load();
+            if (Lineage.InstarPerkId == null) Lineage.InstarPerkId = "";
+            if (Lineage.EmergencePerkId == null) Lineage.EmergencePerkId = "";
+            ScrubOwnedFromOffer();
+            if (!sceneHooked)
+            {
+                SceneManager.sceneLoaded += OnSceneLoaded;
+                sceneHooked = true;
+            }
         }
+
+        private void Start()
+        {
+            RefreshAdultScene();
+            TryOfferEmergence();
+        }
+
+        private void OnDestroy()
+        {
+            if (instance == this && sceneHooked)
+            {
+                SceneManager.sceneLoaded -= OnSceneLoaded;
+                sceneHooked = false;
+            }
+        }
+
+        private void OnSceneLoaded(Scene scene, LoadSceneMode mode) => inAdultScene = scene.name == AdultScene;
+
+        private void RefreshAdultScene() => inAdultScene = SceneManager.GetActiveScene().name == AdultScene;
 
         // ---------- Phase changes ----------
 
         /// <summary>Nymph is grown and in the reeds: climb out and become an adult.</summary>
         public void Molt()
         {
-            if (IsTransitioning) return;
+            if (IsTransitioning || MidRunChoiceOpen) return;
             BankEvolutionPoints();
             Persist();
             StartCoroutine(LoadWithFade(AdultScene, "Molting..."));
         }
 
-        /// <summary>Eggs laid in the better pond: bank EP, roll the mutation offer, open the evolution screen.</summary>
-        public void CompleteGeneration()
+        /// <summary>
+        /// Eggs laid in the better pond: bank EP (plus any clutch bonus), roll the mutation offer, open the evolution screen.
+        /// </summary>
+        public void CompleteGeneration(int clutchBonusEp = 0, int clutchRerolls = 0)
         {
             if (GenerationComplete) return;
+            if (clutchBonusEp > 0 && RunState.Instance != null) RunState.Instance.AddEvolutionPoints(clutchBonusEp);
             BankEvolutionPoints();
+            if (clutchRerolls > 0) Lineage.MutationRerolls += clutchRerolls;
             Lineage.AwaitingEvolution = true;
             Lineage.PartsBoughtThisGeneration = "";
             Lineage.PendingOffer = RollMutationOffer();
@@ -106,6 +164,7 @@ namespace DragonflyHunter.Core
             RecordGeneration();
             Lineage.AwaitingEvolution = false;
             Lineage.Generation++;
+            ClearMidRunPerks();
             Persist();
             StartCoroutine(LoadWithFade(NymphScene, $"Generation {Generation} hatches"));
         }
@@ -118,6 +177,7 @@ namespace DragonflyHunter.Core
             MemoryEarned = (Lineage.Generation - 1) * MemoryPerGeneration + Lineage.EvolutionPoints / 10;
             save.GeneticMemory += MemoryEarned;
             save.Lineage = new LineageData { EvolutionPoints = StartingBonus };
+            CloseMidRunChoice();
             Persist();
         }
 
@@ -156,8 +216,60 @@ namespace DragonflyHunter.Core
         public void PickMutation(string id)
         {
             if (!GenerationComplete || !Lineage.PendingOffer.Contains(id)) return;
+            if (OwnsMutation(id)) return;
             Lineage.Mutations.Add(id);
             Lineage.PendingOffer.Clear();
+            Persist();
+        }
+
+        public bool CanRerollMutations =>
+            GenerationComplete && Lineage.PendingOffer.Count > 0 && RerollWouldChange
+            && (Lineage.MutationRerolls > 0 || Lineage.EvolutionPoints >= RerollEpCost);
+
+        /// <summary>Spend a clutch reroll, or EP, to replace the current 1-of-3. Owned mutations stay out of the pool.</summary>
+        public bool TryRerollMutations()
+        {
+            if (!CanRerollMutations) return false;
+            if (Lineage.MutationRerolls > 0) Lineage.MutationRerolls--;
+            else Lineage.EvolutionPoints -= RerollEpCost;
+            Lineage.PendingOffer = RollMutationOffer();
+            Persist();
+            return true;
+        }
+
+        // ---------- Mid-run perks ----------
+
+        /// <summary>Halfway nymph growth. Pauses like the evolution screen until one temporary perk is picked.</summary>
+        public void OfferInstar()
+        {
+            if (Lineage.InstarChosen || ChoosingInstar || ChoosingEmergence) return;
+            if (IsTransitioning || GenerationComplete || inAdultScene) return;
+            if (RunState.Instance != null && RunState.Instance.IsDead) return;
+            MidRunPerks.FillOffer(MidRunPerks.Slot.Instar, midRunOffer);
+            if (midRunOffer.Count == 0) return;
+            ChoosingInstar = true;
+            UnlockCursor();
+        }
+
+        public void PickMidRunPerk(string id)
+        {
+            if (string.IsNullOrEmpty(id) || !midRunOffer.Contains(id)) return;
+            if (ChoosingInstar)
+            {
+                Lineage.InstarPerkId = id;
+                Lineage.InstarChosen = true;
+                ChoosingInstar = false;
+            }
+            else if (ChoosingEmergence)
+            {
+                Lineage.EmergencePerkId = id;
+                Lineage.EmergenceChosen = true;
+                ChoosingEmergence = false;
+            }
+            else
+            {
+                return;
+            }
             Persist();
         }
 
@@ -173,10 +285,43 @@ namespace DragonflyHunter.Core
             });
         }
 
+        private bool RerollWouldChange => CountUnownedMutations() > Lineage.PendingOffer.Count;
+
+        private int CountUnownedMutations()
+        {
+            int count = 0;
+            for (int i = 0; i < EvolutionCatalog.Mutations.Length; i++)
+                if (!OwnsMutation(EvolutionCatalog.Mutations[i].Id)) count++;
+            return count;
+        }
+
+        private void ScrubOwnedFromOffer()
+        {
+            List<string> offer = Lineage.PendingOffer;
+            if (offer == null) return;
+            for (int i = offer.Count - 1; i >= 0; i--)
+            {
+                string id = offer[i];
+                if (string.IsNullOrEmpty(id) || OwnsMutation(id) || EvolutionCatalog.GetMutation(id) == null)
+                    offer.RemoveAt(i);
+            }
+        }
+
+        private bool OwnsMutation(string id)
+        {
+            for (int i = 0; i < Lineage.Mutations.Count; i++)
+                if (Lineage.Mutations[i] == id) return true;
+            return false;
+        }
+
         private List<string> RollMutationOffer()
         {
             var pool = new List<string>();
-            foreach (MutationDefinition m in EvolutionCatalog.Mutations) pool.Add(m.Id);
+            for (int i = 0; i < EvolutionCatalog.Mutations.Length; i++)
+            {
+                string id = EvolutionCatalog.Mutations[i].Id;
+                if (!OwnsMutation(id)) pool.Add(id);
+            }
 
             var offer = new List<string>();
             for (int i = 0; i < MutationChoices && pool.Count > 0; i++)
@@ -186,6 +331,53 @@ namespace DragonflyHunter.Core
                 pool.RemoveAt(pick);
             }
             return offer;
+        }
+
+        private void ClearMidRunPerks()
+        {
+            Lineage.InstarChosen = false;
+            Lineage.InstarPerkId = "";
+            Lineage.EmergenceChosen = false;
+            Lineage.EmergencePerkId = "";
+            CloseMidRunChoice();
+        }
+
+        private void CloseMidRunChoice()
+        {
+            ChoosingInstar = false;
+            ChoosingEmergence = false;
+            midRunOffer.Clear();
+        }
+
+        private void TryOfferEmergence()
+        {
+            if (Lineage.EmergenceChosen || ChoosingEmergence || ChoosingInstar) return;
+            if (IsTransitioning || GenerationComplete || !inAdultScene) return;
+            if (RunState.Instance == null || RunState.Instance.IsDead) return;
+            MidRunPerks.FillOffer(MidRunPerks.Slot.Emergence, midRunOffer);
+            if (midRunOffer.Count == 0)
+            {
+                Lineage.EmergenceChosen = true;
+                return;
+            }
+            ChoosingEmergence = true;
+            UnlockCursor();
+        }
+
+        private void PickMidRunByKey()
+        {
+            if (!MidRunChoiceOpen || IsTransitioning || Keyboard.current == null) return;
+            int index = -1;
+            if (Keyboard.current.digit1Key.wasPressedThisFrame || Keyboard.current.numpad1Key.wasPressedThisFrame) index = 0;
+            else if (Keyboard.current.digit2Key.wasPressedThisFrame || Keyboard.current.numpad2Key.wasPressedThisFrame) index = 1;
+            else if (Keyboard.current.digit3Key.wasPressedThisFrame || Keyboard.current.numpad3Key.wasPressedThisFrame) index = 2;
+            if (index >= 0 && index < midRunOffer.Count) PickMidRunPerk(midRunOffer[index]);
+        }
+
+        private static void UnlockCursor()
+        {
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
         }
 
         public static string Roman(int n) => n switch { 1 => "I", 2 => "II", 3 => "III", _ => n.ToString() };
@@ -204,12 +396,16 @@ namespace DragonflyHunter.Core
         {
             save = new SaveData();
             FallenLineage = null;
+            CloseMidRunChoice();
             Persist();
         }
 
         private void Update()
         {
-            if (IsTransitioning || !CommonInput.RestartPressed) return;
+            TryOfferEmergence();
+            PickMidRunByKey();
+
+            if (IsTransitioning || MidRunChoiceOpen || !CommonInput.RestartPressed) return;
 
             RunState run = RunState.Instance;
             if (run != null && run.IsDead) NewLineage();
@@ -233,6 +429,7 @@ namespace DragonflyHunter.Core
 
             AsyncOperation load = SceneManager.LoadSceneAsync(scene);
             while (load != null && !load.isDone) yield return null;
+            inAdultScene = scene == AdultScene;
             yield return new WaitForSecondsRealtime(0.5f);
 
             for (float t = 0f; t < FadeSeconds; t += Time.unscaledDeltaTime)

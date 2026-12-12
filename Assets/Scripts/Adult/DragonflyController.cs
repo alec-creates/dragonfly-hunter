@@ -24,6 +24,16 @@ namespace DragonflyHunter.Adult
         [SerializeField] private float dartDuration = 0.25f;
         [SerializeField] private float dartCooldown = 0.8f;
 
+        [Header("Thermal glide")]
+        [Tooltip("At or below this speed, Thermal Glide treats the dragonfly as hovering or gliding.")]
+        [SerializeField] private float glideSpeed = 3.5f;
+        [Tooltip("How much faster the dart cooldown falls while Thermal Glide is gliding.")]
+        [SerializeField] private float glideDartRechargeScale = 2.2f;
+
+        [Header("Molt husk")]
+        [Tooltip("Speed of the burst away from a bird when Molt Husk spends a shield.")]
+        [SerializeField] private float huskBurstSpeed = 22f;
+
         [Header("Look")]
         [SerializeField] private float mouseSensitivity = 0.12f;
         [SerializeField] private float stickDegreesPerSecond = 200f;
@@ -58,6 +68,8 @@ namespace DragonflyHunter.Adult
         public Vector3 Velocity => body.linearVelocity;
         public bool IsDarting => dartTimeLeft > 0f;
         public float DartReadiness => 1f - Mathf.Clamp01(dartCooldownLeft / DartCooldown);
+        /// <summary>Hovering or moving slowly enough for Thermal Glide. Not true during a dart.</summary>
+        public bool IsGliding => !IsDarting && body != null && body.linearVelocity.sqrMagnitude <= glideSpeed * glideSpeed;
         /// <summary>The speed used to work out intercept points for the lead indicator.</summary>
         public float InterceptSpeed => cruiseSpeed * SpeedScale;
         /// <summary>Current visual bank in degrees (negative = rolling right). The camera leans with it.</summary>
@@ -75,15 +87,8 @@ namespace DragonflyHunter.Adult
         private static float SpeedScale => Traits.Get(Stat.FlySpeed);
         private float DartCooldown => dartCooldown * Traits.Get(Stat.DartCooldown);
 
-        /// <summary>No flying while dead, between generations or during a fade.</summary>
-        private static bool InputBlocked
-        {
-            get
-            {
-                if (RunState.Instance != null && RunState.Instance.IsDead) return true;
-                return GameSession.Exists && (GameSession.Instance.GenerationComplete || GameSession.Instance.IsTransitioning);
-            }
-        }
+        /// <summary>No flying while dead, between generations, during a fade, or while a mid-run perk card is open.</summary>
+        private static bool InputBlocked => GameSession.GameplayPaused;
 
         private void OnEnable() => LockCursor(true);
         private void OnDisable() => LockCursor(false);
@@ -114,7 +119,9 @@ namespace DragonflyHunter.Adult
             yawRate = Time.deltaTime > 0f ? Mathf.DeltaAngle(previousYaw, yaw) / Time.deltaTime : 0f;
 
             dartTimeLeft = Mathf.Max(0f, dartTimeLeft - Time.deltaTime);
-            dartCooldownLeft = Mathf.Max(0f, dartCooldownLeft - Time.deltaTime);
+            float cooldownStep = Time.deltaTime;
+            if (IsGliding && Traits.HasHook(MutationHook.ThermalGlide)) cooldownStep *= glideDartRechargeScale;
+            dartCooldownLeft = Mathf.Max(0f, dartCooldownLeft - cooldownStep);
             if (dartCooldownLeft <= 0f && FlightInput.DartPressed)
             {
                 dartTimeLeft = dartDuration;
@@ -126,8 +133,16 @@ namespace DragonflyHunter.Adult
 
         private void FixedUpdate()
         {
+            if (InputBlocked)
+            {
+                body.linearVelocity = Vector3.zero;
+                return;
+            }
+
             Quaternion look = LookRotation;
             body.MoveRotation(Quaternion.Euler(0f, yaw, 0f));
+
+            if (ApplyHuskBurst()) return;
 
             Vector3 target;
             if (IsDarting)
@@ -149,6 +164,17 @@ namespace DragonflyHunter.Adult
             }
 
             KeepInsideArena();
+        }
+
+        private bool ApplyHuskBurst()
+        {
+            RunState run = RunState.Instance;
+            if (run == null || !run.HuskBurstActive) return false;
+            Vector3 dir = run.HuskBurstDirection;
+            if (dir.sqrMagnitude < 0.01f) dir = LookRotation * Vector3.forward;
+            body.linearVelocity = dir * huskBurstSpeed;
+            KeepInsideArena();
+            return true;
         }
 
         /// <summary>Small steering nudge, in degrees, used by aim assist.</summary>

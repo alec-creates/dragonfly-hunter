@@ -24,11 +24,12 @@ namespace DragonflyHunter.UI
 
         private void Update()
         {
+            if (GameSession.GameplayPaused || nymph == null) return;
             RunState run = RunState.Instance;
-            if (run == null || run.IsDead || nymph == null) return;
+            if (run == null || !run.ReadyToMolt || !nymph.IsHidden) return;
 
             // Real nymphs climb a reed stem out of the water to molt.
-            if (run.ReadyToMolt && nymph.IsHidden && CommonInput.InteractPressed) GameSession.Instance.Molt();
+            if (CommonInput.InteractPressed) GameSession.Instance.Molt();
         }
 
         private void OnGUI()
@@ -44,6 +45,8 @@ namespace DragonflyHunter.UI
             GUI.Label(new Rect(20, 16, 400, 30), $"Generation {generation}", label);
             GUI.Label(new Rect(20, 44, 400, 30), $"Evolution points: {run.EvolutionPoints}", label);
             DrawBar(new Rect(20, 78, 260, 18), run.GrowthNormalized, new Color(0.35f, 0.8f, 0.35f), "Growth");
+            DrawInstarMark();
+            DrawInstarPerk();
 
             if (nymph != null)
             {
@@ -53,7 +56,13 @@ namespace DragonflyHunter.UI
 
             FlightHUD.DrawQuickTestBadge(label);
 
-            if (run.ReadyToMolt && !run.IsDead)
+            if (run.FeedbackFresh(ThreatBeat.ReedAmbush, 1.1f))
+            {
+                GUI.Label(new Rect(0, Screen.height * 0.2f, Screen.width, 40),
+                    $"Reed ambush  +{EvolutionCatalog.ReedAmbushBonusEp} EP", big);
+            }
+
+            if (run.ReadyToMolt && !run.IsDead && !GameSession.GameplayPaused)
             {
                 Rect top = new Rect(0, Screen.height * 0.12f, Screen.width, 50);
                 Rect line = new Rect(0, Screen.height * 0.12f + 48, Screen.width, 32);
@@ -62,6 +71,22 @@ namespace DragonflyHunter.UI
                     ? "Press E (or Y) to climb the reeds and molt"
                     : "Swim into a reed bed to climb out and molt", sub);
             }
+        }
+
+        private static void DrawInstarMark()
+        {
+            Color old = GUI.color;
+            GUI.color = Color.white;
+            GUI.DrawTexture(new Rect(20f + 260f * 0.5f - 1f, 76f, 2f, 22f), Texture2D.whiteTexture);
+            GUI.color = old;
+        }
+
+        private void DrawInstarPerk()
+        {
+            if (!GameSession.Exists) return;
+            MidRunPerks.Definition perk = MidRunPerks.Get(GameSession.Instance.Lineage.InstarPerkId);
+            if (perk == null) return;
+            GUI.Label(new Rect(20, 152, 460, 28), $"Instar: {perk.Name} (this generation)", label);
         }
 
         private static void DrawBar(Rect rect, float fill, Color color, string caption)

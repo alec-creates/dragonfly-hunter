@@ -58,6 +58,12 @@ namespace DragonflyHunter.Adult
 
         private void Update()
         {
+            if (GameSession.GameplayPaused)
+            {
+                Velocity = Vector3.zero;
+                return;
+            }
+
             float dt = Time.deltaTime;
             jinkCooldownLeft = Mathf.Max(0f, jinkCooldownLeft - dt);
             jinkTimeLeft = Mathf.Max(0f, jinkTimeLeft - dt);

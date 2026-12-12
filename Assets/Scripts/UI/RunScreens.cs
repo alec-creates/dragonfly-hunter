@@ -5,9 +5,8 @@ namespace DragonflyHunter.UI
 {
     /// <summary>
     /// Screens shared by every scene, drawn over the HUDs: the evolution screen after eggs are laid,
-    /// the lineage-over screen after death, and the flash when an exoskeleton saves the player.
-    /// Created automatically and kept across scene loads. IMGUI for now (mouse and trackpad friendly);
-    /// moves to proper UI in Milestone 6.
+    /// the instar and emergence perk cards, the lineage-over screen after death, and the shield flash.
+    /// Created automatically and kept across scene loads. IMGUI so the cards need no scene wiring.
     /// </summary>
     public class RunScreens : MonoBehaviour
     {
@@ -41,6 +40,7 @@ namespace DragonflyHunter.UI
             RunState run = RunState.Instance;
             if (run != null && run.IsDead) DrawLineageOver(session, run);
             else if (session.GenerationComplete) DrawEvolution(session);
+            else if (session.MidRunChoiceOpen) DrawMidRunChoice(session);
 
             if (run != null && Time.unscaledTime - run.LastShieldTime < 1.5f) DrawShieldFlash(run);
         }
@@ -55,6 +55,8 @@ namespace DragonflyHunter.UI
             GUILayout.BeginArea(new Rect((Screen.width - PanelWidth) / 2f, 30, PanelWidth, Screen.height - 60));
             GUILayout.Label($"Generation {lineage.Generation} complete", title);
             GUILayout.Label("Your eggs are safe in a better pond. Evolve the next generation.", quiet);
+            if (!string.IsNullOrEmpty(lineage.InstarPerkId) || !string.IsNullOrEmpty(lineage.EmergencePerkId))
+                GUILayout.Label("Instar and emergence perks end when you hatch. They are not lineage mutations.", quiet);
             GUILayout.Space(8);
             GUILayout.Label($"Evolution points: {lineage.EvolutionPoints}", heading);
             GUILayout.Space(6);
@@ -94,10 +96,11 @@ namespace DragonflyHunter.UI
                 {
                     MutationDefinition m = EvolutionCatalog.GetMutation(id);
                     if (m == null) continue;
-                    if (GUILayout.Button($"{m.Name}\n\n{m.Description}", button, GUILayout.Width(276), GUILayout.Height(96)))
+                    if (GUILayout.Button($"{m.Name}\n\n{m.Description}", button, GUILayout.Width(276), GUILayout.Height(110)))
                         session.PickMutation(id);
                 }
                 GUILayout.EndHorizontal();
+                DrawReroll(session);
             }
             else
             {
@@ -117,6 +120,57 @@ namespace DragonflyHunter.UI
             // History
             GUILayout.Space(10);
             DrawHistory(lineage, 120);
+            GUILayout.EndArea();
+        }
+
+        private void DrawReroll(GameSession session)
+        {
+            GUILayout.Space(8);
+            string stock = session.MutationRerolls > 0
+                ? $"{session.MutationRerolls} free reroll{(session.MutationRerolls == 1 ? "" : "s")} from the clutch"
+                : $"No free rerolls. A reroll costs {GameSession.RerollEpCost} EP.";
+            GUILayout.Label(stock, quiet);
+
+            GUI.enabled = session.CanRerollMutations;
+            string label = session.MutationRerolls > 0
+                ? "Reroll the mutation offer"
+                : $"Reroll the mutation offer ({GameSession.RerollEpCost} EP)";
+            if (GUILayout.Button(label, button, GUILayout.Height(36))) session.TryRerollMutations();
+            GUI.enabled = true;
+
+            bool couldPay = session.MutationRerolls > 0 || session.Lineage.EvolutionPoints >= GameSession.RerollEpCost;
+            if (!session.CanRerollMutations && couldPay)
+                GUILayout.Label("Every mutation still available is already on this offer.", quiet);
+        }
+
+        // ---------- Mid-run perk card ----------
+
+        private void DrawMidRunChoice(GameSession session)
+        {
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+            Dim(0.72f);
+
+            bool instar = session.ChoosingInstar;
+            GUILayout.BeginArea(new Rect((Screen.width - PanelWidth) / 2f, Screen.height * 0.18f, PanelWidth, Screen.height * 0.7f));
+            GUILayout.Label(instar ? "Instar molt" : "Emergence", title);
+            GUILayout.Label(instar
+                ? "Pick one temporary perk for the rest of this generation. It is not a lineage mutation."
+                : "Pick one temporary perk for this flight. It is not a lineage mutation.", quiet);
+            GUILayout.Space(12);
+            GUILayout.BeginHorizontal();
+            int count = session.MidRunOffer.Count;
+            for (int i = 0; i < count; i++)
+            {
+                string id = session.MidRunOffer[i];
+                MidRunPerks.Definition perk = MidRunPerks.Get(id);
+                if (perk == null) continue;
+                if (GUILayout.Button($"{i + 1}.  {perk.Name}\n\n{perk.Description}", button, GUILayout.Width(276), GUILayout.Height(120)))
+                    session.PickMidRunPerk(id);
+            }
+            GUILayout.EndHorizontal();
+            GUILayout.Space(8);
+            GUILayout.Label("Click a card, or press 1, 2, or 3.", quiet);
             GUILayout.EndArea();
         }
 
@@ -162,8 +216,11 @@ namespace DragonflyHunter.UI
         {
             Color old = GUI.color;
             GUI.color = new Color(0.6f, 0.9f, 1f);
-            GUI.Label(new Rect(0, Screen.height * 0.25f, Screen.width, 50),
-                $"Your exoskeleton saved you!  ({run.ShieldsLeft} left)", title);
+            bool husk = Traits.HasHook(MutationHook.MoltHusk);
+            string saved = husk
+                ? $"The husk bursts. Predators reel!  ({run.ShieldsLeft} left)"
+                : $"Your exoskeleton saved you!  ({run.ShieldsLeft} left)";
+            GUI.Label(new Rect(0, Screen.height * 0.25f, Screen.width, 50), saved, title);
             GUI.color = old;
         }
 

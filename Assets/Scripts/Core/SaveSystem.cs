@@ -30,6 +30,16 @@ namespace DragonflyHunter.Core
         public List<string> PendingOffer = new List<string>();
         public string PartsBoughtThisGeneration = "";
 
+        /// <summary>Free mutation rerolls earned from a clutch. Spent on the evolution screen. Old saves load this as 0.</summary>
+        public int MutationRerolls;
+
+        /// <summary>Temporary instar perk id. Empty on old saves, which simply have no mid-run perk.</summary>
+        public string InstarPerkId = "";
+        public bool InstarChosen;
+        /// <summary>Temporary emergence perk id for the adult flight. Empty on old saves.</summary>
+        public string EmergencePerkId = "";
+        public bool EmergenceChosen;
+
         public int TierOf(BodyPart part) => PartTiers[(int)part];
     }
 
