@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Threading.Tasks;
 using Unity.Services.Vivox;
@@ -11,7 +12,8 @@ namespace DragonflyHunter.Networking
     /// Proximity voice for an online marsh through Vivox. Joins one positional channel per session (named after
     /// the session id) and leaves it when the session ends. Push-to-talk is the default: the microphone stays
     /// muted until V (gamepad View / Select) is held. Open mic is a saved option. The local bug's position is sent
-    /// a few times a second, so voices fade with distance and pan with the camera.
+    /// a few times a second, so voices fade with distance and pan with the camera. Single players can be muted
+    /// locally; those mutes last until the game closes, across marshes.
     /// Plain C#: the marsh menu owns one, ticks it and draws its controls.
     /// </summary>
     public sealed class ProximityVoice
@@ -31,6 +33,7 @@ namespace DragonflyHunter.Networking
         private string channel;
         private bool micMuted;
         private float nextPositionTime;
+        private readonly HashSet<string> mutedPlayers = new HashSet<string>();
 
         /// <summary>Reads the saved options. Call from Start: PlayerPrefs cannot be read while the owner is constructed.</summary>
         public void LoadSettings()
@@ -99,6 +102,37 @@ namespace DragonflyHunter.Networking
             else VivoxService.Instance.UnmuteOutputDevice();
         }
 
+        /// <summary>Everyone in this marsh's voice channel (self included), or null when not in one.</summary>
+        public ReadOnlyCollection<VivoxParticipant> Participants =>
+            State == VoiceState.InChannel && VivoxService.Instance.ActiveChannels.TryGetValue(channel, out ReadOnlyCollection<VivoxParticipant> people)
+                ? people
+                : null;
+
+        /// <summary>True while the player with this services id is speaking (and not muted by us).</summary>
+        public bool IsSpeaking(string playerId)
+        {
+            if (string.IsNullOrEmpty(playerId)) return false;
+            ReadOnlyCollection<VivoxParticipant> people = Participants;
+            if (people == null) return false;
+            for (int i = 0; i < people.Count; i++)
+            {
+                VivoxParticipant person = people[i];
+                if (!person.IsSelf && person.SpeechDetected && person.PlayerId == playerId) return !mutedPlayers.Contains(playerId);
+            }
+            return false;
+        }
+
+        public bool IsMuted(string playerId) => mutedPlayers.Contains(playerId);
+
+        /// <summary>Mutes or unmutes one player for this machine only.</summary>
+        public void SetMuted(VivoxParticipant person, bool mute)
+        {
+            if (mute) mutedPlayers.Add(person.PlayerId);
+            else mutedPlayers.Remove(person.PlayerId);
+            if (mute) person.MutePlayerLocally();
+            else person.UnmutePlayerLocally();
+        }
+
         /// <summary>How many other players in the channel are speaking right now.</summary>
         public int OthersSpeaking()
         {
@@ -116,6 +150,7 @@ namespace DragonflyHunter.Networking
         public void Dispose()
         {
             wantedChannel = null;
+            if (VivoxService.Instance != null) VivoxService.Instance.ParticipantAddedToChannel -= ReapplyMute;
             if (channel != null && VivoxService.Instance != null) _ = VivoxService.Instance.LeaveChannelAsync(channel);
             channel = null;
             State = VoiceState.Off;
@@ -129,6 +164,8 @@ namespace DragonflyHunter.Networking
                 IVivoxService vivox = VivoxService.Instance;
                 await vivox.InitializeAsync();
                 await vivox.LoginAsync();
+                vivox.ParticipantAddedToChannel -= ReapplyMute;
+                vivox.ParticipantAddedToChannel += ReapplyMute;
                 var hearing = new Channel3DProperties(
                     MarshSessionConfig.VoiceAudibleDistance,
                     MarshSessionConfig.VoiceConversationalDistance,
@@ -171,6 +208,12 @@ namespace DragonflyHunter.Networking
                 Debug.LogWarning("[Voice] Leaving voice failed: " + e.Message);
             }
             State = VoiceState.Off;
+        }
+
+        /// <summary>Someone we muted earlier came back (rejoined, or a new marsh): keep them muted.</summary>
+        private void ReapplyMute(VivoxParticipant person)
+        {
+            if (!person.IsSelf && mutedPlayers.Contains(person.PlayerId)) person.MutePlayerLocally();
         }
 
         private void SetMic(bool talk)

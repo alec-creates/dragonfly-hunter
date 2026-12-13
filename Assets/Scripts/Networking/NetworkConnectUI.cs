@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.Threading.Tasks;
 using DragonflyHunter.Adult;
 using DragonflyHunter.Core;
@@ -5,6 +6,7 @@ using DragonflyHunter.UI;
 using Unity.Netcode;
 using Unity.Netcode.Transports.UTP;
 using Unity.Services.Multiplayer;
+using Unity.Services.Vivox;
 using UnityEngine;
 
 namespace DragonflyHunter.Networking
@@ -50,6 +52,8 @@ namespace DragonflyHunter.Networking
         private string joinLabel;
         private Vector2 browseScroll;
         private GUIStyle box;
+        private GUIStyle talkingTag;
+        private Vector2 voiceScroll;
 
         private void Start()
         {
@@ -106,10 +110,11 @@ namespace DragonflyHunter.Networking
             if (manager == null) return;
 
             GUI.depth = -60; // above the run screens, so Species Select sits over the death summary
+            DrawTalkingTags(manager);
             DrawSpeciesSelect(manager);
 
             box ??= new GUIStyle(GUI.skin.box) { alignment = TextAnchor.UpperLeft, fontSize = 14 };
-            float height = browsing && !manager.IsListening ? 420f : 340f;
+            float height = browsing && !manager.IsListening ? 420f : 460f;
             GUILayout.BeginArea(new Rect(Screen.width - PanelWidth - 10f, 10f, PanelWidth, height), box);
             GUILayout.Label(StatusLine(manager));
             GUILayout.Label(signIn.Status);
@@ -216,7 +221,47 @@ namespace DragonflyHunter.Networking
             if (openMic != voice.OpenMic) voice.SetOpenMic(openMic);
             bool muteOthers = GUILayout.Toggle(voice.MuteOthers, "Mute other players");
             if (muteOthers != voice.MuteOthers) voice.SetMuteOthers(muteOthers);
+            DrawVoicePlayers();
         }
+
+        /// <summary>Everyone else in voice, by the short id their own panel shows, with a mute toggle each.</summary>
+        private void DrawVoicePlayers()
+        {
+            ReadOnlyCollection<VivoxParticipant> people = voice.Participants;
+            if (people == null || people.Count <= 1) return;
+            voiceScroll = GUILayout.BeginScrollView(voiceScroll, GUILayout.Height(90f));
+            for (int i = 0; i < people.Count; i++)
+            {
+                VivoxParticipant person = people[i];
+                if (person.IsSelf) continue;
+                bool muted = voice.IsMuted(person.PlayerId);
+                string talking = person.SpeechDetected && !muted ? "  (talking)" : "";
+                bool mute = GUILayout.Toggle(muted, "Mute " + UgsSignIn.ShortId(person.PlayerId) + talking);
+                if (mute != muted) voice.SetMuted(person, mute);
+            }
+            GUILayout.EndScrollView();
+        }
+
+        /// <summary>A small "talking" tag over each other player's bug while their voice comes through.</summary>
+        private void DrawTalkingTags(NetworkManager manager)
+        {
+            if (Event.current.type != EventType.Repaint || voice.State != ProximityVoice.VoiceState.InChannel) return;
+            if (!manager.IsListening) return;
+            Camera view = Camera.main;
+            if (view == null) return;
+            talkingTag ??= new GUIStyle(GUI.skin.box) { alignment = TextAnchor.MiddleCenter, fontSize = 12, fontStyle = FontStyle.Bold };
+
+            foreach (NetworkObject spawned in manager.SpawnManager.SpawnedObjectsList)
+            {
+                if (spawned.IsOwner || !spawned.TryGetComponent(out NetworkDragonfly bug)) continue;
+                if (!voice.IsSpeaking(bug.ServicesPlayerId)) continue;
+                Vector3 screen = view.WorldToScreenPoint(bug.Body.position + Vector3.up * TalkingTagHeight);
+                if (screen.z <= 0f) continue; // behind the camera
+                GUI.Box(new Rect(screen.x - 40f, Screen.height - screen.y - 12f, 80f, 24f), "talking", talkingTag);
+            }
+        }
+
+        private const float TalkingTagHeight = 0.8f;
 
         /// <summary>Voice follows the online session and speaks from the local bug.</summary>
         private void TickVoice()

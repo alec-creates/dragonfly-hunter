@@ -108,6 +108,7 @@ namespace DragonflyHunter.Networking
             return chars.ToString();
         }
 
-        private static string ShortId(string id) => string.IsNullOrEmpty(id) || id.Length <= 8 ? id : id.Substring(0, 8);
+        /// <summary>The first 8 characters of a player id, as players see it in the menus.</summary>
+        public static string ShortId(string id) => string.IsNullOrEmpty(id) || id.Length <= 8 ? id : id.Substring(0, 8);
     }
 }
