@@ -32,7 +32,8 @@ namespace DragonflyHunter.Networking
         private bool micMuted;
         private float nextPositionTime;
 
-        public ProximityVoice()
+        /// <summary>Reads the saved options. Call from Start: PlayerPrefs cannot be read while the owner is constructed.</summary>
+        public void LoadSettings()
         {
             OpenMic = PlayerPrefs.GetInt(OpenMicPref, 0) == 1;
             MuteOthers = PlayerPrefs.GetInt(MuteVoicesPref, 0) == 1;

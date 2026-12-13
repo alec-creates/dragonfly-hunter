@@ -60,6 +60,7 @@ namespace DragonflyHunter.Networking
             }
             if (NetworkManager.Singleton != null) spawner = new MarshPlayerSpawner(NetworkManager.Singleton);
 
+            voice.LoadSettings();
             _ = signIn.SignInAsync();
         }
 
