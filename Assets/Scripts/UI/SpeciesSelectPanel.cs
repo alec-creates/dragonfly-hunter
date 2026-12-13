@@ -24,9 +24,10 @@ namespace DragonflyHunter.UI
         /// <summary>
         /// Draws the cards inside <paramref name="area"/>. Returns true on the frame a playable, unlocked
         /// species is picked. Unlocking spends Eco-Points and saves through <paramref name="saveAccount"/>.
+        /// <paramref name="current"/> marks the species played last as the default, kept with R.
         /// </summary>
         public bool Draw(Rect area, string heading, AccountProgressionService account, Func<SpeciesId, bool> isPlayable,
-                         Action saveAccount, out SpeciesId picked)
+                         Action saveAccount, SpeciesId? current, out SpeciesId picked)
         {
             picked = SpeciesId.Dragonfly;
             MakeStyles();
@@ -40,7 +41,7 @@ namespace DragonflyHunter.UI
             SpeciesDefinition[] all = SpeciesCatalog.All;
             for (int i = 0; i < all.Length; i++)
             {
-                if (DrawCard(all[i], account, isPlayable, saveAccount))
+                if (DrawCard(all[i], account, isPlayable, saveAccount, current == all[i].Id))
                 {
                     picked = all[i].Id;
                     chose = true;
@@ -53,7 +54,7 @@ namespace DragonflyHunter.UI
         }
 
         private bool DrawCard(SpeciesDefinition species, AccountProgressionService account, Func<SpeciesId, bool> isPlayable,
-                              Action saveAccount)
+                              Action saveAccount, bool isCurrent)
         {
             bool chose = false;
             GUILayout.BeginVertical(GUI.skin.box, GUILayout.Width(CardWidth), GUILayout.Height(CardHeight));
@@ -82,7 +83,7 @@ namespace DragonflyHunter.UI
                 GUILayout.Button("Coming soon", GUILayout.Height(36f));
                 GUI.enabled = true;
             }
-            else if (GUILayout.Button("Play " + species.Name, GUILayout.Height(36f)))
+            else if (GUILayout.Button(isCurrent ? "Keep " + species.Name + "  (R)" : "Play " + species.Name, GUILayout.Height(36f)))
             {
                 chose = true;
             }

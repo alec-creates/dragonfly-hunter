@@ -67,6 +67,7 @@ namespace DragonflyHunter.Networking
             if (active != wasActive && GameSession.Exists) GameSession.Instance.InSharedWorld = active;
             if (wasActive && !active) EndedSession();
             wasActive = active;
+            KeepSpeciesOnRestart();
             // Done once a bug exists that is not the dead one being replaced.
             if (spawnRequested && spawner != null && spawner.HasLocalBug && spawner.LocalBugId != replacingBugId)
             {
@@ -206,14 +207,39 @@ namespace DragonflyHunter.Networking
             }
 
             string heading = joining ? "Choose your species" : "Choose your next lineage";
-            if (!speciesPanel.Draw(area, heading, session.Account, spawner.IsPlayable, session.SaveAccount, out SpeciesId picked))
+            SpeciesId? current = dead ? LocalSpecies(manager) : (SpeciesId?)null;
+            if (!speciesPanel.Draw(area, heading, session.Account, spawner.IsPlayable, session.SaveAccount, current, out SpeciesId picked))
                 return;
+            BeginNewLife(picked, dead);
+        }
+
+        /// <summary>
+        /// R on the death screen keeps the species just played. GameSession also starts the new lineage on R;
+        /// this adds the fresh spawn, so the quick path and the picker end the same way.
+        /// </summary>
+        private void KeepSpeciesOnRestart()
+        {
+            if (spawner == null || spawnRequested || !CommonInput.RestartPressed || !GameSession.Exists) return;
+            if (!GameSession.Instance.InSharedWorld || RunState.Instance == null || !RunState.Instance.IsDead) return;
+            NetworkManager manager = NetworkManager.Singleton;
+            if (manager == null || !spawner.HasLocalBug) return;
+            BeginNewLife(LocalSpecies(manager), dead: true);
+        }
+
+        private void BeginNewLife(SpeciesId picked, bool dead)
+        {
 
             // Every new life is a fresh spawn of the picked species; the dead body is replaced, not revived.
             replacingBugId = spawner.LocalBugId;
             spawnRequested = true;
             spawner.RequestSpawn(picked);
-            if (dead) session.NewLineage();
+            if (dead) GameSession.Instance.NewLineage();
+        }
+
+        private static SpeciesId LocalSpecies(NetworkManager manager)
+        {
+            NetworkObject player = manager.SpawnManager.GetLocalPlayerObject();
+            return player != null && player.TryGetComponent(out NetworkDragonfly bug) ? bug.Species : SpeciesId.Dragonfly;
         }
 
         private static string StatusLine(NetworkManager manager)

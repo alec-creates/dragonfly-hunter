@@ -219,7 +219,7 @@ namespace DragonflyHunter.UI
             {
                 // In a shared marsh the species picker below starts the next lineage (R keeps your species).
                 GUILayout.Space(8);
-                GUILayout.Label("Pick a species below to begin a new lineage, or press R to fly again as you were.", body);
+                GUILayout.Label("Press R to keep your species, or pick another below to begin a new lineage.", body);
                 GUILayout.EndArea();
                 return;
             }
