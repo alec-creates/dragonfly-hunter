@@ -115,12 +115,33 @@ Catch tadpoles to earn evolution points and grow. Hide in the reeds when the fis
 
 The gold marker shows where to meet the targeted fly, not where it is now. Fly or dart into that point; a fly that enters the green "leg basket" in front of your head is caught. Light aim assist pulls your aim toward the marker when you're already close.
 
+## Play online
+
+Up to 12 players share one marsh over Unity Gaming Services. The host is a player, and Relay carries the traffic, so nobody opens ports.
+
+**One-time setup (per Unity Cloud project):**
+
+1. **Edit > Project Settings > Services**: link the project to a Unity Cloud project.
+2. In the [Unity Dashboard](https://cloud.unity.com), turn on **Authentication** (anonymous sign-in), **Lobby**, **Relay** and **Vivox** for that project.
+3. Packages: `com.unity.services.multiplayer` (sessions, Lobby, Relay) and `com.unity.services.vivox` (voice). Authentication and Core come with them.
+
+No keys live in the repo: the cloud link is in `ProjectSettings/ProjectSettings.asset`, and the services read it at runtime.
+
+**Playing:** open **MarshRun** and use the marsh panel at the top right. **Quick Play** joins an open marsh or hosts one. **Browse** lists public marshes, **Host public / private** starts one (private ones show a join code), and **Join code** joins a friend's. You only meet players on the same game version (`Application.version`). A new lineage picks its species in the nymph pond; an online join uses that species.
+
+**Voice:** each marsh has a 3D voice channel. Voices are full volume within 6 m and gone by 40 m. Hold **V** (gamepad View) to talk, or tick **Open mic**. **Mute other players** silences everyone.
+
+**Testing on one PC:** **Window > Multiplayer > Multiplayer Play Mode**, turn on Player 2, press Play, host in one window and join in the other. Each window signs in as its own player. Use headphones: both windows share one mic and speaker.
+
+**When the host leaves,** the marsh ends for everyone and players return to single-player. A player whose connection drops gets **Rejoin last marsh**. All limits and voice distances are in `Assets/Scripts/Networking/MarshSessionConfig.cs`.
+
 ## Code layout
 
 | Folder | What lives there |
 | --- | --- |
 | `Assets/Scripts/Core` | `GameSession` (lineage, phase changes, evolution, rare-gene unlocks, mid-run perk cards, rerolls, saving), `RunState` (per-scene EP, growth, death, shields, husk burst, threat intensity and feedback beats), `Evolution` (body parts, mutations, `Traits.Get`), `RarePreyGene`, `MidRunPerks`, `ClutchBonus`, `SaveSystem` (JSON save; new fields default safely on old `lineage.json` files), shared input, Quick Test Mode |
 | `Assets/Scripts/Adult` | Dragonfly flight, chase camera, fly prey and spawner, intercept prediction and aim assist, catch and feedback, hunger, diving birds, the better pond |
+| `Assets/Scripts/Networking` | Online marshes: UGS sign-in, sessions (Quick Play, browser, host, join, leave), connection approval and per-species spawning, `MarshBugs` (players and NPC bugs that predators and prey look up), networked dragonfly, proximity voice, the marsh panel |
 | `Assets/Scripts/Nymph` | Nymph movement, jaw strike, prey, prey spawner, fish predator, cover, camera |
 | `Assets/Scripts/UI` | Placeholder HUDs, instar and emergence cards, clutch readout, evolution screen with reroll and gene codex, discovery toast, lineage-over screen (IMGUI, no scene wiring), `ThreatFeedback` (vignette, rumble, impact punches) |
 | `Assets/Scripts/Editor` | Scene builders that wire up the greybox test scenes from code |

@@ -1,7 +1,10 @@
 using DragonflyHunter.Adult;
 using DragonflyHunter.Core;
+using Unity.Collections;
 using Unity.Netcode;
 using Unity.Netcode.Components;
+using Unity.Services.Authentication;
+using Unity.Services.Core;
 using UnityEngine;
 
 namespace DragonflyHunter.Networking
@@ -46,6 +49,9 @@ namespace DragonflyHunter.Networking
             new NetworkVariable<bool>(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
         private readonly NetworkVariable<float> sharedBirdDetect =
             new NetworkVariable<float>(1f, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+        private readonly NetworkVariable<FixedString64Bytes> sharedPlayerId =
+            new NetworkVariable<FixedString64Bytes>(default, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+        private string playerId = "";
         private readonly NetworkVariable<SpeciesId> sharedSpecies = new NetworkVariable<SpeciesId>(SpeciesId.Dragonfly);
 
         private DragonflyController controller;
@@ -62,6 +68,8 @@ namespace DragonflyHunter.Networking
 
         public Transform Body => transform;
         public SpeciesId Species => sharedSpecies.Value;
+        /// <summary>The owner's Unity Gaming Services player id (also their voice id), or empty offline and in local tests.</summary>
+        public string ServicesPlayerId => playerId;
         public bool IsPlayerControlled => true;
 
         /// <summary>True when flies should flee this player and birds may hunt it.</summary>
@@ -109,6 +117,8 @@ namespace DragonflyHunter.Networking
         public override void OnNetworkSpawn()
         {
             if (IsServer) MarshBugs.Register(this);
+            sharedPlayerId.OnValueChanged += OnPlayerIdChanged;
+            playerId = sharedPlayerId.Value.ToString();
             if (IsOwner) BecomeLocalPlayer();
             else BecomePuppet();
         }
@@ -118,7 +128,10 @@ namespace DragonflyHunter.Networking
             MarshBugs.Unregister(this);
             UnbindRun();
             sharedState.OnValueChanged -= OnRemoteStateChanged;
+            sharedPlayerId.OnValueChanged -= OnPlayerIdChanged;
         }
+
+        private void OnPlayerIdChanged(FixedString64Bytes previous, FixedString64Bytes current) => playerId = current.ToString();
 
         private void BecomeLocalPlayer()
         {
@@ -141,6 +154,13 @@ namespace DragonflyHunter.Networking
             if (boundRun != null) boundRun.Respawned += Respawn;
 
             LocalDragonflyBinder.Bind(controller);
+
+            // Lets other players match this bug to its voice for the talking icon and per-player mute.
+            if (UnityServices.State == ServicesInitializationState.Initialized && AuthenticationService.Instance.IsSignedIn)
+            {
+                playerId = AuthenticationService.Instance.PlayerId;
+                sharedPlayerId.Value = new FixedString64Bytes(playerId);
+            }
         }
 
         private void BecomePuppet()

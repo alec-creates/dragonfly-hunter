@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.Threading.Tasks;
 using DragonflyHunter.Adult;
 using DragonflyHunter.Core;
@@ -5,6 +6,7 @@ using DragonflyHunter.UI;
 using Unity.Netcode;
 using Unity.Netcode.Transports.UTP;
 using Unity.Services.Multiplayer;
+using Unity.Services.Vivox;
 using UnityEngine;
 
 namespace DragonflyHunter.Networking
@@ -41,12 +43,17 @@ namespace DragonflyHunter.Networking
         private bool spawnRequested;
         private ulong replacingBugId = ulong.MaxValue;
         private bool wasActive;
+        private bool wasHost;
+        private bool leavingOnPurpose;
+        private bool canRejoin;
         private bool browsing;
         private string status = "";
         private string joinCode = "";
         private string joinLabel;
         private Vector2 browseScroll;
         private GUIStyle box;
+        private GUIStyle talkingTag;
+        private Vector2 voiceScroll;
 
         private void Start()
         {
@@ -69,6 +76,7 @@ namespace DragonflyHunter.Networking
             bool active = NetSession.IsActive;
             if (active != wasActive && GameSession.Exists) GameSession.Instance.InSharedWorld = active;
             if (wasActive && !active) EndedSession();
+            if (active && NetworkManager.Singleton != null) wasHost = NetworkManager.Singleton.IsHost;
             wasActive = active;
             KeepSpeciesOnRestart();
             TickVoice();
@@ -89,7 +97,7 @@ namespace DragonflyHunter.Networking
             voice.Dispose();
             if (sessions.InSession)
             {
-                _ = sessions.LeaveAsync();
+                Leave();
                 return;
             }
             NetworkManager manager = NetworkManager.Singleton;
@@ -102,10 +110,11 @@ namespace DragonflyHunter.Networking
             if (manager == null) return;
 
             GUI.depth = -60; // above the run screens, so Species Select sits over the death summary
+            DrawTalkingTags(manager);
             DrawSpeciesSelect(manager);
 
             box ??= new GUIStyle(GUI.skin.box) { alignment = TextAnchor.UpperLeft, fontSize = 14 };
-            float height = browsing && !manager.IsListening ? 420f : 340f;
+            float height = browsing && !manager.IsListening ? 420f : 460f;
             GUILayout.BeginArea(new Rect(Screen.width - PanelWidth - 10f, 10f, PanelWidth, height), box);
             GUILayout.Label(StatusLine(manager));
             GUILayout.Label(signIn.Status);
@@ -122,7 +131,9 @@ namespace DragonflyHunter.Networking
 
         private void DrawOffline(NetworkManager manager)
         {
-            GUI.enabled = signIn.IsSignedIn && !sessions.IsBusy;
+            GUI.enabled = signIn.IsSignedIn && !sessions.IsBusy && !sessions.InSession;
+            if (canRejoin && sessions.LastJoinedId != null && GUILayout.Button("Rejoin last marsh"))
+                _ = Online(sessions.JoinByIdAsync(sessions.LastJoinedId));
             if (GUILayout.Button("Quick Play")) _ = Online(sessions.QuickPlayAsync());
             if (GUILayout.Button("Browse marshes"))
             {
@@ -186,7 +197,11 @@ namespace DragonflyHunter.Networking
 
             GUILayout.Label(session.Name + "  " + session.PlayerCount + "/" + session.MaxPlayers + " players");
             if (!string.IsNullOrEmpty(session.Code)) GUILayout.Label("Join code: " + session.Code);
-            if (GUILayout.Button(session.IsHost ? "Close marsh" : "Leave marsh")) _ = sessions.LeaveAsync();
+            if (GUILayout.Button(session.IsHost ? "Close marsh" : "Leave marsh")) Leave();
+#if UNITY_EDITOR
+            // Cuts the network link without leaving, the way a dropped Wi-Fi connection would.
+            if (!session.IsHost && GUILayout.Button("Test: drop connection")) manager.Shutdown();
+#endif
             DrawVoice();
         }
 
@@ -206,7 +221,47 @@ namespace DragonflyHunter.Networking
             if (openMic != voice.OpenMic) voice.SetOpenMic(openMic);
             bool muteOthers = GUILayout.Toggle(voice.MuteOthers, "Mute other players");
             if (muteOthers != voice.MuteOthers) voice.SetMuteOthers(muteOthers);
+            DrawVoicePlayers();
         }
+
+        /// <summary>Everyone else in voice, by the short id their own panel shows, with a mute toggle each.</summary>
+        private void DrawVoicePlayers()
+        {
+            ReadOnlyCollection<VivoxParticipant> people = voice.Participants;
+            if (people == null || people.Count <= 1) return;
+            voiceScroll = GUILayout.BeginScrollView(voiceScroll, GUILayout.Height(90f));
+            for (int i = 0; i < people.Count; i++)
+            {
+                VivoxParticipant person = people[i];
+                if (person.IsSelf) continue;
+                bool muted = voice.IsMuted(person.PlayerId);
+                string talking = person.SpeechDetected && !muted ? "  (talking)" : "";
+                bool mute = GUILayout.Toggle(muted, "Mute " + UgsSignIn.ShortId(person.PlayerId) + talking);
+                if (mute != muted) voice.SetMuted(person, mute);
+            }
+            GUILayout.EndScrollView();
+        }
+
+        /// <summary>A small "talking" tag over each other player's bug while their voice comes through.</summary>
+        private void DrawTalkingTags(NetworkManager manager)
+        {
+            if (Event.current.type != EventType.Repaint || voice.State != ProximityVoice.VoiceState.InChannel) return;
+            if (!manager.IsListening) return;
+            Camera view = Camera.main;
+            if (view == null) return;
+            talkingTag ??= new GUIStyle(GUI.skin.box) { alignment = TextAnchor.MiddleCenter, fontSize = 12, fontStyle = FontStyle.Bold };
+
+            foreach (NetworkObject spawned in manager.SpawnManager.SpawnedObjectsList)
+            {
+                if (spawned.IsOwner || !spawned.TryGetComponent(out NetworkDragonfly bug)) continue;
+                if (!voice.IsSpeaking(bug.ServicesPlayerId)) continue;
+                Vector3 screen = view.WorldToScreenPoint(bug.Body.position + Vector3.up * TalkingTagHeight);
+                if (screen.z <= 0f) continue; // behind the camera
+                GUI.Box(new Rect(screen.x - 40f, Screen.height - screen.y - 12f, 80f, 24f), "talking", talkingTag);
+            }
+        }
+
+        private const float TalkingTagHeight = 0.8f;
 
         /// <summary>Voice follows the online session and speaks from the local bug.</summary>
         private void TickVoice()
@@ -312,6 +367,7 @@ namespace DragonflyHunter.Networking
         private async Task Online(Task<bool> start)
         {
             status = "";
+            canRejoin = false;
             SetOffline(false);
             bool joined = await start;
             if (joined)
@@ -338,13 +394,59 @@ namespace DragonflyHunter.Networking
             SetOffline(true);
         }
 
+        /// <summary>
+        /// Leaves on the player's own say-so. A host first tells every client why, so they read
+        /// "the host closed the marsh" instead of a lost connection.
+        /// </summary>
+        private void Leave() => _ = LeaveAsync();
+
+        private async Task LeaveAsync()
+        {
+            leavingOnPurpose = true;
+            NetworkManager manager = NetworkManager.Singleton;
+            bool toldClients = false;
+            if (manager != null && manager.IsHost)
+            {
+                var clients = manager.ConnectedClientsIds;
+                for (int i = clients.Count - 1; i >= 0; i--)
+                {
+                    if (clients[i] == NetworkManager.ServerClientId) continue;
+                    manager.DisconnectClient(clients[i], ClosedByHostReason);
+                    toldClients = true;
+                }
+            }
+            // Give the goodbye a moment to reach the clients before the host shuts down.
+            if (toldClients) await Task.Delay(ClosingGraceMs);
+            await sessions.LeaveAsync();
+        }
+
+        private const string ClosedByHostReason = "The host closed the marsh.";
+        private const int ClosingGraceMs = 250;
+
         private void EndedSession()
         {
+            NetworkManager manager = NetworkManager.Singleton;
+            string reason = manager != null ? manager.DisconnectReason : "";
+            bool closedByHost = sessions.ClosedByHost;
             // A client whose host closed the marsh still holds the session object until it leaves.
             if (sessions.InSession) _ = sessions.LeaveAsync();
+            sessions.ClearMessage();
             spawnRequested = false;
             replacingBugId = ulong.MaxValue;
-            status = "Session ended";
+
+            // Only a dropped connection is worth rejoining; the marsh may still be running without us.
+            canRejoin = false;
+            if (!string.IsNullOrEmpty(reason)) status = reason;
+            else if (wasHost) status = "You closed the marsh.";
+            else if (leavingOnPurpose) status = "You left the marsh.";
+            else if (closedByHost) status = ClosedByHostReason;
+            else
+            {
+                status = "Lost the connection to the marsh.";
+                canRejoin = true;
+            }
+            leavingOnPurpose = false;
+            wasHost = false;
             SetOffline(true);
             if (offlineDragonfly != null) LocalDragonflyBinder.Bind(offlineDragonfly);
         }
