@@ -17,7 +17,8 @@ namespace DragonflyHunter.Networking
     /// that dragonfly (and anything else listed in offlineOnly) is switched off and the networked
     /// player prefab takes over; when the session ends it comes back and the camera and HUD return to it.
     /// Species Select opens on joining a marsh and when a new lineage starts after a death; the host
-    /// spawns the picked species through <see cref="MarshPlayerSpawner"/>.
+    /// spawns the picked species through <see cref="MarshPlayerSpawner"/>. Online marshes also carry proximity
+    /// voice through <see cref="ProximityVoice"/>.
     /// </summary>
     public class NetworkConnectUI : MonoBehaviour
     {
@@ -35,6 +36,7 @@ namespace DragonflyHunter.Networking
         private readonly UgsSignIn signIn = new UgsSignIn();
         private readonly SessionService sessions = new SessionService();
         private readonly SpeciesSelectPanel speciesPanel = new SpeciesSelectPanel();
+        private readonly ProximityVoice voice = new ProximityVoice();
         private MarshPlayerSpawner spawner;
         private bool spawnRequested;
         private ulong replacingBugId = ulong.MaxValue;
@@ -58,6 +60,7 @@ namespace DragonflyHunter.Networking
             }
             if (NetworkManager.Singleton != null) spawner = new MarshPlayerSpawner(NetworkManager.Singleton);
 
+            voice.LoadSettings();
             _ = signIn.SignInAsync();
         }
 
@@ -68,6 +71,7 @@ namespace DragonflyHunter.Networking
             if (wasActive && !active) EndedSession();
             wasActive = active;
             KeepSpeciesOnRestart();
+            TickVoice();
             // Done once a bug exists that is not the dead one being replaced.
             if (spawnRequested && spawner != null && spawner.HasLocalBug && spawner.LocalBugId != replacingBugId)
             {
@@ -82,6 +86,7 @@ namespace DragonflyHunter.Networking
             // really leaves (or the session already ended). Never strand anyone in a half-closed session.
             if (GameSession.Exists) GameSession.Instance.InSharedWorld = false;
             spawner?.Dispose();
+            voice.Dispose();
             if (sessions.InSession)
             {
                 _ = sessions.LeaveAsync();
@@ -100,7 +105,7 @@ namespace DragonflyHunter.Networking
             DrawSpeciesSelect(manager);
 
             box ??= new GUIStyle(GUI.skin.box) { alignment = TextAnchor.UpperLeft, fontSize = 14 };
-            float height = browsing && !manager.IsListening ? 420f : 300f;
+            float height = browsing && !manager.IsListening ? 420f : 340f;
             GUILayout.BeginArea(new Rect(Screen.width - PanelWidth - 10f, 10f, PanelWidth, height), box);
             GUILayout.Label(StatusLine(manager));
             GUILayout.Label(signIn.Status);
@@ -182,6 +187,41 @@ namespace DragonflyHunter.Networking
             GUILayout.Label(session.Name + "  " + session.PlayerCount + "/" + session.MaxPlayers + " players");
             if (!string.IsNullOrEmpty(session.Code)) GUILayout.Label("Join code: " + session.Code);
             if (GUILayout.Button(session.IsHost ? "Close marsh" : "Leave marsh")) _ = sessions.LeaveAsync();
+            DrawVoice();
+        }
+
+        private void DrawVoice()
+        {
+            GUILayout.Space(4f);
+            GUILayout.Label(voice.Status);
+            if (voice.State == ProximityVoice.VoiceState.Failed)
+            {
+                if (GUILayout.Button("Retry voice")) voice.Retry();
+                return;
+            }
+            if (voice.State != ProximityVoice.VoiceState.InChannel) return;
+            int speaking = voice.OthersSpeaking();
+            if (speaking > 0) GUILayout.Label(speaking == 1 ? "1 player talking nearby" : speaking + " players talking nearby");
+            bool openMic = GUILayout.Toggle(voice.OpenMic, "Open mic (no push-to-talk)");
+            if (openMic != voice.OpenMic) voice.SetOpenMic(openMic);
+            bool muteOthers = GUILayout.Toggle(voice.MuteOthers, "Mute other players");
+            if (muteOthers != voice.MuteOthers) voice.SetMuteOthers(muteOthers);
+        }
+
+        /// <summary>Voice follows the online session and speaks from the local bug.</summary>
+        private void TickVoice()
+        {
+            NetworkManager manager = NetworkManager.Singleton;
+            ISession session = sessions.Current;
+            string sessionId = session != null && manager != null && manager.IsConnectedClient ? session.Id : null;
+            Transform speaker = null;
+            if (sessionId != null)
+            {
+                NetworkObject player = manager.SpawnManager.GetLocalPlayerObject();
+                if (player != null) speaker = player.transform;
+            }
+            Camera view = Camera.main;
+            voice.Tick(sessionId, speaker, view != null ? view.transform : null);
         }
 
         /// <summary>
