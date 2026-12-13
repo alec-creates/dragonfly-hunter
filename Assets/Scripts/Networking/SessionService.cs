@@ -1,0 +1,175 @@
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using Unity.Services.Multiplayer;
+using UnityEngine;
+
+namespace DragonflyHunter.Networking
+{
+    /// <summary>
+    /// Online marshes over Multiplayer Services: Quick Play, hosting, the browser list, joining by id or
+    /// code, and leaving. Every session runs over Relay, and Multiplayer Services starts the scene's
+    /// NetworkManager as host or client, so gameplay keeps asking <see cref="NetSession"/> as before.
+    /// Plain C#: the connect panel owns one. Needs a signed-in <see cref="UgsSignIn"/> first.
+    /// </summary>
+    public sealed class SessionService
+    {
+        private readonly List<ISessionInfo> browse = new List<ISessionInfo>();
+        private DateTime nextBrowseAllowed = DateTime.MinValue;
+
+        /// <summary>The marsh this machine is in, or null.</summary>
+        public ISession Current { get; private set; }
+        public bool InSession => Current != null;
+        public bool IsBusy { get; private set; }
+        /// <summary>Last outcome worth showing: an error, or why the marsh closed. Empty when all is well.</summary>
+        public string Message { get; private set; } = "";
+        public IReadOnlyList<ISessionInfo> BrowseResults => browse;
+        public bool CanRefreshBrowse => !IsBusy && DateTime.UtcNow >= nextBrowseAllowed;
+
+        /// <summary>Raised on the main thread when the session, the browser list, or the message changes.</summary>
+        public event Action Changed;
+
+        /// <summary>Joins any open marsh on this build, or hosts a new public one when none has room.</summary>
+        public Task<bool> QuickPlayAsync() => Run("Quick Play", () =>
+        {
+            var quickJoin = new QuickJoinOptions
+            {
+                Filters = MatchingBuildFilters(),
+                Timeout = MarshSessionConfig.QuickPlayTimeout,
+                CreateSession = true,
+            };
+            return MultiplayerService.Instance.MatchmakeSessionAsync(quickJoin, HostOptions(isPrivate: false));
+        });
+
+        /// <summary>Hosts a new marsh. A private one is left out of the browser and joined by its code.</summary>
+        public Task<bool> HostAsync(bool isPrivate) => Run("Hosting", async () =>
+            (ISession)await MultiplayerService.Instance.CreateSessionAsync(HostOptions(isPrivate)));
+
+        public Task<bool> JoinByIdAsync(string sessionId) => Run("Joining", () =>
+            MultiplayerService.Instance.JoinSessionByIdAsync(sessionId, JoinOptions()));
+
+        public Task<bool> JoinByCodeAsync(string code) => Run("Joining by code", () =>
+            MultiplayerService.Instance.JoinSessionByCodeAsync(code.Trim().ToUpperInvariant(), JoinOptions()));
+
+        /// <summary>Lists public marshes on this build that still have room.</summary>
+        public async Task RefreshBrowseAsync()
+        {
+            if (!CanRefreshBrowse) return;
+            IsBusy = true;
+            nextBrowseAllowed = DateTime.UtcNow + MarshSessionConfig.BrowseCooldown;
+            Notify();
+            try
+            {
+                var query = new QuerySessionsOptions
+                {
+                    Count = MarshSessionConfig.BrowseCount,
+                    FilterOptions = MatchingBuildFilters(),
+                };
+                QuerySessionsResults results = await MultiplayerService.Instance.QuerySessionsAsync(query);
+                browse.Clear();
+                browse.AddRange(results.Sessions);
+                Message = browse.Count == 0 ? "No open marshes. Host one!" : "";
+            }
+            catch (Exception e)
+            {
+                Message = "Could not list marshes: " + e.Message;
+            }
+            finally
+            {
+                IsBusy = false;
+                Notify();
+            }
+        }
+
+        /// <summary>Leaves the marsh; the host leaving closes it for everyone. Safe to call when not in one.</summary>
+        public async Task LeaveAsync()
+        {
+            ISession session = Current;
+            if (session == null) return;
+            Detach(session);
+            Notify();
+            try
+            {
+                await session.LeaveAsync();
+            }
+            catch (Exception e)
+            {
+                // Already gone on the service side (host closed it, connection dropped): nothing left to undo.
+                Debug.LogWarning("Leaving the marsh session failed: " + e.Message);
+            }
+        }
+
+        /// <summary>Starts or joins a session. Returns false, with <see cref="Message"/> set, when it did not happen.</summary>
+        private async Task<bool> Run(string action, Func<Task<ISession>> start)
+        {
+            if (IsBusy || InSession) return false;
+            IsBusy = true;
+            Message = "";
+            Notify();
+            try
+            {
+                Attach(await start());
+                return true;
+            }
+            catch (Exception e)
+            {
+                Message = action + " failed: " + e.Message;
+                return false;
+            }
+            finally
+            {
+                IsBusy = false;
+                Notify();
+            }
+        }
+
+        private static SessionOptions HostOptions(bool isPrivate)
+        {
+            var options = new SessionOptions
+            {
+                Type = MarshSessionConfig.SessionType,
+                Name = "Marsh " + UnityEngine.Random.Range(1000, 10000),
+                MaxPlayers = MarshSessionConfig.MaxPlayers,
+                IsPrivate = isPrivate,
+                SessionProperties = new Dictionary<string, SessionProperty>
+                {
+                    [MarshSessionConfig.BuildVersionKey] =
+                        new SessionProperty(Application.version, VisibilityPropertyOptions.Public, PropertyIndex.String1),
+                },
+            };
+            return options.WithRelayNetwork();
+        }
+
+        private static JoinSessionOptions JoinOptions() => new JoinSessionOptions { Type = MarshSessionConfig.SessionType };
+
+        private static List<FilterOption> MatchingBuildFilters() => new List<FilterOption>
+        {
+            new FilterOption(FilterField.StringIndex1, Application.version, FilterOperation.Equal),
+            new FilterOption(FilterField.AvailableSlots, "0", FilterOperation.Greater),
+        };
+
+        private void Attach(ISession session)
+        {
+            Current = session;
+            session.RemovedFromSession += OnSessionEnded;
+            session.Deleted += OnSessionEnded;
+        }
+
+        private void Detach(ISession session)
+        {
+            session.RemovedFromSession -= OnSessionEnded;
+            session.Deleted -= OnSessionEnded;
+            if (Current == session) Current = null;
+        }
+
+        private void OnSessionEnded()
+        {
+            if (Current == null) return;
+            Detach(Current);
+            Message = "The marsh closed";
+            Notify();
+        }
+
+        private void Notify() => Changed?.Invoke();
+    }
+}
