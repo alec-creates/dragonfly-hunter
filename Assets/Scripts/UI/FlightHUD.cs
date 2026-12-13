@@ -25,21 +25,33 @@ namespace DragonflyHunter.UI
         private GUIStyle warning;
         private string popupText;
         private float popupTime;
+        private float birdRefreshTimer;
 
         private void Start()
         {
-            dragonfly = FindFirstObjectByType<DragonflyController>();
-            if (dragonfly != null)
-            {
-                catcher = dragonfly.GetComponent<DragonflyCatcher>();
-                assist = dragonfly.GetComponent<InterceptAssist>();
-                hunger = dragonfly.GetComponent<DragonflyHunger>();
-            }
-            if (catcher != null) catcher.CaughtFly += OnCaught;
-
-            goal = FindFirstObjectByType<GoalPond>();
-            birds = FindObjectsByType<BirdPredator>(FindObjectsSortMode.None);
+            if (dragonfly == null) Bind(FindAnyObjectByType<DragonflyController>());
+            goal = FindAnyObjectByType<GoalPond>();
             cam = Camera.main;
+        }
+
+        /// <summary>Shows this dragonfly's numbers. Called again when a network player takes over.</summary>
+        public void Bind(DragonflyController target)
+        {
+            if (catcher != null) catcher.CaughtFly -= OnCaught;
+            dragonfly = target;
+            catcher = target != null ? target.GetComponent<DragonflyCatcher>() : null;
+            assist = target != null ? target.GetComponent<InterceptAssist>() : null;
+            hunger = target != null ? target.GetComponent<DragonflyHunger>() : null;
+            if (catcher != null) catcher.CaughtFly += OnCaught;
+        }
+
+        private void Update()
+        {
+            // Birds are spawned at run time and replaced when a network session starts or ends.
+            birdRefreshTimer -= Time.unscaledDeltaTime;
+            if (birdRefreshTimer > 0f) return;
+            birds = FindObjectsByType<BirdPredator>();
+            birdRefreshTimer = 0.5f;
         }
 
         private void OnDestroy()

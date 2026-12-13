@@ -12,6 +12,8 @@ namespace DragonflyHunter.EditorTools
     /// Builds the MarshRun scene for Milestone 3: the adult phase of a full generation.
     /// The dragonfly starts over its birth pond at the south end of a long marsh, has to keep
     /// eating flies, dodge diving birds, and reach the better pond at the north end to lay eggs.
+    /// The scene also carries a NetworkManager and a Host / Join panel for local two-player tests:
+    /// without a session the scene's own dragonfly plays as before.
     /// Menu: Dragonfly Hunter > Build Marsh Run Scene. Safe to run again.
     /// </summary>
     public static class MarshRunSceneBuilder
@@ -64,8 +66,9 @@ namespace DragonflyHunter.EditorTools
             dragonfly.transform.rotation = Quaternion.identity; // facing north, toward the better pond
             dragonfly.gameObject.AddComponent<DragonflyHunger>();
 
+            Vector2 arena = new Vector2(HalfWidth - 2f, HalfLength - 2f);
             var so = new SerializedObject(dragonfly);
-            so.FindProperty("arenaHalfSize").vector2Value = new Vector2(HalfWidth - 2f, HalfLength - 2f);
+            so.FindProperty("arenaHalfSize").vector2Value = arena;
             so.ApplyModifiedPropertiesWithoutUndo();
 
             Camera cam = FlightTestSceneBuilder.BuildChaseCamera(dragonfly);
@@ -81,8 +84,16 @@ namespace DragonflyHunter.EditorTools
             RarePreyPrefabBuilder.AddAdultRareSpawners(new Vector3(0f, 4f, -10f), new Vector3(HalfWidth - 8f, 3f, 80f));
 
             // Two birds guard the middle of the marsh.
-            MakeBird(birdMat, new Vector3(-8f, 18f, -30f));
-            MakeBird(birdMat, new Vector3(10f, 18f, 35f));
+            BirdPredator birdPrefab = NetworkPrefabBuilder.BuildBirdPrefab(birdMat);
+            MakeBirdSpawner(birdPrefab, new Vector3(-8f, 18f, -30f), new Vector3(10f, 18f, 35f));
+
+            // Local two-player: Host / Join swaps the scene dragonfly for one networked player each.
+            GameObject player = NetworkPrefabBuilder.BuildPlayerPrefab(dragonflyBody, dragonflyEyes, wing, leadMat, burstMat,
+                                                                       dragonfly.transform.position, arena);
+            NetworkPrefabBuilder.AddNetworkManager(player, flyPrefab, birdPrefab,
+                AssetDatabase.LoadAssetAtPath<FlyPrey>(PrefabFolder + "/SpeedyHorsefly.prefab"),
+                AssetDatabase.LoadAssetAtPath<FlyPrey>(PrefabFolder + "/GlowingMoth.prefab"));
+            NetworkPrefabBuilder.AddConnectUI(dragonfly, marker);
 
             EditorSceneManager.SaveScene(scene, ScenePath);
             AddSceneToBuildSettings(ScenePath);
@@ -189,21 +200,15 @@ namespace DragonflyHunter.EditorTools
             so.ApplyModifiedPropertiesWithoutUndo();
         }
 
-        private static void MakeBird(Material mat, Vector3 circleCentre)
+        private static void MakeBirdSpawner(BirdPredator prefab, params Vector3[] circleCentres)
         {
-            var root = new GameObject("Bird");
-            root.transform.position = circleCentre;
-            root.AddComponent<BirdPredator>();
-
-            GameObject body = Visual(PrimitiveType.Capsule, root.transform, mat, "Body");
-            body.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-            body.transform.localScale = new Vector3(0.8f, 1.1f, 0.7f);
-            GameObject wings = Visual(PrimitiveType.Cube, root.transform, mat, "Wings");
-            wings.transform.localPosition = new Vector3(0f, 0.15f, 0.1f);
-            wings.transform.localScale = new Vector3(4f, 0.08f, 0.8f);
-            GameObject beak = Visual(PrimitiveType.Cube, root.transform, mat, "Beak");
-            beak.transform.localPosition = new Vector3(0f, 0f, 1.2f);
-            beak.transform.localScale = new Vector3(0.15f, 0.15f, 0.5f);
+            var spawner = new GameObject("BirdSpawner").AddComponent<BirdSpawner>();
+            var so = new SerializedObject(spawner);
+            so.FindProperty("birdPrefab").objectReferenceValue = prefab;
+            SerializedProperty centres = so.FindProperty("circleCentres");
+            centres.arraySize = circleCentres.Length;
+            for (int i = 0; i < circleCentres.Length; i++) centres.GetArrayElementAtIndex(i).vector3Value = circleCentres[i];
+            so.ApplyModifiedPropertiesWithoutUndo();
         }
     }
 }

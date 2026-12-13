@@ -198,6 +198,7 @@ namespace DragonflyHunter.EditorTools
             var body = root.AddComponent<Rigidbody>();
             body.isKinematic = true;
             body.useGravity = false;
+            NetworkPrefabBuilder.MakeHostDriven(root); // the host runs the fly; MarshRun clients only show it
             root.AddComponent<FlyPrey>();
 
             GameObject b = Visual(PrimitiveType.Sphere, root.transform, bodyMat, "Body");
