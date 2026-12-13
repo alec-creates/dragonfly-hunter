@@ -46,6 +46,8 @@ namespace DragonflyHunter.Networking
             new NetworkVariable<Vector3>(Vector3.zero, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
         private readonly NetworkVariable<bool> sharedStun =
             new NetworkVariable<bool>(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+        private readonly NetworkVariable<float> sharedBirdDetect =
+            new NetworkVariable<float>(1f, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
         private readonly NetworkVariable<SpeciesId> sharedSpecies = new NetworkVariable<SpeciesId>(SpeciesId.Dragonfly);
 
         private DragonflyController controller;
@@ -69,6 +71,9 @@ namespace DragonflyHunter.Networking
 
         /// <summary>The owner's real velocity. Puppets have a kinematic body, so their own velocity reads zero.</summary>
         public Vector3 Velocity => IsOwner ? controller.Velocity : sharedVelocity.Value;
+
+        /// <summary>How far birds can spot this player, from its own lineage's camouflage. Birds run on the host, whose lineage differs.</summary>
+        public float BirdDetectScale => IsOwner ? Traits.Get(Stat.BirdDetect) : sharedBirdDetect.Value;
 
         /// <summary>True while this player's Molt Husk burst is stunning the predators hunting it.</summary>
         public bool StunsPredators => IsOwner ? LocalStun : sharedStun.Value;
@@ -164,6 +169,9 @@ namespace DragonflyHunter.Networking
 
             bool stun = LocalStun;
             if (sharedStun.Value != stun) sharedStun.Value = stun;
+
+            float detect = Traits.Get(Stat.BirdDetect);
+            if (!Mathf.Approximately(sharedBirdDetect.Value, detect)) sharedBirdDetect.Value = detect;
         }
 
         private void FixedUpdate()
