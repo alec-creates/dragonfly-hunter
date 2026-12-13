@@ -284,3 +284,4 @@ MonoBehaviour:
   wanderTurnInterval: 2
   turnSpeedDegrees: 360
   arenaHalfSize: 13
+  useCustomMovement: 0

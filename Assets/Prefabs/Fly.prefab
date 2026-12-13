@@ -287,3 +287,4 @@ MonoBehaviour:
   jinkSpeed: 10
   jinkDuration: 0.25
   jinkCooldown: 1.4
+  useCustomMovement: 0

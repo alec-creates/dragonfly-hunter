@@ -92,6 +92,9 @@ namespace DragonflyHunter.EditorTools
             var spawner = spawnerGo.AddComponent<PreySpawner>();
             SetRef(spawner, "preyPrefab", tadpolePrefab);
 
+            // One of each rare gene carrier, on top of the common tadpoles.
+            RarePreyPrefabBuilder.AddNymphRareSpawners();
+
             // Predator with a square patrol route
             BuildFish(fishMat);
 

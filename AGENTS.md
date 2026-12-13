@@ -26,7 +26,7 @@ Match the folders that already exist. Do not introduce `Assets/_Project/`.
 | **HUD** | `Assets/Scripts/UI/` | Placeholder HUDs and run screens drawn with IMGUI (`OnGUI`). Not UI Toolkit. | `DragonflyHunter.UI` |
 | **Editor tools** | `Assets/Scripts/Editor/` | Scene builders (`Dragonfly Hunter > Build … Scene`) and save / Quick Test menus. | `DragonflyHunter.EditorTools` |
 | **Scenes** | `Assets/Scenes/` | `NymphTest`, `FlightTest`, `MarshRun`, `SampleScene`. | — |
-| **Prefabs** | `Assets/Prefabs/` | `Fly`, `Tadpole`. | — |
+| **Prefabs** | `Assets/Prefabs/` | `Fly`, `Tadpole`, and the rare prey `ArmoredBeetleLarva`, `SwiftMinnow`, `SpeedyHorsefly`, `GlowingMoth`. | — |
 | **Art and rendering** | `Assets/Art/`, `Assets/Settings/` | Materials and URP pipeline assets. | — |
 | **Input asset** | `Assets/InputSystem_Actions.inputactions` | Template Input System asset. Gameplay currently reads devices in `NymphInput`, `FlightInput`, and `CommonInput`. | — |
 
