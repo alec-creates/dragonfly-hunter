@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using DragonflyHunter.Core;
+using DragonflyHunter.Networking;
 using UnityEngine;
 
 namespace DragonflyHunter.Adult
@@ -66,6 +67,13 @@ namespace DragonflyHunter.Adult
             }
         }
 
+        /// <summary>A new life in the shared marsh starts with an empty stomach count and no clutch pressure.</summary>
+        public void ResetForNewLife()
+        {
+            CatchCount = 0;
+            lastExtraFlies = 0;
+        }
+
         private void NoteClutchPressure()
         {
             if (goal == null || RunState.Instance == null) return;
@@ -76,8 +84,12 @@ namespace DragonflyHunter.Adult
 
         private void PlayFeedback(Vector3 where)
         {
-            if (hitStop != null) StopCoroutine(hitStop);
-            hitStop = StartCoroutine(HitStop());
+            // Time scale is global, so in a shared session the host's hit-stop would stall the marsh for everyone.
+            if (!NetSession.IsActive)
+            {
+                if (hitStop != null) StopCoroutine(hitStop);
+                hitStop = StartCoroutine(HitStop());
+            }
 
             CatchBurst.Spawn(where, burstMaterial);
 

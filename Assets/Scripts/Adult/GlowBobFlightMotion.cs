@@ -28,7 +28,6 @@ namespace DragonflyHunter.Adult
         [SerializeField] private float glowPulseFrequency = 0.8f;
 
         private FlyPrey fly;
-        private Transform hunter;
         private Vector3 centre;
         private Vector3 driftTarget;
         private float angle;
@@ -44,8 +43,6 @@ namespace DragonflyHunter.Adult
 
         private void Start()
         {
-            DragonflyController dragonfly = FindAnyObjectByType<DragonflyController>();
-            if (dragonfly != null) hunter = dragonfly.transform;
             centre = transform.position;
             PickDriftTarget();
         }
@@ -73,10 +70,10 @@ namespace DragonflyHunter.Adult
             if (legTimer <= 0f) PickDriftTarget();
 
             float drift = driftSpeed;
-            if (hunter != null && (hunter.position - previous).sqrMagnitude < shyRadius * shyRadius)
+            if (fly.TryFindHunter(shyRadius, out Vector3 hunter))
             {
                 // Drift the loop away from the dragonfly, but stay slow enough to stay catchable.
-                Vector3 away = previous - hunter.position;
+                Vector3 away = previous - hunter;
                 away.y = 0f;
                 driftTarget = centre + away.normalized * loopRadius * 2f;
                 drift = shySpeed;

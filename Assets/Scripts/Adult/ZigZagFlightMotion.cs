@@ -22,7 +22,6 @@ namespace DragonflyHunter.Adult
         [SerializeField] private float panicRadius = 6f;
 
         private FlyPrey fly;
-        private Transform hunter;
         private Vector3 heading;
         private Vector3 forward;
         private float zigSign = 1f;
@@ -40,8 +39,6 @@ namespace DragonflyHunter.Adult
 
         private void Start()
         {
-            DragonflyController dragonfly = FindAnyObjectByType<DragonflyController>();
-            if (dragonfly != null) hunter = dragonfly.transform;
             PickNewLeg();
         }
 
@@ -60,9 +57,9 @@ namespace DragonflyHunter.Adult
             Vector3 p = transform.position;
 
             legTimer -= dt;
-            if (hunter != null && (hunter.position - p).sqrMagnitude < panicRadius * panicRadius)
+            if (fly.TryFindHunter(panicRadius, out Vector3 hunter))
             {
-                Vector3 away = p - hunter.position;
+                Vector3 away = p - hunter;
                 away.y *= 0.4f;
                 if (away.sqrMagnitude > 0.01f) heading = away.normalized;
                 legTimer = minLegTime;

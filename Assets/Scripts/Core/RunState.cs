@@ -50,6 +50,11 @@ namespace DragonflyHunter.Core
         public event Action MoltReady;
         /// <summary>Raised once when the player dies.</summary>
         public event Action Died;
+        /// <summary>
+        /// Raised when a new life starts in this scene without a reload: the shared network marsh
+        /// respawns a player after death or egg-laying instead of loading the next scene.
+        /// </summary>
+        public event Action Respawned;
 
         /// <summary>Smoothed danger, 0 calm to 1 critical. The threat presenter writes this each frame.</summary>
         public float ThreatIntensity { get; private set; }
@@ -146,6 +151,25 @@ namespace DragonflyHunter.Core
             DeathCause = cause;
             if (GameSession.Exists) GameSession.Instance.OnPlayerDied();
             Died?.Invoke();
+        }
+
+        /// <summary>
+        /// Starts a fresh life in the same scene: alive, no growth, shields refilled, and EP taken from the
+        /// lineage again (a new lineage's starting bonus, or what is left after evolution spending).
+        /// </summary>
+        public void BeginNewLife()
+        {
+            IsDead = false;
+            DeathCause = null;
+            Growth = 0f;
+            EvolutionPoints = GameSession.Exists ? GameSession.Instance.EvolutionPoints : 0;
+            ShieldsLeft = Traits.ShieldsPerStage;
+            invulnerableUntil = 0f;
+            predatorsStunnedUntil = 0f;
+            huskBurstUntil = 0f;
+            SetThreatIntensity(0f);
+            Changed?.Invoke();
+            Respawned?.Invoke();
         }
 
         /// <summary>Publishes the aggregated threat. Small steps are ignored so listeners are not woken every frame.</summary>

@@ -177,6 +177,20 @@ namespace DragonflyHunter.Adult
             return true;
         }
 
+        /// <summary>A respawn in the shared marsh: stop dead at the new pose, facing its direction, with the dart ready.</summary>
+        public void ResetForNewLife(Vector3 position, Quaternion rotation)
+        {
+            body.position = position;
+            body.rotation = Quaternion.Euler(0f, rotation.eulerAngles.y, 0f);
+            body.linearVelocity = Vector3.zero;
+            yaw = rotation.eulerAngles.y;
+            pitch = 0f;
+            yawRate = 0f;
+            bank = 0f;
+            dartTimeLeft = 0f;
+            dartCooldownLeft = 0f;
+        }
+
         /// <summary>Small steering nudge, in degrees, used by aim assist.</summary>
         public void NudgeLook(float yawDegrees, float pitchDegrees)
         {

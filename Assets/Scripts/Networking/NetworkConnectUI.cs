@@ -1,4 +1,5 @@
 using DragonflyHunter.Adult;
+using DragonflyHunter.Core;
 using Unity.Netcode;
 using Unity.Netcode.Transports.UTP;
 using UnityEngine;
@@ -40,13 +41,16 @@ namespace DragonflyHunter.Networking
         private void Update()
         {
             bool active = NetSession.IsActive;
+            if (active != wasActive && GameSession.Exists) GameSession.Instance.InSharedWorld = active;
             if (wasActive && !active) RestoreOffline();
             wasActive = active;
         }
 
         private void OnDestroy()
         {
-            // Leaving the marsh (death, evolution screen) ends the session rather than stranding the other player.
+            // Death and hatching respawn in the marsh during a session, so this only runs when the player
+            // really leaves (or the session already ended). Never strand anyone in a half-closed session.
+            if (GameSession.Exists) GameSession.Instance.InSharedWorld = false;
             NetworkManager manager = NetworkManager.Singleton;
             if (manager != null && manager.IsListening) manager.Shutdown();
         }
