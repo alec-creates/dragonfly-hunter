@@ -1,4 +1,6 @@
 using DragonflyHunter.Core;
+using DragonflyHunter.Networking;
+using Unity.Netcode;
 using UnityEngine;
 
 namespace DragonflyHunter.Adult
@@ -7,9 +9,12 @@ namespace DragonflyHunter.Adult
     /// A bird that circles high above the marsh and dives at the dragonfly when it flies below.
     /// The dive aims at where the dragonfly is going, but the bird can only turn so fast,
     /// so a well-timed dart to the side makes it miss. After a dive it climbs back and rests.
-    /// The circle is centred on wherever the bird is placed in the scene.
+    /// The circle is centred on wherever the bird is placed or spawned.
+    /// In a network session only the host runs the bird: it hunts the nearest player, a
+    /// NetworkTransform shows it to clients, and the threat and catch reach the hunted player
+    /// alone, so one player's danger never shakes the other player's screen.
     /// </summary>
-    public class BirdPredator : MonoBehaviour
+    public class BirdPredator : NetworkBehaviour
     {
         private enum State { Circle, Dive, Recover }
 
@@ -60,15 +65,41 @@ namespace DragonflyHunter.Adult
         private float threat;
         private bool hadSight;
 
-        public bool IsDiving => state == State.Dive;
-        /// <summary>0 while circling unseen, a lock level once the bird has sight, up to 1 at the bottom of a dive.</summary>
-        public float Threat => threat;
+        // What clients need to show this bird's danger to the player it is hunting.
+        private readonly NetworkVariable<float> sharedThreat = new NetworkVariable<float>();
+        private readonly NetworkVariable<bool> sharedDiving = new NetworkVariable<bool>();
+        private readonly NetworkVariable<ulong> sharedTarget = new NetworkVariable<ulong>(ulong.MaxValue);
+
+        /// <summary>Diving at this machine's player.</summary>
+        public bool IsDiving
+        {
+            get
+            {
+                if (IsSpawned && !IsServer) return sharedDiving.Value && TargetsLocalClient;
+                return state == State.Dive && PreyIsLocal;
+            }
+        }
+
+        /// <summary>
+        /// Danger to this machine's player: 0 while circling unseen, a lock level once the bird has
+        /// sight, up to 1 at the bottom of a dive. 0 while it hunts another player.
+        /// </summary>
+        public float Threat
+        {
+            get
+            {
+                if (IsSpawned && !IsServer) return TargetsLocalClient ? sharedThreat.Value : 0f;
+                return PreyIsLocal ? threat : 0f;
+            }
+        }
+
+        private bool TargetsLocalClient => sharedTarget.Value == NetworkManager.LocalClientId;
+        private bool PreyIsLocal => prey != null && NetSession.IsLocallyOwned(prey);
 
         private void Start()
         {
-            prey = FindFirstObjectByType<DragonflyController>();
             goal = FindAnyObjectByType<GoalPond>();
-            if (prey != null) clutchCatcher = prey.GetComponent<DragonflyCatcher>();
+            if (!NetSession.IsActive) SetPrey(FindAnyObjectByType<DragonflyController>());
             centre = new Vector3(transform.position.x, 0f, transform.position.z);
             angle = Random.Range(0f, Mathf.PI * 2f);
             timer = restSeconds;
@@ -76,13 +107,19 @@ namespace DragonflyHunter.Adult
 
         private void Update()
         {
-            if (GameSession.GameplayPaused)
+            // Clients only display the bird; the host's NetworkTransform moves it.
+            if (!NetSession.HasWorldAuthority) return;
+
+            // A network session never pauses: one player's menu must not freeze the marsh for the other.
+            if (GameSession.GameplayPaused && !NetSession.IsActive)
             {
                 velocity = Vector3.zero;
                 threat = 0f;
                 hadSight = false;
                 return;
             }
+
+            if (NetSession.IsActive && state == State.Circle) PickNearestPlayer();
 
             float dt = Time.deltaTime;
             switch (state)
@@ -94,6 +131,87 @@ namespace DragonflyHunter.Adult
 
             if (velocity.sqrMagnitude > 0.01f) transform.rotation = Quaternion.LookRotation(velocity);
             PublishThreat();
+            ShareThreat();
+        }
+
+        private void SetPrey(DragonflyController dragonfly)
+        {
+            if (dragonfly == prey) return;
+            prey = dragonfly;
+            clutchCatcher = prey != null ? prey.GetComponent<DragonflyCatcher>() : null;
+            hadSight = false;
+        }
+
+        /// <summary>Host only: hunt whichever player is closest, while circling.</summary>
+        private void PickNearestPlayer()
+        {
+            DragonflyController best = null;
+            float bestDistance = float.MaxValue;
+            var clients = NetworkManager.ConnectedClientsList;
+            for (int i = 0; i < clients.Count; i++)
+            {
+                NetworkObject player = clients[i].PlayerObject;
+                if (player == null || !player.TryGetComponent(out DragonflyController dragonfly)) continue;
+                // The host's own player is off limits while the host is dead or in a menu.
+                if (player.IsOwner && GameSession.GameplayPaused) continue;
+                float distance = (dragonfly.transform.position - transform.position).sqrMagnitude;
+                if (distance < bestDistance)
+                {
+                    bestDistance = distance;
+                    best = dragonfly;
+                }
+            }
+            SetPrey(best);
+        }
+
+        private void ShareThreat()
+        {
+            if (!IsSpawned) return;
+            sharedThreat.Value = threat;
+            sharedDiving.Value = state == State.Dive;
+            sharedTarget.Value = prey != null && prey.TryGetComponent(out NetworkObject target) ? target.OwnerClientId : ulong.MaxValue;
+        }
+
+        /// <summary>Sends a threat beat to the hunted player: straight to RunState here, or by RPC to a client.</summary>
+        private void RaiseBeat(ThreatBeat beat)
+        {
+            if (PreyIsLocal)
+            {
+                if (RunState.Instance != null) RunState.Instance.RaiseFeedback(beat);
+                return;
+            }
+            if (TryGetPreyClient(out ulong clientId)) BeatRpc(beat, RpcTarget.Single(clientId, RpcTargetUse.Temp));
+        }
+
+        private void CatchPrey()
+        {
+            Vector3 victim = prey.transform.position;
+            if (PreyIsLocal)
+            {
+                if (RunState.Instance != null) RunState.Instance.KillFromThreat("Caught by a bird", transform.position, victim);
+                return;
+            }
+            if (TryGetPreyClient(out ulong clientId)) CaughtRpc(transform.position, victim, RpcTarget.Single(clientId, RpcTargetUse.Temp));
+        }
+
+        private bool TryGetPreyClient(out ulong clientId)
+        {
+            clientId = 0;
+            if (!IsSpawned || prey == null || !prey.TryGetComponent(out NetworkObject target)) return false;
+            clientId = target.OwnerClientId;
+            return true;
+        }
+
+        [Rpc(SendTo.SpecifiedInParams)]
+        private void BeatRpc(ThreatBeat beat, RpcParams rpcParams)
+        {
+            if (RunState.Instance != null) RunState.Instance.RaiseFeedback(beat);
+        }
+
+        [Rpc(SendTo.SpecifiedInParams)]
+        private void CaughtRpc(Vector3 birdPosition, Vector3 victimPosition, RpcParams rpcParams)
+        {
+            if (RunState.Instance != null) RunState.Instance.KillFromThreat("Caught by a bird", birdPosition, victimPosition);
         }
 
         private Vector3 CirclePoint() =>
@@ -113,7 +231,7 @@ namespace DragonflyHunter.Adult
                 timer = maxDiveSeconds;
                 velocity = (prey.transform.position - transform.position).normalized * ScaledDiveSpeed;
                 // PublishThreat sees Dive and will not also emit a lock on this frame.
-                if (RunState.Instance != null) RunState.Instance.RaiseFeedback(ThreatBeat.PredatorDive);
+                RaiseBeat(ThreatBeat.PredatorDive);
             }
         }
 
@@ -132,9 +250,9 @@ namespace DragonflyHunter.Adult
             transform.position += velocity * dt;
 
             Vector3 toPrey = prey.transform.position - transform.position;
-            if (toPrey.magnitude <= catchRadius && RunState.Instance != null)
+            if (toPrey.magnitude <= catchRadius)
             {
-                RunState.Instance.KillFromThreat("Caught by a bird", transform.position, prey.transform.position);
+                CatchPrey();
                 state = State.Recover;
                 return;
             }
@@ -185,7 +303,7 @@ namespace DragonflyHunter.Adult
                 if (!hadSight)
                 {
                     hadSight = true;
-                    if (RunState.Instance != null) RunState.Instance.RaiseFeedback(ThreatBeat.PredatorLock);
+                    RaiseBeat(ThreatBeat.PredatorLock);
                 }
                 return;
             }
@@ -206,7 +324,8 @@ namespace DragonflyHunter.Adult
                 && prey.transform.position.y < transform.position.y - 1f;
         }
 
-        private static bool PreyOffLimits() => GameSession.GameplayPaused;
+        /// <summary>Offline, or for the host's own player, a pause or death puts the prey out of reach.</summary>
+        private bool PreyOffLimits() => GameSession.GameplayPaused && PreyIsLocal;
 
         private static bool PredatorsStunned => RunState.Instance != null && RunState.Instance.PredatorsStunned;
 

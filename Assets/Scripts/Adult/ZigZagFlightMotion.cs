@@ -1,4 +1,5 @@
 using DragonflyHunter.Core;
+using DragonflyHunter.Networking;
 using UnityEngine;
 
 namespace DragonflyHunter.Adult
@@ -46,7 +47,10 @@ namespace DragonflyHunter.Adult
 
         private void Update()
         {
-            if (GameSession.GameplayPaused)
+            // On a client the host moves this fly; FlyPrey tracks its velocity from that motion.
+            if (fly.IsRemoteCopy) return;
+
+            if (GameSession.GameplayPaused && !NetSession.IsActive)
             {
                 fly.SetExternalVelocity(Vector3.zero);
                 return;

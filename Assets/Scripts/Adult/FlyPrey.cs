@@ -1,5 +1,7 @@
 using System;
 using DragonflyHunter.Core;
+using DragonflyHunter.Networking;
+using Unity.Netcode;
 using UnityEngine;
 
 namespace DragonflyHunter.Adult
@@ -8,8 +10,11 @@ namespace DragonflyHunter.Adult
     /// A fly that buzzes between random points in a box, changing direction often,
     /// and jinks sideways when the dragonfly gets close. Its velocity is public so the
     /// lead indicator can predict where it will be.
+    /// In a network session the host moves every fly; clients only display it (a NetworkTransform
+    /// carries the motion), work out its velocity from that motion, and ask the host to remove a
+    /// fly they catch.
     /// </summary>
-    public class FlyPrey : MonoBehaviour
+    public class FlyPrey : NetworkBehaviour
     {
         [Header("Reward")]
         [SerializeField] private int evolutionPoints = 5;
@@ -39,6 +44,8 @@ namespace DragonflyHunter.Adult
         public bool UsesCustomMovement => useCustomMovement;
         public Vector3 AreaCentre => areaCentre;
         public Vector3 AreaHalfSize => areaHalfSize;
+        /// <summary>True on a client: the host moves this fly and custom movement must not run here.</summary>
+        public bool IsRemoteCopy => IsSpawned && !NetSession.HasWorldAuthority;
 
         private Transform hunter;
         private Vector3 heading;
@@ -47,6 +54,7 @@ namespace DragonflyHunter.Adult
         private float jinkTimeLeft;
         private float jinkCooldownLeft;
         private bool isCaught;
+        private Vector3 lastPosition;
 
         /// <summary>Custom flight writes the velocity the intercept marker predicts from.</summary>
         public void SetExternalVelocity(Vector3 velocity) => Velocity = velocity;
@@ -64,8 +72,9 @@ namespace DragonflyHunter.Adult
 
         private void Start()
         {
+            lastPosition = transform.position;
             if (useCustomMovement) return;
-            DragonflyController dragonfly = FindFirstObjectByType<DragonflyController>();
+            DragonflyController dragonfly = FindAnyObjectByType<DragonflyController>();
             if (dragonfly != null) hunter = dragonfly.transform;
             heading = UnityEngine.Random.onUnitSphere;
             heading.y *= 0.3f;
@@ -75,7 +84,14 @@ namespace DragonflyHunter.Adult
 
         private void Update()
         {
-            if (GameSession.GameplayPaused)
+            if (IsRemoteCopy)
+            {
+                TrackRemoteVelocity();
+                return;
+            }
+
+            // One player's menu or death screen must not freeze the shared marsh for everyone else.
+            if (GameSession.GameplayPaused && !NetSession.IsActive)
             {
                 Velocity = Vector3.zero;
                 return;
@@ -108,6 +124,14 @@ namespace DragonflyHunter.Adult
             Velocity = velocity;
             transform.position += velocity * dt;
             if (velocity.sqrMagnitude > 0.01f) transform.rotation = Quaternion.LookRotation(velocity);
+        }
+
+        private void TrackRemoteVelocity()
+        {
+            float dt = Time.deltaTime;
+            Vector3 position = transform.position;
+            if (dt > 0f) Velocity = (position - lastPosition) / dt;
+            lastPosition = position;
         }
 
         private void PickNewLeg()
@@ -145,9 +169,28 @@ namespace DragonflyHunter.Adult
             int ep = EvolutionPoints;
             if (RunState.Instance != null) RunState.Instance.AddCatch(ep, 0f);
             if (rareGene != null) ep += rareGene.NotifyCaught();
+
+            if (IsRemoteCopy)
+            {
+                // Hide it now so the catch feels instant; the host's despawn removes it shortly after.
+                RequestRemovalRpc();
+                gameObject.SetActive(false);
+                return ep;
+            }
+
             Caught?.Invoke(this);
-            Destroy(gameObject);
+            NetSession.Remove(gameObject);
             return ep;
+        }
+
+        [Rpc(SendTo.Server)]
+        private void RequestRemovalRpc()
+        {
+            // Two players can reach the same fly in the same moment; the first request wins.
+            if (isCaught) return;
+            isCaught = true;
+            Caught?.Invoke(this);
+            NetSession.Remove(gameObject);
         }
     }
 }

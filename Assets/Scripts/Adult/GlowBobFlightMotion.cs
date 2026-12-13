@@ -1,4 +1,5 @@
 using DragonflyHunter.Core;
+using DragonflyHunter.Networking;
 using UnityEngine;
 
 namespace DragonflyHunter.Adult
@@ -51,7 +52,14 @@ namespace DragonflyHunter.Adult
 
         private void Update()
         {
-            if (GameSession.GameplayPaused)
+            // On a client the host moves this moth; only the glow pulses here.
+            if (fly.IsRemoteCopy)
+            {
+                PulseGlow(Time.time);
+                return;
+            }
+
+            if (GameSession.GameplayPaused && !NetSession.IsActive)
             {
                 fly.SetExternalVelocity(Vector3.zero);
                 return;
@@ -85,11 +93,14 @@ namespace DragonflyHunter.Adult
             transform.position = next;
             if (velocity.sqrMagnitude > 0.01f) transform.rotation = Quaternion.LookRotation(velocity);
 
-            if (glowLight != null)
-            {
-                float pulse = 0.5f + 0.5f * Mathf.Sin(t * glowPulseFrequency * Mathf.PI * 2f + phase);
-                glowLight.intensity = Mathf.Lerp(glowMinIntensity, glowMaxIntensity, pulse);
-            }
+            PulseGlow(t);
+        }
+
+        private void PulseGlow(float t)
+        {
+            if (glowLight == null) return;
+            float pulse = 0.5f + 0.5f * Mathf.Sin(t * glowPulseFrequency * Mathf.PI * 2f + phase);
+            glowLight.intensity = Mathf.Lerp(glowMinIntensity, glowMaxIntensity, pulse);
         }
 
         private void PickDriftTarget()

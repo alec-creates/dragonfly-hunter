@@ -121,6 +121,7 @@ namespace DragonflyHunter.UI
         private float flashAlpha;
         private Color flashColor = Color.white;
         private bool settled;
+        private float birdRefreshTimer;
 
         /// <summary>
         /// Old scenes predate this component. Adding it on load keeps the feel working before a rebuild
@@ -153,10 +154,16 @@ namespace DragonflyHunter.UI
             if (chaseCamera == null) chaseCamera = FindAnyObjectByType<ChaseCamera>();
             fish = FindObjectsByType<FishPredator>();
             birds = FindObjectsByType<BirdPredator>();
-            hunger = FindAnyObjectByType<DragonflyHunger>();
+            if (hunger == null) hunger = FindAnyObjectByType<DragonflyHunger>();
             CreateEdgeTexture();
             EnsureVolume();
             EnablePostProcessing();
+        }
+
+        /// <summary>Reads hunger from this dragonfly. Called again when a network player takes over.</summary>
+        public void BindDragonfly(DragonflyController dragonfly)
+        {
+            hunger = dragonfly != null ? dragonfly.GetComponent<DragonflyHunger>() : null;
         }
 
         private void OnDestroy()
@@ -172,6 +179,7 @@ namespace DragonflyHunter.UI
         private void Update()
         {
             Subscribe();
+            RefreshBirds();
 
             float fishTarget = MaxThreat(fish);
             float birdTarget = MaxThreat(birds);
@@ -338,7 +346,16 @@ namespace DragonflyHunter.UI
             return max;
         }
 
-        private static float Smooth(float current, ref float velocity, float target, float smoothTime)
+        private void RefreshBirds()
+        {
+            // Birds are spawned at run time and replaced when a network session starts or ends.
+            birdRefreshTimer -= Time.unscaledDeltaTime;
+            if (birdRefreshTimer > 0f) return;
+            birds = FindObjectsByType<BirdPredator>();
+            birdRefreshTimer = 0.5f;
+        }
+
+                private static float Smooth(float current, ref float velocity, float target, float smoothTime)
         {
             if (smoothTime <= 0.0001f) return Mathf.Clamp01(target);
             return Mathf.Clamp01(Mathf.SmoothDamp(current, target, ref velocity, smoothTime));

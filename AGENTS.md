@@ -11,7 +11,7 @@ Single source of truth for every coding agent working on this repository:
 - **Checked-in editor:** `ProjectSettings/ProjectVersion.txt` is `6000.6.6f1` (`d20c9ac777da`). That file is the source of truth for which Editor opens the project. Report the difference; do not edit `ProjectVersion.txt` to match `6000.6.7f1`.
 - **Language:** C# (Unity 6 runtime).
 - **Project root:** this repository root. `Assets/`, `Packages/`, and `ProjectSettings/` sit next to this file. There is no Unity subfolder and no `Assets/_Project/` tree.
-- **Packages in use:** Universal Render Pipeline (`com.unity.render-pipelines.universal`), Input System (`com.unity.inputsystem`), uGUI (`com.unity.ugui`). Check `Packages/manifest.json` before relying on any other package. Unity Test Framework is not a direct dependency (it only appears transitively in `Packages/packages-lock.json`). There is no `Assets/Tests/` folder.
+- **Packages in use:** Universal Render Pipeline (`com.unity.render-pipelines.universal`), Input System (`com.unity.inputsystem`), uGUI (`com.unity.ugui`), Netcode for GameObjects (`com.unity.netcode.gameobjects` 2.x; 3.x needs Unity 6000.7), and Multiplayer Play Mode (`com.unity.multiplayer.playmode`) for Host + Client tests in one Editor. Check `Packages/manifest.json` before relying on any other package. Unity Test Framework is not a direct dependency (it only appears transitively in `Packages/packages-lock.json`). There is no `Assets/Tests/` folder.
 - **Solution:** `dragonfly-hunter.slnx` lists the default `Assembly-CSharp` and `Assembly-CSharp-Editor` projects. There are no `.asmdef` files.
 
 ## 2. Where code and content live
@@ -23,15 +23,17 @@ Match the folders that already exist. Do not introduce `Assets/_Project/`.
 | **Shared rules and session** | `Assets/Scripts/Core/` | Lineage session, run state, evolution catalog, traits, save models, shared input, Quick Test Mode. `Evolution` and `SaveSystem` are plain C#. `GameSession` and `RunState` are `MonoBehaviour`s. | `DragonflyHunter.Core` |
 | **Nymph gameplay** | `Assets/Scripts/Nymph/` | Underwater movement, strike, prey, fish, cover, top-down camera. | `DragonflyHunter.Nymph` |
 | **Adult gameplay** | `Assets/Scripts/Adult/` | Flight, chase camera, flies, intercept assist, catch, hunger, birds, the better pond. | `DragonflyHunter.Adult` |
+| **Networking** | `Assets/Scripts/Networking/` | Netcode for GameObjects glue: session queries (`NetSession`), the player prefab's owner gating (`NetworkDragonfly`), rebinding camera and HUD to the local player, and the IMGUI Host / Join panel (`NetworkConnectUI`). The host runs prey and predators; gameplay asks `NetSession` so single-player works with no session. | `DragonflyHunter.Networking` |
 | **HUD** | `Assets/Scripts/UI/` | Placeholder HUDs and run screens drawn with IMGUI (`OnGUI`). Not UI Toolkit. | `DragonflyHunter.UI` |
 | **Editor tools** | `Assets/Scripts/Editor/` | Scene builders (`Dragonfly Hunter > Build … Scene`) and save / Quick Test menus. | `DragonflyHunter.EditorTools` |
 | **Scenes** | `Assets/Scenes/` | `NymphTest`, `FlightTest`, `MarshRun`, `SampleScene`. | — |
-| **Prefabs** | `Assets/Prefabs/` | `Fly`, `Tadpole`, and the rare prey `ArmoredBeetleLarva`, `SwiftMinnow`, `SpeedyHorsefly`, `GlowingMoth`. | — |
+| **Prefabs** | `Assets/Prefabs/` | `Fly`, `Tadpole`, the rare prey `ArmoredBeetleLarva`, `SwiftMinnow`, `SpeedyHorsefly`, `GlowingMoth`, and the networked `NetworkDragonfly` (player) and `Bird`. Network prefabs are listed in `Assets/DefaultNetworkPrefabs.asset`. | — |
 | **Art and rendering** | `Assets/Art/`, `Assets/Settings/` | Materials and URP pipeline assets. | — |
 | **Input asset** | `Assets/InputSystem_Actions.inputactions` | Template Input System asset. Gameplay currently reads devices in `NymphInput`, `FlightInput`, and `CommonInput`. | — |
 
 Rules:
-- New nymph behaviour goes in `Assets/Scripts/Nymph/`, adult behaviour in `Assets/Scripts/Adult/`, HUD in `Assets/Scripts/UI/`, and shared session, evolution, or save logic in `Assets/Scripts/Core/`.
+- New nymph behaviour goes in `Assets/Scripts/Nymph/`, adult behaviour in `Assets/Scripts/Adult/`, HUD in `Assets/Scripts/UI/`, network glue in `Assets/Scripts/Networking/`, and shared session, evolution, or save logic in `Assets/Scripts/Core/`.
+- Multiplayer (MarshRun only for now): shared prey and predators run only where `NetSession.HasWorldAuthority` is true and are spawned with `NetSession.SpawnIfAuthority`; per-player systems (input, camera, HUD, threat feedback) follow the local owner. `NymphTest` stays single-player.
 - Prefer plain C# (constructed with `new`, no scene lookups) for new rules that do not need a `GameObject`, following `Evolution` and `SaveSystem`. Leave existing `MonoBehaviour` gameplay where it is unless a task asks to move it.
 - A `MonoBehaviour` that only forwards input into a plain C# type should stay thin. Do not invent a parallel `Runtime/` or `Data/` tree.
 - Prefer composition over deep inheritance. Prefer interfaces for dependencies so tests can use fakes.

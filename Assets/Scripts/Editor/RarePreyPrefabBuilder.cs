@@ -199,6 +199,7 @@ namespace DragonflyHunter.EditorTools
             var body = root.AddComponent<Rigidbody>();
             body.isKinematic = true;
             body.useGravity = false;
+            NetworkPrefabBuilder.MakeHostDriven(root); // the host runs rare flies too; clients only show them
             fly = root.AddComponent<FlyPrey>();
             return root;
         }

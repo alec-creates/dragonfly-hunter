@@ -25,8 +25,15 @@ namespace DragonflyHunter.Adult
 
         private void Start()
         {
-            DragonflyController dragonfly = FindFirstObjectByType<DragonflyController>();
-            if (dragonfly != null) catcher = dragonfly.GetComponent<DragonflyCatcher>();
+            if (catcher == null) Bind(FindAnyObjectByType<DragonflyController>());
+        }
+
+        /// <summary>Counts flies for this machine's dragonfly. Called again when a network player takes over.</summary>
+        public void Bind(DragonflyController dragonfly)
+        {
+            catcher = dragonfly != null ? dragonfly.GetComponent<DragonflyCatcher>() : null;
+            // The old dragonfly may have been switched off inside the zone without a trigger exit.
+            PlayerInside = false;
         }
 
         private void Reset() => GetComponent<Collider>().isTrigger = true;

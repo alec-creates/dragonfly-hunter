@@ -4,7 +4,7 @@
 
 - Engineering standards, architecture, naming, and branch ownership live in `AGENTS.md`. Read it by its bare path (`AGENTS.md`) before planning work. Do not use `@AGENTS.md` imports; they load the whole file into every session.
 - The Unity project is this repository root (`Assets/`, `Packages/`, `ProjectSettings/`). There is no project subfolder and no `Assets/_Project/` tree.
-- Scripts: `Assets/Scripts/Core`, `Nymph`, `Adult`, `UI`, `Editor`. Scenes: `Assets/Scenes/`. Prefabs: `Assets/Prefabs/`. HUD is IMGUI in `Assets/Scripts/UI/`.
+- Scripts: `Assets/Scripts/Core`, `Nymph`, `Adult`, `Networking`, `UI`, `Editor`. Scenes: `Assets/Scenes/`. Prefabs: `Assets/Prefabs/`. HUD is IMGUI in `Assets/Scripts/UI/`.
 - Kit target: Unity 6 (`6000.6.7f1`), C#. Checked-in editor in `ProjectSettings/ProjectVersion.txt` is `6000.6.6f1`. Report that; do not change the version file.
 
 ## Your role: Lead (Opus / `opusplan`)
