@@ -56,8 +56,7 @@ namespace DragonflyHunter.Adult
                 if (fly == null) continue;
 
                 Vector3 where = fly.transform.position;
-                int ep = fly.EvolutionPoints;
-                fly.GetCaught();
+                int ep = fly.GetCaught();
                 CatchCount++;
                 NoteClutchPressure();
                 PlayFeedback(where);

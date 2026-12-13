@@ -25,11 +25,18 @@ namespace DragonflyHunter.Nymph
         [Tooltip("Prey turns back toward the centre when it gets this far from the origin on X or Z.")]
         [SerializeField] private float arenaHalfSize = 13f;
 
+        [Header("Custom movement")]
+        [Tooltip("Turn on when another component moves this prey. Leave off for the built-in wander. Custom movement should stop while GameSession.GameplayPaused is set.")]
+        [SerializeField] private bool useCustomMovement;
+
         /// <summary>Raised just before this prey is removed. The spawner uses it to keep the count up.</summary>
         public event Action<Prey> Caught;
 
+        public bool UsesCustomMovement => useCustomMovement;
+
         private Rigidbody body;
         private Transform threat;
+        private RarePreyGene rareGene;
         private Vector3 wanderDirection;
         private float wanderTimer;
 
@@ -38,11 +45,13 @@ namespace DragonflyHunter.Nymph
             body = GetComponent<Rigidbody>();
             body.useGravity = false;
             body.constraints = RigidbodyConstraints.FreezePositionY | RigidbodyConstraints.FreezeRotation;
+            rareGene = GetComponentInChildren<RarePreyGene>(true);
             PickWanderDirection();
         }
 
         private void Start()
         {
+            if (useCustomMovement) return;
             NymphController nymph = FindFirstObjectByType<NymphController>();
             if (nymph != null) threat = nymph.transform;
         }
@@ -54,6 +63,8 @@ namespace DragonflyHunter.Nymph
                 body.linearVelocity = Vector3.zero;
                 return;
             }
+
+            if (useCustomMovement) return;
 
             Vector3 direction;
             float speed;
@@ -98,16 +109,20 @@ namespace DragonflyHunter.Nymph
             wanderTimer = wanderTurnInterval * UnityEngine.Random.Range(0.6f, 1.4f);
         }
 
-        /// <summary>Called by <see cref="NymphStrike"/> when the jaw hits this prey.</summary>
-        public void GetCaught()
+        /// <summary>Called by <see cref="NymphStrike"/> when the jaw hits this prey. Returns the EP awarded, including a rare-gene bonus.</summary>
+        public int GetCaught()
         {
+            int ep = 0;
             if (RunState.Instance != null)
             {
-                int ep = Mathf.RoundToInt(evolutionPoints * Traits.Get(Stat.EvolutionPointsPerCatch));
+                ep = Mathf.RoundToInt(evolutionPoints * Traits.Get(Stat.EvolutionPointsPerCatch));
                 RunState.Instance.AddCatch(ep, growth * Traits.Get(Stat.NymphGrowthPerCatch));
             }
+
+            if (rareGene != null) ep += rareGene.NotifyCaught();
             Caught?.Invoke(this);
             Destroy(gameObject);
+            return ep;
         }
     }
 }

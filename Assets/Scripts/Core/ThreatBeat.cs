@@ -14,6 +14,8 @@ namespace DragonflyHunter.Core
         FlyCatch,
         HuskBurst,
         ReedAmbush,
-        ClutchHeat
+        ClutchHeat,
+        GeneDiscovered,
+        RareCatch
     }
 }

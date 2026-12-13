@@ -11,7 +11,7 @@ namespace DragonflyHunter.EditorTools
         private static void DeleteSave()
         {
             if (!EditorUtility.DisplayDialog("Delete save data?",
-                    "This wipes the current lineage, genetic memory and best generation.", "Delete", "Cancel"))
+                    "This wipes the current lineage, genetic memory, best generation, and discovered genes.", "Delete", "Cancel"))
                 return;
 
             if (Application.isPlaying && GameSession.Exists) GameSession.Instance.ResetAllProgress();
