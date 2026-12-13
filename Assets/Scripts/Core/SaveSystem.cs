@@ -56,6 +56,12 @@ namespace DragonflyHunter.Core
         /// Older lineage.json files omit this; load treats a missing list as empty.
         /// </summary>
         public List<string> UnlockedGenes = new List<string>();
+        /// <summary>
+        /// Permanent ecosystem account (unlocked species, Eco-Points, power-tree nodes).
+        /// Saves written before that account omit this object. Load replaces null with a fresh account,
+        /// and starter species stay unlocked when the bought-species list is empty, so an old lineage.json still plays.
+        /// </summary>
+        public AccountProgressionData Account = new AccountProgressionData();
     }
 
     /// <summary>Reads and writes <see cref="SaveData"/> as JSON in the player's persistent data folder.</summary>
@@ -72,8 +78,10 @@ namespace DragonflyHunter.Core
                     SaveData data = JsonUtility.FromJson<SaveData>(File.ReadAllText(FilePath));
                     if (data != null && data.Lineage != null && data.Lineage.PartTiers != null && data.Lineage.PartTiers.Length == 4)
                     {
-                        // JsonUtility leaves a missing list null instead of the field initializer.
+                        // JsonUtility leaves a missing list or nested object null instead of the field initializer.
                         if (data.UnlockedGenes == null) data.UnlockedGenes = new List<string>();
+                        if (data.Account == null) data.Account = new AccountProgressionData();
+                        AccountProgressionData.Normalize(data.Account);
                         return data;
                     }
                 }
