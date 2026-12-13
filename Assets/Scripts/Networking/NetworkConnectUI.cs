@@ -206,6 +206,15 @@ namespace DragonflyHunter.Networking
                 return;
             }
 
+            // Joining mid-lineage spawns the lineage's species: it was picked when the lineage began.
+            LineageData lineage = session.Lineage;
+            bool lineageUnderway = lineage.SpeciesChosen || lineage.Generation > 1;
+            if (joining && lineageUnderway && spawner.IsPlayable(lineage.SpeciesId))
+            {
+                BeginNewLife(lineage.SpeciesId, dead: false);
+                return;
+            }
+
             string heading = joining ? "Choose your species" : "Choose your next lineage";
             SpeciesId? current = dead ? LocalSpecies(manager) : (SpeciesId?)null;
             if (!speciesPanel.Draw(area, heading, session.Account, spawner.IsPlayable, session.SaveAccount, current, out SpeciesId picked))
@@ -228,12 +237,19 @@ namespace DragonflyHunter.Networking
 
         private void BeginNewLife(SpeciesId picked, bool dead)
         {
+            // A death has already started a fresh lineage; a first join may be one too. Either way the pick is its species.
+            GameSession session = GameSession.Instance;
+            if (dead || !session.Lineage.SpeciesChosen)
+            {
+                session.Lineage.ChooseSpecies(picked);
+                session.SaveAccount();
+            }
 
             // Every new life is a fresh spawn of the picked species; the dead body is replaced, not revived.
             replacingBugId = spawner.LocalBugId;
             spawnRequested = true;
             spawner.RequestSpawn(picked);
-            if (dead) GameSession.Instance.NewLineage();
+            if (dead) session.NewLineage();
         }
 
         private static SpeciesId LocalSpecies(NetworkManager manager)
