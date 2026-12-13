@@ -11,6 +11,8 @@ namespace DragonflyHunter.Networking
     /// Without a session the scene's own dragonfly plays as in single-player. When a session starts
     /// that dragonfly (and anything else listed in offlineOnly) is switched off and the networked
     /// player prefab takes over; when the session ends it comes back and the camera and HUD return to it.
+    /// It also signs in to Unity Gaming Services in the background, ready for online sessions; local
+    /// Host / Join and offline play never wait on that.
     /// </summary>
     public class NetworkConnectUI : MonoBehaviour
     {
@@ -21,6 +23,7 @@ namespace DragonflyHunter.Networking
         [Tooltip("Scene objects that belong to the offline dragonfly, such as its lead marker.")]
         [SerializeField] private GameObject[] offlineOnly;
 
+        private readonly UgsSignIn signIn = new UgsSignIn();
         private bool wasActive;
         private string status = "";
         private string joinLabel;
@@ -36,6 +39,8 @@ namespace DragonflyHunter.Networking
             {
                 if (managers[i] != NetworkManager.Singleton) Destroy(managers[i].gameObject);
             }
+
+            _ = signIn.SignInAsync();
         }
 
         private void Update()
@@ -61,8 +66,10 @@ namespace DragonflyHunter.Networking
             if (manager == null) return;
 
             box ??= new GUIStyle(GUI.skin.box) { alignment = TextAnchor.UpperLeft, fontSize = 14 };
-            GUILayout.BeginArea(new Rect(Screen.width - 230, 10, 220, 150), box);
+            GUILayout.BeginArea(new Rect(Screen.width - 230, 10, 220, 200), box);
             GUILayout.Label(StatusLine(manager));
+            GUILayout.Label(signIn.Status);
+            if (signIn.State == UgsSignIn.SignInState.Failed && GUILayout.Button("Retry sign-in")) _ = signIn.SignInAsync();
 
             if (!manager.IsListening)
             {
