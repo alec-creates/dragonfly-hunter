@@ -1,3 +1,4 @@
+using System.Text;
 using DragonflyHunter.Core;
 using Unity.Collections;
 using Unity.Netcode;
@@ -7,8 +8,8 @@ namespace DragonflyHunter.Networking
 {
     /// <summary>
     /// Spawns a player's bug only after they pick a species, instead of NGO's automatic player prefab.
-    /// Connection approval admits up to <see cref="MarshSessionConfig.MaxPlayers"/> and never creates a player
-    /// object; the client then asks the host for its species with a named message, and the host spawns
+    /// Connection approval admits up to <see cref="MarshSessionConfig.MaxPlayers"/> players on the host's game
+    /// version (sent as the connection payload) and never creates a player object; the client then asks the host for its species with a named message, and the host spawns
     /// the matching prefab as that client's player object. Every new life after a death is a fresh spawn
     /// from here, so Phase 3 can pick a juvenile body and its habitat (pond, grass, reeds) in one place:
     /// <see cref="PrefabFor"/> and <see cref="SpawnPosition"/>. Plain C#: the connect panel owns one.
@@ -19,6 +20,7 @@ namespace DragonflyHunter.Networking
 
         private readonly NetworkManager manager;
         private readonly GameObject dragonflyPrefab;
+        private readonly string version;
         private bool handlerRegistered;
 
         public MarshPlayerSpawner(NetworkManager manager)
@@ -28,6 +30,9 @@ namespace DragonflyHunter.Networking
             // as a network prefab; approval below stops NGO from spawning it automatically.
             dragonflyPrefab = manager.NetworkConfig.PlayerPrefab;
             manager.NetworkConfig.ConnectionApproval = true;
+            // Quick Play and the browser already skip other versions; this also covers join codes.
+            version = Application.version;
+            manager.NetworkConfig.ConnectionData = Encoding.UTF8.GetBytes(version);
             manager.ConnectionApprovalCallback = Approve;
             manager.OnServerStarted += RegisterHandler;
             manager.OnServerStopped += UnregisterHandler;
@@ -89,10 +94,17 @@ namespace DragonflyHunter.Networking
 
         private void Approve(NetworkManager.ConnectionApprovalRequest request, NetworkManager.ConnectionApprovalResponse response)
         {
+            response.CreatePlayerObject = false;
+            string theirs = request.Payload != null && request.Payload.Length > 0 ? Encoding.UTF8.GetString(request.Payload) : "unknown";
+            if (theirs != version)
+            {
+                response.Approved = false;
+                response.Reason = "This marsh runs game version " + version + " and you have " + theirs + ". Update to join.";
+                return;
+            }
             bool room = manager.ConnectedClientsIds.Count < MarshSessionConfig.MaxPlayers;
             response.Approved = room;
-            response.CreatePlayerObject = false;
-            if (!room) response.Reason = "The marsh is full";
+            if (!room) response.Reason = "This marsh is full (" + MarshSessionConfig.MaxPlayers + "/" + MarshSessionConfig.MaxPlayers + ").";
         }
 
         private void RegisterHandler()

@@ -41,6 +41,9 @@ namespace DragonflyHunter.Networking
         private bool spawnRequested;
         private ulong replacingBugId = ulong.MaxValue;
         private bool wasActive;
+        private bool wasHost;
+        private bool leavingOnPurpose;
+        private bool canRejoin;
         private bool browsing;
         private string status = "";
         private string joinCode = "";
@@ -69,6 +72,7 @@ namespace DragonflyHunter.Networking
             bool active = NetSession.IsActive;
             if (active != wasActive && GameSession.Exists) GameSession.Instance.InSharedWorld = active;
             if (wasActive && !active) EndedSession();
+            if (active && NetworkManager.Singleton != null) wasHost = NetworkManager.Singleton.IsHost;
             wasActive = active;
             KeepSpeciesOnRestart();
             TickVoice();
@@ -89,7 +93,7 @@ namespace DragonflyHunter.Networking
             voice.Dispose();
             if (sessions.InSession)
             {
-                _ = sessions.LeaveAsync();
+                Leave();
                 return;
             }
             NetworkManager manager = NetworkManager.Singleton;
@@ -122,7 +126,9 @@ namespace DragonflyHunter.Networking
 
         private void DrawOffline(NetworkManager manager)
         {
-            GUI.enabled = signIn.IsSignedIn && !sessions.IsBusy;
+            GUI.enabled = signIn.IsSignedIn && !sessions.IsBusy && !sessions.InSession;
+            if (canRejoin && sessions.LastJoinedId != null && GUILayout.Button("Rejoin last marsh"))
+                _ = Online(sessions.JoinByIdAsync(sessions.LastJoinedId));
             if (GUILayout.Button("Quick Play")) _ = Online(sessions.QuickPlayAsync());
             if (GUILayout.Button("Browse marshes"))
             {
@@ -186,7 +192,7 @@ namespace DragonflyHunter.Networking
 
             GUILayout.Label(session.Name + "  " + session.PlayerCount + "/" + session.MaxPlayers + " players");
             if (!string.IsNullOrEmpty(session.Code)) GUILayout.Label("Join code: " + session.Code);
-            if (GUILayout.Button(session.IsHost ? "Close marsh" : "Leave marsh")) _ = sessions.LeaveAsync();
+            if (GUILayout.Button(session.IsHost ? "Close marsh" : "Leave marsh")) Leave();
             DrawVoice();
         }
 
@@ -312,6 +318,7 @@ namespace DragonflyHunter.Networking
         private async Task Online(Task<bool> start)
         {
             status = "";
+            canRejoin = false;
             SetOffline(false);
             bool joined = await start;
             if (joined)
@@ -338,13 +345,59 @@ namespace DragonflyHunter.Networking
             SetOffline(true);
         }
 
+        /// <summary>
+        /// Leaves on the player's own say-so. A host first tells every client why, so they read
+        /// "the host closed the marsh" instead of a lost connection.
+        /// </summary>
+        private void Leave() => _ = LeaveAsync();
+
+        private async Task LeaveAsync()
+        {
+            leavingOnPurpose = true;
+            NetworkManager manager = NetworkManager.Singleton;
+            bool toldClients = false;
+            if (manager != null && manager.IsHost)
+            {
+                var clients = manager.ConnectedClientsIds;
+                for (int i = clients.Count - 1; i >= 0; i--)
+                {
+                    if (clients[i] == NetworkManager.ServerClientId) continue;
+                    manager.DisconnectClient(clients[i], ClosedByHostReason);
+                    toldClients = true;
+                }
+            }
+            // Give the goodbye a moment to reach the clients before the host shuts down.
+            if (toldClients) await Task.Delay(ClosingGraceMs);
+            await sessions.LeaveAsync();
+        }
+
+        private const string ClosedByHostReason = "The host closed the marsh.";
+        private const int ClosingGraceMs = 250;
+
         private void EndedSession()
         {
+            NetworkManager manager = NetworkManager.Singleton;
+            string reason = manager != null ? manager.DisconnectReason : "";
+            bool closedByHost = sessions.ClosedByHost;
             // A client whose host closed the marsh still holds the session object until it leaves.
             if (sessions.InSession) _ = sessions.LeaveAsync();
+            sessions.ClearMessage();
             spawnRequested = false;
             replacingBugId = ulong.MaxValue;
-            status = "Session ended";
+
+            // Only a dropped connection is worth rejoining; the marsh may still be running without us.
+            canRejoin = false;
+            if (!string.IsNullOrEmpty(reason)) status = reason;
+            else if (wasHost) status = "You closed the marsh.";
+            else if (leavingOnPurpose) status = "You left the marsh.";
+            else if (closedByHost) status = ClosedByHostReason;
+            else
+            {
+                status = "Lost the connection to the marsh.";
+                canRejoin = true;
+            }
+            leavingOnPurpose = false;
+            wasHost = false;
             SetOffline(true);
             if (offlineDragonfly != null) LocalDragonflyBinder.Bind(offlineDragonfly);
         }

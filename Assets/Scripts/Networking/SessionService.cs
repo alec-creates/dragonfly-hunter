@@ -25,6 +25,10 @@ namespace DragonflyHunter.Networking
         public string Message { get; private set; } = "";
         public IReadOnlyList<ISessionInfo> BrowseResults => browse;
         public bool CanRefreshBrowse => !IsBusy && DateTime.UtcNow >= nextBrowseAllowed;
+        /// <summary>Id of the last marsh joined as a client, so a dropped player can rejoin it. Null after hosting.</summary>
+        public string LastJoinedId { get; private set; }
+        /// <summary>True when the current marsh was deleted on the service side, which means the host closed it.</summary>
+        public bool ClosedByHost { get; private set; }
 
         /// <summary>Raised on the main thread when the session, the browser list, or the message changes.</summary>
         public event Action Changed;
@@ -113,7 +117,8 @@ namespace DragonflyHunter.Networking
             }
             catch (Exception e)
             {
-                Message = action + " failed: " + e.Message;
+                Debug.LogWarning(action + " failed: " + e);
+                Message = Explain(action, e);
                 return false;
             }
             finally
@@ -148,18 +153,67 @@ namespace DragonflyHunter.Networking
             new FilterOption(FilterField.AvailableSlots, "0", FilterOperation.Greater),
         };
 
+        /// <summary>Clears <see cref="Message"/> once the menu shows something newer.</summary>
+        public void ClearMessage()
+        {
+            if (Message.Length == 0) return;
+            Message = "";
+            Notify();
+        }
+
+        /// <summary>Turns a Multiplayer Services failure into a line a player can act on.</summary>
+        private static string Explain(string action, Exception e)
+        {
+            for (Exception inner = e; inner != null; inner = inner.InnerException)
+            {
+                string text = inner.Message;
+                if (text.IndexOf("is full", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    text.IndexOf("LobbyFull", StringComparison.OrdinalIgnoreCase) >= 0) return "That marsh is full.";
+            }
+            if (e is SessionException session)
+            {
+                switch (session.Error)
+                {
+                    case SessionError.SessionNotFound:
+                    case SessionError.SessionDeleted:
+                        return "That marsh is gone. It closed, or the code is wrong.";
+                    case SessionError.InvalidParameter:
+                    case SessionError.InvalidSessionIdentifier:
+                        return "That join code is not valid.";
+                    case SessionError.RateLimitExceeded:
+                        return "Too many tries at once. Wait a few seconds and try again.";
+                    case SessionError.NotAuthorized:
+                    case SessionError.Forbidden:
+                        return "Not allowed into that marsh. Try signing in again.";
+                    case SessionError.AllocationNotFound:
+                    case SessionError.NetworkSetupFailed:
+                    case SessionError.NetworkManagerStartFailed:
+                        return "Could not connect to the marsh. Check your internet and try again.";
+                }
+            }
+            return action + " failed: " + e.Message;
+        }
+
         private void Attach(ISession session)
         {
             Current = session;
+            ClosedByHost = false;
+            LastJoinedId = session.IsHost ? null : session.Id;
             session.RemovedFromSession += OnSessionEnded;
-            session.Deleted += OnSessionEnded;
+            session.Deleted += OnSessionDeleted;
         }
 
         private void Detach(ISession session)
         {
             session.RemovedFromSession -= OnSessionEnded;
-            session.Deleted -= OnSessionEnded;
+            session.Deleted -= OnSessionDeleted;
             if (Current == session) Current = null;
+        }
+
+        private void OnSessionDeleted()
+        {
+            ClosedByHost = true;
+            OnSessionEnded();
         }
 
         private void OnSessionEnded()
