@@ -34,6 +34,9 @@ namespace DragonflyHunter.Adult
         private void OnEnable() => catcher.CaughtFly += OnCaughtFly;
         private void OnDisable() => catcher.CaughtFly -= OnCaughtFly;
 
+        /// <summary>A new life in the shared marsh starts with the usual stomach.</summary>
+        public void ResetForNewLife() => Food = startFood;
+
         private void OnCaughtFly(int evolutionPoints) => Food = Mathf.Min(maxFood, Food + foodPerFly * Traits.Get(Stat.FoodPerFly));
 
         private void Update()

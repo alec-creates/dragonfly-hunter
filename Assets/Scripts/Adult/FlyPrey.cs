@@ -10,9 +10,9 @@ namespace DragonflyHunter.Adult
     /// A fly that buzzes between random points in a box, changing direction often,
     /// and jinks sideways when the dragonfly gets close. Its velocity is public so the
     /// lead indicator can predict where it will be.
-    /// In a network session the host moves every fly; clients only display it (a NetworkTransform
-    /// carries the motion), work out its velocity from that motion, and ask the host to remove a
-    /// fly they catch.
+    /// In a network session the host moves every fly and it jinks away from whichever player is
+    /// closest; clients only display it (a NetworkTransform carries the motion), work out its velocity
+    /// from that motion, and ask the host to remove a fly they catch.
     /// </summary>
     public class FlyPrey : NetworkBehaviour
     {
@@ -73,9 +73,9 @@ namespace DragonflyHunter.Adult
         private void Start()
         {
             lastPosition = transform.position;
-            if (useCustomMovement) return;
             DragonflyController dragonfly = FindAnyObjectByType<DragonflyController>();
             if (dragonfly != null) hunter = dragonfly.transform;
+            if (useCustomMovement) return;
             heading = UnityEngine.Random.onUnitSphere;
             heading.y *= 0.3f;
             heading.Normalize();
@@ -103,11 +103,7 @@ namespace DragonflyHunter.Adult
             jinkCooldownLeft = Mathf.Max(0f, jinkCooldownLeft - dt);
             jinkTimeLeft = Mathf.Max(0f, jinkTimeLeft - dt);
 
-            if (hunter != null && jinkCooldownLeft <= 0f &&
-                (hunter.position - transform.position).sqrMagnitude < panicRadius * panicRadius)
-            {
-                StartJink();
-            }
+            if (jinkCooldownLeft <= 0f && TryFindHunter(panicRadius, out Vector3 threat)) StartJink(threat);
 
             Vector3 velocity;
             if (jinkTimeLeft > 0f)
@@ -147,10 +143,27 @@ namespace DragonflyHunter.Adult
             legTimer = UnityEngine.Random.Range(minLegTime, maxLegTime);
         }
 
-        private void StartJink()
+        /// <summary>
+        /// The dragonfly within <paramref name="radius"/> that this fly should flee: the nearest in-play player
+        /// in a network session (host only), or the scene's dragonfly offline. Custom movement uses it too.
+        /// </summary>
+        public bool TryFindHunter(float radius, out Vector3 position)
+        {
+            if (NetSession.IsActive)
+            {
+                NetworkDragonfly player = NetworkDragonfly.FindNearestHuntable(transform.position, radius);
+                position = player != null ? player.transform.position : Vector3.zero;
+                return player != null;
+            }
+
+            position = hunter != null ? hunter.position : Vector3.zero;
+            return hunter != null && (position - transform.position).sqrMagnitude < radius * radius;
+        }
+
+        private void StartJink(Vector3 threat)
         {
             // Dodge sideways relative to the hunter's approach, with a little up or down.
-            Vector3 away = (transform.position - hunter.position).normalized;
+            Vector3 away = (transform.position - threat).normalized;
             Vector3 side = Vector3.Cross(away, Vector3.up);
             if (side.sqrMagnitude < 0.01f) side = Vector3.right;
             side.Normalize();

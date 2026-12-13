@@ -28,12 +28,17 @@ namespace DragonflyHunter.Adult
             if (catcher == null) Bind(FindAnyObjectByType<DragonflyController>());
         }
 
-        /// <summary>Counts flies for this machine's dragonfly. Called again when a network player takes over.</summary>
+        /// <summary>
+        /// Counts flies for this machine's dragonfly and starts a fresh clutch. Called again when a network
+        /// player takes over, and when that player respawns in the shared marsh.
+        /// </summary>
         public void Bind(DragonflyController dragonfly)
         {
             catcher = dragonfly != null ? dragonfly.GetComponent<DragonflyCatcher>() : null;
-            // The old dragonfly may have been switched off inside the zone without a trigger exit.
+            // The old dragonfly may have been switched off or teleported out of the zone without a trigger exit.
             PlayerInside = false;
+            EggsLaid = false;
+            Progress = 0f;
         }
 
         private void Reset() => GetComponent<Collider>().isTrigger = true;

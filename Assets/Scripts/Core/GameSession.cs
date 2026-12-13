@@ -71,6 +71,12 @@ namespace DragonflyHunter.Core
         /// <summary>True once the loaded scene is the adult marsh. Set on scene load, not every frame.</summary>
         public bool InAdultScene => inAdultScene;
 
+        /// <summary>
+        /// Set by the networking layer while this machine is in a shared marsh session. Death and hatching
+        /// then respawn the player in the marsh instead of loading a scene, which would end the session.
+        /// </summary>
+        public bool InSharedWorld { get; set; }
+
         /// <summary>Death, the evolution screen, a fade, or a mid-run perk card. Actors should hold still.</summary>
         public static bool GameplayPaused
         {
@@ -169,7 +175,8 @@ namespace DragonflyHunter.Core
             Lineage.Generation++;
             ClearMidRunPerks();
             Persist();
-            StartCoroutine(LoadWithFade(NymphScene, $"Generation {Generation} hatches"));
+            string text = StaysInSharedMarsh ? $"Generation {Generation} emerges" : $"Generation {Generation} hatches";
+            StartCoroutine(LoadWithFade(NymphScene, text));
         }
 
         /// <summary>Called by RunState when the player dies. Ends the lineage and banks genetic memory.</summary>
@@ -476,6 +483,10 @@ namespace DragonflyHunter.Core
 
         // ---------- Fades ----------
 
+        /// <summary>The shared marsh is single-scene: a new life respawns there rather than going back to the nymph pond.</summary>
+        private bool StaysInSharedMarsh => InSharedWorld && inAdultScene;
+
+        /// <summary>Fades out, loads the scene (or respawns in place in a shared marsh), and fades back in.</summary>
         private IEnumerator LoadWithFade(string scene, string text)
         {
             IsTransitioning = true;
@@ -489,9 +500,17 @@ namespace DragonflyHunter.Core
             }
             fade = 1f;
 
-            AsyncOperation load = SceneManager.LoadSceneAsync(scene);
-            while (load != null && !load.isDone) yield return null;
-            inAdultScene = scene == AdultScene;
+            // Decided after the fade, so a session that ended meanwhile falls back to the normal scene load.
+            if (StaysInSharedMarsh)
+            {
+                if (RunState.Instance != null) RunState.Instance.BeginNewLife();
+            }
+            else
+            {
+                AsyncOperation load = SceneManager.LoadSceneAsync(scene);
+                while (load != null && !load.isDone) yield return null;
+                inAdultScene = scene == AdultScene;
+            }
             yield return new WaitForSecondsRealtime(0.5f);
 
             for (float t = 0f; t < FadeSeconds; t += Time.unscaledDeltaTime)

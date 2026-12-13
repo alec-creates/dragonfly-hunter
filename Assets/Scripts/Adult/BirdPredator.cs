@@ -10,9 +10,11 @@ namespace DragonflyHunter.Adult
     /// The dive aims at where the dragonfly is going, but the bird can only turn so fast,
     /// so a well-timed dart to the side makes it miss. After a dive it climbs back and rests.
     /// The circle is centred on wherever the bird is placed or spawned.
-    /// In a network session only the host runs the bird: it hunts the nearest player, a
+    /// In a network session only the host runs the bird: it hunts the nearest in-play player, a
     /// NetworkTransform shows it to clients, and the threat and catch reach the hunted player
-    /// alone, so one player's danger never shakes the other player's screen.
+    /// alone, so one player's danger never shakes the other player's screen. Each player's own
+    /// state decides whether it can be hunted, whether its Molt Husk stuns the bird, and the
+    /// velocity the dive leads it by.
     /// </summary>
     public class BirdPredator : NetworkBehaviour
     {
@@ -55,6 +57,7 @@ namespace DragonflyHunter.Adult
         [SerializeField] private float maxDiveSpeedBonus = 0.25f;
 
         private DragonflyController prey;
+        private NetworkDragonfly preyNetwork;
         private GoalPond goal;
         private DragonflyCatcher clutchCatcher;
         private Vector3 centre;
@@ -138,30 +141,16 @@ namespace DragonflyHunter.Adult
         {
             if (dragonfly == prey) return;
             prey = dragonfly;
+            preyNetwork = prey != null ? prey.GetComponent<NetworkDragonfly>() : null;
             clutchCatcher = prey != null ? prey.GetComponent<DragonflyCatcher>() : null;
             hadSight = false;
         }
 
-        /// <summary>Host only: hunt whichever player is closest, while circling.</summary>
+        /// <summary>Host only: hunt whichever in-play player is closest, while circling. Dead or busy players are skipped.</summary>
         private void PickNearestPlayer()
         {
-            DragonflyController best = null;
-            float bestDistance = float.MaxValue;
-            var clients = NetworkManager.ConnectedClientsList;
-            for (int i = 0; i < clients.Count; i++)
-            {
-                NetworkObject player = clients[i].PlayerObject;
-                if (player == null || !player.TryGetComponent(out DragonflyController dragonfly)) continue;
-                // The host's own player is off limits while the host is dead or in a menu.
-                if (player.IsOwner && GameSession.GameplayPaused) continue;
-                float distance = (dragonfly.transform.position - transform.position).sqrMagnitude;
-                if (distance < bestDistance)
-                {
-                    bestDistance = distance;
-                    best = dragonfly;
-                }
-            }
-            SetPrey(best);
+            NetworkDragonfly nearest = NetworkDragonfly.FindNearestHuntable(transform.position, float.MaxValue);
+            SetPrey(nearest != null ? nearest.GetComponent<DragonflyController>() : null);
         }
 
         private void ShareThreat()
@@ -244,7 +233,7 @@ namespace DragonflyHunter.Adult
             }
 
             float speed = ScaledDiveSpeed;
-            Vector3 aim = InterceptAssist.PredictIntercept(transform.position, speed, prey.transform.position, prey.Velocity);
+            Vector3 aim = InterceptAssist.PredictIntercept(transform.position, speed, prey.transform.position, PreyVelocity);
             Vector3 desired = (aim - transform.position).normalized * speed;
             velocity = Vector3.RotateTowards(velocity, desired, diveTurnDegreesPerSecond * Mathf.Deg2Rad * dt, 0f);
             transform.position += velocity * dt;
@@ -324,10 +313,23 @@ namespace DragonflyHunter.Adult
                 && prey.transform.position.y < transform.position.y - 1f;
         }
 
-        /// <summary>Offline, or for the host's own player, a pause or death puts the prey out of reach.</summary>
-        private bool PreyOffLimits() => GameSession.GameplayPaused && PreyIsLocal;
+        private bool PreyIsNetworked => preyNetwork != null && preyNetwork.IsSpawned;
 
-        private static bool PredatorsStunned => RunState.Instance != null && RunState.Instance.PredatorsStunned;
+        /// <summary>Death, an evolution screen, or a menu puts the prey out of reach: its owner's state online, this machine's offline.</summary>
+        private bool PreyOffLimits() => PreyIsNetworked ? !preyNetwork.IsHuntable : GameSession.GameplayPaused;
+
+        /// <summary>The hunted player's Molt Husk burst stuns this bird; another player's burst does not.</summary>
+        private bool PredatorsStunned
+        {
+            get
+            {
+                if (PreyIsNetworked) return preyNetwork.StunsPredators;
+                return RunState.Instance != null && RunState.Instance.PredatorsStunned;
+            }
+        }
+
+        /// <summary>A puppet's kinematic body reports no velocity, so networked players use the owner's shared one.</summary>
+        private Vector3 PreyVelocity => PreyIsNetworked ? preyNetwork.Velocity : prey.Velocity;
 
         private int ExtraFlies
         {
