@@ -37,6 +37,27 @@ namespace DragonflyHunter.EditorTools
             return mat;
         }
 
+        /// <summary>A lit material with metallic and smoothness set, for shells, scales and other standout surfaces.</summary>
+        public static Material MakeShinyMaterial(string name, Color color, float metallic, float smoothness)
+        {
+            Material mat = MakeMaterial(name, color);
+            mat.SetFloat("_Metallic", metallic);
+            mat.SetFloat("_Smoothness", smoothness);
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
+        /// <summary>A lit material that also glows with the given HDR emission colour.</summary>
+        public static Material MakeGlowMaterial(string name, Color color, Color emission)
+        {
+            Material mat = MakeMaterial(name, color);
+            mat.EnableKeyword("_EMISSION");
+            mat.SetColor("_EmissionColor", emission);
+            mat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
         /// <summary>A primitive used only for looks: its collider is removed.</summary>
         public static GameObject Visual(PrimitiveType type, Transform parent, Material mat, string name = null)
         {

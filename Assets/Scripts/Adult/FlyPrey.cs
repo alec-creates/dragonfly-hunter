@@ -37,6 +37,8 @@ namespace DragonflyHunter.Adult
         public Vector3 Velocity { get; private set; }
         public int EvolutionPoints => Mathf.RoundToInt(evolutionPoints * Traits.Get(Stat.EvolutionPointsPerCatch));
         public bool UsesCustomMovement => useCustomMovement;
+        public Vector3 AreaCentre => areaCentre;
+        public Vector3 AreaHalfSize => areaHalfSize;
 
         private Transform hunter;
         private Vector3 heading;

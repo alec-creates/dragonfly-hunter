@@ -68,7 +68,7 @@ Four mutations are discovered by eating a rare prey, then stay unlocked for ever
 
 The first catch shows a banner and adds the gene to the evolution pool. Later catches of the same prey still grant bonus EP and a smaller callout. The evolution screen and the lineage-over screen list `Genes Discovered (X / 4)`, with `???` for genes you have not eaten yet.
 
-Those prey are not in the test scenes yet. To hook one up, add `RarePreyGene` to a prey or fly (same object as `Prey` or `FlyPrey`), set **Mutation Id** to the id above, and optionally **Species Name**. Catching it does the rest. Turn on **Use Custom Movement** when another script moves that creature; flies should call `SetExternalVelocity` so the lead marker stays honest. Discovered ids live in `lineage.json` and survive death.
+NymphTest has one Armored Beetle Larva (slow, sticks to the reed beds) and one Swift Minnow (darts away when you get close). MarshRun has one Speedy Horsefly (fast, zig-zags) and one Glowing Moth (slow glowing loops). Each comes back 25 seconds after you eat it. The scene builders add these spawners, and **Dragonfly Hunter > Build Rare Prey Prefabs** rebuilds just the prefabs in `Assets/Prefabs/`. To make another rare prey, add `RarePreyGene` to a prey or fly (same object as `Prey` or `FlyPrey`), set **Mutation Id** to the id above, and optionally **Species Name**. Turn on **Use Custom Movement** when another script moves that creature; flies should call `SetExternalVelocity` so the lead marker stays honest. Discovered ids live in `lineage.json` and survive death.
 
 ## Quick Test Mode
 
