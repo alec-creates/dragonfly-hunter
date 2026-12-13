@@ -388,7 +388,7 @@ namespace DragonflyHunter.Core
             var offer = new List<string>();
             for (int i = 0; i < MutationChoices && pool.Count > 0; i++)
             {
-                int pick = Random.Range(0, pool.Count);
+                int pick = UnityEngine.Random.Range(0, pool.Count);
                 offer.Add(pool[pick]);
                 pool.RemoveAt(pick);
             }
