@@ -46,14 +46,29 @@ Dying at any point ends the lineage; press **R** to start a new one. Evolution p
 After laying eggs, the evolution screen opens (mouse or trackpad):
 
 - **Body parts:** spend EP to raise Eyes, Wings, Jaws or Legs, up to tier III (10 / 20 / 35 EP). Each tier stacks its bonus again.
-- **Mutation:** pick 1 of 3 random mutations you do not already own. You must pick one to hatch, unless every mutation is already in the lineage.
+- **Mutation:** pick 1 of 3 random mutations you do not already own. Rare genes stay out of that offer until you eat the prey that carries them. You must pick one to hatch, unless every available mutation is already in the lineage.
 - **Reroll:** spend a clutch reroll, or 8 EP, to replace that offer. The button stays off when the offer already contains every mutation you do not own.
 - Mechanical mutations sit alongside the stat bumps: **Reed Ambush** (bonus EP and a fresh jet dash from the reeds), **Molt Husk** (one shield per life stage, then a stun and a burst away), **Hyper Metabolism** (faster flight and dart, hungrier), **Thermal Glide** (hovering or gliding slowly eases hunger and recharges the dart).
 - **Family tree:** every generation's mutation and upgrades are listed.
 
 Death ends the lineage and earns **genetic memory** (5 per generation completed, plus 1 per 10 EP). New lineages start with bonus EP equal to your genetic memory, up to 50.
 
-Progress saves automatically to `lineage.json` in Unity's persistent data folder. **Dragonfly Hunter > Delete Save Data** wipes it. All parts and mutations are defined in `Assets/Scripts/Core/Evolution.cs`.
+Progress saves automatically to `lineage.json` in Unity's persistent data folder. **Dragonfly Hunter > Delete Save Data** wipes it, including discovered genes. All parts and mutations are defined in `Assets/Scripts/Core/Evolution.cs`.
+
+## Rare genes
+
+Four mutations are discovered by eating a rare prey, then stay unlocked for every lineage after that:
+
+| Prey | Stage | Gene | Id |
+| --- | --- | --- | --- |
+| Armored Beetle Larva | Nymph | Chitin Plating | `chitin_plating` |
+| Swift Minnow | Nymph | Jet Fin | `jet_fin` |
+| Speedy Horsefly | Adult | Turbo Wings | `turbo_wings` |
+| Glowing Moth | Adult | Luminous Sight | `luminous_sight` |
+
+The first catch shows a banner and adds the gene to the evolution pool. Later catches of the same prey still grant bonus EP and a smaller callout. The evolution screen and the lineage-over screen list `Genes Discovered (X / 4)`, with `???` for genes you have not eaten yet.
+
+Those prey are not in the test scenes yet. To hook one up, add `RarePreyGene` to a prey or fly (same object as `Prey` or `FlyPrey`), set **Mutation Id** to the id above, and optionally **Species Name**. Catching it does the rest. Turn on **Use Custom Movement** when another script moves that creature; flies should call `SetExternalVelocity` so the lead marker stays honest. Discovered ids live in `lineage.json` and survive death.
 
 ## Quick Test Mode
 
@@ -104,10 +119,10 @@ The gold marker shows where to meet the targeted fly, not where it is now. Fly o
 
 | Folder | What lives there |
 | --- | --- |
-| `Assets/Scripts/Core` | `GameSession` (lineage, phase changes, evolution, mid-run perk cards, rerolls, saving), `RunState` (per-scene EP, growth, death, shields, husk burst, threat intensity and feedback beats), `Evolution` (body parts, mutations, `Traits.Get`), `MidRunPerks`, `ClutchBonus`, `SaveSystem` (JSON save; new fields default safely on old `lineage.json` files), shared input, Quick Test Mode |
+| `Assets/Scripts/Core` | `GameSession` (lineage, phase changes, evolution, rare-gene unlocks, mid-run perk cards, rerolls, saving), `RunState` (per-scene EP, growth, death, shields, husk burst, threat intensity and feedback beats), `Evolution` (body parts, mutations, `Traits.Get`), `RarePreyGene`, `MidRunPerks`, `ClutchBonus`, `SaveSystem` (JSON save; new fields default safely on old `lineage.json` files), shared input, Quick Test Mode |
 | `Assets/Scripts/Adult` | Dragonfly flight, chase camera, fly prey and spawner, intercept prediction and aim assist, catch and feedback, hunger, diving birds, the better pond |
 | `Assets/Scripts/Nymph` | Nymph movement, jaw strike, prey, prey spawner, fish predator, cover, camera |
-| `Assets/Scripts/UI` | Placeholder HUDs, instar and emergence cards, clutch readout, evolution screen with reroll, lineage-over screen (IMGUI, no scene wiring), `ThreatFeedback` (vignette, rumble, impact punches) |
+| `Assets/Scripts/UI` | Placeholder HUDs, instar and emergence cards, clutch readout, evolution screen with reroll and gene codex, discovery toast, lineage-over screen (IMGUI, no scene wiring), `ThreatFeedback` (vignette, rumble, impact punches) |
 | `Assets/Scripts/Editor` | Scene builders that wire up the greybox test scenes from code |
 
 ## Threat and game feel

@@ -20,6 +20,8 @@ namespace DragonflyHunter.Core
         FishSight,
         BirdDetect,
         HungerDrain,
+        NymphDashSpeed,
+        NymphDashDuration,
     }
 
     /// <summary>Mechanical mutations that gameplay scripts ask about by name. Stat bumps stay on <see cref="StatModifier"/>.</summary>
@@ -33,6 +35,9 @@ namespace DragonflyHunter.Core
     }
 
     public enum BodyPart { Eyes, Wings, Jaws, Legs }
+
+    /// <summary>Which hunt a rare prey belongs to. Ordinary mutations leave this unused.</summary>
+    public enum PreyStage { Nymph, Adult }
 
     /// <summary>A percentage change to one stat. Bonus 0.2 = +20%, -0.25 = -25%.</summary>
     [Serializable]
@@ -58,7 +63,10 @@ namespace DragonflyHunter.Core
         public StatModifier[] PerTier;
     }
 
-    /// <summary>A random trait offered between generations. One of three is picked each time.</summary>
+    /// <summary>
+    /// A trait offered between generations. One of three is picked each time.
+    /// Rare genes stay out of that offer until their prey is eaten.
+    /// </summary>
     public class MutationDefinition
     {
         public string Id;
@@ -69,6 +77,12 @@ namespace DragonflyHunter.Core
         public int Shields;
         /// <summary>Build-defining behaviour, separate from the percentage modifiers.</summary>
         public MutationHook Hook;
+        /// <summary>When true, the mutation offer skips this until <see cref="GameSession.UnlockGene"/>.</summary>
+        public bool RequiresUnlock;
+        /// <summary>Prey that teaches this gene. Empty unless <see cref="RequiresUnlock"/> is set.</summary>
+        public string SourceSpecies;
+        /// <summary>Life stage of <see cref="SourceSpecies"/>.</summary>
+        public PreyStage SourceStage;
     }
 
     /// <summary>
@@ -123,6 +137,12 @@ namespace DragonflyHunter.Core
 
         /// <summary>Bonus EP when Reed Ambush catches a tadpole from cover.</summary>
         public const int ReedAmbushBonusEp = 4;
+
+        // Rare-prey genes. Part B puts these ids on RarePreyGene; the strings are the save keys.
+        public const string ChitinPlatingId = "chitin_plating";
+        public const string JetFinId = "jet_fin";
+        public const string TurboWingsId = "turbo_wings";
+        public const string LuminousSightId = "luminous_sight";
 
         public static readonly MutationDefinition[] Mutations =
         {
@@ -210,7 +230,69 @@ namespace DragonflyHunter.Core
                 Description = "While hovering or gliding slowly, hunger drains much less and the dart recharges faster.",
                 Hook = MutationHook.ThermalGlide,
             },
+            new MutationDefinition
+            {
+                Id = ChitinPlatingId, Name = "Chitin Plating",
+                Description = "Plates from an armored larva. Survive one extra hit each life stage, and the nymph swims faster.",
+                Modifiers = new[] { new StatModifier(Stat.NymphSwimSpeed, 0.12f) },
+                Shields = 1,
+                RequiresUnlock = true,
+                SourceSpecies = "Armored Beetle Larva",
+                SourceStage = PreyStage.Nymph,
+            },
+            new MutationDefinition
+            {
+                Id = JetFinId, Name = "Jet Fin",
+                Description = "A harder, longer nymph jet, and a faster cruise between dashes.",
+                Modifiers = new[]
+                {
+                    new StatModifier(Stat.NymphDashSpeed, 0.4f),
+                    new StatModifier(Stat.NymphDashDuration, 0.45f),
+                    new StatModifier(Stat.NymphSwimSpeed, 0.18f),
+                },
+                RequiresUnlock = true,
+                SourceSpecies = "Swift Minnow",
+                SourceStage = PreyStage.Nymph,
+            },
+            new MutationDefinition
+            {
+                Id = TurboWingsId, Name = "Turbo Wings",
+                Description = "Higher top speed and a wider catch basket.",
+                Modifiers = new[]
+                {
+                    new StatModifier(Stat.FlySpeed, 0.22f),
+                    new StatModifier(Stat.CatchRadius, 0.35f),
+                },
+                RequiresUnlock = true,
+                SourceSpecies = "Speedy Horsefly",
+                SourceStage = PreyStage.Adult,
+            },
+            new MutationDefinition
+            {
+                Id = LuminousSightId, Name = "Luminous Sight",
+                Description = "Lock on from much further away, with stronger aim assist and more EP from every catch.",
+                Modifiers = new[]
+                {
+                    new StatModifier(Stat.TargetRange, 0.7f),
+                    new StatModifier(Stat.AimAssist, 0.5f),
+                    new StatModifier(Stat.EvolutionPointsPerCatch, 0.25f),
+                },
+                RequiresUnlock = true,
+                SourceSpecies = "Glowing Moth",
+                SourceStage = PreyStage.Adult,
+            },
         };
+
+        public static int UnlockableCount
+        {
+            get
+            {
+                int count = 0;
+                for (int i = 0; i < Mutations.Length; i++)
+                    if (Mutations[i].RequiresUnlock) count++;
+                return count;
+            }
+        }
 
         public static PartDefinition GetPart(BodyPart part) => Parts[(int)part];
 

@@ -41,6 +41,9 @@ namespace DragonflyHunter.Nymph
         [SerializeField] private float huskBurstSpeed = 14f;
 
         private float SwimSpeed => swimSpeed * Traits.Get(Stat.NymphSwimSpeed);
+        // Jet Fin scales the jet. The serialized fields stay the baseline.
+        private float DashSpeed => dashSpeed * Traits.Get(Stat.NymphDashSpeed);
+        private float DashDuration => dashDuration * Traits.Get(Stat.NymphDashDuration);
 
         private Rigidbody body;
         private Vector2 moveInput;
@@ -88,7 +91,7 @@ namespace DragonflyHunter.Nymph
                 dashDirection = controlScheme == ControlScheme.CameraRelative && input.sqrMagnitude > 0.01f
                     ? input.normalized
                     : transform.forward;
-                dashTimeLeft = dashDuration;
+                dashTimeLeft = DashDuration;
                 dashCooldownLeft = dashCooldown;
             }
         }
@@ -127,7 +130,7 @@ namespace DragonflyHunter.Nymph
             Vector3 forward = rotation * Vector3.forward;
             if (dashTimeLeft > 0f)
             {
-                body.linearVelocity = dashDirection * dashSpeed;
+                body.linearVelocity = dashDirection * DashSpeed;
                 return;
             }
 
@@ -141,7 +144,7 @@ namespace DragonflyHunter.Nymph
         {
             if (dashTimeLeft > 0f)
             {
-                body.linearVelocity = dashDirection * dashSpeed;
+                body.linearVelocity = dashDirection * DashSpeed;
             }
             else
             {

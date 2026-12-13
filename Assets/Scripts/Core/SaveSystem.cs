@@ -51,6 +51,11 @@ namespace DragonflyHunter.Core
         /// <summary>Meta currency earned when a lineage ends. New lineages start with bonus EP from it.</summary>
         public int GeneticMemory;
         public int BestGeneration;
+        /// <summary>
+        /// Rare mutation ids discovered by eating rare prey. Survives lineage death.
+        /// Older lineage.json files omit this; load treats a missing list as empty.
+        /// </summary>
+        public List<string> UnlockedGenes = new List<string>();
     }
 
     /// <summary>Reads and writes <see cref="SaveData"/> as JSON in the player's persistent data folder.</summary>
@@ -66,7 +71,11 @@ namespace DragonflyHunter.Core
                 {
                     SaveData data = JsonUtility.FromJson<SaveData>(File.ReadAllText(FilePath));
                     if (data != null && data.Lineage != null && data.Lineage.PartTiers != null && data.Lineage.PartTiers.Length == 4)
+                    {
+                        // JsonUtility leaves a missing list null instead of the field initializer.
+                        if (data.UnlockedGenes == null) data.UnlockedGenes = new List<string>();
                         return data;
+                    }
                 }
             }
             catch (Exception e)

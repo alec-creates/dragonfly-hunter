@@ -278,6 +278,16 @@ namespace DragonflyHunter.UI
                     Spike(lockFlash, aggroFlashColor);
                     KickAdult(lockFovKick, lockPitchKick, adultLockPunch);
                     break;
+                case ThreatBeat.GeneDiscovered:
+                    // Raised from the catch, before FlyCatch follows on an adult. Louder so the gold flash wins that step.
+                    Spike(0.92f, new Color(1f, 0.78f, 0.22f, 1f));
+                    if (topDownCamera != null) topDownCamera.Punch(nymphCatchPunch * 1.25f);
+                    KickAdult(catchFovKick * 1.35f, catchPitchKick, adultCatchPunch * 1.2f);
+                    break;
+                case ThreatBeat.RareCatch:
+                    // Quieter than PreyCatch and FlyCatch, which are raised around it. The toast is the callout.
+                    Spike(0.28f, new Color(0.72f, 0.88f, 0.45f, 1f));
+                    break;
             }
         }
 

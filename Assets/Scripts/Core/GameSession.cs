@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
@@ -8,10 +9,11 @@ namespace DragonflyHunter.Core
 {
     /// <summary>
     /// Lives across scene loads and owns the run as a whole: the lineage (generation, banked EP,
-    /// body part tiers, mutations, history), the moves between phases (molt, lay eggs, death),
-    /// evolution between generations, and saving. Each scene's <see cref="RunState"/> handles
-    /// moment-to-moment counters. Created automatically before the first scene loads, so any
-    /// scene can be played directly. The end and evolution screens are drawn by UI.RunScreens.
+    /// body part tiers, mutations, history), rare genes discovered across lineages, the moves
+    /// between phases (molt, lay eggs, death), evolution between generations, and saving.
+    /// Each scene's <see cref="RunState"/> handles moment-to-moment counters. Created automatically
+    /// before the first scene loads, so any scene can be played directly. The end and evolution
+    /// screens are drawn by UI.RunScreens.
     /// </summary>
     public class GameSession : MonoBehaviour
     {
@@ -104,6 +106,7 @@ namespace DragonflyHunter.Core
             save = SaveSystem.Load();
             if (Lineage.InstarPerkId == null) Lineage.InstarPerkId = "";
             if (Lineage.EmergencePerkId == null) Lineage.EmergencePerkId = "";
+            if (save.UnlockedGenes == null) save.UnlockedGenes = new List<string>();
             ScrubOwnedFromOffer();
             if (!sceneHooked)
             {
@@ -216,7 +219,7 @@ namespace DragonflyHunter.Core
         public void PickMutation(string id)
         {
             if (!GenerationComplete || !Lineage.PendingOffer.Contains(id)) return;
-            if (OwnsMutation(id)) return;
+            if (!IsInMutationPool(id)) return;
             Lineage.Mutations.Add(id);
             Lineage.PendingOffer.Clear();
             Persist();
@@ -226,7 +229,7 @@ namespace DragonflyHunter.Core
             GenerationComplete && Lineage.PendingOffer.Count > 0 && RerollWouldChange
             && (Lineage.MutationRerolls > 0 || Lineage.EvolutionPoints >= RerollEpCost);
 
-        /// <summary>Spend a clutch reroll, or EP, to replace the current 1-of-3. Owned mutations stay out of the pool.</summary>
+        /// <summary>Spend a clutch reroll, or EP, to replace the current 1-of-3. Owned and still-locked rare mutations stay out of the pool.</summary>
         public bool TryRerollMutations()
         {
             if (!CanRerollMutations) return false;
@@ -236,6 +239,58 @@ namespace DragonflyHunter.Core
             Persist();
             return true;
         }
+
+        // ---------- Rare genes ----------
+
+        /// <summary>
+        /// Raised when a rare prey is caught. Repeats set <see cref="GeneDiscovery.IsFirstDiscovery"/> false
+        /// so the toast can shrink. The gene is already saved when the flag is true.
+        /// </summary>
+        public event Action<GeneDiscovery> OnGeneDiscovered;
+
+        public int TotalUnlockableGenes => EvolutionCatalog.UnlockableCount;
+
+        public int UnlockedGeneCount
+        {
+            get
+            {
+                int count = 0;
+                for (int i = 0; i < EvolutionCatalog.Mutations.Length; i++)
+                {
+                    MutationDefinition mutation = EvolutionCatalog.Mutations[i];
+                    if (mutation.RequiresUnlock && IsGeneUnlocked(mutation.Id)) count++;
+                }
+                return count;
+            }
+        }
+
+        public bool IsGeneUnlocked(string mutationId)
+        {
+            if (string.IsNullOrEmpty(mutationId) || save.UnlockedGenes == null) return false;
+            for (int i = 0; i < save.UnlockedGenes.Count; i++)
+                if (save.UnlockedGenes[i] == mutationId) return true;
+            return false;
+        }
+
+        /// <summary>
+        /// Records a rare gene for every future lineage. Returns true only the first time this id is discovered.
+        /// Unknown ids and ordinary mutations are ignored.
+        /// </summary>
+        public bool UnlockGene(string mutationId)
+        {
+            if (string.IsNullOrEmpty(mutationId)) return false;
+            MutationDefinition mutation = EvolutionCatalog.GetMutation(mutationId);
+            if (mutation == null || !mutation.RequiresUnlock) return false;
+            if (IsGeneUnlocked(mutationId)) return false;
+
+            if (save.UnlockedGenes == null) save.UnlockedGenes = new List<string>();
+            save.UnlockedGenes.Add(mutationId);
+            Persist();
+            return true;
+        }
+
+        /// <summary>RarePreyGene calls this after a catch. Listeners draw the discovery toast.</summary>
+        public void RaiseGeneDiscovered(GeneDiscovery discovery) => OnGeneDiscovered?.Invoke(discovery);
 
         // ---------- Mid-run perks ----------
 
@@ -291,7 +346,7 @@ namespace DragonflyHunter.Core
         {
             int count = 0;
             for (int i = 0; i < EvolutionCatalog.Mutations.Length; i++)
-                if (!OwnsMutation(EvolutionCatalog.Mutations[i].Id)) count++;
+                if (IsInMutationPool(EvolutionCatalog.Mutations[i].Id)) count++;
             return count;
         }
 
@@ -301,10 +356,17 @@ namespace DragonflyHunter.Core
             if (offer == null) return;
             for (int i = offer.Count - 1; i >= 0; i--)
             {
-                string id = offer[i];
-                if (string.IsNullOrEmpty(id) || OwnsMutation(id) || EvolutionCatalog.GetMutation(id) == null)
-                    offer.RemoveAt(i);
+                // Drop owned cards, unknown ids, and rare genes this save has not discovered yet.
+                if (!IsInMutationPool(offer[i])) offer.RemoveAt(i);
             }
+        }
+
+        private bool IsInMutationPool(string id)
+        {
+            if (string.IsNullOrEmpty(id) || OwnsMutation(id)) return false;
+            MutationDefinition mutation = EvolutionCatalog.GetMutation(id);
+            if (mutation == null) return false;
+            return !mutation.RequiresUnlock || IsGeneUnlocked(id);
         }
 
         private bool OwnsMutation(string id)
@@ -320,13 +382,13 @@ namespace DragonflyHunter.Core
             for (int i = 0; i < EvolutionCatalog.Mutations.Length; i++)
             {
                 string id = EvolutionCatalog.Mutations[i].Id;
-                if (!OwnsMutation(id)) pool.Add(id);
+                if (IsInMutationPool(id)) pool.Add(id);
             }
 
             var offer = new List<string>();
             for (int i = 0; i < MutationChoices && pool.Count > 0; i++)
             {
-                int pick = Random.Range(0, pool.Count);
+                int pick = UnityEngine.Random.Range(0, pool.Count);
                 offer.Add(pool[pick]);
                 pool.RemoveAt(pick);
             }
@@ -391,7 +453,7 @@ namespace DragonflyHunter.Core
 
         private void Persist() => SaveSystem.Save(save);
 
-        /// <summary>Wipes everything, including genetic memory. Used by the editor menu.</summary>
+        /// <summary>Wipes everything, including genetic memory and discovered genes. Used by the editor menu.</summary>
         public void ResetAllProgress()
         {
             save = new SaveData();

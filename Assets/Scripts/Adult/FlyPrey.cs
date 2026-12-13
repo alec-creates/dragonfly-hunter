@@ -28,17 +28,31 @@ namespace DragonflyHunter.Adult
         [SerializeField] private float jinkDuration = 0.25f;
         [SerializeField] private float jinkCooldown = 1.4f;
 
+        [Header("Custom movement")]
+        [Tooltip("Turn on when another component moves this fly. Call SetExternalVelocity so the lead marker can predict it. Leave off for the built-in buzz. Custom movement should stop while GameSession.GameplayPaused is set.")]
+        [SerializeField] private bool useCustomMovement;
+
         public event Action<FlyPrey> Caught;
 
         public Vector3 Velocity { get; private set; }
         public int EvolutionPoints => Mathf.RoundToInt(evolutionPoints * Traits.Get(Stat.EvolutionPointsPerCatch));
+        public bool UsesCustomMovement => useCustomMovement;
 
         private Transform hunter;
         private Vector3 heading;
+        private RarePreyGene rareGene;
         private float legTimer;
         private float jinkTimeLeft;
         private float jinkCooldownLeft;
         private bool isCaught;
+
+        /// <summary>Custom flight writes the velocity the intercept marker predicts from.</summary>
+        public void SetExternalVelocity(Vector3 velocity) => Velocity = velocity;
+
+        private void Awake()
+        {
+            rareGene = GetComponentInChildren<RarePreyGene>(true);
+        }
 
         public void Configure(Vector3 centre, Vector3 halfSize)
         {
@@ -48,6 +62,7 @@ namespace DragonflyHunter.Adult
 
         private void Start()
         {
+            if (useCustomMovement) return;
             DragonflyController dragonfly = FindFirstObjectByType<DragonflyController>();
             if (dragonfly != null) hunter = dragonfly.transform;
             heading = UnityEngine.Random.onUnitSphere;
@@ -63,6 +78,8 @@ namespace DragonflyHunter.Adult
                 Velocity = Vector3.zero;
                 return;
             }
+
+            if (useCustomMovement) return;
 
             float dt = Time.deltaTime;
             jinkCooldownLeft = Mathf.Max(0f, jinkCooldownLeft - dt);
@@ -118,14 +135,17 @@ namespace DragonflyHunter.Adult
             jinkCooldownLeft = jinkCooldown;
         }
 
-        /// <summary>Called by <see cref="DragonflyCatcher"/>.</summary>
-        public void GetCaught()
+        /// <summary>Called by <see cref="DragonflyCatcher"/>. Returns the EP awarded, including a rare-gene bonus.</summary>
+        public int GetCaught()
         {
-            if (isCaught) return;
+            if (isCaught) return 0;
             isCaught = true;
-            if (RunState.Instance != null) RunState.Instance.AddCatch(EvolutionPoints, 0f);
+            int ep = EvolutionPoints;
+            if (RunState.Instance != null) RunState.Instance.AddCatch(ep, 0f);
+            if (rareGene != null) ep += rareGene.NotifyCaught();
             Caught?.Invoke(this);
             Destroy(gameObject);
+            return ep;
         }
     }
 }

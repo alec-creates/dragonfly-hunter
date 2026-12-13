@@ -5,12 +5,14 @@ namespace DragonflyHunter.UI
 {
     /// <summary>
     /// Screens shared by every scene, drawn over the HUDs: the evolution screen after eggs are laid,
-    /// the instar and emergence perk cards, the lineage-over screen after death, and the shield flash.
+    /// the instar and emergence perk cards, the rare-gene discovery toast, the lineage-over screen after death, and the shield flash.
     /// Created automatically and kept across scene loads. IMGUI so the cards need no scene wiring.
     /// </summary>
     public class RunScreens : MonoBehaviour
     {
         private const float PanelWidth = 860f;
+        private const float DiscoveryToastSeconds = 4.5f;
+        private const float RareCatchToastSeconds = 2.3f;
 
         private GUIStyle title;
         private GUIStyle heading;
@@ -18,7 +20,13 @@ namespace DragonflyHunter.UI
         private GUIStyle quiet;
         private GUIStyle button;
         private GUIStyle bigButton;
+        private GUIStyle toastStyle;
+        private GUIStyle toastQuietStyle;
         private Vector2 historyScroll;
+        private bool listening;
+        private string toastText;
+        private float toastUntil;
+        private bool toastIsFirst;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void Bootstrap()
@@ -26,6 +34,20 @@ namespace DragonflyHunter.UI
             var go = new GameObject("RunScreens");
             go.AddComponent<RunScreens>();
             DontDestroyOnLoad(go);
+        }
+
+        private void Update()
+        {
+            if (listening || !GameSession.Exists) return;
+            GameSession.Instance.OnGeneDiscovered += HandleGeneDiscovered;
+            listening = true;
+        }
+
+        private void OnDestroy()
+        {
+            if (!listening || !GameSession.Exists) return;
+            GameSession.Instance.OnGeneDiscovered -= HandleGeneDiscovered;
+            listening = false;
         }
 
         private void OnGUI()
@@ -43,6 +65,7 @@ namespace DragonflyHunter.UI
             else if (session.MidRunChoiceOpen) DrawMidRunChoice(session);
 
             if (run != null && Time.unscaledTime - run.LastShieldTime < 1.5f) DrawShieldFlash(run);
+            DrawDiscoveryToast();
         }
 
         // ---------- Evolution ----------
@@ -119,7 +142,8 @@ namespace DragonflyHunter.UI
 
             // History
             GUILayout.Space(10);
-            DrawHistory(lineage, 120);
+            DrawGeneCodex(session);
+            DrawHistory(lineage, 110);
             GUILayout.EndArea();
         }
 
@@ -188,14 +212,73 @@ namespace DragonflyHunter.UI
             GUILayout.Space(8);
             GUILayout.Label($"Genetic memory +{session.MemoryEarned}  (total {session.GeneticMemory})", heading);
             GUILayout.Label($"Your next lineage starts with {session.StartingBonus} bonus EP.", quiet);
-            GUILayout.Space(12);
+            GUILayout.Space(8);
+            DrawGeneCodex(session);
+            GUILayout.Space(8);
             if (GUILayout.Button("Begin a new lineage  (R)", bigButton, GUILayout.Height(48))) session.NewLineage();
             GUILayout.Space(10);
-            if (fallen != null) DrawHistory(fallen, 160);
+            if (fallen != null) DrawHistory(fallen, 140);
             GUILayout.EndArea();
         }
 
         // ---------- Pieces ----------
+
+        private void DrawGeneCodex(GameSession session)
+        {
+            GUILayout.Label($"Genes Discovered ({session.UnlockedGeneCount} / {session.TotalUnlockableGenes})", heading);
+            GUILayout.BeginHorizontal();
+            for (int i = 0; i < EvolutionCatalog.Mutations.Length; i++)
+            {
+                MutationDefinition mutation = EvolutionCatalog.Mutations[i];
+                if (!mutation.RequiresUnlock) continue;
+                bool unlocked = session.IsGeneUnlocked(mutation.Id);
+                GUILayout.Label(unlocked ? mutation.Name : "???", unlocked ? body : quiet, GUILayout.MinWidth(80));
+            }
+            GUILayout.EndHorizontal();
+        }
+
+        private void HandleGeneDiscovered(GeneDiscovery discovery)
+        {
+            toastIsFirst = discovery.IsFirstDiscovery;
+            toastText = discovery.IsFirstDiscovery
+                ? $"NEW GENE UNLOCKED: {discovery.GeneName} — added to evolution pool! (+{discovery.BonusEp} EP)"
+                : $"RARE CATCH: {discovery.SpeciesName} (+{discovery.BonusEp} EP)";
+            toastUntil = Time.unscaledTime + (discovery.IsFirstDiscovery ? DiscoveryToastSeconds : RareCatchToastSeconds);
+        }
+
+        private void DrawDiscoveryToast()
+        {
+            if (string.IsNullOrEmpty(toastText) || Time.unscaledTime >= toastUntil) return;
+
+            float remain = toastUntil - Time.unscaledTime;
+            float alpha = remain < 0.45f ? remain / 0.45f : 1f;
+            float width = toastIsFirst ? Mathf.Min(940f, Screen.width - 32f) : Mathf.Min(560f, Screen.width - 80f);
+            float height = toastIsFirst ? 72f : 40f;
+            float x = (Screen.width - width) * 0.5f;
+            const float y = 16f;
+
+            int previousDepth = GUI.depth;
+            Color previous = GUI.color;
+            GUI.depth = -80;
+
+            GUI.color = toastIsFirst
+                ? new Color(0.12f, 0.07f, 0.02f, 0.92f * alpha)
+                : new Color(0.05f, 0.07f, 0.04f, 0.82f * alpha);
+            GUI.DrawTexture(new Rect(x - 3f, y - 3f, width + 6f, height + 6f), Texture2D.whiteTexture);
+
+            GUI.color = toastIsFirst
+                ? new Color(1f, 0.78f, 0.22f, 0.96f * alpha)
+                : new Color(0.45f, 0.62f, 0.32f, 0.92f * alpha);
+            GUI.DrawTexture(new Rect(x, y, width, height), Texture2D.whiteTexture);
+
+            GUI.color = toastIsFirst
+                ? new Color(0.16f, 0.08f, 0.02f, alpha)
+                : new Color(0.95f, 0.98f, 0.9f, alpha);
+            GUI.Label(new Rect(x + 16f, y + 4f, width - 32f, height - 8f), toastText, toastIsFirst ? toastStyle : toastQuietStyle);
+
+            GUI.color = previous;
+            GUI.depth = previousDepth;
+        }
 
         private void DrawHistory(LineageData lineage, float height)
         {
@@ -247,6 +330,20 @@ namespace DragonflyHunter.UI
             quiet ??= new GUIStyle(GUI.skin.label) { fontSize = 15, wordWrap = true, normal = { textColor = new Color(0.85f, 0.85f, 0.85f) } };
             button ??= new GUIStyle(GUI.skin.button) { fontSize = 15, wordWrap = true };
             bigButton ??= new GUIStyle(GUI.skin.button) { fontSize = 20, fontStyle = FontStyle.Bold };
+            toastStyle ??= new GUIStyle(GUI.skin.label)
+            {
+                fontSize = 22,
+                fontStyle = FontStyle.Bold,
+                alignment = TextAnchor.MiddleCenter,
+                wordWrap = true,
+            };
+            toastQuietStyle ??= new GUIStyle(GUI.skin.label)
+            {
+                fontSize = 16,
+                fontStyle = FontStyle.Bold,
+                alignment = TextAnchor.MiddleCenter,
+                wordWrap = true,
+            };
         }
     }
 }
