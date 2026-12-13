@@ -9,7 +9,9 @@ namespace DragonflyHunter.Networking
     /// Spawns a player's bug only after they pick a species, instead of NGO's automatic player prefab.
     /// Connection approval admits up to <see cref="MarshSessionConfig.MaxPlayers"/> and never creates a player
     /// object; the client then asks the host for its species with a named message, and the host spawns
-    /// the matching prefab as that client's player object. Plain C#: the connect panel owns one.
+    /// the matching prefab as that client's player object. Every new life after a death is a fresh spawn
+    /// from here, so Phase 3 can pick a juvenile body and its habitat (pond, grass, reeds) in one place:
+    /// <see cref="PrefabFor"/> and <see cref="SpawnPosition"/>. Plain C#: the connect panel owns one.
     /// </summary>
     public sealed class MarshPlayerSpawner
     {
@@ -35,9 +37,20 @@ namespace DragonflyHunter.Networking
         public bool IsPlayable(SpeciesId species) => PrefabFor(species) != null;
 
         /// <summary>True once this machine's player bug is in the marsh.</summary>
-        public bool HasLocalBug => manager.IsListening && manager.SpawnManager != null && manager.SpawnManager.GetLocalPlayerObject() != null;
+        public bool HasLocalBug => LocalBugId != ulong.MaxValue;
 
-        /// <summary>Asks the host to spawn (or swap) this machine's bug as the given species.</summary>
+        /// <summary>Network id of this machine's player bug, or ulong.MaxValue when it has none.</summary>
+        public ulong LocalBugId
+        {
+            get
+            {
+                if (!manager.IsListening || manager.SpawnManager == null) return ulong.MaxValue;
+                NetworkObject player = manager.SpawnManager.GetLocalPlayerObject();
+                return player != null ? player.NetworkObjectId : ulong.MaxValue;
+            }
+        }
+
+        /// <summary>Asks the host to spawn this machine's bug as the given species, replacing any bug it already has.</summary>
         public void RequestSpawn(SpeciesId species)
         {
             if (!manager.IsListening) return;
@@ -61,7 +74,18 @@ namespace DragonflyHunter.Networking
             if (manager.ConnectionApprovalCallback == Approve) manager.ConnectionApprovalCallback = null;
         }
 
+        /// <summary>The body a new life starts in. Adult Dragonfly only for now; Phase 3 returns each species' juvenile.</summary>
         private GameObject PrefabFor(SpeciesId species) => species == SpeciesId.Dragonfly ? dragonflyPrefab : null;
+
+        /// <summary>
+        /// Where a new life appears: the prefab's marsh spawn, spread sideways per player. Client ids count up
+        /// and are never reused, so they wrap to keep spawns in the marsh. Phase 3 picks the species' habitat here.
+        /// </summary>
+        private static Vector3 SpawnPosition(ulong clientId, SpeciesId species, GameObject prefab)
+        {
+            ulong slot = clientId % (ulong)MarshSessionConfig.MaxPlayers;
+            return prefab.transform.position + Vector3.right * (MarshSessionConfig.SpawnSpacing * slot);
+        }
 
         private void Approve(NetworkManager.ConnectionApprovalRequest request, NetworkManager.ConnectionApprovalResponse response)
         {
@@ -91,20 +115,16 @@ namespace DragonflyHunter.Networking
             Spawn(senderId, (SpeciesId)species);
         }
 
-        /// <summary>Host only. Picking the same species again keeps the current bug, which respawns itself in place.</summary>
+        /// <summary>Host only. A new life is always a fresh body: the old one (a dead bug) is despawned first.</summary>
         private void Spawn(ulong clientId, SpeciesId species)
         {
             GameObject prefab = PrefabFor(species);
             if (prefab == null || !manager.ConnectedClients.TryGetValue(clientId, out NetworkClient client)) return;
 
             NetworkObject current = client.PlayerObject;
-            if (current != null)
-            {
-                if (current.TryGetComponent(out NetworkDragonfly existing) && existing.Species == species) return;
-                current.Despawn(true);
-            }
+            if (current != null) current.Despawn(true);
 
-            GameObject instance = Object.Instantiate(prefab);
+            GameObject instance = Object.Instantiate(prefab, SpawnPosition(clientId, species, prefab), prefab.transform.rotation);
             if (instance.TryGetComponent(out NetworkDragonfly bug)) bug.SetSpecies(species);
             instance.GetComponent<NetworkObject>().SpawnAsPlayerObject(clientId, true);
         }

@@ -37,6 +37,7 @@ namespace DragonflyHunter.Networking
         private readonly SpeciesSelectPanel speciesPanel = new SpeciesSelectPanel();
         private MarshPlayerSpawner spawner;
         private bool spawnRequested;
+        private ulong replacingBugId = ulong.MaxValue;
         private bool wasActive;
         private bool browsing;
         private string status = "";
@@ -66,7 +67,12 @@ namespace DragonflyHunter.Networking
             if (active != wasActive && GameSession.Exists) GameSession.Instance.InSharedWorld = active;
             if (wasActive && !active) EndedSession();
             wasActive = active;
-            if (spawnRequested && spawner != null && spawner.HasLocalBug) spawnRequested = false;
+            // Done once a bug exists that is not the dead one being replaced.
+            if (spawnRequested && spawner != null && spawner.HasLocalBug && spawner.LocalBugId != replacingBugId)
+            {
+                spawnRequested = false;
+                replacingBugId = ulong.MaxValue;
+            }
         }
 
         private void OnDestroy()
@@ -189,11 +195,11 @@ namespace DragonflyHunter.Networking
 
             bool joining = !spawner.HasLocalBug;
             bool dead = !joining && RunState.Instance != null && RunState.Instance.IsDead;
-            if (!joining && !dead) return;
+            if (!joining && !dead && !spawnRequested) return;
 
             float top = joining ? Screen.height * 0.18f : Screen.height * 0.45f;
             var area = new Rect((Screen.width - SpeciesPanelWidth) / 2f, top, SpeciesPanelWidth, SpeciesPanelHeight);
-            if (joining && spawnRequested)
+            if (spawnRequested)
             {
                 GUI.Box(new Rect(area.x, area.y, area.width, 60f), "Entering the marsh...");
                 return;
@@ -203,21 +209,11 @@ namespace DragonflyHunter.Networking
             if (!speciesPanel.Draw(area, heading, session.Account, spawner.IsPlayable, session.SaveAccount, out SpeciesId picked))
                 return;
 
-            if (joining)
-            {
-                spawnRequested = true;
-                spawner.RequestSpawn(picked);
-                return;
-            }
-
-            if (LocalSpecies(manager) != picked) spawner.RequestSpawn(picked);
-            session.NewLineage();
-        }
-
-        private static SpeciesId LocalSpecies(NetworkManager manager)
-        {
-            NetworkObject player = manager.SpawnManager.GetLocalPlayerObject();
-            return player != null && player.TryGetComponent(out NetworkDragonfly bug) ? bug.Species : SpeciesId.Dragonfly;
+            // Every new life is a fresh spawn of the picked species; the dead body is replaced, not revived.
+            replacingBugId = spawner.LocalBugId;
+            spawnRequested = true;
+            spawner.RequestSpawn(picked);
+            if (dead) session.NewLineage();
         }
 
         private static string StatusLine(NetworkManager manager)
@@ -265,6 +261,7 @@ namespace DragonflyHunter.Networking
             // A client whose host closed the marsh still holds the session object until it leaves.
             if (sessions.InSession) _ = sessions.LeaveAsync();
             spawnRequested = false;
+            replacingBugId = ulong.MaxValue;
             status = "Session ended";
             SetOffline(true);
             if (offlineDragonfly != null) LocalDragonflyBinder.Bind(offlineDragonfly);

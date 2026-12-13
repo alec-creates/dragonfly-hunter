@@ -35,8 +35,6 @@ namespace DragonflyHunter.Networking
         [SerializeField] private Behaviour[] ownerOnly;
         [Tooltip("The aim-assist lead marker. The owner detaches it into the world; other copies hide it.")]
         [SerializeField] private Transform leadMarker;
-        [Tooltip("Sideways gap between players at spawn so they do not start inside each other.")]
-        [SerializeField] private float spawnSpacing = 3f;
         [Tooltip("Velocity change, in m/s, before the owner sends a new velocity to the host.")]
         [SerializeField] private float velocitySendThreshold = 0.25f;
 
@@ -124,8 +122,7 @@ namespace DragonflyHunter.Networking
 
         private void BecomeLocalPlayer()
         {
-            // Client ids count up from the host's 0 and are never reused, so wrap them to keep spawns in the marsh.
-            transform.position += Vector3.right * (spawnSpacing * (OwnerClientId % (ulong)MarshSessionConfig.MaxPlayers));
+            // The host already placed this bug at its spawn point (MarshPlayerSpawner); in-place respawns return here.
             spawnPosition = transform.position;
             spawnRotation = transform.rotation;
 
