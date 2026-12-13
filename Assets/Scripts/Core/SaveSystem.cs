@@ -40,6 +40,23 @@ namespace DragonflyHunter.Core
         public string EmergencePerkId = "";
         public bool EmergenceChosen;
 
+        /// <summary>
+        /// The species this lineage plays, picked when the lineage starts (in the larva stage) and kept through
+        /// molting and every hatch. Stored as an int so old saves load it as 0, Dragonfly.
+        /// </summary>
+        public int Species;
+        /// <summary>False until the player picks the species for a new lineage. Old saves load this as false.</summary>
+        public bool SpeciesChosen;
+
+        public SpeciesId SpeciesId => (SpeciesId)Species;
+
+        /// <summary>Records the pick for a new lineage. Callers save afterwards.</summary>
+        public void ChooseSpecies(SpeciesId species)
+        {
+            Species = (int)species;
+            SpeciesChosen = true;
+        }
+
         public int TierOf(BodyPart part) => PartTiers[(int)part];
     }
 

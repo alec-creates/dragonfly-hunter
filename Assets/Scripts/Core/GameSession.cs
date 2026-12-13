@@ -45,6 +45,15 @@ namespace DragonflyHunter.Core
         public static bool Exists => instance != null;
 
         private SaveData save;
+        private AccountProgressionService account;
+
+        /// <summary>The permanent ecosystem account: Eco-Points and unlocked species. Saved with <see cref="SaveAccount"/>.</summary>
+        public AccountProgressionService Account => account ??= new AccountProgressionService(save.Account);
+        /// <summary>Eco-Points from the most recent completed life, for the evolution screen.</summary>
+        public LifeReward LastLifeReward { get; private set; }
+
+        /// <summary>Writes the save after an account or lineage change, such as unlocking or picking a species.</summary>
+        public void SaveAccount() => Persist();
 
         public LineageData Lineage => save.Lineage;
         public int Generation => Lineage.Generation;
@@ -164,6 +173,8 @@ namespace DragonflyHunter.Core
             Lineage.PartsBoughtThisGeneration = "";
             Lineage.PendingOffer = RollMutationOffer();
             if (Generation > save.BestGeneration) save.BestGeneration = Generation;
+            // Laying eggs completes this life's goal, credited to the lineage's species.
+            LastLifeReward = Account.RecordLifeCompleted(new LifeCompletion(Lineage.SpeciesId, true, 1, 0), null);
             Persist();
         }
 
@@ -464,6 +475,7 @@ namespace DragonflyHunter.Core
         public void ResetAllProgress()
         {
             save = new SaveData();
+            account = null;
             FallenLineage = null;
             CloseMidRunChoice();
             Persist();

@@ -11,6 +11,9 @@ namespace DragonflyHunter.Networking
         /// <summary>Players one marsh holds, the host included. NPC bugs never count toward it.</summary>
         public const int MaxPlayers = 12;
 
+        /// <summary>Sideways gap between player spawn points so new bugs never start inside each other.</summary>
+        public const float SpawnSpacing = 3f;
+
         /// <summary>Session type: Multiplayer Services tracks one active session per type on each machine.</summary>
         public const string SessionType = "marsh";
 

@@ -1,6 +1,7 @@
 using System.Threading.Tasks;
 using DragonflyHunter.Adult;
 using DragonflyHunter.Core;
+using DragonflyHunter.UI;
 using Unity.Netcode;
 using Unity.Netcode.Transports.UTP;
 using Unity.Services.Multiplayer;
@@ -15,6 +16,8 @@ namespace DragonflyHunter.Networking
     /// Without a session the scene's own dragonfly plays as in single-player. When a session starts
     /// that dragonfly (and anything else listed in offlineOnly) is switched off and the networked
     /// player prefab takes over; when the session ends it comes back and the camera and HUD return to it.
+    /// Species Select opens on joining a marsh and when a new lineage starts after a death; the host
+    /// spawns the picked species through <see cref="MarshPlayerSpawner"/>.
     /// </summary>
     public class NetworkConnectUI : MonoBehaviour
     {
@@ -26,9 +29,15 @@ namespace DragonflyHunter.Networking
         [SerializeField] private GameObject[] offlineOnly;
 
         private const float PanelWidth = 260f;
+        private const float SpeciesPanelWidth = 840f;
+        private const float SpeciesPanelHeight = 400f;
 
         private readonly UgsSignIn signIn = new UgsSignIn();
         private readonly SessionService sessions = new SessionService();
+        private readonly SpeciesSelectPanel speciesPanel = new SpeciesSelectPanel();
+        private MarshPlayerSpawner spawner;
+        private bool spawnRequested;
+        private ulong replacingBugId = ulong.MaxValue;
         private bool wasActive;
         private bool browsing;
         private string status = "";
@@ -47,6 +56,7 @@ namespace DragonflyHunter.Networking
             {
                 if (managers[i] != NetworkManager.Singleton) Destroy(managers[i].gameObject);
             }
+            if (NetworkManager.Singleton != null) spawner = new MarshPlayerSpawner(NetworkManager.Singleton);
 
             _ = signIn.SignInAsync();
         }
@@ -57,6 +67,13 @@ namespace DragonflyHunter.Networking
             if (active != wasActive && GameSession.Exists) GameSession.Instance.InSharedWorld = active;
             if (wasActive && !active) EndedSession();
             wasActive = active;
+            KeepSpeciesOnRestart();
+            // Done once a bug exists that is not the dead one being replaced.
+            if (spawnRequested && spawner != null && spawner.HasLocalBug && spawner.LocalBugId != replacingBugId)
+            {
+                spawnRequested = false;
+                replacingBugId = ulong.MaxValue;
+            }
         }
 
         private void OnDestroy()
@@ -64,6 +81,7 @@ namespace DragonflyHunter.Networking
             // Death and hatching respawn in the marsh during a session, so this only runs when the player
             // really leaves (or the session already ended). Never strand anyone in a half-closed session.
             if (GameSession.Exists) GameSession.Instance.InSharedWorld = false;
+            spawner?.Dispose();
             if (sessions.InSession)
             {
                 _ = sessions.LeaveAsync();
@@ -77,6 +95,9 @@ namespace DragonflyHunter.Networking
         {
             NetworkManager manager = NetworkManager.Singleton;
             if (manager == null) return;
+
+            GUI.depth = -60; // above the run screens, so Species Select sits over the death summary
+            DrawSpeciesSelect(manager);
 
             box ??= new GUIStyle(GUI.skin.box) { alignment = TextAnchor.UpperLeft, fontSize = 14 };
             float height = browsing && !manager.IsListening ? 420f : 300f;
@@ -163,6 +184,80 @@ namespace DragonflyHunter.Networking
             if (GUILayout.Button(session.IsHost ? "Close marsh" : "Leave marsh")) _ = sessions.LeaveAsync();
         }
 
+        /// <summary>
+        /// Opens when this machine is in a marsh with no bug yet (just joined) or its bug died. Picking the same
+        /// species after a death starts the new lineage in place; another species asks the host for a new body.
+        /// </summary>
+        private void DrawSpeciesSelect(NetworkManager manager)
+        {
+            if (spawner == null || !manager.IsListening || !manager.IsConnectedClient || !GameSession.Exists) return;
+            GameSession session = GameSession.Instance;
+            if (session.IsTransitioning) return;
+
+            bool joining = !spawner.HasLocalBug;
+            bool dead = !joining && RunState.Instance != null && RunState.Instance.IsDead;
+            if (!joining && !dead && !spawnRequested) return;
+
+            float top = joining ? Screen.height * 0.18f : Screen.height * 0.45f;
+            var area = new Rect((Screen.width - SpeciesPanelWidth) / 2f, top, SpeciesPanelWidth, SpeciesPanelHeight);
+            if (spawnRequested)
+            {
+                GUI.Box(new Rect(area.x, area.y, area.width, 60f), "Entering the marsh...");
+                return;
+            }
+
+            // Joining mid-lineage spawns the lineage's species: it was picked when the lineage began.
+            LineageData lineage = session.Lineage;
+            bool lineageUnderway = lineage.SpeciesChosen || lineage.Generation > 1;
+            if (joining && lineageUnderway && spawner.IsPlayable(lineage.SpeciesId))
+            {
+                BeginNewLife(lineage.SpeciesId, dead: false);
+                return;
+            }
+
+            string heading = joining ? "Choose your species" : "Choose your next lineage";
+            SpeciesId? current = dead ? LocalSpecies(manager) : (SpeciesId?)null;
+            if (!speciesPanel.Draw(area, heading, session.Account, spawner.IsPlayable, session.SaveAccount, current, out SpeciesId picked))
+                return;
+            BeginNewLife(picked, dead);
+        }
+
+        /// <summary>
+        /// R on the death screen keeps the species just played. GameSession also starts the new lineage on R;
+        /// this adds the fresh spawn, so the quick path and the picker end the same way.
+        /// </summary>
+        private void KeepSpeciesOnRestart()
+        {
+            if (spawner == null || spawnRequested || !CommonInput.RestartPressed || !GameSession.Exists) return;
+            if (!GameSession.Instance.InSharedWorld || RunState.Instance == null || !RunState.Instance.IsDead) return;
+            NetworkManager manager = NetworkManager.Singleton;
+            if (manager == null || !spawner.HasLocalBug) return;
+            BeginNewLife(LocalSpecies(manager), dead: true);
+        }
+
+        private void BeginNewLife(SpeciesId picked, bool dead)
+        {
+            // A death has already started a fresh lineage; a first join may be one too. Either way the pick is its species.
+            GameSession session = GameSession.Instance;
+            if (dead || !session.Lineage.SpeciesChosen)
+            {
+                session.Lineage.ChooseSpecies(picked);
+                session.SaveAccount();
+            }
+
+            // Every new life is a fresh spawn of the picked species; the dead body is replaced, not revived.
+            replacingBugId = spawner.LocalBugId;
+            spawnRequested = true;
+            spawner.RequestSpawn(picked);
+            if (dead) session.NewLineage();
+        }
+
+        private static SpeciesId LocalSpecies(NetworkManager manager)
+        {
+            NetworkObject player = manager.SpawnManager.GetLocalPlayerObject();
+            return player != null && player.TryGetComponent(out NetworkDragonfly bug) ? bug.Species : SpeciesId.Dragonfly;
+        }
+
         private static string StatusLine(NetworkManager manager)
         {
             if (!manager.IsListening) return "Offline (single-player)";
@@ -207,6 +302,8 @@ namespace DragonflyHunter.Networking
         {
             // A client whose host closed the marsh still holds the session object until it leaves.
             if (sessions.InSession) _ = sessions.LeaveAsync();
+            spawnRequested = false;
+            replacingBugId = ulong.MaxValue;
             status = "Session ended";
             SetOffline(true);
             if (offlineDragonfly != null) LocalDragonflyBinder.Bind(offlineDragonfly);

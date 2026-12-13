@@ -149,8 +149,9 @@ namespace DragonflyHunter.Adult
         /// <summary>Host only: hunt whichever in-play player is closest, while circling. Dead or busy players are skipped.</summary>
         private void PickNearestPlayer()
         {
-            NetworkDragonfly nearest = NetworkDragonfly.FindNearestHuntable(transform.position, float.MaxValue);
-            SetPrey(nearest != null ? nearest.GetComponent<DragonflyController>() : null);
+            // Only player bugs for now: threat feedback and catches are routed to a player's client.
+            IMarshBug nearest = MarshBugs.FindNearestHuntable(transform.position, float.MaxValue, playersOnly: true);
+            SetPrey(nearest != null ? nearest.Body.GetComponent<DragonflyController>() : null);
         }
 
         private void ShareThreat()
@@ -254,7 +255,12 @@ namespace DragonflyHunter.Adult
 
         private void Recover(float dt)
         {
-            angle += circleSpeed / circleRadius * dt;
+            // Climb back to the nearest point of the circle instead of chasing the moving circle point:
+            // that point travels at circleSpeed, faster than recoverSpeed, so the bird used to chase it forever
+            // and never dived again.
+            Vector3 flat = transform.position - centre;
+            flat.y = 0f;
+            if (flat.sqrMagnitude > 0.01f) angle = Mathf.Atan2(flat.z, flat.x);
             Vector3 target = CirclePoint();
             MoveTowards(target, recoverSpeed, dt);
             if ((target - transform.position).sqrMagnitude < 1f)
@@ -278,7 +284,7 @@ namespace DragonflyHunter.Adult
             if (state == State.Dive && prey != null && !PreyOffLimits())
             {
                 hadSight = false;
-                float range = detectRange * DetectScale * Traits.Get(Stat.BirdDetect);
+                float range = detectRange * DetectScale * PreyCamouflage;
                 float span = range - catchRadius;
                 float dist = (prey.transform.position - transform.position).magnitude;
                 float closeness = span > 0.01f ? 1f - Mathf.Clamp01((dist - catchRadius) / span) : 1f;
@@ -309,7 +315,7 @@ namespace DragonflyHunter.Adult
             if (prey == null || PreyOffLimits()) return false;
             Vector3 to = prey.transform.position - transform.position;
             if (PredatorsStunned) return false;
-            return to.magnitude <= detectRange * DetectScale * Traits.Get(Stat.BirdDetect)
+            return to.magnitude <= detectRange * DetectScale * PreyCamouflage
                 && prey.transform.position.y < transform.position.y - 1f;
         }
 
@@ -327,6 +333,9 @@ namespace DragonflyHunter.Adult
                 return RunState.Instance != null && RunState.Instance.PredatorsStunned;
             }
         }
+
+        /// <summary>The hunted player's own bird-detection multiplier (camouflage mutations), not the host's.</summary>
+        private float PreyCamouflage => PreyIsNetworked ? preyNetwork.BirdDetectScale : Traits.Get(Stat.BirdDetect);
 
         /// <summary>A puppet's kinematic body reports no velocity, so networked players use the owner's shared one.</summary>
         private Vector3 PreyVelocity => PreyIsNetworked ? preyNetwork.Velocity : prey.Velocity;
