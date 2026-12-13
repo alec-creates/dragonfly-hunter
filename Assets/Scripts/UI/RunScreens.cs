@@ -82,6 +82,9 @@ namespace DragonflyHunter.UI
                 GUILayout.Label("Instar and emergence perks end when you hatch. They are not lineage mutations.", quiet);
             GUILayout.Space(8);
             GUILayout.Label($"Evolution points: {lineage.EvolutionPoints}", heading);
+            LifeReward reward = session.LastLifeReward;
+            if (reward.EcoPointsAwarded > 0)
+                GUILayout.Label($"Eco-Points +{reward.EcoPointsAwarded}  (total {reward.EcoPointsTotal}), spent on new species", quiet);
             GUILayout.Space(6);
 
             // Body parts
@@ -212,6 +215,14 @@ namespace DragonflyHunter.UI
             GUILayout.Space(8);
             GUILayout.Label($"Genetic memory +{session.MemoryEarned}  (total {session.GeneticMemory})", heading);
             GUILayout.Label($"Your next lineage starts with {session.StartingBonus} bonus EP.", quiet);
+            if (session.InSharedWorld)
+            {
+                // In a shared marsh the species picker below starts the next lineage (R keeps your species).
+                GUILayout.Space(8);
+                GUILayout.Label("Pick a species below to begin a new lineage, or press R to fly again as you were.", body);
+                GUILayout.EndArea();
+                return;
+            }
             GUILayout.Space(8);
             DrawGeneCodex(session);
             GUILayout.Space(8);

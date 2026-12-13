@@ -15,9 +15,10 @@ namespace DragonflyHunter.Networking
     /// The owner also shares what the host's flies and birds need to treat every player alike:
     /// whether this player is in play, its velocity for leading a dive, and whether its Molt Husk
     /// is stunning predators. Death and egg-laying respawn the owner here instead of leaving the marsh.
+    /// On the host it is listed in <see cref="MarshBugs"/>, the same list Phase 3's NPC bugs will join.
     /// </summary>
     [RequireComponent(typeof(DragonflyController))]
-    public class NetworkDragonfly : NetworkBehaviour
+    public class NetworkDragonfly : NetworkBehaviour, IMarshBug
     {
         /// <summary>What other machines should make of this player right now.</summary>
         public enum PlayState : byte
@@ -45,6 +46,7 @@ namespace DragonflyHunter.Networking
             new NetworkVariable<Vector3>(Vector3.zero, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
         private readonly NetworkVariable<bool> sharedStun =
             new NetworkVariable<bool>(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+        private readonly NetworkVariable<SpeciesId> sharedSpecies = new NetworkVariable<SpeciesId>(SpeciesId.Dragonfly);
 
         private DragonflyController controller;
         private DragonflyCatcher catcher;
@@ -57,6 +59,10 @@ namespace DragonflyHunter.Networking
         private Vector3 spawnPosition;
         private Quaternion spawnRotation;
         private bool markerDetached;
+
+        public Transform Body => transform;
+        public SpeciesId Species => sharedSpecies.Value;
+        public bool IsPlayerControlled => true;
 
         /// <summary>True when flies should flee this player and birds may hunt it.</summary>
         public bool IsHuntable => CurrentState == PlayState.Playing;
@@ -94,22 +100,27 @@ namespace DragonflyHunter.Networking
             renderers = GetComponentsInChildren<Renderer>(true);
         }
 
+        /// <summary>Host only, before spawning: which species this player picked.</summary>
+        public void SetSpecies(SpeciesId species) => sharedSpecies.Value = species;
+
         public override void OnNetworkSpawn()
         {
+            if (IsServer) MarshBugs.Register(this);
             if (IsOwner) BecomeLocalPlayer();
             else BecomePuppet();
         }
 
         public override void OnNetworkDespawn()
         {
+            MarshBugs.Unregister(this);
             UnbindRun();
             sharedState.OnValueChanged -= OnRemoteStateChanged;
         }
 
         private void BecomeLocalPlayer()
         {
-            // Client ids count up from the host's 0, so each player starts a little further along.
-            transform.position += Vector3.right * (spawnSpacing * OwnerClientId);
+            // Client ids count up from the host's 0 and are never reused, so wrap them to keep spawns in the marsh.
+            transform.position += Vector3.right * (spawnSpacing * (OwnerClientId % (ulong)MarshSessionConfig.MaxPlayers));
             spawnPosition = transform.position;
             spawnRotation = transform.rotation;
 
@@ -195,34 +206,9 @@ namespace DragonflyHunter.Networking
             boundRun = null;
         }
 
-        /// <summary>
-        /// Host only: the in-play player closest to a point, within range. Lets shared prey and
-        /// predators react to every player rather than only the host's.
-        /// </summary>
-        public static NetworkDragonfly FindNearestHuntable(Vector3 from, float maxDistance)
-        {
-            NetworkManager manager = NetworkManager.Singleton;
-            if (manager == null || !manager.IsServer) return null;
-
-            NetworkDragonfly best = null;
-            float bestSqr = maxDistance * maxDistance;
-            var clients = manager.ConnectedClientsList;
-            for (int i = 0; i < clients.Count; i++)
-            {
-                NetworkObject player = clients[i].PlayerObject;
-                if (player == null || !player.TryGetComponent(out NetworkDragonfly dragonfly) || !dragonfly.IsHuntable) continue;
-                float sqr = (dragonfly.transform.position - from).sqrMagnitude;
-                if (sqr < bestSqr)
-                {
-                    bestSqr = sqr;
-                    best = dragonfly;
-                }
-            }
-            return best;
-        }
-
         public override void OnDestroy()
         {
+            MarshBugs.Unregister(this);
             UnbindRun();
             if (markerDetached && leadMarker != null) Destroy(leadMarker.gameObject);
             base.OnDestroy();

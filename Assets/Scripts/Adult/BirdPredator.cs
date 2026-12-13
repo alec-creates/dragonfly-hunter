@@ -149,8 +149,9 @@ namespace DragonflyHunter.Adult
         /// <summary>Host only: hunt whichever in-play player is closest, while circling. Dead or busy players are skipped.</summary>
         private void PickNearestPlayer()
         {
-            NetworkDragonfly nearest = NetworkDragonfly.FindNearestHuntable(transform.position, float.MaxValue);
-            SetPrey(nearest != null ? nearest.GetComponent<DragonflyController>() : null);
+            // Only player bugs for now: threat feedback and catches are routed to a player's client.
+            IMarshBug nearest = MarshBugs.FindNearestHuntable(transform.position, float.MaxValue, playersOnly: true);
+            SetPrey(nearest != null ? nearest.Body.GetComponent<DragonflyController>() : null);
         }
 
         private void ShareThreat()

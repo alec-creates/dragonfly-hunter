@@ -144,16 +144,16 @@ namespace DragonflyHunter.Adult
         }
 
         /// <summary>
-        /// The dragonfly within <paramref name="radius"/> that this fly should flee: the nearest in-play player
-        /// in a network session (host only), or the scene's dragonfly offline. Custom movement uses it too.
+        /// The bug within <paramref name="radius"/> that this fly should flee: the nearest huntable bug in a
+        /// network session (host only; players now, NPC bugs too from Phase 3), or the scene's dragonfly offline. Custom movement uses it too.
         /// </summary>
         public bool TryFindHunter(float radius, out Vector3 position)
         {
             if (NetSession.IsActive)
             {
-                NetworkDragonfly player = NetworkDragonfly.FindNearestHuntable(transform.position, radius);
-                position = player != null ? player.transform.position : Vector3.zero;
-                return player != null;
+                IMarshBug bug = MarshBugs.FindNearestHuntable(transform.position, radius);
+                position = bug != null ? bug.Body.position : Vector3.zero;
+                return bug != null;
             }
 
             position = hunter != null ? hunter.position : Vector3.zero;
