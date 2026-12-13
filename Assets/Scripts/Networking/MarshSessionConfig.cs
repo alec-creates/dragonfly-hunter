@@ -28,5 +28,17 @@ namespace DragonflyHunter.Networking
 
         /// <summary>How long Quick Play looks for an open marsh before hosting a new one.</summary>
         public static readonly TimeSpan QuickPlayTimeout = TimeSpan.FromSeconds(5);
+
+        /// <summary>Proximity voice: beyond this many metres another player cannot be heard at all.</summary>
+        public const int VoiceAudibleDistance = 40;
+
+        /// <summary>Proximity voice: within this many metres a voice plays at full volume.</summary>
+        public const int VoiceConversationalDistance = 6;
+
+        /// <summary>Proximity voice: how sharply voices fade between the two distances (1 is Vivox's default).</summary>
+        public const float VoiceFadeIntensity = 1f;
+
+        /// <summary>Seconds between voice position updates (about four a second).</summary>
+        public const float VoicePositionInterval = 0.25f;
     }
 }
