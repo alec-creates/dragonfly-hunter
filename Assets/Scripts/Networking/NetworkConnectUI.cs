@@ -193,6 +193,10 @@ namespace DragonflyHunter.Networking
             GUILayout.Label(session.Name + "  " + session.PlayerCount + "/" + session.MaxPlayers + " players");
             if (!string.IsNullOrEmpty(session.Code)) GUILayout.Label("Join code: " + session.Code);
             if (GUILayout.Button(session.IsHost ? "Close marsh" : "Leave marsh")) Leave();
+#if UNITY_EDITOR
+            // Cuts the network link without leaving, the way a dropped Wi-Fi connection would.
+            if (!session.IsHost && GUILayout.Button("Test: drop connection")) manager.Shutdown();
+#endif
             DrawVoice();
         }
 
