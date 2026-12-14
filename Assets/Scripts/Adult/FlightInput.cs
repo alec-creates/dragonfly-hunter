@@ -69,6 +69,17 @@ namespace DragonflyHunter.Adult
             (Gamepad.current != null && (Gamepad.current.buttonSouth.wasPressedThisFrame || Gamepad.current.rightTrigger.wasPressedThisFrame));
 
 
+        /// <summary>Bite another bug: left click while flying (cursor locked), F, or the gamepad's west button.</summary>
+        public static bool BitePressed =>
+            (Mouse.current != null && Cursor.lockState == CursorLockMode.Locked && Mouse.current.leftButton.wasPressedThisFrame) ||
+            (Keyboard.current != null && Keyboard.current.fKey.wasPressedThisFrame) ||
+            (Gamepad.current != null && Gamepad.current.buttonWest.wasPressedThisFrame);
+
+        /// <summary>Fleeing: the dart / flutter button held down. Drains flee stamina while held.</summary>
+        public static bool FleeHeld =>
+            (Keyboard.current != null && Keyboard.current.leftShiftKey.isPressed) ||
+            (Gamepad.current != null && (Gamepad.current.buttonSouth.isPressed || Gamepad.current.rightTrigger.isPressed));
+
         public static bool ReleaseCursorPressed => Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame;
 
         public static bool ClickPressed => Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame;

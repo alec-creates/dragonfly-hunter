@@ -15,6 +15,11 @@ namespace DragonflyHunter.Networking
         SpeciesId Species { get; }
         /// <summary>True for a player's bug; false for an NPC.</summary>
         bool IsPlayerControlled { get; }
+        /// <summary>
+        /// The bug's family for combat: one stable non-zero id shared by all of a player's bugs, 0 for NPC backfill.
+        /// Bugs that share a non-zero lineage cannot hurt each other.
+        /// </summary>
+        int LineageId { get; }
         /// <summary>True while prey should flee it and predators may hunt it.</summary>
         bool IsHuntable { get; }
         /// <summary>Current velocity, for predators leading their attack.</summary>

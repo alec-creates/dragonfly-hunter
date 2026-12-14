@@ -53,11 +53,12 @@ namespace DragonflyHunter.Adult
             int count = Physics.OverlapSphereNonAlloc(BasketCentre, BasketRadius, hits, ~0, QueryTriggerInteraction.Collide);
             for (int i = 0; i < count; i++)
             {
-                FlyPrey fly = hits[i].GetComponentInParent<FlyPrey>();
-                if (fly == null) continue;
+                ICatchablePrey prey = hits[i].GetComponentInParent<ICatchablePrey>();
+                if (prey == null) continue;
 
-                Vector3 where = fly.transform.position;
-                int ep = fly.GetCaught();
+                Vector3 where = hits[i].transform.position;
+                int ep = prey.TryCatch(SpeciesId.Dragonfly, transform.position);
+                if (ep < 0) continue;
                 CatchCount++;
                 NoteClutchPressure();
                 PlayFeedback(where);

@@ -424,7 +424,7 @@ namespace DragonflyHunter.EditorTools
                     if (!full.StartsWith(root, StringComparison.OrdinalIgnoreCase))
                         continue;
                     string entryName = full.Substring(root.Length).Replace('\\', '/');
-                    ZipArchiveEntry entry = archive.CreateEntry(entryName, CompressionLevel.Optimal);
+                    ZipArchiveEntry entry = archive.CreateEntry(entryName, System.IO.Compression.CompressionLevel.Optimal);
                     entry.LastWriteTime = File.GetLastWriteTime(full);
                     using (Stream entryStream = entry.Open())
                     using (var input = new FileStream(full, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))

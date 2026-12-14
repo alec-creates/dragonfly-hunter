@@ -7,6 +7,7 @@ namespace DragonflyHunter.Nymph
     /// A fish that patrols the pond and hunts the nymph.
     /// Patrol: swims between waypoints. Chase: spots the nymph inside its view cone and follows it.
     /// The fish turns slower than the nymph, so a well-timed dash or hiding in reeds escapes it.
+    /// It keeps out of every <see cref="NymphNursery"/> and cannot see or bite a nymph inside one, so it cannot camp a respawn.
     /// </summary>
     [RequireComponent(typeof(Rigidbody))]
     public class FishPredator : MonoBehaviour
@@ -26,6 +27,11 @@ namespace DragonflyHunter.Nymph
         [SerializeField] private float biteRange = 0.9f;
         [Tooltip("Distance from the fish's centre to its mouth.")]
         [SerializeField] private float mouthOffset = 1.0f;
+
+        [Tooltip("Safe patches the fish keeps out of. A nymph inside one is invisible to it.")]
+        [SerializeField] private NymphNursery[] nurseries;
+        [Tooltip("Extra distance, in metres, the fish keeps from a nursery's edge.")]
+        [SerializeField] private float nurseryClearance = 1.2f;
 
         [Header("Threat")]
         [Tooltip("How threatening a chase already feels at the edge of sight. Bite range is 1.")]
@@ -80,7 +86,7 @@ namespace DragonflyHunter.Nymph
 
                 Vector3 mouth = transform.position + transform.forward * mouthOffset;
                 bool inBiteRange = Flat(prey.transform.position - mouth).magnitude <= biteRange;
-                if (!prey.IsHidden && inBiteRange && RunState.Instance != null)
+                if (!prey.IsHidden && !InNursery(prey.transform.position, 0f) && inBiteRange && RunState.Instance != null)
                     RunState.Instance.KillFromThreat("Eaten by a fish", mouth, prey.transform.position);
             }
             else
@@ -104,7 +110,7 @@ namespace DragonflyHunter.Nymph
 
             float range = sightRange * Traits.Get(Stat.FishSight);
             bool inRange = toNymph.magnitude <= range;
-            bool visible = inRange && !nymph.IsHidden;
+            bool visible = inRange && !nymph.IsHidden && !InNursery(nymph.transform.position, 0f);
             bool beganChase = false;
 
             if (state == State.Patrol)
@@ -149,6 +155,44 @@ namespace DragonflyHunter.Nymph
             }
             // Always swim forward: the fish has a turning circle, which is what makes it dodgeable.
             body.linearVelocity = transform.forward * speed;
+            KeepOutOfNurseries(speed);
+        }
+
+        public bool InNursery(Vector3 point, float margin)
+        {
+            if (nurseries == null) return false;
+            for (int i = 0; i < nurseries.Length; i++)
+            {
+                if (nurseries[i] != null && nurseries[i].Contains(point, margin)) return true;
+            }
+            return false;
+        }
+
+        /// <summary>Near a nursery the fish turns away from it and is pushed back out of its edge.</summary>
+        private void KeepOutOfNurseries(float speed)
+        {
+            if (nurseries == null) return;
+            for (int i = 0; i < nurseries.Length; i++)
+            {
+                NymphNursery nursery = nurseries[i];
+                if (nursery == null) continue;
+                Vector3 away = Flat(transform.position - nursery.transform.position);
+                float edge = nursery.Radius + nurseryClearance;
+                float distance = away.magnitude;
+                if (distance >= edge + 1.5f) continue;
+                Vector3 outward = distance > 0.01f ? away / distance : transform.right;
+                // Turn toward the tangent that leads around the patch, and never swim further in.
+                Vector3 tangent = Vector3.Cross(Vector3.up, outward);
+                if (Vector3.Dot(tangent, transform.forward) < 0f) tangent = -tangent;
+                Vector3 heading = (tangent + outward * 0.6f).normalized;
+                body.MoveRotation(Quaternion.RotateTowards(body.rotation, Quaternion.LookRotation(heading, Vector3.up),
+                    turnSpeedDegrees * 2f * Time.fixedDeltaTime));
+                Vector3 velocity = body.linearVelocity;
+                float inward = Vector3.Dot(velocity, -outward);
+                if (inward > 0f) velocity += outward * inward;
+                if (distance < edge) velocity += outward * speed;
+                body.linearVelocity = velocity;
+            }
         }
 
         private Vector3 CurrentPatrolPoint()

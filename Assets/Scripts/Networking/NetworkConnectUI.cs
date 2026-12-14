@@ -28,6 +28,8 @@ namespace DragonflyHunter.Networking
         [SerializeField] private ushort port = 7777;
         [Tooltip("The single-player dragonfly that flies when no session is running.")]
         [SerializeField] private DragonflyController offlineDragonfly;
+        [Tooltip("The networked adult moth, for players whose lineage is a moth. Registered as a network prefab.")]
+        [SerializeField] private GameObject networkMothPrefab;
         [Tooltip("Scene objects that belong to the offline dragonfly, such as its lead marker. Unused with a live marsh, which owns them.")]
         [SerializeField] private GameObject[] offlineOnly;
         [Tooltip("The scene's live marsh. Its stage decides when this player has a shared adult.")]
@@ -64,7 +66,7 @@ namespace DragonflyHunter.Networking
             {
                 if (managers[i] != NetworkManager.Singleton) Destroy(managers[i].gameObject);
             }
-            if (NetworkManager.Singleton != null) spawner = new MarshPlayerSpawner(NetworkManager.Singleton);
+            if (NetworkManager.Singleton != null) spawner = new MarshPlayerSpawner(NetworkManager.Singleton, networkMothPrefab);
 
             voice.LoadSettings();
             _ = signIn.SignInAsync();
@@ -399,6 +401,13 @@ namespace DragonflyHunter.Networking
             wasHost = false;
             SetOffline(true);
             if (offlineDragonfly != null) LocalDragonflyBinder.Bind(offlineDragonfly);
+            // A moth lineage flies the offline moth again: the chase camera follows it instead.
+            GameObject adult = liveMarsh != null ? liveMarsh.ActiveAdultBody : null;
+            if (adult != null && adult.TryGetComponent(out MothController moth))
+            {
+                ChaseCamera chase = FindAnyObjectByType<ChaseCamera>(FindObjectsInactive.Include);
+                if (chase != null) chase.SetTarget(moth);
+            }
         }
 
         private void SetOffline(bool on)

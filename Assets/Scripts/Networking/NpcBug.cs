@@ -10,13 +10,15 @@ namespace DragonflyHunter.Networking
     /// <summary>
     /// An NPC bug in the shared marsh. Where the world is decided (offline, or on the host) it senses nearby bugs
     /// from <see cref="MarshBugs"/>, ticks its own <see cref="NpcBrain"/>, and turns the decision into movement
-    /// inside its habitat area. A strike is resolved with the existing rules: <see cref="PredationRules"/> for a
-    /// dragonfly, the <see cref="MantisAmbushTracker"/> lunge for a mantis. A caught NPC is removed; a caught player
-    /// dies through its own <see cref="RunState"/>, by RPC when it lives on a client. Clients run none of this and
-    /// only show the host's synced transform. Prey a player may eat (a moth, for a dragonfly) also carries a
+    /// inside its habitat area. A strike is a bite resolved by <see cref="MarshStrikes"/> with the Core
+    /// <see cref="PvpStrikeRules"/>, the same call a player's bite makes: vitality, dodges, slips and the kill all come
+    /// from there, and a mantis still needs its <see cref="MantisAmbushTracker"/> charge. An eaten NPC is removed; a
+    /// bitten player hears about it through its own combat body. An NPC dragonfly bitten by another dragonfly turns on
+    /// it for a while (the cannibal rules let it bite back; the brain itself never starts a cannibal fight). Clients
+    /// run none of this and only show the host's synced transform. Prey a player may eat (a moth, for a dragonfly) also carries a
     /// <see cref="FlyPrey"/> with custom movement, so the dragonfly's catch basket eats it like any fly.
     /// </summary>
-    public class NpcBug : NetworkBehaviour, IMarshBug
+    public class NpcBug : NetworkBehaviour, IMarshBug, ICombatBug
     {
         private const int MaxNearby = 24;
         private const float SenseRadius = 16f;
@@ -32,6 +34,10 @@ namespace DragonflyHunter.Networking
         [SerializeField] private float steering = 4f;
         [Tooltip("Seconds between dragonfly strikes, so a miss is not retried every frame.")]
         [SerializeField] private float strikeCooldown = 0.8f;
+        [Tooltip("Seconds an NPC dragonfly keeps after a dragonfly that bit it.")]
+        [SerializeField] private float grudgeSeconds = 8f;
+        [Tooltip("Distance, in metres, at which a grudge-holding dragonfly tries to bite back.")]
+        [SerializeField] private float grudgeBiteRange = 3f;
 
         private readonly NearbyBugSnapshot[] nearby = new NearbyBugSnapshot[MaxNearby];
         private readonly IMarshBug[] nearbyBugs = new IMarshBug[MaxNearby];
@@ -46,6 +52,9 @@ namespace DragonflyHunter.Networking
         private float strikeReady;
         private bool registered;
         private bool dead;
+        private readonly BugVitals vitals = new BugVitals();
+        private ICombatBug rival;
+        private float rivalUntil;
 
         /// <summary>Raised on the deciding machine when this NPC is caught or removed.</summary>
         public event Action<NpcBug> Removed;
@@ -53,9 +62,12 @@ namespace DragonflyHunter.Networking
         public Transform Body => transform;
         public SpeciesId Species => species;
         public bool IsPlayerControlled => false;
+        public int LineageId => 0;
         public bool IsHuntable => !dead && isActiveAndEnabled;
         public Vector3 Velocity { get; private set; }
         public bool StunsPredators => false;
+        public IMarshBug Bug => this;
+        public BugVitals Vitals => vitals;
 
         /// <summary>What the brain is doing, for tests and the Inspector.</summary>
         public NpcDecision LastDecision { get; private set; }
@@ -76,6 +88,8 @@ namespace DragonflyHunter.Networking
             mantis = species == SpeciesId.PrayingMantis ? new MantisAmbushTracker() : null;
             var heightRandom = new SeededNpcRandom(seed ^ 0x5bd1e995);
             cruiseHeight = Mathf.Lerp(-0.4f, 0.6f, heightRandom.NextUnitFloat()) * areaHalfSize.y;
+            // NPC backfill is unaffiliated (lineage 0) and hatches like any bug, spawn protection included.
+            vitals.Hatch(MarshStrikes.IdOf(transform), 0, species, LifeStageId.Adult, false);
         }
 
         private void Awake() => asPrey = GetComponent<FlyPrey>();
@@ -163,6 +177,8 @@ namespace DragonflyHunter.Networking
                     TryStrike(decision, count);
                     break;
             }
+            vitals.Tick(dt, decision.Intent == NpcIntent.Flee, false);
+            if (FollowGrudge(ref direction)) speed = profile.PatrolSpeed * chaseSpeedScale;
 
             Vector3 desired = direction.sqrMagnitude > 0.0001f ? direction.normalized * speed : Vector3.zero;
             desired = KeepInArea(desired);
@@ -192,9 +208,8 @@ namespace DragonflyHunter.Networking
                 Vector3 toward = distance > 0.0001f ? toOther / distance : Vector3.zero;
                 float closing = distance > 0.0001f ? Vector3.Dot(Velocity - other.Velocity, toward) : 0f;
                 bool ambushReady = other is NpcBug npc && npc.mantis != null && npc.mantis.IsAmbushReady;
-                // Each player is its own lineage; NPC backfill is unaffiliated (0).
-                int lineage = other.IsPlayerControlled ? IdOf(other) : 0;
-                nearby[count] = new NearbyBugSnapshot(IdOf(other), lineage, other.Species, distance, closing,
+                // The real lineage: one id for all of a player's bugs, 0 for NPC backfill, so family immunity can trip.
+                nearby[count] = new NearbyBugSnapshot(IdOf(other), other.LineageId, other.Species, distance, closing,
                     other.IsPlayerControlled, other.IsHuntable, ambushReady, toward.x, toward.y, toward.z);
                 nearbyBugs[count] = other;
                 count++;
@@ -216,49 +231,67 @@ namespace DragonflyHunter.Networking
                 break;
             }
             if (target == null || !target.IsHuntable || target.StunsPredators) return;
+            ICombatBug defender = target as ICombatBug ?? target.Body.GetComponent<ICombatBug>();
+            if (defender == null) return;
 
-            bool caught;
             if (species == SpeciesId.PrayingMantis)
             {
-                bool lunged = mantis.TryLunge(distance);
-                caught = lunged && FoodChain.CatchSucceeds(species, target.Species, true);
+                // The tracker owns the camouflage charge and the lunge cooldown; the bite reads both from it.
+                vitals.Set(vitals.State.WithAmbushReady(mantis.IsAmbushReady).WithStrikeCooldown(mantis.LungeCooldownRemaining));
+                BugStrikeResult result = MarshStrikes.Strike(this, defender);
+                // A committed swing is a lunge: the ambush milestone and the charge reset still happen.
+                if (result.Committed) mantis.TryLunge(distance);
+                return;
             }
-            else
+
+            if (Time.time < strikeReady) return;
+            strikeReady = Time.time + strikeCooldown;
+            MarshStrikes.Strike(this, defender);
+        }
+
+        /// <summary>
+        /// An NPC dragonfly that a dragonfly bit chases it and bites back while the grudge lasts. True while it does,
+        /// with <paramref name="direction"/> pointed at the rival.
+        /// </summary>
+        private bool FollowGrudge(ref Vector3 direction)
+        {
+            if (rival == null) return false;
+            if (Time.time > rivalUntil || !IsAlive(rival) || !rival.Bug.IsHuntable || !rival.Vitals.IsAlive)
             {
-                if (Time.time < strikeReady) return;
+                rival = null;
+                return false;
+            }
+
+            Vector3 toRival = rival.Bug.Body.position - transform.position;
+            direction = toRival;
+            if (toRival.magnitude <= grudgeBiteRange && Time.time >= strikeReady)
+            {
                 strikeReady = Time.time + strikeCooldown;
-                PredationOutcome outcome = PredationRules.Evaluate(
-                    new PredationAttempt(species, target.Species, distance, profile.AggroRadius, false));
-                caught = outcome.Caught;
+                MarshStrikes.Strike(this, rival);
             }
-            if (caught) Catch(target);
+            return true;
         }
 
-        private void Catch(IMarshBug target)
-        {
-            if (target is NpcBug npc)
-            {
-                npc.Remove();
-                return;
-            }
+        private static bool IsAlive(ICombatBug bug) => bug is UnityEngine.Object unityObject ? unityObject != null : bug != null;
 
-            string cause = species == SpeciesId.PrayingMantis ? "Snatched by a mantis" : "Caught by a " + species.ToString().ToLowerInvariant();
-            Vector3 victim = target.Body.position;
-            if (target is NetworkDragonfly player && player.IsSpawned && !player.IsOwner)
+        public void OnStruck(in BugStrikeResult result, ICombatBug attacker)
+        {
+            if (result.Eaten)
             {
-                CaughtPlayerRpc(transform.position, victim, species == SpeciesId.PrayingMantis,
-                    RpcTarget.Single(player.OwnerClientId, RpcTargetUse.Temp));
+                Remove();
                 return;
             }
-            // The local player: offline, or the host's own bug.
-            if (RunState.Instance != null) RunState.Instance.KillFromThreat(cause, transform.position, victim);
+            // Cannibal rules: a dragonfly bitten by a dragonfly fights back.
+            if (species == SpeciesId.Dragonfly && attacker != null && attacker.Vitals.State.Species == SpeciesId.Dragonfly)
+            {
+                rival = attacker;
+                rivalUntil = Time.time + grudgeSeconds;
+            }
         }
 
-        [Rpc(SendTo.SpecifiedInParams)]
-        private void CaughtPlayerRpc(Vector3 hunterPosition, Vector3 victimPosition, bool byMantis, RpcParams rpcParams)
+        public void OnBiteResolved(in BugStrikeResult result, ICombatBug target)
         {
-            string cause = byMantis ? "Snatched by a mantis" : "Caught by a " + species.ToString().ToLowerInvariant();
-            if (RunState.Instance != null) RunState.Instance.KillFromThreat(cause, hunterPosition, victimPosition);
+            // An eaten target removes itself; a hit leaves the brain to decide what comes next.
         }
 
         /// <summary>Soft walls: past the area's edge the bug turns back in. Flyers drift toward their cruising height.</summary>

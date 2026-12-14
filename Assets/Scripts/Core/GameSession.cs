@@ -59,6 +59,34 @@ namespace DragonflyHunter.Core
         /// <summary>Writes the save after an account or lineage change, such as unlocking or picking a species.</summary>
         public void SaveAccount() => Persist();
 
+        /// <summary>The scored recap of the most recent life that ended (death or clutch), for the run screens.</summary>
+        public LifeScoreBreakdown LastLifeScore { get; private set; }
+        /// <summary>The record behind <see cref="LastLifeScore"/>, or null before any life has been scored.</summary>
+        public LifeRecord LastLifeRecord { get; private set; }
+
+        /// <summary>
+        /// Adds Eco-Points to the permanent account now, such as a kill reward the moment the bite lands, and saves.
+        /// </summary>
+        public void BankEcoPoints(int points)
+        {
+            if (points <= 0) return;
+            long next = (long)save.Account.EcoPoints + points;
+            save.Account.EcoPoints = next > int.MaxValue ? int.MaxValue : (int)next;
+            Persist();
+        }
+
+        /// <summary>
+        /// A life ended and was scored by <see cref="LifeScoreRules"/>: keep it for the recap and bank only
+        /// <see cref="LifeScoreBreakdown.BankAtDeath"/> (its kill lines were banked when the bites landed).
+        /// </summary>
+        public void RecordLifeScore(LifeRecord record, in LifeScoreBreakdown score)
+        {
+            LastLifeRecord = record;
+            LastLifeScore = score;
+            if (score.BankAtDeath > 0) BankEcoPoints(score.BankAtDeath);
+            else Persist();
+        }
+
         public LineageData Lineage => save.Lineage;
         public int Generation => Lineage.Generation;
         public int EvolutionPoints => Lineage.EvolutionPoints;
@@ -211,7 +239,14 @@ namespace DragonflyHunter.Core
         /// <summary>
         /// Eggs laid in the better pond: bank EP (plus any clutch bonus), roll the mutation offer, open the evolution screen.
         /// </summary>
-        public void CompleteGeneration(int clutchBonusEp = 0, int clutchRerolls = 0)
+        public void CompleteGeneration(int clutchBonusEp = 0, int clutchRerolls = 0) =>
+            CompleteGeneration(new LifeCompletion(Lineage.SpeciesId, true, 1, 0), clutchBonusEp, clutchRerolls);
+
+        /// <summary>
+        /// Eggs laid, with the species' own account of the life (a moth's milestones and clutch, from its
+        /// <see cref="MothLifeTracker"/>), which the account banks instead of the plain "goal met" record.
+        /// </summary>
+        public void CompleteGeneration(in LifeCompletion completion, int clutchBonusEp = 0, int clutchRerolls = 0)
         {
             if (GenerationComplete) return;
             if (clutchBonusEp > 0 && RunState.Instance != null) RunState.Instance.AddEvolutionPoints(clutchBonusEp);
@@ -222,13 +257,14 @@ namespace DragonflyHunter.Core
             Lineage.PendingOffer = RollMutationOffer();
             if (Generation > save.BestGeneration) save.BestGeneration = Generation;
             // Laying eggs completes this life's goal, credited to the lineage's species.
-            LastLifeReward = Account.RecordLifeCompleted(new LifeCompletion(Lineage.SpeciesId, true, 1, 0), null);
+            LastLifeReward = Account.RecordLifeCompleted(completion, null);
             Persist();
         }
 
         public void NextGeneration()
         {
             if (IsTransitioning || !CanHatch) return;
+            LastLifeRecord = null;
             RecordGeneration();
             Lineage.AwaitingEvolution = false;
             Lineage.Generation++;
@@ -257,6 +293,7 @@ namespace DragonflyHunter.Core
         {
             if (IsTransitioning) return;
             FallenLineage = null;
+            LastLifeRecord = null;
             if (liveMarsh != null) StartCoroutine(FadeInPlace("A new lineage begins", StartJuvenileStage));
             else StartCoroutine(LoadWithFade(NymphScene, "A new lineage begins"));
         }

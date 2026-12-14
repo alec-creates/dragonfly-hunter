@@ -38,7 +38,21 @@ namespace DragonflyHunter.Adult
         private float rumbleFrequency = 1.5f;
         private float rumblePhase;
 
-        public void SetTarget(DragonflyController newTarget) => target = newTarget;
+        public void SetTarget(DragonflyController newTarget)
+        {
+            target = newTarget;
+            follow = newTarget;
+        }
+
+        /// <summary>Follows any flyer, such as the moth.</summary>
+        public void SetTarget(IChaseTarget newTarget)
+        {
+            follow = newTarget;
+            target = newTarget as DragonflyController;
+        }
+
+        private IChaseTarget follow;
+        private IChaseTarget Followed => follow != null && (follow as Object) != null ? follow : target;
 
         /// <summary>World-unit rumble added after the chase follow. Call every frame; amplitude 0 clears it.</summary>
         public void SetRumble(float amplitude, float frequency)
@@ -74,7 +88,8 @@ namespace DragonflyHunter.Adult
 
         private void LateUpdate()
         {
-            if (target == null)
+            IChaseTarget followed = Followed;
+            if (followed == null || (followed as Object) == null)
             {
                 ClearFeel();
                 return;
@@ -84,21 +99,21 @@ namespace DragonflyHunter.Adult
             transform.position -= appliedOffset;
             float unshakenFov = cam.fieldOfView - appliedFovKick;
 
-            Quaternion look = target.LookRotation;
-            Vector3 pivot = target.transform.position;
+            Quaternion look = followed.LookRotation;
+            Vector3 pivot = followed.transform.position;
             Vector3 desired = pivot - look * Vector3.forward * distance + Vector3.up * height;
 
             transform.position = Vector3.SmoothDamp(transform.position, desired, ref velocity, positionSmoothTime);
             Vector3 aimPoint = pivot + look * Vector3.forward * lookAhead;
             Quaternion follow = Quaternion.LookRotation(aimPoint - transform.position, Vector3.up)
-                                 * Quaternion.Euler(0f, 0f, target.Bank * bankFollow);
+                                 * Quaternion.Euler(0f, 0f, followed.Bank * bankFollow);
 
             appliedOffset = FeelOffset();
             transform.position += appliedOffset;
             transform.rotation = follow * Quaternion.Euler(pitchKick, 0f, 0f);
             pitchKick = Decay(pitchKick);
 
-            float targetFov = target.IsDarting ? dartFov : baseFov;
+            float targetFov = followed.IsDarting ? dartFov : baseFov;
             unshakenFov = Mathf.Lerp(unshakenFov, targetFov, fovLerpSpeed * Time.deltaTime);
             appliedFovKick = fovKick;
             cam.fieldOfView = unshakenFov + appliedFovKick;

@@ -19,6 +19,8 @@ namespace DragonflyHunter.Nymph
 
         [Header("Controls")]
         [SerializeField] private ControlScheme controlScheme = ControlScheme.Tank;
+        [Tooltip("Safe spawn patches on the pond floor. A new life starts in the one furthest from every fish.")]
+        [SerializeField] private NymphNursery[] nurseries;
         [Tooltip("Tank controls: how fast A/D turn the nymph.")]
         [SerializeField] private float tankTurnDegreesPerSecond = 220f;
         [Tooltip("Tank controls: swimming backward is slower than forward.")]
@@ -170,9 +172,13 @@ namespace DragonflyHunter.Nymph
         /// <summary>True for a nymph that is in the pond right now; false while the player is an adult.</summary>
         public static bool IsInPlay(NymphController nymph) => nymph != null && nymph.isActiveAndEnabled;
 
-        /// <summary>A new life starts here: still, dash ready, out of every reed bed.</summary>
+        /// <summary>
+        /// A new life starts here: still, dash ready, out of every reed bed. With nurseries on the pond floor it
+        /// starts in the one furthest from every fish instead, so a fish cannot be waiting at the spawn.
+        /// </summary>
         public void BeginLife(Vector3 position, Quaternion rotation)
         {
+            position = SafestNursery(position);
             transform.SetPositionAndRotation(position, rotation);
             if (body != null)
             {
@@ -185,6 +191,33 @@ namespace DragonflyHunter.Nymph
             dashCooldownLeft = 0f;
             coverGraceLeft = 0f;
             coverCount = 0;
+            // The top-down camera may have followed a moth larva in an earlier lineage.
+            TopDownCamera follow = FindAnyObjectByType<TopDownCamera>(FindObjectsInactive.Include);
+            if (follow != null) follow.SetTarget(transform);
+        }
+
+        private Vector3 SafestNursery(Vector3 fallback)
+        {
+            if (nurseries == null || nurseries.Length == 0) return fallback;
+            FishPredator[] fish = FindObjectsByType<FishPredator>();
+            NymphNursery best = null;
+            float bestDistance = -1f;
+            for (int i = 0; i < nurseries.Length; i++)
+            {
+                NymphNursery nursery = nurseries[i];
+                if (nursery == null) continue;
+                float nearestFish = float.MaxValue;
+                for (int f = 0; f < fish.Length; f++)
+                    nearestFish = Mathf.Min(nearestFish, (fish[f].transform.position - nursery.transform.position).sqrMagnitude);
+                if (nearestFish > bestDistance)
+                {
+                    bestDistance = nearestFish;
+                    best = nursery;
+                }
+            }
+            if (best == null) return fallback;
+            Vector3 p = best.transform.position;
+            return new Vector3(p.x, fallback.y, p.z);
         }
 
         public void EnterCover() => coverCount++;

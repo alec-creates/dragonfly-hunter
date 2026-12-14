@@ -204,6 +204,8 @@ MonoBehaviour:
   chaseSpeedScale: 1.6
   steering: 4
   strikeCooldown: 0.8
+  grudgeSeconds: 8
+  grudgeBiteRange: 3
 --- !u!1 &6647256396911682875
 GameObject:
   m_ObjectHideFlags: 0

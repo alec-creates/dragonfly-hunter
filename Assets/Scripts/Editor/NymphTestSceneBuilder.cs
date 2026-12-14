@@ -19,7 +19,7 @@ namespace DragonflyHunter.EditorTools
         private const string ScenePath = "Assets/Scenes/NymphTest.unity";
         private const string PrefabFolder = "Assets/Prefabs";
         private const string MaterialFolder = "Assets/Art/Materials";
-        private const float PondHalfSize = 15f;
+        private const float PondHalfSize = 24f;
 
         [MenuItem("Dragonfly Hunter/Build Nymph Test Scene")]
         public static void Build()
@@ -67,11 +67,16 @@ namespace DragonflyHunter.EditorTools
         }
 
         /// <summary>Reed bed centres (relative to the pond centre) and radii. The live marsh grows emergence reeds above them.</summary>
-        internal static readonly Vector3[] ReedBedOffsets = { new(-8, 0, 7), new(9, 0, -6), new(-6, 0, -9), new(7, 0, 9) };
-        internal static readonly float[] ReedBedRadii = { 3f, 2.5f, 2.5f, 2f };
+        internal static readonly Vector3[] ReedBedOffsets = { new(-12, 0, 10.5f), new(13.5f, 0, -9), new(-9, 0, -13.5f), new(10.5f, 0, 13.5f) };
+        internal static readonly float[] ReedBedRadii = { 3.5f, 3f, 3f, 2.5f };
 
         /// <summary>The pond's half width: the walls stand this far from the centre.</summary>
         internal const float PondHalf = PondHalfSize;
+        /// <summary>The fish patrols a square this far out from the pond centre.</summary>
+        private const float FishRoute = 16f;
+        private const float NurseryRadius = 3f;
+        /// <summary>Safe spawn patches inside the fish's square, clear of its route, the walls and the reed beds.</summary>
+        private static readonly Vector3[] NurseryOffsets = { new(0, 0, 0), new(-11, 0, 0), new(11, 0, 0) };
 
         /// <summary>
         /// Builds the nymph pond around <paramref name="centre"/> (the floor height): floor, edges, reed beds,
@@ -119,14 +124,35 @@ namespace DragonflyHunter.EditorTools
             var spawner = new GameObject("PreySpawner").AddComponent<PreySpawner>();
             spawner.transform.SetParent(root, false);
             SetRef(spawner, "preyPrefab", tadpolePrefab);
+            var spawnerSo = new SerializedObject(spawner);
+            spawnerSo.FindProperty("spawnHalfSize").floatValue = PondHalfSize - 3f;
+            spawnerSo.FindProperty("targetCount").intValue = 12;
+            spawnerSo.ApplyModifiedPropertiesWithoutUndo();
+
+            // Nurseries: shaded patches where a life starts, which the fish keeps out of.
+            Material nurseryMat = MakeMaterial("Nursery", new Color(0.42f, 0.55f, 0.30f));
+            var nurseryRoot = new GameObject("Nurseries").transform;
+            nurseryRoot.SetParent(root, false);
+            var nurseries = new NymphNursery[NurseryOffsets.Length];
+            for (int i = 0; i < NurseryOffsets.Length; i++)
+            {
+                var n = new GameObject("Nursery" + i);
+                n.transform.SetParent(nurseryRoot, false);
+                n.transform.position = centre + NurseryOffsets[i];
+                nurseries[i] = n.AddComponent<NymphNursery>();
+                GameObject patch = SceneBuildUtils.Visual(PrimitiveType.Cylinder, n.transform, nurseryMat, "Patch");
+                patch.transform.localPosition = new Vector3(0f, 0.03f, 0f);
+                patch.transform.localScale = new Vector3(NurseryRadius * 2f, 0.02f, NurseryRadius * 2f);
+            }
 
             // One of each rare gene carrier, on top of the common tadpoles.
             RarePreyPrefabBuilder.AddNymphRareSpawners(root);
 
             // Predator with a square patrol route
-            BuildFish(fishMat, root, centre);
+            BuildFish(fishMat, root, centre, nurseries);
 
             GameObject nymph = BuildNymph(nymphMat, jawMat);
+            SetArrayRef(nymph.GetComponent<NymphController>(), "nurseries", nurseries);
             nymph.transform.SetParent(root, false);
             nymph.transform.position = centre + new Vector3(0, 0.5f, 0);
             return nymph;
@@ -185,11 +211,20 @@ namespace DragonflyHunter.EditorTools
             return saved.GetComponent<Prey>();
         }
 
-        private static void BuildFish(Material mat, Transform parent, Vector3 centre)
+        private static void SetArrayRef(Object target, string field, Object[] items)
+        {
+            var so = new SerializedObject(target);
+            SerializedProperty list = so.FindProperty(field);
+            list.arraySize = items.Length;
+            for (int i = 0; i < items.Length; i++) list.GetArrayElementAtIndex(i).objectReferenceValue = items[i];
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static void BuildFish(Material mat, Transform parent, Vector3 centre, NymphNursery[] nurseries)
         {
             var root = new GameObject("Fish");
             root.transform.SetParent(parent, false);
-            root.transform.position = centre + new Vector3(10, 0.6f, 10);
+            root.transform.position = centre + new Vector3(FishRoute, 0.6f, FishRoute);
 
             var col = root.AddComponent<CapsuleCollider>();
             col.direction = 2;
@@ -205,7 +240,7 @@ namespace DragonflyHunter.EditorTools
             var route = new GameObject("FishPatrolRoute").transform;
             route.SetParent(parent, false);
             var points = new List<Transform>();
-            Vector3[] corners = { new(10, 0.6f, 10), new(10, 0.6f, -10), new(-10, 0.6f, -10), new(-10, 0.6f, 10) };
+            Vector3[] corners = { new(FishRoute, 0.6f, FishRoute), new(FishRoute, 0.6f, -FishRoute), new(-FishRoute, 0.6f, -FishRoute), new(-FishRoute, 0.6f, FishRoute) };
             for (int i = 0; i < corners.Length; i++)
             {
                 var p = new GameObject("Point" + i).transform;
@@ -219,6 +254,7 @@ namespace DragonflyHunter.EditorTools
             arr.arraySize = points.Count;
             for (int i = 0; i < points.Count; i++) arr.GetArrayElementAtIndex(i).objectReferenceValue = points[i];
             so.ApplyModifiedPropertiesWithoutUndo();
+            SetArrayRef(fish, "nurseries", nurseries);
         }
 
         private static void MakeReedBed(Transform parent, Material mat, Vector3 centre, float radius)

@@ -27,6 +27,9 @@ namespace DragonflyHunter.Adult
             if (hunger != null) hunger.ResetForNewLife();
             // Binding starts a fresh clutch for this life.
             if (goal != null) goal.Bind(controller);
+            // The chase camera may have followed a moth in an earlier lineage.
+            ChaseCamera chase = FindAnyObjectByType<ChaseCamera>(FindObjectsInactive.Include);
+            if (chase != null) chase.SetTarget(controller);
         }
 
         private void CacheParts()
