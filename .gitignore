@@ -105,3 +105,10 @@ InitTestScene*.unity*
 
 # Auto-generated scenes by play mode tests
 /[Aa]ssets/[Ii]nit[Tt]est[Ss]cene*.unity*
+
+# Dragonfly Hunter release pipeline (RELEASING.md).
+# /[Bb]uilds/ above already ignores player output. Listed again so the folder stays obvious.
+/Builds/
+/tools/release.config.json
+/Assets/StreamingAssets/build-info.json
+/Assets/StreamingAssets/build-info.json.meta
