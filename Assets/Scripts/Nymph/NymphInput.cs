@@ -13,11 +13,19 @@ namespace DragonflyHunter.Nymph
     /// </summary>
     public static class NymphInput
     {
+        /// <summary>True while a menu (the pause menu) is open: every juvenile control reads as idle.</summary>
+        public static bool Suppressed { get; set; }
+
+        // Domain reload is off in this project, so statics outlive a play session.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics() => Suppressed = false;
+
         public static Vector2 Move
         {
             get
             {
                 Vector2 move = Vector2.zero;
+                if (Suppressed) return move;
 
                 Keyboard k = Keyboard.current;
                 if (k != null)
@@ -35,14 +43,14 @@ namespace DragonflyHunter.Nymph
             }
         }
 
-        public static bool DashPressed =>
+        public static bool DashPressed => !Suppressed && (
             (Keyboard.current != null && Keyboard.current.leftShiftKey.wasPressedThisFrame) ||
-            (Gamepad.current != null && Gamepad.current.buttonEast.wasPressedThisFrame);
+            (Gamepad.current != null && Gamepad.current.buttonEast.wasPressedThisFrame));
 
-        public static bool StrikePressed =>
+        public static bool StrikePressed => !Suppressed && (
             (Keyboard.current != null && Keyboard.current.spaceKey.wasPressedThisFrame) ||
             (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame) ||
-            (Gamepad.current != null && Gamepad.current.buttonSouth.wasPressedThisFrame);
+            (Gamepad.current != null && Gamepad.current.buttonSouth.wasPressedThisFrame));
 
     }
 }

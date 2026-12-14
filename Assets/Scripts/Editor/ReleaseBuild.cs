@@ -161,11 +161,11 @@ namespace DragonflyHunter.EditorTools
 
         static void ConfirmStartupScene(string first)
         {
-            if (IsMarshRun(first))
+            if (IsStartupScene(first))
                 return;
 
             string message = "The player will start in " + first +
-                             " because it is the first enabled scene in File > Build Settings. For a friends playtest, put MarshRun first.";
+                             " because it is the first enabled scene in File > Build Settings. For a friends playtest, put MainMenu first (Dragonfly Hunter > Build Main Menu Scene does that).";
             if (Application.isBatchMode)
             {
                 Debug.LogWarning(LogPrefix + " startup scene is '" + first + "'. " + message);
@@ -318,14 +318,16 @@ namespace DragonflyHunter.EditorTools
 
             if (scenes.Count == 0)
                 throw new InvalidOperationException(
-                    "No enabled scenes in File > Build Settings. Enable MarshRun, and put it first, before a friends build.");
+                    "No enabled scenes in File > Build Settings. Enable MainMenu and MarshRun, with MainMenu first, before a friends build.");
             return scenes.ToArray();
         }
 
-        static bool IsMarshRun(string scenePath)
+        /// <summary>The player should start on the main menu (or, before it existed, straight in MarshRun).</summary>
+        static bool IsStartupScene(string scenePath)
         {
             string path = scenePath.Replace('\\', '/');
-            return path.EndsWith("/MarshRun.unity", StringComparison.OrdinalIgnoreCase);
+            return path.EndsWith("/MainMenu.unity", StringComparison.OrdinalIgnoreCase) ||
+                   path.EndsWith("/MarshRun.unity", StringComparison.OrdinalIgnoreCase);
         }
 
         static void PrepareOutput(string outputDir, string zipPath)

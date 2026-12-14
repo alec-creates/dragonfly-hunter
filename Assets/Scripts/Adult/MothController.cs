@@ -62,7 +62,7 @@ namespace DragonflyHunter.Adult
         public float FlutterReadiness => 1f - Mathf.Clamp01(flutterCooldownLeft / flutterCooldown);
 
         private static float SpeedScale => Traits.Get(Stat.FlySpeed);
-        private static bool InputBlocked => GameSession.GameplayPaused;
+        private static bool InputBlocked => GameSession.GameplayPaused || FlightInput.Suppressed;
 
         private void Awake()
         {

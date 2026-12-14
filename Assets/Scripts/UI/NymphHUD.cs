@@ -29,11 +29,12 @@ namespace DragonflyHunter.UI
             if (run == null || !run.ReadyToMolt || !nymph.IsHidden) return;
 
             // Real nymphs climb a reed stem out of the water to molt.
-            if (CommonInput.InteractPressed) GameSession.Instance.Molt();
+            if (CommonInput.InteractPressed && !PauseMenu.IsOpen) GameSession.Instance.Molt();
         }
 
         private void OnGUI()
         {
+            UiTheme.Begin();
             RunState run = RunState.Instance;
             if (run == null) return;
 
