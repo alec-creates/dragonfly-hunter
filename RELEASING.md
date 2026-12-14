@@ -25,7 +25,7 @@ That raises the patch number in `tools/version.txt`, builds a Windows player, zi
 
 The menus build and zip. They do not upload. `tools/release.ps1` does both.
 
-The player includes every scene enabled in **File > Build Settings**, in that order. The first enabled scene is the one the game starts in. Today that list is `SampleScene`, `NymphTest`, `FlightTest`, then `MarshRun`. For a friends build, drag **MarshRun** to the top and leave it enabled. The build warns when MarshRun is not first.
+The player includes every scene enabled in **File > Build Settings**, in that order. The first enabled scene is the one the game starts in. **Dragonfly Hunter > Build Main Menu Scene** puts `MainMenu` first and `MarshRun` second; keep both enabled. The build warns when neither MainMenu nor MarshRun is first.
 
 Output is gitignored:
 
@@ -204,7 +204,7 @@ Do this on the build you are about to push.
 
 - [ ] `tools/version.txt` is the number you want. Bump it if this build should not meet the previous one.
 - [ ] The version label is in the player. Open `dragonfly-hunter_Data/StreamingAssets/build-info.json` and check `playerVersion` and `label`. When a HUD reads that file, `label` is the line to show. Until then, the file is the check. `playerVersion` is `Application.version`, which is what marsh matchmaking compares. Two machines on different numbers will not see each other's marsh.
-- [ ] **File > Build Settings**: MarshRun is the first enabled scene, so the player starts in the marsh.
+- [ ] **File > Build Settings**: MainMenu is the first enabled scene and MarshRun the second, so the player starts on the main menu.
 - [ ] Gameplay changes are committed. The build log does not call the tree dirty, unless you meant to pass `-AllowDirty`.
 - [ ] The itch project is **Restricted**, not Draft or Public. Each friend has their own download key.
 - [ ] The Unity project is linked to a cloud project, and **Authentication**, **Lobby**, **Relay**, and **Vivox** are enabled there (README, "Play online"). This release process does not add keys.

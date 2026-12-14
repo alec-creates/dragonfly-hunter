@@ -67,6 +67,7 @@ namespace DragonflyHunter.UI
 
         private void OnGUI()
         {
+            UiTheme.Begin();
             label ??= new GUIStyle(GUI.skin.label) { fontSize = 20 };
             centre ??= new GUIStyle(GUI.skin.label) { fontSize = 24, alignment = TextAnchor.MiddleCenter };
             popup ??= new GUIStyle(GUI.skin.label) { fontSize = 32, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };

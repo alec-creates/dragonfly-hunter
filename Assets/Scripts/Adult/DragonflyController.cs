@@ -88,7 +88,7 @@ namespace DragonflyHunter.Adult
         private float DartCooldown => dartCooldown * Traits.Get(Stat.DartCooldown);
 
         /// <summary>No flying while dead, between generations, during a fade, or while a mid-run perk card is open.</summary>
-        private static bool InputBlocked => GameSession.GameplayPaused;
+        private static bool InputBlocked => GameSession.GameplayPaused || FlightInput.Suppressed;
 
         private void OnEnable() => LockCursor(true);
         private void OnDisable() => LockCursor(false);

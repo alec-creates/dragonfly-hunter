@@ -23,6 +23,7 @@ namespace DragonflyHunter.UI
 
         private void OnGUI()
         {
+            UiTheme.Begin();
             if (combat == null) return;
             RunState run = RunState.Instance;
             if (run == null || run.IsDead) return;

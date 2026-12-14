@@ -12,10 +12,8 @@ namespace DragonflyHunter.UI
     /// </summary>
     public class LineageSpeciesPicker : MonoBehaviour
     {
-        private const float PanelWidth = 840f;
-        private const float PanelHeight = 400f;
-
         private readonly SpeciesSelectPanel panel = new SpeciesSelectPanel();
+        private readonly UiNav nav = new UiNav();
         private bool holding;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
@@ -56,10 +54,13 @@ namespace DragonflyHunter.UI
             if (needs != holding)
             {
                 holding = needs;
+                if (needs) nav.Reset();
                 // Hold the pond until the pick, so the fish waits for the player.
                 if (GameSession.Exists) GameSession.Instance.ChoosingSpecies = needs;
             }
-            if (!holding || !CommonInput.RestartPressed) return;
+            if (!holding) return;
+            nav.Poll();
+            if (!CommonInput.RestartPressed) return;
             SpeciesId? previous = Previous;
             if (previous.HasValue) Choose(previous.Value);
         }
@@ -72,10 +73,11 @@ namespace DragonflyHunter.UI
         private void OnGUI()
         {
             if (!holding || !NeedsPick) return;
+            UiTheme.Begin();
             GUI.depth = -60;
+            UiTheme.Dim(0.62f);
             GameSession session = GameSession.Instance;
-            var area = new Rect((Screen.width - PanelWidth) / 2f, Screen.height * 0.18f, PanelWidth, PanelHeight);
-            if (panel.Draw(area, "Choose your species", session.Account, HasJuvenile, session.SaveAccount, Previous, out SpeciesId picked))
+            if (panel.Draw(nav, "Choose your species", session.Account, HasJuvenile, session.SaveAccount, Previous, out SpeciesId picked))
                 Choose(picked);
         }
 

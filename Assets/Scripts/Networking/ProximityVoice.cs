@@ -11,7 +11,8 @@ namespace DragonflyHunter.Networking
     /// <summary>
     /// Proximity voice for an online marsh through Vivox. Joins one positional channel per session (named after
     /// the session id) and leaves it when the session ends. Push-to-talk is the default: the microphone stays
-    /// muted until V (gamepad View / Select) is held. Open mic is a saved option. The local bug's position is sent
+    /// muted until V (gamepad View / Select) is held. Open mic and the voice volume come from the player's settings
+    /// (<see cref="ApplySettings"/>). The local bug's position is sent
     /// a few times a second, so voices fade with distance and pan with the camera. Single players can be muted
     /// locally; those mutes last until the game closes, across marshes.
     /// Plain C#: the marsh menu owns one, ticks it and draws its controls.
@@ -20,7 +21,6 @@ namespace DragonflyHunter.Networking
     {
         public enum VoiceState { Off, Joining, InChannel, Failed }
 
-        private const string OpenMicPref = "voice.openMic";
         private const string MuteVoicesPref = "voice.muteOthers";
 
         public VoiceState State { get; private set; } = VoiceState.Off;
@@ -32,14 +32,25 @@ namespace DragonflyHunter.Networking
         private string wantedChannel;
         private string channel;
         private bool micMuted;
+        private float outputVolume = 1f;
         private float nextPositionTime;
         private readonly HashSet<string> mutedPlayers = new HashSet<string>();
 
-        /// <summary>Reads the saved options. Call from Start: PlayerPrefs cannot be read while the owner is constructed.</summary>
+        /// <summary>Reads the saved mute-all option. Call from Start: PlayerPrefs cannot be read while the owner is constructed.</summary>
         public void LoadSettings()
         {
-            OpenMic = PlayerPrefs.GetInt(OpenMicPref, 0) == 1;
             MuteOthers = PlayerPrefs.GetInt(MuteVoicesPref, 0) == 1;
+        }
+
+        /// <summary>
+        /// Takes the player's voice settings: open mic or push-to-talk, and how loud other players are
+        /// (0 to 1, master volume already included; 0 silences them). Applies at once while in a channel.
+        /// </summary>
+        public void ApplySettings(bool openMic, float volume)
+        {
+            OpenMic = openMic;
+            outputVolume = Mathf.Clamp01(volume);
+            if (State == VoiceState.InChannel) ApplyOutput();
         }
 
         public string Status => State switch
@@ -87,19 +98,32 @@ namespace DragonflyHunter.Networking
             Error = "";
         }
 
-        public void SetOpenMic(bool on)
-        {
-            OpenMic = on;
-            PlayerPrefs.SetInt(OpenMicPref, on ? 1 : 0);
-        }
-
         public void SetMuteOthers(bool on)
         {
             MuteOthers = on;
             PlayerPrefs.SetInt(MuteVoicesPref, on ? 1 : 0);
-            if (State != VoiceState.InChannel) return;
-            if (on) VivoxService.Instance.MuteOutputDevice();
-            else VivoxService.Instance.UnmuteOutputDevice();
+            if (State == VoiceState.InChannel) ApplyOutput();
+        }
+
+        /// <summary>
+        /// Vivox volume runs from -50 to 50 with 0 as normal; it is roughly decibels, so the 0-1 setting maps through
+        /// 20 log10 and stops at normal. A setting of (almost) zero mutes the output instead.
+        /// </summary>
+        public static int VivoxVolume(float volume)
+        {
+            if (volume <= SilentVolume) return MinVivoxVolume;
+            return Mathf.Clamp(Mathf.RoundToInt(20f * Mathf.Log10(volume)), MinVivoxVolume, 0);
+        }
+
+        private const float SilentVolume = 0.001f;
+        private const int MinVivoxVolume = -50;
+
+        private void ApplyOutput()
+        {
+            IVivoxService vivox = VivoxService.Instance;
+            vivox.SetOutputDeviceVolume(VivoxVolume(outputVolume));
+            if (MuteOthers || outputVolume <= SilentVolume) vivox.MuteOutputDevice();
+            else vivox.UnmuteOutputDevice();
         }
 
         /// <summary>Everyone in this marsh's voice channel (self included), or null when not in one.</summary>
@@ -176,8 +200,7 @@ namespace DragonflyHunter.Networking
                 channel = channelName;
                 micMuted = false;
                 SetMic(OpenMic);
-                if (MuteOthers) vivox.MuteOutputDevice();
-                else vivox.UnmuteOutputDevice();
+                ApplyOutput();
                 nextPositionTime = 0f;
                 State = VoiceState.InChannel;
             }

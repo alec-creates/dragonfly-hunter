@@ -8,6 +8,7 @@ using Unity.Netcode.Transports.UTP;
 using Unity.Services.Multiplayer;
 using Unity.Services.Vivox;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 namespace DragonflyHunter.Networking
 {
@@ -20,7 +21,9 @@ namespace DragonflyHunter.Networking
     /// at the emergence point through <see cref="MarshPlayerSpawner"/>, standing in for the local adult, and it is
     /// removed when the next life starts. The session itself never ends for a molt, a death, or a hatch.
     /// Species are picked in the nymph stage (<see cref="UI.LineageSpeciesPicker"/>). Online marshes also carry
-    /// proximity voice through <see cref="ProximityVoice"/>.
+    /// proximity voice through <see cref="ProximityVoice"/>, which takes open mic and voice volume from the player's
+    /// settings (<see cref="GameSettings"/>). A Quick Play or Browse picked on the main menu (<see cref="MarshLaunch"/>)
+    /// runs here once sign-in finishes.
     /// </summary>
     public class NetworkConnectUI : MonoBehaviour
     {
@@ -35,7 +38,7 @@ namespace DragonflyHunter.Networking
         [Tooltip("The scene's live marsh. Its stage decides when this player has a shared adult.")]
         [SerializeField] private LiveMarsh liveMarsh;
 
-        private const float PanelWidth = 260f;
+        private const float PanelWidth = 300f;
 
         private readonly UgsSignIn signIn = new UgsSignIn();
         private readonly SessionService sessions = new SessionService();
@@ -52,7 +55,6 @@ namespace DragonflyHunter.Networking
         private string joinCode = "";
         private string joinLabel;
         private Vector2 browseScroll;
-        private GUIStyle box;
         private GUIStyle talkingTag;
         private Vector2 voiceScroll;
 
@@ -69,6 +71,8 @@ namespace DragonflyHunter.Networking
             if (NetworkManager.Singleton != null) spawner = new MarshPlayerSpawner(NetworkManager.Singleton, networkMothPrefab);
 
             voice.LoadSettings();
+            ApplyVoiceSettings();
+            GameSettings.Repository.Changed += ApplyVoiceSettings;
             _ = signIn.SignInAsync();
         }
 
@@ -81,6 +85,36 @@ namespace DragonflyHunter.Networking
             wasActive = active;
             SyncSharedAdult();
             TickVoice();
+            TakeMenuRequest();
+            if (Keyboard.current != null && Keyboard.current.mKey.wasPressedThisFrame && voice.State == ProximityVoice.VoiceState.InChannel)
+                voice.SetMuteOthers(!voice.MuteOthers);
+        }
+
+        /// <summary>Runs the main menu's Quick Play or Browse once this player is signed in.</summary>
+        private void TakeMenuRequest()
+        {
+            if (MarshLaunch.Pending == MarshLaunch.Request.None) return;
+            if (signIn.State == UgsSignIn.SignInState.Failed)
+            {
+                MarshLaunch.Take();
+                status = "Could not reach online marshes, so this marsh is offline.";
+                return;
+            }
+            if (!signIn.IsSignedIn || sessions.IsBusy || sessions.InSession || NetSession.IsActive) return;
+
+            if (MarshLaunch.Take() == MarshLaunch.Request.QuickPlay)
+            {
+                _ = Online(sessions.QuickPlayAsync());
+                return;
+            }
+            browsing = true;
+            _ = sessions.RefreshBrowseAsync();
+        }
+
+        private void ApplyVoiceSettings()
+        {
+            PlayerSettings settings = GameSettings.Current;
+            voice.ApplySettings(settings.VoiceMode == VoiceMode.OpenMic, settings.EffectiveVoiceVolume);
         }
 
         private void OnDestroy()
@@ -88,6 +122,7 @@ namespace DragonflyHunter.Networking
             // Molts, deaths and hatches all happen in place during a session, so this only runs when the player
             // really leaves (or the session already ended). Never strand anyone in a half-closed session.
             if (GameSession.Exists) GameSession.Instance.InSharedWorld = false;
+            GameSettings.Repository.Changed -= ApplyVoiceSettings;
             spawner?.Dispose();
             voice.Dispose();
             if (sessions.InSession)
@@ -104,14 +139,17 @@ namespace DragonflyHunter.Networking
             NetworkManager manager = NetworkManager.Singleton;
             if (manager == null) return;
 
+            UiTheme.Begin();
             GUI.depth = -60; // above the run screens
             DrawTalkingTags(manager);
 
-            box ??= new GUIStyle(GUI.skin.box) { alignment = TextAnchor.UpperLeft, fontSize = 14 };
-            float height = browsing && !manager.IsListening ? 420f : 460f;
-            GUILayout.BeginArea(new Rect(Screen.width - PanelWidth - 10f, 10f, PanelWidth, height), box);
-            GUILayout.Label(StatusLine(manager));
-            GUILayout.Label(signIn.Status);
+            float width = UiTheme.S(PanelWidth);
+            float margin = UiTheme.S(24f);
+            float height = UiTheme.S(browsing && !manager.IsListening ? 440f : 480f);
+            GUILayout.BeginArea(new Rect(Screen.width - width - margin, margin, width, height), GUI.skin.box);
+            GUILayout.Label(StatusLine(manager), UiTheme.Subheading);
+            GUILayout.Label(signIn.Status, UiTheme.Small);
+            GUILayout.Space(UiTheme.S(8f));
             if (signIn.State == UgsSignIn.SignInState.Failed && GUILayout.Button("Retry sign-in")) _ = signIn.SignInAsync();
 
             if (manager.IsListening) DrawInSession(manager);
@@ -139,7 +177,7 @@ namespace DragonflyHunter.Networking
             if (GUILayout.Button("Host private")) _ = Online(sessions.HostAsync(isPrivate: true));
             GUILayout.EndHorizontal();
             GUILayout.BeginHorizontal();
-            joinCode = GUILayout.TextField(joinCode, 12, GUILayout.Width(110f));
+            joinCode = GUILayout.TextField(joinCode, 12, GUILayout.Width(UiTheme.S(130f)));
             bool canJoinCode = GUI.enabled && joinCode.Trim().Length > 0;
             GUI.enabled = canJoinCode;
             if (GUILayout.Button("Join code")) _ = Online(sessions.JoinByCodeAsync(joinCode));
@@ -148,7 +186,7 @@ namespace DragonflyHunter.Networking
             if (sessions.IsBusy) GUILayout.Label("Connecting...");
 
 #if UNITY_EDITOR
-            GUILayout.Space(6f);
+            GUILayout.Space(UiTheme.S(6f));
             if (GUILayout.Button("Local test: host")) BeginLocal(manager, host: true);
             if (GUILayout.Button(joinLabel)) BeginLocal(manager, host: false);
 #endif
@@ -163,14 +201,14 @@ namespace DragonflyHunter.Networking
             GUI.enabled = true;
             GUILayout.EndHorizontal();
 
-            browseScroll = GUILayout.BeginScrollView(browseScroll, GUILayout.Height(250f));
+            browseScroll = GUILayout.BeginScrollView(browseScroll, GUILayout.Height(UiTheme.S(250f)));
             var results = sessions.BrowseResults;
             for (int i = 0; i < results.Count; i++)
             {
                 ISessionInfo info = results[i];
                 int players = info.MaxPlayers - info.AvailableSlots;
                 GUILayout.BeginHorizontal();
-                GUILayout.Label(info.Name + "  " + players + "/" + info.MaxPlayers, GUILayout.Width(170f));
+                GUILayout.Label(info.Name + "  " + players + "/" + info.MaxPlayers, GUILayout.Width(UiTheme.S(190f)));
                 GUI.enabled = !sessions.IsBusy && info.AvailableSlots > 0;
                 if (GUILayout.Button("Join")) _ = Online(sessions.JoinByIdAsync(info.Id));
                 GUI.enabled = true;
@@ -201,7 +239,7 @@ namespace DragonflyHunter.Networking
 
         private void DrawVoice()
         {
-            GUILayout.Space(4f);
+            GUILayout.Space(UiTheme.S(4f));
             GUILayout.Label(voice.Status);
             if (voice.State == ProximityVoice.VoiceState.Failed)
             {
@@ -212,8 +250,8 @@ namespace DragonflyHunter.Networking
             int speaking = voice.OthersSpeaking();
             if (speaking > 0) GUILayout.Label(speaking == 1 ? "1 player talking nearby" : speaking + " players talking nearby");
             bool openMic = GUILayout.Toggle(voice.OpenMic, "Open mic (no push-to-talk)");
-            if (openMic != voice.OpenMic) voice.SetOpenMic(openMic);
-            bool muteOthers = GUILayout.Toggle(voice.MuteOthers, "Mute other players");
+            if (openMic != voice.OpenMic) GameSettings.Current.VoiceMode = openMic ? VoiceMode.OpenMic : VoiceMode.PushToTalk;
+            bool muteOthers = GUILayout.Toggle(voice.MuteOthers, "Mute other players  (M)");
             if (muteOthers != voice.MuteOthers) voice.SetMuteOthers(muteOthers);
             DrawVoicePlayers();
         }
@@ -223,7 +261,7 @@ namespace DragonflyHunter.Networking
         {
             ReadOnlyCollection<VivoxParticipant> people = voice.Participants;
             if (people == null || people.Count <= 1) return;
-            voiceScroll = GUILayout.BeginScrollView(voiceScroll, GUILayout.Height(90f));
+            voiceScroll = GUILayout.BeginScrollView(voiceScroll, GUILayout.Height(UiTheme.S(90f)));
             for (int i = 0; i < people.Count; i++)
             {
                 VivoxParticipant person = people[i];
@@ -243,7 +281,7 @@ namespace DragonflyHunter.Networking
             if (!manager.IsListening) return;
             Camera view = Camera.main;
             if (view == null) return;
-            talkingTag ??= new GUIStyle(GUI.skin.box) { alignment = TextAnchor.MiddleCenter, fontSize = 12, fontStyle = FontStyle.Bold };
+            talkingTag ??= new GUIStyle(GUI.skin.box) { alignment = TextAnchor.MiddleCenter, font = UiTheme.SemiBold, fontSize = 12, padding = new RectOffset(4, 4, 2, 2) };
 
             foreach (NetworkObject spawned in manager.SpawnManager.SpawnedObjectsList)
             {

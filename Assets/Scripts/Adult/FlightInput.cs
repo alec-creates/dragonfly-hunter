@@ -13,12 +13,28 @@ namespace DragonflyHunter.Adult
     /// </summary>
     public static class FlightInput
     {
+        /// <summary>True while a menu (the pause menu) is open: every flight control reads as idle.</summary>
+        public static bool Suppressed { get; set; }
+
+        /// <summary>The player's gamepad look sensitivity setting (1 = as tuned). Set by the settings applier.</summary>
+        public static float StickSensitivity { get; set; } = 1f;
+
+        // Domain reload is off in this project, so statics outlive a play session.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics()
+        {
+            Suppressed = false;
+            MouseSensitivity = 1f;
+            StickSensitivity = 1f;
+        }
+
         /// <summary>x = strafe, y = forward. Clamped to length 1.</summary>
         public static Vector2 Move
         {
             get
             {
                 Vector2 move = Vector2.zero;
+                if (Suppressed) return move;
                 Keyboard k = Keyboard.current;
                 if (k != null)
                 {
@@ -39,6 +55,7 @@ namespace DragonflyHunter.Adult
             get
             {
                 float v = 0f;
+                if (Suppressed) return v;
                 Keyboard k = Keyboard.current;
                 if (k != null)
                 {
@@ -55,33 +72,36 @@ namespace DragonflyHunter.Adult
             }
         }
 
-        /// <summary>Mouse movement this frame, in pixels. Only read while the cursor is locked.</summary>
+        /// <summary>The player's mouse sensitivity setting (1 = as tuned). Set by the settings applier.</summary>
+        public static float MouseSensitivity { get; set; } = 1f;
+
+        /// <summary>Mouse movement this frame, in pixels, times <see cref="MouseSensitivity"/>. Only read while the cursor is locked.</summary>
         public static Vector2 MouseLookDelta =>
-            Mouse.current != null && Cursor.lockState == CursorLockMode.Locked
-                ? Mouse.current.delta.ReadValue()
+            !Suppressed && Mouse.current != null && Cursor.lockState == CursorLockMode.Locked
+                ? Mouse.current.delta.ReadValue() * MouseSensitivity
                 : Vector2.zero;
 
-        /// <summary>Right stick, -1 to 1 on each axis.</summary>
-        public static Vector2 StickLook => Gamepad.current != null ? Gamepad.current.rightStick.ReadValue() : Vector2.zero;
+        /// <summary>Right stick, -1 to 1 on each axis, times <see cref="StickSensitivity"/>.</summary>
+        public static Vector2 StickLook => !Suppressed && Gamepad.current != null ? Gamepad.current.rightStick.ReadValue() * StickSensitivity : Vector2.zero;
 
-        public static bool DartPressed =>
+        public static bool DartPressed => !Suppressed && (
             (Keyboard.current != null && Keyboard.current.leftShiftKey.wasPressedThisFrame) ||
-            (Gamepad.current != null && (Gamepad.current.buttonSouth.wasPressedThisFrame || Gamepad.current.rightTrigger.wasPressedThisFrame));
+            (Gamepad.current != null && (Gamepad.current.buttonSouth.wasPressedThisFrame || Gamepad.current.rightTrigger.wasPressedThisFrame)));
 
 
         /// <summary>Bite another bug: left click while flying (cursor locked), F, or the gamepad's west button.</summary>
-        public static bool BitePressed =>
+        public static bool BitePressed => !Suppressed && (
             (Mouse.current != null && Cursor.lockState == CursorLockMode.Locked && Mouse.current.leftButton.wasPressedThisFrame) ||
             (Keyboard.current != null && Keyboard.current.fKey.wasPressedThisFrame) ||
-            (Gamepad.current != null && Gamepad.current.buttonWest.wasPressedThisFrame);
+            (Gamepad.current != null && Gamepad.current.buttonWest.wasPressedThisFrame));
 
         /// <summary>Fleeing: the dart / flutter button held down. Drains flee stamina while held.</summary>
-        public static bool FleeHeld =>
+        public static bool FleeHeld => !Suppressed && (
             (Keyboard.current != null && Keyboard.current.leftShiftKey.isPressed) ||
-            (Gamepad.current != null && (Gamepad.current.buttonSouth.isPressed || Gamepad.current.rightTrigger.isPressed));
+            (Gamepad.current != null && (Gamepad.current.buttonSouth.isPressed || Gamepad.current.rightTrigger.isPressed)));
 
         public static bool ReleaseCursorPressed => Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame;
 
-        public static bool ClickPressed => Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame;
+        public static bool ClickPressed => !Suppressed && Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame;
     }
 }

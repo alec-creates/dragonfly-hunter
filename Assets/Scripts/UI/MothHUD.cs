@@ -30,11 +30,12 @@ namespace DragonflyHunter.UI
             RunState run = RunState.Instance;
             if (run == null || run.IsDead || !run.ReadyToMolt) return;
             // A grown caterpillar spins its cocoon where it stands.
-            if (CommonInput.InteractPressed) GameSession.Instance.Molt();
+            if (CommonInput.InteractPressed && !PauseMenu.IsOpen) GameSession.Instance.Molt();
         }
 
         private void OnGUI()
         {
+            UiTheme.Begin();
             RunState run = RunState.Instance;
             if (run == null || life == null) return;
 

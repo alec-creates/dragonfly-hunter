@@ -54,6 +54,17 @@ namespace DragonflyHunter.Adult
         private IChaseTarget follow;
         private IChaseTarget Followed => follow != null && (follow as Object) != null ? follow : target;
 
+        /// <summary>The resting field of view (the player's setting). Darting keeps its kick above it.</summary>
+        public float BaseFieldOfView => baseFov;
+
+        public void SetBaseFieldOfView(float degrees)
+        {
+            if (Mathf.Approximately(degrees, baseFov)) return;
+            float dartKick = dartFov - baseFov;
+            baseFov = degrees;
+            dartFov = degrees + dartKick;
+        }
+
         /// <summary>World-unit rumble added after the chase follow. Call every frame; amplitude 0 clears it.</summary>
         public void SetRumble(float amplitude, float frequency)
         {

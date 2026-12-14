@@ -27,6 +27,9 @@ namespace DragonflyHunter.UI
         private string toastText;
         private float toastUntil;
         private bool toastIsFirst;
+        private readonly UiNav deathNav = new UiNav();
+        private float deathShownAt = -1f;
+        private const float CountUpSeconds = 1.2f;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void Bootstrap()
@@ -38,6 +41,7 @@ namespace DragonflyHunter.UI
 
         private void Update()
         {
+            TrackDeathScreen();
             if (listening || !GameSession.Exists) return;
             GameSession.Instance.OnGeneDiscovered += HandleGeneDiscovered;
             listening = true;
@@ -56,6 +60,7 @@ namespace DragonflyHunter.UI
             GameSession session = GameSession.Instance;
             if (session.IsTransitioning) return;
 
+            UiTheme.Begin();
             GUI.depth = -50; // above scene HUDs, below the fade
             MakeStyles();
 
@@ -227,26 +232,127 @@ namespace DragonflyHunter.UI
             GUILayout.Label($"Banked now: +{score.BankAtDeath} Eco-Points   (account total {session.Account.EcoPoints})", quiet);
         }
 
+        /// <summary>Starts the Eco-Points count-up when the death card appears and polls its keys while it is up.</summary>
+        private void TrackDeathScreen()
+        {
+            RunState run = RunState.Instance;
+            bool dead = run != null && run.IsDead && GameSession.Exists && !GameSession.Instance.IsTransitioning;
+            if (!dead)
+            {
+                deathShownAt = -1f;
+                return;
+            }
+            if (deathShownAt < 0f)
+            {
+                deathShownAt = Time.unscaledTime;
+                deathNav.Reset();
+            }
+            deathNav.Poll();
+        }
+
+        /// <summary>
+        /// The death card: how the life ended, the Eco-Points it earned counting up, one line per scoring source,
+        /// and the button (or R) that starts a new lineage. The family tree and gene codex stay on the evolution screen.
+        /// </summary>
         private void DrawLineageOver(GameSession session, RunState run)
         {
-            Dim(0.7f);
+            UiTheme.Dim(0.62f);
             LineageData fallen = session.FallenLineage;
             int completed = fallen != null ? fallen.Generation - 1 : 0;
+            LifeRecord life = session.LastLifeRecord;
+            LifeScoreBreakdown score = session.LastLifeScore;
+            float shownAt = deathShownAt >= 0f ? deathShownAt : Time.unscaledTime;
 
-            GUILayout.BeginArea(new Rect((Screen.width - PanelWidth) / 2f, Screen.height * 0.18f, PanelWidth, Screen.height * 0.75f));
-            GUILayout.Label(run.DeathCause ?? "You died", title);
-            GUILayout.Label($"Your lineage ends. Generations completed: {completed}.   Best ever: {session.BestGeneration}", body);
-            GUILayout.Space(8);
-            GUILayout.Label($"Genetic memory +{session.MemoryEarned}  (total {session.GeneticMemory})", heading);
-            GUILayout.Label($"Your next lineage starts with {session.StartingBonus} bonus EP.", quiet);
-            DrawLifeRecap(session);
-            GUILayout.Space(8);
-            DrawGeneCodex(session);
-            GUILayout.Space(8);
-            if (GUILayout.Button("Begin a new lineage  (R)", bigButton, GUILayout.Height(48))) session.NewLineage();
-            GUILayout.Space(10);
-            if (fallen != null) DrawHistory(fallen, 140);
-            GUILayout.EndArea();
+            float rowHeight = UiTheme.S(38f);
+            int rows = life != null ? 6 : 0;
+            float width = Mathf.Min(UiTheme.S(640f), Screen.width - UiTheme.S(80f));
+            float height = UiTheme.S(40f + 22f + 44f + 30f + 28f) + (life != null ? UiTheme.S(26f + 70f + 16f) + rows * rowHeight + UiTheme.S(28f) : 0f)
+                           + UiTheme.S(28f + 50f + 26f + 30f + 46f + 40f);
+            height = Mathf.Min(height, Screen.height - UiTheme.S(60f));
+            var card = new Rect((Screen.width - width) * 0.5f, (Screen.height - height) * 0.5f, width, height);
+
+            Color old = GUI.color;
+            GUI.color = new Color(1f, 1f, 1f, UiWidgets.FadeIn(shownAt, 0.3f));
+            UiWidgets.Panel(card);
+            float pad = UiTheme.S(40f);
+            float x = card.x + pad;
+            float w = card.width - pad * 2f;
+            float y = card.y + pad;
+
+            GUI.Label(new Rect(x, y, w, UiTheme.S(20f)), "LINEAGE ENDED", UiTheme.Small);
+            y += UiTheme.S(22f);
+            GUI.Label(new Rect(x, y, w, UiTheme.S(40f)), run.DeathCause ?? "You died", UiTheme.Heading);
+            y += UiTheme.S(44f);
+            GUI.Label(new Rect(x, y, w, UiTheme.S(24f)),
+                $"Generations completed {completed}   ·   Best ever {session.BestGeneration}", UiTheme.Muted16);
+            y += UiTheme.S(30f);
+            UiTheme.Divider(x, y + UiTheme.S(12f), w);
+            y += UiTheme.S(28f);
+
+            if (life != null)
+            {
+                GUI.Label(new Rect(x, y, w, UiTheme.S(20f)), "ECO-POINTS EARNED", UiTheme.Small);
+                y += UiTheme.S(26f);
+                float t = Mathf.Clamp01((Time.unscaledTime - shownAt - 0.25f) / CountUpSeconds);
+                float eased = 1f - (1f - t) * (1f - t) * (1f - t);
+                int shown = Mathf.RoundToInt(score.RecapTotal * eased);
+                GUI.Label(new Rect(x - UiTheme.S(2f), y, w, UiTheme.S(70f)), "+" + shown, UiTheme.BigNumber);
+                y += UiTheme.S(70f + 16f);
+
+                string stage = life.HasStage ? life.HighestStage.ToString() : "-";
+                if (life.HasStage && life.HighestInstar > 0) stage += ", instar " + life.HighestInstar;
+                y = RecapRow(x, y, w, rowHeight, "Time alive", Mathf.FloorToInt(life.SecondsAlive) + " s", score.TimePoints);
+                y = RecapRow(x, y, w, rowHeight, "Reached", stage, score.StagePoints + score.InstarPoints);
+                y = RecapRow(x, y, w, rowHeight, "Damage dealt", Mathf.RoundToInt(life.DamageDealt).ToString(), score.DamageDealtPoints);
+                y = RecapRow(x, y, w, rowHeight, "Damage taken", Mathf.RoundToInt(life.DamageTaken).ToString(), score.DamageTakenPoints);
+                y = RecapRow(x, y, w, rowHeight, "Eggs laid", life.EggsLaid.ToString(), score.EggPoints);
+                y = RecapRow(x, y, w, rowHeight, "Hunts",
+                    $"{life.NpcPreyEaten} wild, {life.PlayerPreyEaten} players, {life.PvpKills} rivals", score.AlreadyBanked);
+                UiTheme.Divider(x, y + UiTheme.S(12f), w);
+                y += UiTheme.S(28f);
+            }
+
+            GUI.Label(new Rect(x, y, w, UiTheme.S(24f)), $"Account total  {session.Account.EcoPoints} Eco-Points", UiTheme.Body);
+            y += UiTheme.S(28f);
+            GUI.Label(new Rect(x, y, w, UiTheme.S(44f)),
+                $"Genetic memory +{session.MemoryEarned} (total {session.GeneticMemory}). Your next lineage starts with {session.StartingBonus} bonus EP.",
+                UiTheme.Muted16);
+
+            float buttonHeight = UiTheme.S(50f);
+            var button = new Rect(x, card.yMax - pad - buttonHeight, w, buttonHeight);
+            deathNav.BeginPass();
+            bool begin = UiWidgets.Button(deathNav, button, "Begin a new lineage", true, true);
+            deathNav.EndPass();
+            UiWidgets.KeyCaps(button.xMax - UiTheme.S(48f), button.y + (buttonHeight - UiTheme.S(28f)) * 0.5f, new[] { "R" }, UiTheme.S(28f));
+            GUI.color = old;
+            if (begin) session.NewLineage();
+        }
+
+        /// <summary>One recap line: what it is, what happened, and the points it gave.</summary>
+        private static float RecapRow(float x, float y, float width, float height, string label, string detail, int points)
+        {
+            float labelWidth = width * 0.34f;
+            float pointsWidth = UiTheme.S(80f);
+            var row = new Rect(x, y, width, height);
+            UiTheme.Label(new Rect(row.x, row.y, labelWidth, height), label, RowStyle(TextAnchor.MiddleLeft), UiTheme.Text);
+            UiTheme.Label(new Rect(row.x + labelWidth, row.y, width - labelWidth - pointsWidth, height), detail, RowStyle(TextAnchor.MiddleLeft), UiTheme.Muted);
+            UiTheme.Label(new Rect(row.xMax - pointsWidth, row.y, pointsWidth, height), "+" + points, RowStyle(TextAnchor.MiddleRight), UiTheme.Text);
+            return y + height;
+        }
+
+        private static GUIStyle rowLeft;
+        private static GUIStyle rowRight;
+        private static GUIStyle rowSource;
+
+        private static GUIStyle RowStyle(TextAnchor anchor)
+        {
+            if (rowSource != UiTheme.Body || rowLeft == null)
+            {
+                rowSource = UiTheme.Body;
+                rowLeft = new GUIStyle(UiTheme.Body) { alignment = TextAnchor.MiddleLeft, wordWrap = false, clipping = TextClipping.Clip };
+                rowRight = new GUIStyle(UiTheme.Body) { alignment = TextAnchor.MiddleRight, wordWrap = false };
+            }
+            return anchor == TextAnchor.MiddleRight ? rowRight : rowLeft;
         }
 
         // ---------- Pieces ----------
