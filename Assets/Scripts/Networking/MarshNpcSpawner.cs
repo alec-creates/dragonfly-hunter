@@ -8,8 +8,8 @@ namespace DragonflyHunter.Networking
     /// <summary>
     /// Spawns and removes NPC bugs when <see cref="EcosystemDirector"/> asks, and only where the world is decided:
     /// offline as local objects, on the host as networked objects every client sees. Clients spawn nothing.
-    /// Each species has a prefab and the habitat it lives in; a species waits its profile's respawn cooldown after
-    /// one of its NPCs dies before the plan may refill it. Switching between offline and online clears the marsh
+    /// Each species has a prefab and the habitat it lives in. An NPC that dies is replaced only after its species'
+    /// respawn cooldown, each death on its own clock, so steady predation still lets the population refill. Switching between offline and online clears the marsh
     /// and the next plan refills it, the same way the fly spawners do.
     /// </summary>
     public class MarshNpcSpawner : MonoBehaviour, INpcSpawner
@@ -31,7 +31,10 @@ namespace DragonflyHunter.Networking
         [SerializeField] private float minDistanceFromPlayers = 12f;
 
         private readonly List<NpcBug>[] live = new List<NpcBug>[SpeciesCatalog.Count];
-        private readonly float[] refillAfter = new float[SpeciesCatalog.Count];
+        // Per species, when each recent death's replacement may spawn. Small fixed rings: no allocation while playing.
+        private const int MaxPendingDeaths = 16;
+        private readonly float[,] deathClocks = new float[SpeciesCatalog.Count, MaxPendingDeaths];
+        private readonly int[] pendingDeaths = new int[SpeciesCatalog.Count];
         private readonly NpcDecisionConfig decisions = NpcDecisionConfig.CreateDefault();
         private Action<NpcBug> onRemoved;
         private WorldRole role;
@@ -84,9 +87,24 @@ namespace DragonflyHunter.Networking
                 for (int i = 0; i < directive.DespawnCount; i++) RemoveFarthest(live[index]);
                 return;
             }
-            if (directive.SpawnCount <= 0 || Time.time < refillAfter[index]) return;
+            if (directive.SpawnCount <= 0) return;
             if (!TryGetHabitat(directive.Species, out Habitat habitat)) return;
-            for (int i = 0; i < directive.SpawnCount; i++) Spawn(habitat);
+            int allowed = directive.SpawnCount - CoolingDeaths(index);
+            for (int i = 0; i < allowed; i++) Spawn(habitat);
+        }
+
+        /// <summary>Deaths of this species still inside their respawn cooldown; expired ones are dropped.</summary>
+        private int CoolingDeaths(int species)
+        {
+            int kept = 0;
+            float now = Time.time;
+            for (int i = 0; i < pendingDeaths[species]; i++)
+            {
+                float readyAt = deathClocks[species, i];
+                if (readyAt > now) deathClocks[species, kept++] = readyAt;
+            }
+            pendingDeaths[species] = kept;
+            return kept;
         }
 
         private bool TryGetHabitat(SpeciesId species, out Habitat habitat)
@@ -168,7 +186,8 @@ namespace DragonflyHunter.Networking
             bug.Removed -= onRemoved;
             int index = (int)bug.Species;
             live[index].Remove(bug);
-            refillAfter[index] = Time.time + NpcSpeciesProfile.Get(bug.Species).RespawnCooldown;
+            if (pendingDeaths[index] < MaxPendingDeaths)
+                deathClocks[index, pendingDeaths[index]++] = Time.time + NpcSpeciesProfile.Get(bug.Species).RespawnCooldown;
         }
 
         private void Clear()
@@ -183,7 +202,7 @@ namespace DragonflyHunter.Networking
                     list[i].Remove();
                 }
                 list.Clear();
-                refillAfter[s] = 0f;
+                pendingDeaths[s] = 0;
             }
         }
     }
