@@ -12,6 +12,9 @@ namespace DragonflyHunter.Nymph
         [SerializeField] private float height = 14f;
         [SerializeField] private float distanceBehind = 8f;
         [SerializeField] private float smoothTime = 0.15f;
+        [Tooltip("Further than this from where it should be (a new life, a new target, the camera handed over from the " +
+                 "adult), the camera jumps instead of gliding, so it never sweeps through the marsh floor and water above the pond.")]
+        [SerializeField] private float snapDistance = 5f;
 
         [Header("Feel")]
         [Tooltip("How fast a punch returns to the follow. Higher is snappier.")]
@@ -25,7 +28,15 @@ namespace DragonflyHunter.Nymph
         private float rumbleFrequency = 1.5f;
         private float rumblePhase;
 
-        public void SetTarget(Transform newTarget) => target = newTarget;
+        private bool snapNext = true;
+
+        public void SetTarget(Transform newTarget)
+        {
+            if (newTarget != target) snapNext = true;
+            target = newTarget;
+        }
+
+        private void OnEnable() => snapNext = true;
 
         /// <summary>World-unit rumble added after the follow. Call every frame; amplitude 0 clears it.</summary>
         public void SetRumble(float amplitude, float frequency)
@@ -59,7 +70,16 @@ namespace DragonflyHunter.Nymph
             transform.position -= appliedOffset;
 
             Vector3 desired = target.position + new Vector3(0f, height, -distanceBehind);
-            transform.position = Vector3.SmoothDamp(transform.position, desired, ref velocity, smoothTime);
+            if (snapNext || (transform.position - desired).sqrMagnitude > snapDistance * snapDistance)
+            {
+                transform.position = desired;
+                velocity = Vector3.zero;
+                snapNext = false;
+            }
+            else
+            {
+                transform.position = Vector3.SmoothDamp(transform.position, desired, ref velocity, smoothTime);
+            }
             transform.LookAt(target.position);
 
             appliedOffset = FeelOffset();
