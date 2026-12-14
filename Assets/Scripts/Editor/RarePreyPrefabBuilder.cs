@@ -29,11 +29,11 @@ namespace DragonflyHunter.EditorTools
             Debug.Log("Dragonfly Hunter: built the four rare prey prefabs in " + PrefabFolder + ".");
         }
 
-        /// <summary>Adds one spawner per rare nymph prey. Call while building NymphTest.</summary>
-        public static void AddNymphRareSpawners()
+        /// <summary>Adds one spawner per rare nymph prey under the pond root, so they spawn around its centre.</summary>
+        public static void AddNymphRareSpawners(Transform pond)
         {
-            MakePreySpawner("RareSpawner_ArmoredBeetleLarva", BuildArmoredBeetleLarva());
-            MakePreySpawner("RareSpawner_SwiftMinnow", BuildSwiftMinnow());
+            MakePreySpawner("RareSpawner_ArmoredBeetleLarva", BuildArmoredBeetleLarva(), pond);
+            MakePreySpawner("RareSpawner_SwiftMinnow", BuildSwiftMinnow(), pond);
         }
 
         /// <summary>Adds one spawner per rare adult prey over the given stretch of marsh. Call while building MarshRun.</summary>
@@ -267,9 +267,10 @@ namespace DragonflyHunter.EditorTools
             return saved;
         }
 
-        private static void MakePreySpawner(string name, Prey prefab)
+        private static void MakePreySpawner(string name, Prey prefab, Transform pond)
         {
             var spawner = new GameObject(name).AddComponent<PreySpawner>();
+            spawner.transform.SetParent(pond, false);
             var so = new SerializedObject(spawner);
             so.FindProperty("preyPrefab").objectReferenceValue = prefab;
             so.FindProperty("targetCount").intValue = 1;

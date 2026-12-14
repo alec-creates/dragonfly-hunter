@@ -47,7 +47,7 @@ namespace DragonflyHunter.Adult
         /// <summary>True on a client: the host moves this fly and custom movement must not run here.</summary>
         public bool IsRemoteCopy => IsSpawned && !NetSession.HasWorldAuthority;
 
-        private Transform hunter;
+        private DragonflyController hunter;
         private Vector3 heading;
         private RarePreyGene rareGene;
         private float legTimer;
@@ -73,8 +73,7 @@ namespace DragonflyHunter.Adult
         private void Start()
         {
             lastPosition = transform.position;
-            DragonflyController dragonfly = FindAnyObjectByType<DragonflyController>();
-            if (dragonfly != null) hunter = dragonfly.transform;
+            hunter = FindAnyObjectByType<DragonflyController>(FindObjectsInactive.Include);
             if (useCustomMovement) return;
             heading = UnityEngine.Random.onUnitSphere;
             heading.y *= 0.3f;
@@ -156,8 +155,10 @@ namespace DragonflyHunter.Adult
                 return bug != null;
             }
 
-            position = hunter != null ? hunter.position : Vector3.zero;
-            return hunter != null && (position - transform.position).sqrMagnitude < radius * radius;
+            // A switched-off dragonfly (still a nymph in the live marsh) is no threat.
+            bool inPlay = hunter != null && hunter.isActiveAndEnabled;
+            position = inPlay ? hunter.transform.position : Vector3.zero;
+            return inPlay && (position - transform.position).sqrMagnitude < radius * radius;
         }
 
         private void StartJink(Vector3 threat)

@@ -4,10 +4,11 @@ using UnityEngine;
 namespace DragonflyHunter.UI
 {
     /// <summary>
-    /// Opens Species Select when a new lineage begins in the larva stage (first play, or after a death), before the
-    /// larva can move. The pick is saved on the lineage and carries through molting and every hatch. Online marshes
-    /// pick at spawn instead, since they have no larva stage yet. Created automatically and kept across scene
-    /// loads, like <see cref="RunScreens"/>.
+    /// Opens Species Select when a new lineage begins in the juvenile stage (first play, or after a death), before the
+    /// nymph can move. The pick is saved on the lineage and carries through molting and every hatch. After a death the
+    /// species just played is offered first ("Keep", or R), so swapping is a choice and keeping is one key.
+    /// The pond holds still through <see cref="GameSession.ChoosingSpecies"/> rather than time scale, so an online
+    /// marsh keeps running for everyone else. Created automatically and kept across scene loads.
     /// </summary>
     public class LineageSpeciesPicker : MonoBehaviour
     {
@@ -25,8 +26,8 @@ namespace DragonflyHunter.UI
             DontDestroyOnLoad(go);
         }
 
-        /// <summary>Only species with a larva body can start a lineage. The dragonfly nymph is the only one so far.</summary>
-        private static bool HasLarva(SpeciesId species) => species == SpeciesId.Dragonfly;
+        /// <summary>Only species with a juvenile body can start a lineage. The dragonfly nymph is the only one so far.</summary>
+        private static bool HasJuvenile(SpeciesId species) => species == SpeciesId.Dragonfly;
 
         private static bool NeedsPick
         {
@@ -35,23 +36,37 @@ namespace DragonflyHunter.UI
                 if (!GameSession.Exists) return false;
                 GameSession session = GameSession.Instance;
                 LineageData lineage = session.Lineage;
-                if (session.InAdultScene || session.IsTransitioning || lineage.SpeciesChosen || lineage.Generation > 1) return false;
+                if (session.InAdultStage || session.IsTransitioning || lineage.SpeciesChosen || lineage.Generation > 1) return false;
                 return RunState.Instance != null && !RunState.Instance.IsDead;
+            }
+        }
+
+        private static SpeciesId? Previous
+        {
+            get
+            {
+                SpeciesId? previous = GameSession.Instance.PreviousLineageSpecies;
+                return previous.HasValue && HasJuvenile(previous.Value) ? previous : null;
             }
         }
 
         private void Update()
         {
             bool needs = NeedsPick;
-            if (needs == holding) return;
-            holding = needs;
-            // Freeze the pond until the pick, so the fish and the hunger clock wait for the player.
-            Time.timeScale = needs ? 0f : 1f;
+            if (needs != holding)
+            {
+                holding = needs;
+                // Hold the pond until the pick, so the fish waits for the player.
+                if (GameSession.Exists) GameSession.Instance.ChoosingSpecies = needs;
+            }
+            if (!holding || !CommonInput.RestartPressed) return;
+            SpeciesId? previous = Previous;
+            if (previous.HasValue) Choose(previous.Value);
         }
 
         private void OnDestroy()
         {
-            if (holding) Time.timeScale = 1f;
+            if (holding && GameSession.Exists) GameSession.Instance.ChoosingSpecies = false;
         }
 
         private void OnGUI()
@@ -60,10 +75,14 @@ namespace DragonflyHunter.UI
             GUI.depth = -60;
             GameSession session = GameSession.Instance;
             var area = new Rect((Screen.width - PanelWidth) / 2f, Screen.height * 0.18f, PanelWidth, PanelHeight);
-            if (!panel.Draw(area, "Choose your species", session.Account, HasLarva, session.SaveAccount, null, out SpeciesId picked))
-                return;
+            if (panel.Draw(area, "Choose your species", session.Account, HasJuvenile, session.SaveAccount, Previous, out SpeciesId picked))
+                Choose(picked);
+        }
 
-            session.Lineage.ChooseSpecies(picked);
+        private static void Choose(SpeciesId species)
+        {
+            GameSession session = GameSession.Instance;
+            session.Lineage.ChooseSpecies(species);
             session.SaveAccount();
         }
     }

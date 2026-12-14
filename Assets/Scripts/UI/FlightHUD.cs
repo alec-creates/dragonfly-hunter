@@ -29,7 +29,7 @@ namespace DragonflyHunter.UI
 
         private void Start()
         {
-            if (dragonfly == null) Bind(FindAnyObjectByType<DragonflyController>());
+            if (dragonfly == null) Bind(FindAnyObjectByType<DragonflyController>(FindObjectsInactive.Include));
             goal = FindAnyObjectByType<GoalPond>();
             cam = Camera.main;
         }
@@ -206,7 +206,7 @@ namespace DragonflyHunter.UI
             if (!GameSession.Exists) return;
             LineageData lineage = GameSession.Instance.Lineage;
             DrawPerk(ref y, lineage.InstarPerkId, "Instar");
-            if (GameSession.Instance.InAdultScene) DrawPerk(ref y, lineage.EmergencePerkId, "Emergence");
+            if (GameSession.Instance.InAdultStage) DrawPerk(ref y, lineage.EmergencePerkId, "Emergence");
             if (dragonfly != null && dragonfly.IsGliding && Traits.HasHook(MutationHook.ThermalGlide))
             {
                 GUI.Label(new Rect(20, y, 400, 26), "Thermal glide", label);

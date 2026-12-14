@@ -20,7 +20,8 @@ namespace DragonflyHunter.Nymph
         [SerializeField] private float arenaHalfSize = 13f;
 
         private Rigidbody body;
-        private Transform threat;
+        private NymphController threat;
+        private Prey prey;
         private HidingCover[] covers;
         private HidingCover currentCover;
         private Vector3 target;
@@ -33,8 +34,8 @@ namespace DragonflyHunter.Nymph
 
         private void Start()
         {
-            NymphController nymph = FindAnyObjectByType<NymphController>();
-            if (nymph != null) threat = nymph.transform;
+            threat = NymphController.FindInScene();
+            prey = GetComponent<Prey>();
             covers = FindObjectsByType<HidingCover>();
             currentCover = NearestCover(transform.position);
             PickTarget();
@@ -49,11 +50,11 @@ namespace DragonflyHunter.Nymph
             }
 
             Vector3 p = transform.position;
-            bool threatened = threat != null && FlatSqrDistance(threat.position, p) < fleeRadius * fleeRadius;
+            bool threatened = NymphController.IsInPlay(threat) && FlatSqrDistance(threat.transform.position, p) < fleeRadius * fleeRadius;
             if (threatened && !fleeing)
             {
                 fleeing = true;
-                currentCover = FarthestCoverFrom(threat.position);
+                currentCover = FarthestCoverFrom(threat.transform.position);
                 PickTarget();
             }
 
@@ -91,7 +92,8 @@ namespace DragonflyHunter.Nymph
             }
             else
             {
-                target = new Vector3(Random.Range(-arenaHalfSize, arenaHalfSize), p.y, Random.Range(-arenaHalfSize, arenaHalfSize));
+                Vector3 centre = prey != null ? prey.ArenaCentre : Vector3.zero;
+                target = new Vector3(centre.x + Random.Range(-arenaHalfSize, arenaHalfSize), p.y, centre.z + Random.Range(-arenaHalfSize, arenaHalfSize));
             }
         }
 

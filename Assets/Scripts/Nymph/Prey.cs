@@ -22,7 +22,7 @@ namespace DragonflyHunter.Nymph
         [SerializeField] private float wanderTurnInterval = 2f;
         [SerializeField] private float turnSpeedDegrees = 360f;
 
-        [Tooltip("Prey turns back toward the centre when it gets this far from the origin on X or Z.")]
+        [Tooltip("Prey turns back toward the pond centre when it gets this far from it on X or Z.")]
         [SerializeField] private float arenaHalfSize = 13f;
 
         [Header("Custom movement")]
@@ -34,8 +34,11 @@ namespace DragonflyHunter.Nymph
 
         public bool UsesCustomMovement => useCustomMovement;
 
+        /// <summary>Centre of the pond this prey keeps to. Set by its spawner; the origin for prey placed by hand.</summary>
+        public Vector3 ArenaCentre { get; set; }
+
         private Rigidbody body;
-        private Transform threat;
+        private NymphController threat;
         private RarePreyGene rareGene;
         private Vector3 wanderDirection;
         private float wanderTimer;
@@ -52,8 +55,7 @@ namespace DragonflyHunter.Nymph
         private void Start()
         {
             if (useCustomMovement) return;
-            NymphController nymph = FindFirstObjectByType<NymphController>();
-            if (nymph != null) threat = nymph.transform;
+            threat = NymphController.FindInScene();
         }
 
         private void FixedUpdate()
@@ -69,10 +71,11 @@ namespace DragonflyHunter.Nymph
             Vector3 direction;
             float speed;
 
-            Vector3 away = threat != null ? transform.position - threat.position : Vector3.positiveInfinity;
+            bool hunted = NymphController.IsInPlay(threat);
+            Vector3 away = hunted ? transform.position - threat.transform.position : Vector3.positiveInfinity;
             away.y = 0f;
 
-            if (threat != null && away.sqrMagnitude < fleeRadius * fleeRadius)
+            if (hunted && away.sqrMagnitude < fleeRadius * fleeRadius)
             {
                 direction = away.normalized;
                 speed = fleeSpeed;
@@ -86,7 +89,7 @@ namespace DragonflyHunter.Nymph
             }
 
             // Stay inside the pond.
-            Vector3 p = transform.position;
+            Vector3 p = transform.position - ArenaCentre;
             if (Mathf.Abs(p.x) > arenaHalfSize || Mathf.Abs(p.z) > arenaHalfSize)
             {
                 direction = new Vector3(-p.x, 0f, -p.z).normalized;

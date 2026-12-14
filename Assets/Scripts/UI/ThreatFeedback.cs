@@ -154,7 +154,7 @@ namespace DragonflyHunter.UI
             if (chaseCamera == null) chaseCamera = FindAnyObjectByType<ChaseCamera>();
             fish = FindObjectsByType<FishPredator>();
             birds = FindObjectsByType<BirdPredator>();
-            if (hunger == null) hunger = FindAnyObjectByType<DragonflyHunger>();
+            if (hunger == null) hunger = FindAnyObjectByType<DragonflyHunger>(FindObjectsInactive.Include);
             CreateEdgeTexture();
             EnsureVolume();
             EnablePostProcessing();

@@ -215,14 +215,6 @@ namespace DragonflyHunter.UI
             GUILayout.Space(8);
             GUILayout.Label($"Genetic memory +{session.MemoryEarned}  (total {session.GeneticMemory})", heading);
             GUILayout.Label($"Your next lineage starts with {session.StartingBonus} bonus EP.", quiet);
-            if (session.InSharedWorld)
-            {
-                // In a shared marsh the species picker below starts the next lineage (R keeps your species).
-                GUILayout.Space(8);
-                GUILayout.Label("Press R to keep your species, or pick another below to begin a new lineage.", body);
-                GUILayout.EndArea();
-                return;
-            }
             GUILayout.Space(8);
             DrawGeneCodex(session);
             GUILayout.Space(8);

@@ -51,7 +51,7 @@ namespace DragonflyHunter.Nymph
 
         private void Start()
         {
-            nymph = FindFirstObjectByType<NymphController>();
+            nymph = NymphController.FindInScene();
         }
 
         private void FixedUpdate()
@@ -66,20 +66,22 @@ namespace DragonflyHunter.Nymph
                 return;
             }
 
-            Vector3 toNymph = nymph != null ? Flat(nymph.transform.position - transform.position) : Vector3.zero;
+            // An adult has left the pond: the fish forgets it and patrols.
+            NymphController prey = NymphController.IsInPlay(nymph) ? nymph : null;
+            Vector3 toNymph = prey != null ? Flat(prey.transform.position - transform.position) : Vector3.zero;
             UpdateState(toNymph);
 
             Vector3 target;
             float speed;
-            if (state == State.Chase && nymph != null)
+            if (state == State.Chase && prey != null)
             {
-                target = nymph.transform.position;
+                target = prey.transform.position;
                 speed = chaseSpeed;
 
                 Vector3 mouth = transform.position + transform.forward * mouthOffset;
-                bool inBiteRange = Flat(nymph.transform.position - mouth).magnitude <= biteRange;
-                if (!nymph.IsHidden && inBiteRange && RunState.Instance != null)
-                    RunState.Instance.KillFromThreat("Eaten by a fish", mouth, nymph.transform.position);
+                bool inBiteRange = Flat(prey.transform.position - mouth).magnitude <= biteRange;
+                if (!prey.IsHidden && inBiteRange && RunState.Instance != null)
+                    RunState.Instance.KillFromThreat("Eaten by a fish", mouth, prey.transform.position);
             }
             else
             {
@@ -93,7 +95,7 @@ namespace DragonflyHunter.Nymph
 
         private void UpdateState(Vector3 toNymph)
         {
-            if (nymph == null)
+            if (!NymphController.IsInPlay(nymph))
             {
                 state = State.Patrol;
                 threat = 0f;

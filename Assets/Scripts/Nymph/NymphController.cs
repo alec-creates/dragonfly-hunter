@@ -13,7 +13,7 @@ namespace DragonflyHunter.Nymph
     /// - CameraRelative: the stick or WASD points the direction to swim on screen.
     /// </summary>
     [RequireComponent(typeof(Rigidbody))]
-    public class NymphController : MonoBehaviour
+    public class NymphController : MonoBehaviour, ILifeBody
     {
         public enum ControlScheme { Tank, CameraRelative }
 
@@ -159,6 +159,32 @@ namespace DragonflyHunter.Nymph
                 Quaternion facing = Quaternion.LookRotation(flat.normalized, Vector3.up);
                 body.MoveRotation(Quaternion.RotateTowards(body.rotation, facing, turnSpeedDegrees * Time.fixedDeltaTime));
             }
+        }
+
+        /// <summary>
+        /// The scene's nymph, found even while it is switched off (the adult stage of the live marsh). Pond creatures
+        /// keep this and treat an inactive nymph as absent, see <see cref="IsInPlay"/>.
+        /// </summary>
+        public static NymphController FindInScene() => FindAnyObjectByType<NymphController>(FindObjectsInactive.Include);
+
+        /// <summary>True for a nymph that is in the pond right now; false while the player is an adult.</summary>
+        public static bool IsInPlay(NymphController nymph) => nymph != null && nymph.isActiveAndEnabled;
+
+        /// <summary>A new life starts here: still, dash ready, out of every reed bed.</summary>
+        public void BeginLife(Vector3 position, Quaternion rotation)
+        {
+            transform.SetPositionAndRotation(position, rotation);
+            if (body != null)
+            {
+                body.position = position;
+                body.rotation = rotation;
+                body.linearVelocity = Vector3.zero;
+            }
+            moveInput = Vector2.zero;
+            dashTimeLeft = 0f;
+            dashCooldownLeft = 0f;
+            coverGraceLeft = 0f;
+            coverCount = 0;
         }
 
         public void EnterCover() => coverCount++;

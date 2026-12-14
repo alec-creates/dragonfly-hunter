@@ -51,8 +51,8 @@ namespace DragonflyHunter.Core
         /// <summary>Raised once when the player dies.</summary>
         public event Action Died;
         /// <summary>
-        /// Raised when a new life starts in this scene without a reload: the shared network marsh
-        /// respawns a player after death or egg-laying instead of loading the next scene.
+        /// Raised when a new life starts in this scene without a reload: the live marsh starts the next
+        /// juvenile after death or egg-laying instead of loading the nymph scene.
         /// </summary>
         public event Action Respawned;
 
@@ -96,7 +96,7 @@ namespace DragonflyHunter.Core
 
             // Halfway growth is an instar molt. OfferInstar ignores repeats, and a catch that
             // jumps past the mark still opens it, including in Quick Test Mode.
-            if (GrowthToMolt > 0f && GrowthNormalized >= 0.5f && GameSession.Exists && !GameSession.Instance.InAdultScene)
+            if (GrowthToMolt > 0f && GrowthNormalized >= 0.5f && GameSession.Exists && !GameSession.Instance.InAdultStage)
                 GameSession.Instance.OfferInstar();
 
             if (!wasReady && ReadyToMolt) MoltReady?.Invoke();
@@ -170,6 +170,22 @@ namespace DragonflyHunter.Core
             SetThreatIntensity(0f);
             Changed?.Invoke();
             Respawned?.Invoke();
+        }
+
+        /// <summary>
+        /// Molting in the live marsh: the same life moves to its next stage. Growth starts over and shields refill,
+        /// as they did when the adult phase was its own scene; EP and everything else carry on.
+        /// </summary>
+        public void BeginStage()
+        {
+            Growth = 0f;
+            EvolutionPoints = GameSession.Exists ? GameSession.Instance.EvolutionPoints : EvolutionPoints;
+            ShieldsLeft = Traits.ShieldsPerStage;
+            invulnerableUntil = 0f;
+            predatorsStunnedUntil = 0f;
+            huskBurstUntil = 0f;
+            SetThreatIntensity(0f);
+            Changed?.Invoke();
         }
 
         /// <summary>Publishes the aggregated threat. Small steps are ignored so listeners are not woken every frame.</summary>

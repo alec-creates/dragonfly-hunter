@@ -102,7 +102,7 @@ namespace DragonflyHunter.Adult
         private void Start()
         {
             goal = FindAnyObjectByType<GoalPond>();
-            if (!NetSession.IsActive) SetPrey(FindAnyObjectByType<DragonflyController>());
+            if (!NetSession.IsActive) SetPrey(FindAnyObjectByType<DragonflyController>(FindObjectsInactive.Include));
             centre = new Vector3(transform.position.x, 0f, transform.position.z);
             angle = Random.Range(0f, Mathf.PI * 2f);
             timer = restSeconds;
@@ -321,8 +321,12 @@ namespace DragonflyHunter.Adult
 
         private bool PreyIsNetworked => preyNetwork != null && preyNetwork.IsSpawned;
 
-        /// <summary>Death, an evolution screen, or a menu puts the prey out of reach: its owner's state online, this machine's offline.</summary>
-        private bool PreyOffLimits() => PreyIsNetworked ? !preyNetwork.IsHuntable : GameSession.GameplayPaused;
+        /// <summary>
+        /// Death, an evolution screen, or a menu puts the prey out of reach: its owner's state online, this machine's
+        /// offline. Offline, a dragonfly that is switched off (still a nymph in the live marsh) is out of reach too.
+        /// </summary>
+        private bool PreyOffLimits() =>
+            PreyIsNetworked ? !preyNetwork.IsHuntable : GameSession.GameplayPaused || !prey.isActiveAndEnabled;
 
         /// <summary>The hunted player's Molt Husk burst stuns this bird; another player's burst does not.</summary>
         private bool PredatorsStunned

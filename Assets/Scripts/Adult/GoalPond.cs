@@ -25,7 +25,7 @@ namespace DragonflyHunter.Adult
 
         private void Start()
         {
-            if (catcher == null) Bind(FindAnyObjectByType<DragonflyController>());
+            if (catcher == null) Bind(FindAnyObjectByType<DragonflyController>(FindObjectsInactive.Include));
         }
 
         /// <summary>

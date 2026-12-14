@@ -11,6 +11,8 @@ namespace DragonflyHunter.Core
     /// Lives across scene loads and owns the run as a whole: the lineage (generation, banked EP,
     /// body part tiers, mutations, history), rare genes discovered across lineages, the moves
     /// between phases (molt, lay eggs, death), evolution between generations, and saving.
+    /// In a scene with a <see cref="LiveMarsh"/> every move happens in place (no scene load); the
+    /// nymph and flight sandboxes without one still load the next scene.
     /// Each scene's <see cref="RunState"/> handles moment-to-moment counters. Created automatically
     /// before the first scene loads, so any scene can be played directly. The end and evolution
     /// screens are drawn by UI.RunScreens.
@@ -46,6 +48,8 @@ namespace DragonflyHunter.Core
 
         private SaveData save;
         private AccountProgressionService account;
+        private LiveMarsh liveMarsh;
+        private bool arriveAsAdult;
 
         /// <summary>The permanent ecosystem account: Eco-Points and unlocked species. Saved with <see cref="SaveAccount"/>.</summary>
         public AccountProgressionService Account => account ??= new AccountProgressionService(save.Account);
@@ -77,13 +81,19 @@ namespace DragonflyHunter.Core
         /// <summary>True while an instar or emergence card is up. Gameplay treats this like the evolution screen.</summary>
         public bool MidRunChoiceOpen => ChoosingInstar || ChoosingEmergence;
         public IReadOnlyList<string> MidRunOffer => midRunOffer;
-        /// <summary>True once the loaded scene is the adult marsh. Set on scene load, not every frame.</summary>
-        public bool InAdultScene => inAdultScene;
-
         /// <summary>
-        /// Set by the networking layer while this machine is in a shared marsh session. Death and hatching
-        /// then respawn the player in the marsh instead of loading a scene, which would end the session.
+        /// True while the local player is an adult: after molting in the live marsh, or anywhere in an
+        /// adult-only scene. Emergence perks and the flight HUD key off this.
         /// </summary>
+        public bool InAdultStage => liveMarsh != null ? liveMarsh.IsAdult : inAdultScene;
+
+        /// <summary>Species of the lineage that died last, so Species Select can offer to keep it. Null before any death.</summary>
+        public SpeciesId? PreviousLineageSpecies { get; private set; }
+
+        /// <summary>Set while Species Select is open for a new lineage. Holds the pond still like the other menus.</summary>
+        public bool ChoosingSpecies { get; set; }
+
+        /// <summary>Set by the networking layer while this machine is in a shared marsh session.</summary>
         public bool InSharedWorld { get; set; }
 
         /// <summary>Death, the evolution screen, a fade, or a mid-run perk card. Actors should hold still.</summary>
@@ -93,7 +103,7 @@ namespace DragonflyHunter.Core
             {
                 if (RunState.Instance != null && RunState.Instance.IsDead) return true;
                 if (!Exists) return false;
-                return Instance.GenerationComplete || Instance.IsTransitioning || Instance.MidRunChoiceOpen;
+                return Instance.GenerationComplete || Instance.IsTransitioning || Instance.MidRunChoiceOpen || Instance.ChoosingSpecies;
             }
         }
 
@@ -149,6 +159,24 @@ namespace DragonflyHunter.Core
 
         private void RefreshAdultScene() => inAdultScene = SceneManager.GetActiveScene().name == AdultScene;
 
+        // ---------- Live marsh ----------
+
+        /// <summary>Called by the scene's <see cref="LiveMarsh"/> as it wakes. Phase changes then happen in place.</summary>
+        public void AttachLiveMarsh(LiveMarsh marsh) => liveMarsh = marsh;
+
+        public void DetachLiveMarsh(LiveMarsh marsh)
+        {
+            if (liveMarsh == marsh) liveMarsh = null;
+        }
+
+        /// <summary>True once, after a sandbox molt loaded the marsh: the live marsh then starts with the adult.</summary>
+        public bool TakeArriveAsAdult()
+        {
+            bool arrive = arriveAsAdult;
+            arriveAsAdult = false;
+            return arrive;
+        }
+
         // ---------- Phase changes ----------
 
         /// <summary>Nymph is grown and in the reeds: climb out and become an adult.</summary>
@@ -157,7 +185,27 @@ namespace DragonflyHunter.Core
             if (IsTransitioning || MidRunChoiceOpen) return;
             BankEvolutionPoints();
             Persist();
+            if (liveMarsh != null)
+            {
+                StartCoroutine(FadeInPlace("Molting...", StartAdultStage));
+                return;
+            }
+            arriveAsAdult = true;
             StartCoroutine(LoadWithFade(AdultScene, "Molting..."));
+        }
+
+        private void StartAdultStage()
+        {
+            // Stage first: shields and perks per stage are read from it.
+            if (liveMarsh != null) liveMarsh.BeginAdult();
+            if (RunState.Instance != null) RunState.Instance.BeginStage();
+        }
+
+        /// <summary>A new life in the live marsh: fresh run counters, and a juvenile in the lineage's habitat.</summary>
+        private void StartJuvenileStage()
+        {
+            if (liveMarsh != null) liveMarsh.BeginJuvenile();
+            if (RunState.Instance != null) RunState.Instance.BeginNewLife();
         }
 
         /// <summary>
@@ -186,8 +234,9 @@ namespace DragonflyHunter.Core
             Lineage.Generation++;
             ClearMidRunPerks();
             Persist();
-            string text = StaysInSharedMarsh ? $"Generation {Generation} emerges" : $"Generation {Generation} hatches";
-            StartCoroutine(LoadWithFade(NymphScene, text));
+            string text = $"Generation {Generation} hatches";
+            if (liveMarsh != null) StartCoroutine(FadeInPlace(text, StartJuvenileStage));
+            else StartCoroutine(LoadWithFade(NymphScene, text));
         }
 
         /// <summary>Called by RunState when the player dies. Ends the lineage and banks genetic memory.</summary>
@@ -195,6 +244,7 @@ namespace DragonflyHunter.Core
         {
             BankEvolutionPoints();
             FallenLineage = Lineage;
+            PreviousLineageSpecies = Lineage.SpeciesId;
             MemoryEarned = (Lineage.Generation - 1) * MemoryPerGeneration + Lineage.EvolutionPoints / 10;
             save.GeneticMemory += MemoryEarned;
             save.Lineage = new LineageData { EvolutionPoints = StartingBonus };
@@ -207,7 +257,8 @@ namespace DragonflyHunter.Core
         {
             if (IsTransitioning) return;
             FallenLineage = null;
-            StartCoroutine(LoadWithFade(NymphScene, "A new lineage begins"));
+            if (liveMarsh != null) StartCoroutine(FadeInPlace("A new lineage begins", StartJuvenileStage));
+            else StartCoroutine(LoadWithFade(NymphScene, "A new lineage begins"));
         }
 
         // ---------- Evolution ----------
@@ -316,7 +367,7 @@ namespace DragonflyHunter.Core
         public void OfferInstar()
         {
             if (Lineage.InstarChosen || ChoosingInstar || ChoosingEmergence) return;
-            if (IsTransitioning || GenerationComplete || inAdultScene) return;
+            if (IsTransitioning || GenerationComplete || InAdultStage) return;
             if (RunState.Instance != null && RunState.Instance.IsDead) return;
             MidRunPerks.FillOffer(MidRunPerks.Slot.Instar, midRunOffer);
             if (midRunOffer.Count == 0) return;
@@ -432,7 +483,7 @@ namespace DragonflyHunter.Core
         private void TryOfferEmergence()
         {
             if (Lineage.EmergenceChosen || ChoosingEmergence || ChoosingInstar) return;
-            if (IsTransitioning || GenerationComplete || !inAdultScene) return;
+            if (IsTransitioning || GenerationComplete || !InAdultStage) return;
             if (RunState.Instance == null || RunState.Instance.IsDead) return;
             MidRunPerks.FillOffer(MidRunPerks.Slot.Emergence, midRunOffer);
             if (midRunOffer.Count == 0)
@@ -495,36 +546,40 @@ namespace DragonflyHunter.Core
 
         // ---------- Fades ----------
 
-        /// <summary>The shared marsh is single-scene: a new life respawns there rather than going back to the nymph pond.</summary>
-        private bool StaysInSharedMarsh => InSharedWorld && inAdultScene;
-
-        /// <summary>Fades out, loads the scene (or respawns in place in a shared marsh), and fades back in.</summary>
+        /// <summary>Fades out, loads the scene, and fades back in. Only for scenes without a live marsh.</summary>
         private IEnumerator LoadWithFade(string scene, string text)
+        {
+            yield return FadeOut(text);
+            AsyncOperation load = SceneManager.LoadSceneAsync(scene);
+            while (load != null && !load.isDone) yield return null;
+            inAdultScene = scene == AdultScene;
+            yield return FadeIn();
+        }
+
+        /// <summary>Fades out, changes the stage in the live marsh (no load, so an online session carries on), fades in.</summary>
+        private IEnumerator FadeInPlace(string text, Action change)
+        {
+            yield return FadeOut(text);
+            change();
+            yield return FadeIn();
+        }
+
+        private IEnumerator FadeOut(string text)
         {
             IsTransitioning = true;
             fadeText = text;
             Time.timeScale = 1f;
-
             for (float t = 0f; t < FadeSeconds; t += Time.unscaledDeltaTime)
             {
                 fade = t / FadeSeconds;
                 yield return null;
             }
             fade = 1f;
+        }
 
-            // Decided after the fade, so a session that ended meanwhile falls back to the normal scene load.
-            if (StaysInSharedMarsh)
-            {
-                if (RunState.Instance != null) RunState.Instance.BeginNewLife();
-            }
-            else
-            {
-                AsyncOperation load = SceneManager.LoadSceneAsync(scene);
-                while (load != null && !load.isDone) yield return null;
-                inAdultScene = scene == AdultScene;
-            }
+        private IEnumerator FadeIn()
+        {
             yield return new WaitForSecondsRealtime(0.5f);
-
             for (float t = 0f; t < FadeSeconds; t += Time.unscaledDeltaTime)
             {
                 fade = 1f - t / FadeSeconds;

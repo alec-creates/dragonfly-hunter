@@ -30,14 +30,6 @@ namespace DragonflyHunter.EditorTools
             EnsureFolder(PrefabFolder);
             EnsureFolder(MaterialFolder);
 
-            Material water = MakeMaterial("PondFloor", new Color(0.16f, 0.32f, 0.30f));
-            Material wall = MakeMaterial("PondEdge", new Color(0.30f, 0.26f, 0.18f));
-            Material nymphMat = MakeMaterial("Nymph", new Color(0.45f, 0.38f, 0.20f));
-            Material jawMat = MakeMaterial("NymphJaw", new Color(0.85f, 0.55f, 0.25f));
-            Material preyMat = MakeMaterial("Tadpole", new Color(0.12f, 0.12f, 0.12f));
-            Material fishMat = MakeMaterial("Fish", new Color(0.75f, 0.45f, 0.20f));
-            Material reedMat = MakeMaterial("Reeds", new Color(0.35f, 0.60f, 0.25f));
-
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
             // Light
@@ -46,25 +38,13 @@ namespace DragonflyHunter.EditorTools
             sun.intensity = 1.1f;
             sun.transform.rotation = Quaternion.Euler(55f, -30f, 0f);
 
-            // Pond floor and edges
-            GameObject floor = GameObject.CreatePrimitive(PrimitiveType.Plane);
-            floor.name = "PondFloor";
-            floor.transform.localScale = new Vector3(PondHalfSize * 0.2f, 1f, PondHalfSize * 0.2f);
-            floor.GetComponent<Renderer>().sharedMaterial = water;
-
-            var edges = new GameObject("PondEdges").transform;
-            MakeWall(edges, wall, new Vector3(0, 1, PondHalfSize), new Vector3(PondHalfSize * 2 + 1, 2, 1));
-            MakeWall(edges, wall, new Vector3(0, 1, -PondHalfSize), new Vector3(PondHalfSize * 2 + 1, 2, 1));
-            MakeWall(edges, wall, new Vector3(PondHalfSize, 1, 0), new Vector3(1, 2, PondHalfSize * 2 + 1));
-            MakeWall(edges, wall, new Vector3(-PondHalfSize, 1, 0), new Vector3(1, 2, PondHalfSize * 2 + 1));
-
             // Game state and HUD
             var systems = new GameObject("RunSystems");
             systems.AddComponent<RunState>();
             systems.AddComponent<NymphHUD>();
 
-            // Player
-            GameObject nymph = BuildNymph(nymphMat, jawMat);
+            // Pond, creatures, and the player
+            GameObject nymph = BuildPond(null, Vector3.zero, 1f, out _);
 
             // Camera
             var camGo = new GameObject("Main Camera");
@@ -79,30 +59,77 @@ namespace DragonflyHunter.EditorTools
             topDown.SetTarget(nymph.transform);
             SceneBuildUtils.AttachThreatFeedback(systems, cam, topDown, null);
 
-            // Cover: a few reed beds
-            var reeds = new GameObject("ReedBeds").transform;
-            MakeReedBed(reeds, reedMat, new Vector3(-8, 0, 7), 3f);
-            MakeReedBed(reeds, reedMat, new Vector3(9, 0, -6), 2.5f);
-            MakeReedBed(reeds, reedMat, new Vector3(-6, 0, -9), 2.5f);
-            MakeReedBed(reeds, reedMat, new Vector3(7, 0, 9), 2f);
-
-            // Prey
-            Prey tadpolePrefab = BuildTadpolePrefab(preyMat);
-            var spawnerGo = new GameObject("PreySpawner");
-            var spawner = spawnerGo.AddComponent<PreySpawner>();
-            SetRef(spawner, "preyPrefab", tadpolePrefab);
-
-            // One of each rare gene carrier, on top of the common tadpoles.
-            RarePreyPrefabBuilder.AddNymphRareSpawners();
-
-            // Predator with a square patrol route
-            BuildFish(fishMat);
-
             EditorSceneManager.SaveScene(scene, ScenePath);
             AddSceneToBuildSettings(ScenePath);
             AssetDatabase.SaveAssets();
 
             Debug.Log("Dragonfly Hunter: built " + ScenePath + ". Press Play. WASD/stick to swim, Shift/B to dash, Space/click/A to strike.");
+        }
+
+        /// <summary>Reed bed centres (relative to the pond centre) and radii. The live marsh grows emergence reeds above them.</summary>
+        internal static readonly Vector3[] ReedBedOffsets = { new(-8, 0, 7), new(9, 0, -6), new(-6, 0, -9), new(7, 0, 9) };
+        internal static readonly float[] ReedBedRadii = { 3f, 2.5f, 2.5f, 2f };
+
+        /// <summary>The pond's half width: the walls stand this far from the centre.</summary>
+        internal const float PondHalf = PondHalfSize;
+
+        /// <summary>
+        /// Builds the nymph pond around <paramref name="centre"/> (the floor height): floor, edges, reed beds,
+        /// tadpoles and rare prey, the fish and its patrol, and the nymph in the middle. Used by this scene and,
+        /// sunk under the birth pond, by the live marsh. <paramref name="floorScale"/> widens only the floor, so
+        /// a camera under a bigger scene never sees past it. Returns the nymph.
+        /// </summary>
+        internal static GameObject BuildPond(Transform parent, Vector3 centre, float floorScale, out Transform pondRoot)
+        {
+            EnsureFolder(PrefabFolder);
+            EnsureFolder(MaterialFolder);
+            Material water = MakeMaterial("PondFloor", new Color(0.16f, 0.32f, 0.30f));
+            Material wall = MakeMaterial("PondEdge", new Color(0.30f, 0.26f, 0.18f));
+            Material nymphMat = MakeMaterial("Nymph", new Color(0.45f, 0.38f, 0.20f));
+            Material jawMat = MakeMaterial("NymphJaw", new Color(0.85f, 0.55f, 0.25f));
+            Material preyMat = MakeMaterial("Tadpole", new Color(0.12f, 0.12f, 0.12f));
+            Material fishMat = MakeMaterial("Fish", new Color(0.75f, 0.45f, 0.20f));
+            Material reedMat = MakeMaterial("Reeds", new Color(0.35f, 0.60f, 0.25f));
+
+            var root = new GameObject("NymphPond").transform;
+            root.SetParent(parent, false);
+            root.position = centre;
+            pondRoot = root;
+
+            GameObject floor = GameObject.CreatePrimitive(PrimitiveType.Plane);
+            floor.name = "PondFloor";
+            floor.transform.SetParent(root, false);
+            floor.transform.localScale = new Vector3(PondHalfSize * 0.2f * floorScale, 1f, PondHalfSize * 0.2f * floorScale);
+            floor.GetComponent<Renderer>().sharedMaterial = water;
+
+            var edges = new GameObject("PondEdges").transform;
+            edges.SetParent(root, false);
+            MakeWall(edges, wall, new Vector3(0, 1, PondHalfSize), new Vector3(PondHalfSize * 2 + 1, 2, 1));
+            MakeWall(edges, wall, new Vector3(0, 1, -PondHalfSize), new Vector3(PondHalfSize * 2 + 1, 2, 1));
+            MakeWall(edges, wall, new Vector3(PondHalfSize, 1, 0), new Vector3(1, 2, PondHalfSize * 2 + 1));
+            MakeWall(edges, wall, new Vector3(-PondHalfSize, 1, 0), new Vector3(1, 2, PondHalfSize * 2 + 1));
+
+            // Cover: a few reed beds
+            var reeds = new GameObject("ReedBeds").transform;
+            reeds.SetParent(root, false);
+            for (int i = 0; i < ReedBedOffsets.Length; i++) MakeReedBed(reeds, reedMat, centre + ReedBedOffsets[i], ReedBedRadii[i]);
+
+            // Prey, spawned around the pond centre
+            Prey tadpolePrefab = BuildTadpolePrefab(preyMat);
+            var spawner = new GameObject("PreySpawner").AddComponent<PreySpawner>();
+            spawner.transform.SetParent(root, false);
+            SetRef(spawner, "preyPrefab", tadpolePrefab);
+
+            // One of each rare gene carrier, on top of the common tadpoles.
+            RarePreyPrefabBuilder.AddNymphRareSpawners(root);
+
+            // Predator with a square patrol route
+            BuildFish(fishMat, root, centre);
+
+            GameObject nymph = BuildNymph(nymphMat, jawMat);
+            nymph.transform.SetParent(root, false);
+            nymph.transform.position = centre + new Vector3(0, 0.5f, 0);
+            return nymph;
         }
 
         private static GameObject BuildNymph(Material bodyMat, Material jawMat)
@@ -158,10 +185,11 @@ namespace DragonflyHunter.EditorTools
             return saved.GetComponent<Prey>();
         }
 
-        private static void BuildFish(Material mat)
+        private static void BuildFish(Material mat, Transform parent, Vector3 centre)
         {
             var root = new GameObject("Fish");
-            root.transform.position = new Vector3(10, 0.6f, 10);
+            root.transform.SetParent(parent, false);
+            root.transform.position = centre + new Vector3(10, 0.6f, 10);
 
             var col = root.AddComponent<CapsuleCollider>();
             col.direction = 2;
@@ -175,13 +203,14 @@ namespace DragonflyHunter.EditorTools
             body.transform.localScale = new Vector3(1f, 1.1f, 0.6f);
 
             var route = new GameObject("FishPatrolRoute").transform;
+            route.SetParent(parent, false);
             var points = new List<Transform>();
             Vector3[] corners = { new(10, 0.6f, 10), new(10, 0.6f, -10), new(-10, 0.6f, -10), new(-10, 0.6f, 10) };
             for (int i = 0; i < corners.Length; i++)
             {
                 var p = new GameObject("Point" + i).transform;
                 p.SetParent(route, false);
-                p.position = corners[i];
+                p.position = centre + corners[i];
                 points.Add(p);
             }
 
@@ -221,7 +250,7 @@ namespace DragonflyHunter.EditorTools
             GameObject w = GameObject.CreatePrimitive(PrimitiveType.Cube);
             w.name = "Edge";
             w.transform.SetParent(parent, false);
-            w.transform.position = position;
+            w.transform.localPosition = position;
             w.transform.localScale = size;
             w.GetComponent<Renderer>().sharedMaterial = mat;
         }
