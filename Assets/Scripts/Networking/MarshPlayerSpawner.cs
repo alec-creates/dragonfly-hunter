@@ -23,12 +23,14 @@ namespace DragonflyHunter.Networking
 
         private readonly NetworkManager manager;
         private readonly GameObject dragonflyPrefab;
+        private readonly GameObject mothPrefab;
         private readonly string version;
         private bool handlerRegistered;
 
-        public MarshPlayerSpawner(NetworkManager manager)
+        public MarshPlayerSpawner(NetworkManager manager, GameObject mothPrefab = null)
         {
             this.manager = manager;
+            this.mothPrefab = mothPrefab;
             // The scene's NetworkManager keeps the dragonfly as its player prefab so it stays registered
             // as a network prefab; approval below stops NGO from spawning it automatically.
             dragonflyPrefab = manager.NetworkConfig.PlayerPrefab;
@@ -41,7 +43,7 @@ namespace DragonflyHunter.Networking
             manager.OnServerStopped += UnregisterHandler;
         }
 
-        /// <summary>True for species that have a marsh body. Moth and Praying Mantis arrive later.</summary>
+        /// <summary>True for species that have a marsh body: the Dragonfly and the Moth. The Praying Mantis arrives later.</summary>
         public bool IsPlayable(SpeciesId species) => PrefabFor(species) != null;
 
         /// <summary>True once this machine's player bug is in the marsh.</summary>
@@ -93,8 +95,16 @@ namespace DragonflyHunter.Networking
             if (manager.ConnectionApprovalCallback == Approve) manager.ConnectionApprovalCallback = null;
         }
 
-        /// <summary>The shared body for a species' adult. Adult Dragonfly only for now; juveniles are local to each player.</summary>
-        private GameObject PrefabFor(SpeciesId species) => species == SpeciesId.Dragonfly ? dragonflyPrefab : null;
+        /// <summary>The shared body for a species' adult; juveniles are local to each player.</summary>
+        private GameObject PrefabFor(SpeciesId species)
+        {
+            switch (species)
+            {
+                case SpeciesId.Dragonfly: return dragonflyPrefab;
+                case SpeciesId.Moth: return mothPrefab;
+                default: return null;
+            }
+        }
 
         /// <summary>
         /// A spawn point the host trusts: the requested one when it is a real position, otherwise the prefab's marsh

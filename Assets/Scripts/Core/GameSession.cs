@@ -211,7 +211,14 @@ namespace DragonflyHunter.Core
         /// <summary>
         /// Eggs laid in the better pond: bank EP (plus any clutch bonus), roll the mutation offer, open the evolution screen.
         /// </summary>
-        public void CompleteGeneration(int clutchBonusEp = 0, int clutchRerolls = 0)
+        public void CompleteGeneration(int clutchBonusEp = 0, int clutchRerolls = 0) =>
+            CompleteGeneration(new LifeCompletion(Lineage.SpeciesId, true, 1, 0), clutchBonusEp, clutchRerolls);
+
+        /// <summary>
+        /// Eggs laid, with the species' own account of the life (a moth's milestones and clutch, from its
+        /// <see cref="MothLifeTracker"/>), which the account banks instead of the plain "goal met" record.
+        /// </summary>
+        public void CompleteGeneration(in LifeCompletion completion, int clutchBonusEp = 0, int clutchRerolls = 0)
         {
             if (GenerationComplete) return;
             if (clutchBonusEp > 0 && RunState.Instance != null) RunState.Instance.AddEvolutionPoints(clutchBonusEp);
@@ -222,7 +229,7 @@ namespace DragonflyHunter.Core
             Lineage.PendingOffer = RollMutationOffer();
             if (Generation > save.BestGeneration) save.BestGeneration = Generation;
             // Laying eggs completes this life's goal, credited to the lineage's species.
-            LastLifeReward = Account.RecordLifeCompleted(new LifeCompletion(Lineage.SpeciesId, true, 1, 0), null);
+            LastLifeReward = Account.RecordLifeCompleted(completion, null);
             Persist();
         }
 

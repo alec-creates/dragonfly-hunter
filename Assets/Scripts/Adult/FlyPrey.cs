@@ -14,7 +14,7 @@ namespace DragonflyHunter.Adult
     /// closest; clients only display it (a NetworkTransform carries the motion), work out its velocity
     /// from that motion, and ask the host to remove a fly they catch.
     /// </summary>
-    public class FlyPrey : NetworkBehaviour
+    public class FlyPrey : NetworkBehaviour, ICatchablePrey
     {
         [Header("Reward")]
         [SerializeField] private int evolutionPoints = 5;
@@ -174,6 +174,10 @@ namespace DragonflyHunter.Adult
             jinkTimeLeft = jinkDuration;
             jinkCooldownLeft = jinkCooldown;
         }
+
+        /// <summary>Flies and NPC moths are fair game for a dragonfly. Other hunters leave them alone.</summary>
+        public int TryCatch(SpeciesId hunter, Vector3 hunterPosition) =>
+            hunter == SpeciesId.Dragonfly ? GetCaught() : -1;
 
         /// <summary>Called by <see cref="DragonflyCatcher"/>. Returns the EP awarded, including a rare-gene bonus.</summary>
         public int GetCaught()

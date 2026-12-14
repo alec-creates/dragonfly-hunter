@@ -244,7 +244,7 @@ namespace DragonflyHunter.Networking
 
             string cause = species == SpeciesId.PrayingMantis ? "Snatched by a mantis" : "Caught by a " + species.ToString().ToLowerInvariant();
             Vector3 victim = target.Body.position;
-            if (target is NetworkDragonfly player && player.IsSpawned && !player.IsOwner)
+            if (target is NetworkBehaviour player && player.IsSpawned && !player.IsOwner)
             {
                 CaughtPlayerRpc(transform.position, victim, species == SpeciesId.PrayingMantis,
                     RpcTarget.Single(player.OwnerClientId, RpcTargetUse.Temp));

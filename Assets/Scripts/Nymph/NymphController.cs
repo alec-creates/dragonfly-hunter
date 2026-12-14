@@ -185,6 +185,9 @@ namespace DragonflyHunter.Nymph
             dashCooldownLeft = 0f;
             coverGraceLeft = 0f;
             coverCount = 0;
+            // The top-down camera may have followed a moth larva in an earlier lineage.
+            TopDownCamera follow = FindAnyObjectByType<TopDownCamera>(FindObjectsInactive.Include);
+            if (follow != null) follow.SetTarget(transform);
         }
 
         public void EnterCover() => coverCount++;

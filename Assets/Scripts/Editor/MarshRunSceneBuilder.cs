@@ -15,8 +15,10 @@ namespace DragonflyHunter.EditorTools
     /// under the birth pond at the south end (the same pond as NymphTest, with its tadpoles, rare prey, reeds
     /// and fish). Molting in a reed bed brings the adult out right above it, among emergence reeds; it then eats
     /// flies, dodges diving birds, and lays eggs in the better pond at the north end, and the next generation
-    /// hatches back in the pond. Placeholder habitat zones mark where moth larvae (grass) and mantis nymphs (reeds)
-    /// will live. The scene also carries the NetworkManager and the marsh panel for online play.
+    /// hatches back in the pond. A moth lineage instead starts as a larva in the meadow grass west of the route,
+    /// pupates in place, and as an adult sips nectar there and lays eggs on the host plant. A placeholder habitat
+    /// zone marks where mantis nymphs (reeds) will live. The scene also carries the NetworkManager and the marsh
+    /// panel for online play.
     /// Menu: Dragonfly Hunter > Build Marsh Run Scene. Safe to run again.
     /// </summary>
     public static class MarshRunSceneBuilder
@@ -30,6 +32,10 @@ namespace DragonflyHunter.EditorTools
         private const float PondDepth = 20f;
         private const float BirthPondZ = -HalfLength + 15f;
         private const float BirthPondDiameter = 34f;
+
+        // The moth meadow, west of the route between the birth pond and the first birds.
+        private static readonly Vector3 MeadowCentre = new Vector3(-24f, 0f, -40f);
+        private static readonly Vector2 MeadowHalfSize = new Vector2(11f, 15f);
 
         [MenuItem("Dragonfly Hunter/Build Marsh Run Scene")]
         public static void Build()
@@ -67,6 +73,10 @@ namespace DragonflyHunter.EditorTools
             systems.AddComponent<RunState>();
             FlightHUD flightHud = systems.AddComponent<FlightHUD>();
             NymphHUD nymphHud = systems.AddComponent<NymphHUD>();
+            MothLife mothLife = systems.AddComponent<MothLife>();
+            MothHUD mothHud = systems.AddComponent<MothHUD>();
+            MothEscapeWatcher escape = systems.AddComponent<MothEscapeWatcher>();
+            SetRef(escape, "life", mothLife);
 
             // The nymph pond under the birth pond, and reeds above its reed beds to climb out on.
             Vector3 pondCentre = new Vector3(0f, -PondDepth, BirthPondZ);
@@ -87,6 +97,14 @@ namespace DragonflyHunter.EditorTools
             var so = new SerializedObject(dragonfly);
             so.FindProperty("arenaHalfSize").vector2Value = arena;
             so.ApplyModifiedPropertiesWithoutUndo();
+
+            // The moth: a larva in the meadow grass, and the adult it pupates into.
+            MothLarvaController larva = MothBuilder.BuildLarva(MeadowCentre + Vector3.up * 0.15f);
+            MothController moth = MothBuilder.BuildLocalAdult(MeadowCentre + Vector3.up * 3f, arena);
+            HostPlant hostPlant = MothBuilder.BuildMeadow(MeadowCentre, MeadowHalfSize, mothLife, larva);
+            SetRef(mothHud, "life", mothLife);
+            SetRef(mothHud, "larva", larva);
+            SetRef(mothHud, "hostPlant", hostPlant);
 
             // One camera: the chase camera for the adult, the top-down camera for the nymph.
             Camera cam = FlightTestSceneBuilder.BuildChaseCamera(dragonfly);
@@ -115,15 +133,23 @@ namespace DragonflyHunter.EditorTools
             NpcBug npcDragonfly = NpcPrefabBuilder.BuildDragonfly(wing);
             NpcBug npcMoth = NpcPrefabBuilder.BuildMoth();
             NpcBug npcMantis = NpcPrefabBuilder.BuildMantis();
+            GameObject networkMoth = MothBuilder.BuildNetworkPrefab(MeadowCentre + Vector3.up * 3f, arena);
 
             NetworkPrefabBuilder.AddNetworkManager(player, flyPrefab, birdPrefab, npcDragonfly, npcMoth, npcMantis,
+                networkMoth.transform,
                 AssetDatabase.LoadAssetAtPath<FlyPrey>(PrefabFolder + "/SpeedyHorsefly.prefab"),
                 AssetDatabase.LoadAssetAtPath<FlyPrey>(PrefabFolder + "/GlowingMoth.prefab"));
             NetworkConnectUI connect = NetworkPrefabBuilder.AddConnectUI(dragonfly);
+            SetRef(connect, "networkMothPrefab", networkMoth);
 
-            LiveMarsh live = BuildLiveMarsh(nymph, dragonfly, marker, pondCentre,
-                new Behaviour[] { nymphHud, topDown }, new Behaviour[] { flightHud, chase });
+            LiveMarsh live = BuildLiveMarsh(pondCentre,
+                new SpeciesSet(SpeciesId.Dragonfly, nymph, dragonfly.gameObject, 3f, new Object[] { marker },
+                    new Behaviour[] { nymphHud, topDown }, new Behaviour[] { flightHud, chase }, new Behaviour[0]),
+                new SpeciesSet(SpeciesId.Moth, larva.gameObject, moth.gameObject, 1.5f, new Object[0],
+                    new Behaviour[] { topDown }, new Behaviour[] { chase }, new Behaviour[] { mothHud }));
             SetRef(connect, "liveMarsh", live);
+            SetRef(mothLife, "liveMarsh", live);
+            SetRef(mothHud, "liveMarsh", live);
 
             // The ecosystem planner decides how many NPCs of each species; the spawner puts them in their habitats.
             var ecosystem = new GameObject("EcosystemDirector").AddComponent<EcosystemDirector>();
@@ -138,12 +164,38 @@ namespace DragonflyHunter.EditorTools
                       "molts into the adult above it, and every new life starts back in the pond.");
         }
 
+        /// <summary>One playable species' bodies and per-stage cameras and HUDs, for <see cref="LiveMarsh"/>.</summary>
+        private readonly struct SpeciesSet
+        {
+            public readonly SpeciesId Species;
+            public readonly GameObject Juvenile;
+            public readonly GameObject Adult;
+            public readonly float EmergenceHeight;
+            public readonly Object[] AdultExtras;
+            public readonly Behaviour[] JuvenileOnly;
+            public readonly Behaviour[] AdultOnly;
+            public readonly Behaviour[] BothStages;
+
+            public SpeciesSet(SpeciesId species, GameObject juvenile, GameObject adult, float emergenceHeight, Object[] adultExtras,
+                              Behaviour[] juvenileOnly, Behaviour[] adultOnly, Behaviour[] bothStages)
+            {
+                Species = species;
+                Juvenile = juvenile;
+                Adult = adult;
+                EmergenceHeight = emergenceHeight;
+                AdultExtras = adultExtras;
+                JuvenileOnly = juvenileOnly;
+                AdultOnly = adultOnly;
+                BothStages = bothStages;
+            }
+        }
+
         /// <summary>
-        /// The live marsh: the nymph and the adult as this player's two bodies, the camera and HUD for each stage,
-        /// the dragonfly nymph's habitat (the sunken pond), and placeholder zones for moth larvae and mantis nymphs.
+        /// The live marsh: each playable species' juvenile and adult bodies with the camera and HUD for each stage,
+        /// the dragonfly nymph's habitat (the sunken pond), the moth larva's meadow grass, and a placeholder zone
+        /// for mantis nymphs.
         /// </summary>
-        private static LiveMarsh BuildLiveMarsh(GameObject nymph, DragonflyController dragonfly, GameObject marker, Vector3 pondCentre,
-                                                Behaviour[] juvenileOnly, Behaviour[] adultOnly)
+        private static LiveMarsh BuildLiveMarsh(Vector3 pondCentre, params SpeciesSet[] sets)
         {
             var root = new GameObject("LiveMarsh");
             var live = root.AddComponent<LiveMarsh>();
@@ -153,12 +205,12 @@ namespace DragonflyHunter.EditorTools
                 pondCentre + Vector3.up * (PondDepth * 0.5f), new Vector3(pondWidth, PondDepth, pondWidth), 0.5f, false);
 
             Material grass = MakeMaterial("MeadowGrass", new Color(0.55f, 0.70f, 0.30f));
-            Vector3 meadow = new Vector3(-24f, 1f, -40f);
-            HabitatZone mothLarva = MakeHabitat(root.transform, "Habitat_MothLarva_Grass (placeholder)", SpeciesId.Moth, LifeStageId.Larva,
-                meadow, new Vector3(22f, 2f, 30f), 0.2f, true);
+            Vector3 meadow = MeadowCentre + Vector3.up;
+            HabitatZone mothLarva = MakeHabitat(root.transform, "Habitat_MothLarva_Grass", SpeciesId.Moth, LifeStageId.Larva,
+                meadow, new Vector3(MeadowHalfSize.x * 2f, 2f, MeadowHalfSize.y * 2f), 0.2f, false);
             GameObject patch = Visual(PrimitiveType.Cube, mothLarva.transform, grass, "GrassPatch");
             patch.transform.position = new Vector3(meadow.x, 0.03f, meadow.z);
-            patch.transform.localScale = new Vector3(22f, 0.05f, 30f);
+            patch.transform.localScale = new Vector3(MeadowHalfSize.x * 2f, 0.05f, MeadowHalfSize.y * 2f);
 
             Material reedDark = MakeMaterial("MantisReeds", new Color(0.25f, 0.45f, 0.18f));
             Vector3 thicket = new Vector3(26f, 2f, 12f);
@@ -175,11 +227,20 @@ namespace DragonflyHunter.EditorTools
             }
 
             var so = new SerializedObject(live);
-            so.FindProperty("juvenileBody").objectReferenceValue = nymph;
-            so.FindProperty("adultBody").objectReferenceValue = dragonfly.gameObject;
-            SetArray(so.FindProperty("adultExtras"), marker);
-            SetArray(so.FindProperty("juvenileOnly"), juvenileOnly);
-            SetArray(so.FindProperty("adultOnly"), adultOnly);
+            SerializedProperty list = so.FindProperty("species");
+            list.arraySize = sets.Length;
+            for (int i = 0; i < sets.Length; i++)
+            {
+                SerializedProperty entry = list.GetArrayElementAtIndex(i);
+                entry.FindPropertyRelative("species").enumValueIndex = (int)sets[i].Species;
+                entry.FindPropertyRelative("juvenileBody").objectReferenceValue = sets[i].Juvenile;
+                entry.FindPropertyRelative("adultBody").objectReferenceValue = sets[i].Adult;
+                entry.FindPropertyRelative("emergenceHeight").floatValue = sets[i].EmergenceHeight;
+                SetArray(entry.FindPropertyRelative("adultExtras"), sets[i].AdultExtras);
+                SetArray(entry.FindPropertyRelative("juvenileOnly"), sets[i].JuvenileOnly);
+                SetArray(entry.FindPropertyRelative("adultOnly"), sets[i].AdultOnly);
+                SetArray(entry.FindPropertyRelative("bothStages"), sets[i].BothStages);
+            }
             SetArray(so.FindProperty("habitats"), pond, mothLarva, mantisNymph);
             so.ApplyModifiedPropertiesWithoutUndo();
             return live;
@@ -196,8 +257,8 @@ namespace DragonflyHunter.EditorTools
             HabitatZone air = MakeHabitat(zones, "Habitat_DragonflyAdult_MarshAir", SpeciesId.Dragonfly, LifeStageId.Adult,
                 new Vector3(0f, 5f, 0f), airSize, 3f, false);
             Vector3 meadowSize = new Vector3(22f, 3f, 30f);
-            HabitatZone meadow = MakeHabitat(zones, "Habitat_MothAdult_Meadow (placeholder)", SpeciesId.Moth, LifeStageId.Adult,
-                new Vector3(-24f, 2.5f, -40f), meadowSize, 1.5f, true);
+            HabitatZone meadow = MakeHabitat(zones, "Habitat_MothAdult_Meadow", SpeciesId.Moth, LifeStageId.Adult,
+                MeadowCentre + Vector3.up * 2.5f, meadowSize, 1.5f, false);
             Vector3 thicketSize = new Vector3(16f, 1f, 24f);
             HabitatZone thicket = MakeHabitat(zones, "Habitat_MantisAdult_Reeds (placeholder)", SpeciesId.PrayingMantis, LifeStageId.Adult,
                 new Vector3(26f, 0.9f, 12f), thicketSize, 0f, true);

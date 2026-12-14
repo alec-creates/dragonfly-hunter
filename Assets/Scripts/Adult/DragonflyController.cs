@@ -9,7 +9,7 @@ namespace DragonflyHunter.Adult
     /// dragonfly brakes to a hover, like the real thing. Dart gives a short burst of speed.
     /// </summary>
     [RequireComponent(typeof(Rigidbody))]
-    public class DragonflyController : MonoBehaviour
+    public class DragonflyController : MonoBehaviour, IChaseTarget
     {
         [Header("Speed")]
         [SerializeField] private float cruiseSpeed = 9f;
