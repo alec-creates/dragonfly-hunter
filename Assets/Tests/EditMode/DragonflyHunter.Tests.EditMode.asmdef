@@ -2,7 +2,7 @@
     "name": "DragonflyHunter.Tests.EditMode",
     "rootNamespace": "DragonflyHunter.Tests.EditMode",
     "references": [
-        "Assembly-CSharp",
+        "DragonflyHunter.Core",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
     ],
@@ -17,8 +17,7 @@
     ],
     "autoReferenced": false,
     "defineConstraints": [
-        "UNITY_INCLUDE_TESTS",
-        "DRAGONFLY_CORE_ASMDEF"
+        "UNITY_INCLUDE_TESTS"
     ],
     "versionDefines": [],
     "noEngineReferences": false

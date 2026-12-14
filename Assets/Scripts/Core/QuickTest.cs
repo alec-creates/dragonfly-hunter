@@ -21,11 +21,21 @@ namespace DragonflyHunter.Core
             get
             {
 #if UNITY_EDITOR
-                return UnityEditor.EditorPrefs.GetBool(PrefsKey, false);
+                return editorEnabled;
 #else
                 return false;
 #endif
             }
         }
+
+#if UNITY_EDITOR
+        private static bool editorEnabled;
+
+        /// <summary>
+        /// The Quick Test menu pushes the EditorPrefs toggle in here. This assembly cannot
+        /// reference <c>UnityEditor</c>, so the read stays in the editor script.
+        /// </summary>
+        public static void SetEditorEnabled(bool enabled) => editorEnabled = enabled;
+#endif
     }
 }

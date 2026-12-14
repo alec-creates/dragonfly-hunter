@@ -11,8 +11,9 @@ Single source of truth for every coding agent working on this repository:
 - **Checked-in editor:** `ProjectSettings/ProjectVersion.txt` is `6000.6.6f1` (`d20c9ac777da`). That file is the source of truth for which Editor opens the project. Report the difference; do not edit `ProjectVersion.txt` to match `6000.6.7f1`.
 - **Language:** C# (Unity 6 runtime).
 - **Project root:** this repository root. `Assets/`, `Packages/`, and `ProjectSettings/` sit next to this file. There is no Unity subfolder and no `Assets/_Project/` tree.
-- **Packages in use:** Universal Render Pipeline (`com.unity.render-pipelines.universal`), Input System (`com.unity.inputsystem`), uGUI (`com.unity.ugui`), Netcode for GameObjects (`com.unity.netcode.gameobjects` 2.x; 3.x needs Unity 6000.7), and Multiplayer Play Mode (`com.unity.multiplayer.playmode`) for Host + Client tests in one Editor. Check `Packages/manifest.json` before relying on any other package. Unity Test Framework is not a direct dependency (it only appears transitively in `Packages/packages-lock.json`). There is no `Assets/Tests/` folder.
-- **Solution:** `dragonfly-hunter.slnx` lists the default `Assembly-CSharp` and `Assembly-CSharp-Editor` projects. There are no `.asmdef` files.
+- **Packages in use:** Universal Render Pipeline (`com.unity.render-pipelines.universal`), Input System (`com.unity.inputsystem`), uGUI (`com.unity.ugui`), Netcode for GameObjects (`com.unity.netcode.gameobjects` 2.x; 3.x needs Unity 6000.7), and Multiplayer Play Mode (`com.unity.multiplayer.playmode`) for Host + Client tests in one Editor. Check `Packages/manifest.json` before relying on any other package. Unity Test Framework is not a direct dependency (it only appears transitively in `Packages/packages-lock.json`).
+- **Assemblies:** `Assets/Scripts/Core/DragonflyHunter.Core.asmdef` is `DragonflyHunter.Core` (`autoReferenced: true`). Every script under `Assets/Scripts/Core/` compiles into it. Gameplay and editor scripts stay in `Assembly-CSharp` and `Assembly-CSharp-Editor` and still see Core. EditMode tests are `Assets/Tests/EditMode/DragonflyHunter.Tests.EditMode.asmdef` (`DragonflyHunter.Tests.EditMode`). That assembly is Editor-only and references `DragonflyHunter.Core`, not `Assembly-CSharp`. An asmdef cannot reference `Assembly-CSharp`. New Core scripts go in `Assets/Scripts/Core/` (they join `DragonflyHunter.Core`). New EditMode tests go in `Assets/Tests/EditMode/` (they join `DragonflyHunter.Tests.EditMode`). Do not add a second test asmdef, and do not add Nymph, Adult, UI, Networking, or Editor asmdefs unless a task asks.
+- **Solution:** `dragonfly-hunter.slnx` lists the default `Assembly-CSharp` and `Assembly-CSharp-Editor` projects. Unity adds `DragonflyHunter.Core` and `DragonflyHunter.Tests.EditMode` when the Editor regenerates the solution. Do not hand-edit the slnx for that.
 
 ## 2. Where code and content live
 
@@ -81,21 +82,26 @@ Rules:
 
 ## 7. Assembly definitions (`.asmdef`)
 
-This project does not use assembly definitions. Do not add one unless the task asks for it.
+`DragonflyHunter.Core` and `DragonflyHunter.Tests.EditMode` are the only assembly definitions. Do not add another unless the task asks for it.
 
-If a task does ask:
+`DragonflyHunter.Core` references `Unity.InputSystem` because `CommonInput` and `GameSession` read the Input System. It does not reference Netcode, URP, or any gameplay assembly. `autoReferenced` is true, so `Assembly-CSharp` still compiles against it. Core must not use types from Nymph, Adult, UI, Networking, or Editor. `QuickTest` cannot call `UnityEditor`; the editor menu pushes the toggle in with `QuickTest.SetEditorEnabled`.
+
+The EditMode asmdef is Editor-only (`includePlatforms`: Editor, `defineConstraints`: `UNITY_INCLUDE_TESTS`). Its references are `DragonflyHunter.Core`, `UnityEngine.TestRunner`, and `UnityEditor.TestRunner`, plus the precompiled `nunit.framework.dll`. It does not use a `DRAGONFLY_CORE_ASMDEF` constraint and it does not reference `Assembly-CSharp`.
+
+The table is the map if a later task splits more assemblies. Do not create those files as a side effect.
 
 | Assembly | Location | References |
 | :- | :- | :- |
-| `DragonflyHunter.Core` | `Assets/Scripts/Core/` | none, or engine assemblies it already needs (`GameSession` uses `UnityEngine`) |
+| `DragonflyHunter.Core` | `Assets/Scripts/Core/DragonflyHunter.Core.asmdef` | `Unity.InputSystem` (engine references stay on) |
+| `DragonflyHunter.Tests.EditMode` | `Assets/Tests/EditMode/DragonflyHunter.Tests.EditMode.asmdef` | `DragonflyHunter.Core`, `UnityEngine.TestRunner`, `UnityEditor.TestRunner` |
 | `DragonflyHunter.Nymph` | `Assets/Scripts/Nymph/` | Core |
 | `DragonflyHunter.Adult` | `Assets/Scripts/Adult/` | Core |
 | `DragonflyHunter.UI` | `Assets/Scripts/UI/` | Core, Nymph, Adult |
 | `DragonflyHunter.Editor` | `Assets/Scripts/Editor/` | the runtime assemblies; `"includePlatforms": ["Editor"]` |
 
 - Dependencies point inward (Nymph and Adult reference Core, never the reverse).
-- Commit the `.asmdef` and its `.meta` together.
-- EditMode and PlayMode tests, if added later, belong in `Assets/Tests/EditMode/` and `Assets/Tests/PlayMode/` and need `com.unity.test-framework` added to `Packages/manifest.json` on purpose. Do not add that package as a side effect of unrelated work.
+- Commit a new `.asmdef` and its `.meta` together. Keep an existing asmdef GUID; mint a new GUID only for a new asmdef.
+- Do not add `com.unity.test-framework` to `Packages/manifest.json` unless a task asks. It is already in the lockfile transitively. PlayMode tests, if added later, belong in `Assets/Tests/PlayMode/` and need their own asmdef that also references `DragonflyHunter.Core`.
 
 ## 8. Branch and file ownership (hybrid team)
 
