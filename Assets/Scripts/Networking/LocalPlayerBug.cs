@@ -28,7 +28,7 @@ namespace DragonflyHunter.Networking
         public Transform Body => transform;
         public SpeciesId Species => GameSession.Exists ? GameSession.Instance.Lineage.SpeciesId : SpeciesId.Dragonfly;
         public bool IsPlayerControlled => true;
-        public int LineageId => PlayerLineage.Offline;
+        public int LineageId => PlayerLineage.Local;
         public bool IsHuntable =>
             isActiveAndEnabled && !NetSession.IsActive && !GameSession.GameplayPaused &&
             RunState.Instance != null && !RunState.Instance.IsDead;

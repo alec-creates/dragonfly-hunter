@@ -36,5 +36,8 @@ namespace DragonflyHunter.Core
         public const string AverageFps = "averageFps";
         public const string FpsSamples = "fpsSamples";
         public const string Reason = "reason";
+        public const string SaveStatus = "saveStatus";
+        public const string SaveVersion = "saveVersion";
+        public const string Detail = "detail";
     }
 }

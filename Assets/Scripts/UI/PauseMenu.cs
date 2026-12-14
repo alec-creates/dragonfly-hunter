@@ -9,18 +9,15 @@ using UnityEngine.SceneManagement;
 namespace DragonflyHunter.UI
 {
     /// <summary>
-    /// The in-game menu on Esc (or gamepad Start while playing): Resume, Settings, Controls, Leave Marsh.
+    /// The in-game menu on Esc (or gamepad Start while playing): Resume, Settings, Controls, Report a bug, Leave Marsh.
+    /// Report a bug bundles the playtest logs (<see cref="PlaytestProbe.CreateReport"/>) and opens the folder.
     /// Offline it pauses time; in an online marsh the world keeps running, so it only takes over the controls.
-    /// It does not open over the death, evolution or perk screens, or Species Select (they own the screen then).
+    /// It opens only when <see cref="ScreenFlow"/> has no other screen up, so never over the recap, perk cards or Species Select.
     /// Leaving loads the main menu; the marsh's online panel leaves the session as it unloads.
     /// Created automatically and kept across scene loads.
     /// </summary>
     public sealed class PauseMenu : MonoBehaviour
     {
-        public const string MenuScene = "MainMenu";
-
-        public enum Page { Main, Settings, Controls }
-
         private const float LeaveFadeSeconds = 0.3f;
 
         private static PauseMenu instance;
@@ -28,18 +25,23 @@ namespace DragonflyHunter.UI
         private readonly UiNav nav = new UiNav();
         private readonly SettingsView settingsView = new SettingsView();
         private readonly ControlsView controlsView = new ControlsView();
-        private bool open;
+        private bool held;
         private bool pausedTime;
-        private Page page;
+        private MenuScreen shown;
         private float pageOpenedAt;
         private float leavingAt = -1f;
+        private string reportStatus = "";
+        private float reportAt = -100f;
+
+        /// <summary>The last Report a bug result, for play-mode checks.</summary>
+        public FeedbackResult LastReport { get; private set; }
 
         /// <summary>True while the pause menu is on screen.</summary>
-        public static bool IsOpen => instance != null && instance.open;
+        public static bool IsOpen => instance != null && GameSession.Exists && GameSession.Instance.Screens.InPause;
 
         public static PauseMenu Instance => instance;
 
-        public Page CurrentPage => page;
+        private static ScreenFlow Flow => GameSession.Instance.Screens;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Bootstrap()
@@ -59,26 +61,29 @@ namespace DragonflyHunter.UI
             }
             instance = this;
             SceneManager.sceneLoaded += OnSceneLoaded;
+            Flow.Changed += OnScreenChanged;
         }
 
         private void OnDestroy()
         {
             if (instance != this) return;
             SceneManager.sceneLoaded -= OnSceneLoaded;
-            if (open) Close();
+            if (GameSession.Exists) Flow.Changed -= OnScreenChanged;
+            if (held) Release();
             instance = null;
         }
 
         private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
         {
-            if (open) Close();
+            if (GameSession.Exists) ClosePause();
             leavingAt = -1f;
         }
 
-        private static bool InMenuScene => SceneManager.GetActiveScene().name == MenuScene;
+        private static bool InMenuScene => SceneManager.GetActiveScene().name == GameSession.MenuScene;
 
         /// <summary>Only over live play: not on the main menu, and not while another screen owns the game.</summary>
-        private static bool CanOpen => !InMenuScene && GameSession.Exists && !GameSession.GameplayPaused;
+        private static bool CanOpen =>
+            !InMenuScene && GameSession.Exists && Flow.Current == MenuScreen.None && !GameSession.GameplayPaused;
 
         private static bool OpenPressed =>
             (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame) ||
@@ -91,92 +96,121 @@ namespace DragonflyHunter.UI
                 if (Time.unscaledTime - leavingAt >= LeaveFadeSeconds) FinishLeaving();
                 return;
             }
-            if (!open)
+            if (!GameSession.Exists) return;
+            ScreenFlow flow = Flow;
+            if (!flow.InPause)
             {
-                if (OpenPressed && CanOpen) Open();
+                if (OpenPressed && CanOpen) flow.OpenPause();
                 return;
             }
 
-            // A death or a molt that lands while the menu is open (online, time keeps running) takes the screen.
-            if (!CanOpen)
+            // A molt or perk card that lands while the menu is open (online, time keeps running) takes the screen.
+            // A death does too: the recap replaces Pause in ScreenFlow, which releases the hold in OnScreenChanged.
+            if (GameSession.GameplayPaused)
             {
-                Close();
+                ClosePause();
                 return;
             }
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
             nav.Poll();
-            if (!nav.BackPressed) return;
-            if (page == Page.Main) Close();
-            else Show(Page.Main);
+            if (nav.BackPressed) flow.Back();
         }
 
         // ---------- Actions (public for play-mode checks) ----------
 
-        public void Open()
+        /// <summary>Leave Marsh: fades out, then loads the main menu.</summary>
+        public void LeaveMarsh()
         {
-            open = true;
+            if (leavingAt >= 0f || !Flow.LeaveMarsh()) return;
+            leavingAt = Time.unscaledTime;
+        }
+
+        // Settings and Controls sit on top of Pause, so backing out twice resumes play.
+        private static void ClosePause()
+        {
+            ScreenFlow flow = Flow;
+            while (flow.InPause && flow.Back()) { }
+        }
+
+        // Pause holds the game (time offline, input always) only while one of its pages is up, whichever way it closes.
+        private void OnScreenChanged(MenuScreen screen)
+        {
+            bool pauseUp = Flow.InPause;
+            if (pauseUp && !held) Hold();
+            else if (!pauseUp && held) Release();
+
+            int focus = screen == MenuScreen.Pause ? (shown == MenuScreen.Settings ? 1 : shown == MenuScreen.Controls ? 2 : 0) : 0;
+            shown = screen;
+            pageOpenedAt = Time.unscaledTime;
+            nav.Reset(focus);
+        }
+
+        private void Hold()
+        {
+            held = true;
             FlightInput.Suppressed = true;
             NymphInput.Suppressed = true;
             pausedTime = !NetSession.IsActive;
             if (pausedTime) Time.timeScale = 0f;
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
-            page = Page.Main;
-            pageOpenedAt = Time.unscaledTime;
-            nav.Reset();
         }
 
         /// <summary>Resume. The flight camera takes the mouse again on the next click, as after Esc before.</summary>
-        public void Close()
+        private void Release()
         {
-            open = false;
+            held = false;
             FlightInput.Suppressed = false;
             NymphInput.Suppressed = false;
             if (pausedTime) Time.timeScale = 1f;
             pausedTime = false;
         }
 
-        public void Show(Page next)
+        /// <summary>Builds the feedback bundle (logs, errors, system summary) and opens its folder.</summary>
+        public void ReportBug()
         {
-            int focus = page == Page.Settings ? 1 : page == Page.Controls ? 2 : 0;
-            page = next;
-            pageOpenedAt = Time.unscaledTime;
-            nav.Reset(next == Page.Main ? focus : 0);
+            LastReport = PlaytestProbe.CreateReport(null);
+            reportAt = Time.unscaledTime;
+            if (LastReport == null) reportStatus = "Logging is off, so there is nothing to report.";
+            else if (LastReport.Succeeded) reportStatus = "Report saved. Send the zip next to the folder that opened.";
+            else if (!string.IsNullOrEmpty(LastReport.FolderPath)) reportStatus = "Report folder saved, but the zip failed.";
+            else reportStatus = "Couldn't save the report.";
         }
-
-        public void LeaveMarsh() => leavingAt = Time.unscaledTime;
 
         private void FinishLeaving()
         {
             leavingAt = -1f;
-            Close();
             Time.timeScale = 1f;
-            SceneManager.LoadScene(MenuScene);
+            SceneManager.LoadScene(GameSession.MenuScene);
         }
 
         // ---------- Drawing ----------
 
         private void OnGUI()
         {
-            if (!open && leavingAt < 0f) return;
+            if (!GameSession.Exists) return;
+            ScreenFlow flow = Flow;
+            if (!flow.InPause && leavingAt < 0f) return;
             UiTheme.Begin();
             GUI.depth = -90; // above the HUDs, run screens and the marsh panel
 
-            if (open)
+            if (flow.InPause)
             {
                 UiTheme.Dim(0.6f);
                 Color old = GUI.color;
                 GUI.color = new Color(1f, 1f, 1f, UiWidgets.FadeIn(pageOpenedAt));
                 nav.BeginPass();
-                switch (page)
+                switch (flow.Current)
                 {
-                    case Page.Main: DrawMain(); break;
-                    case Page.Settings:
-                        if (settingsView.Draw(nav, LeftPanel(SettingsView.PanelHeight))) Show(Page.Main);
+                    case MenuScreen.Settings:
+                        if (settingsView.Draw(nav, LeftPanel(SettingsView.PanelHeight))) flow.Back();
+                        break;
+                    case MenuScreen.Controls:
+                        if (controlsView.Draw(nav, LeftPanel(ControlsView.PanelHeight))) flow.Back();
                         break;
                     default:
-                        if (controlsView.Draw(nav, LeftPanel(ControlsView.PanelHeight))) Show(Page.Main);
+                        DrawMain();
                         break;
                 }
                 nav.EndPass();
@@ -195,7 +229,8 @@ namespace DragonflyHunter.UI
             bool online = NetSession.IsActive;
             float itemHeight = UiTheme.S(54f);
             float gap = UiTheme.S(4f);
-            float height = UiTheme.S(40f + 44f + (online ? 34f : 0f) + 32f + 40f) + 4 * (itemHeight + gap);
+            bool showReport = reportStatus.Length > 0 && Time.unscaledTime - reportAt < 8f;
+            float height = UiTheme.S(40f + 44f + (online ? 34f : 0f) + 32f + 40f + (showReport ? 34f : 0f)) + 5 * (itemHeight + gap);
             Rect panel = LeftPanel(height);
             float pad = UiTheme.S(40f);
             float x = panel.x + pad;
@@ -211,13 +246,19 @@ namespace DragonflyHunter.UI
             y += UiTheme.S(32f);
 
             var item = new Rect(x - UiTheme.S(22f), y, panel.width - pad * 2f + UiTheme.S(22f), itemHeight);
-            if (UiWidgets.MenuItem(nav, item, "Resume")) Close();
+            if (UiWidgets.MenuItem(nav, item, "Resume")) Flow.Resume();
             item.y += itemHeight + gap;
-            if (UiWidgets.MenuItem(nav, item, "Settings")) Show(Page.Settings);
+            if (UiWidgets.MenuItem(nav, item, "Settings")) Flow.OpenSettings();
             item.y += itemHeight + gap;
-            if (UiWidgets.MenuItem(nav, item, "Controls")) Show(Page.Controls);
+            if (UiWidgets.MenuItem(nav, item, "Controls")) Flow.OpenControls();
+            item.y += itemHeight + gap;
+            if (UiWidgets.MenuItem(nav, item, "Report a bug")) ReportBug();
             item.y += itemHeight + gap;
             if (UiWidgets.MenuItem(nav, item, "Leave Marsh")) LeaveMarsh();
+            if (showReport)
+            {
+                GUI.Label(new Rect(x, item.yMax + UiTheme.S(10f), panel.width - pad * 2f, UiTheme.S(24f)), reportStatus, UiTheme.Muted16);
+            }
         }
 
         private static Rect LeftPanel(float height)
