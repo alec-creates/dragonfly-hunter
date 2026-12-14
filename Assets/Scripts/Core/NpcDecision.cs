@@ -13,6 +13,11 @@ namespace DragonflyHunter.Core
         public readonly NpcDirection Direction;
         /// <summary>0 is ignore the move, 1 is commit it. Already clamped.</summary>
         public readonly float Urgency;
+        /// <summary>
+        /// True when <see cref="HasTarget"/> and the target is a same-species rival the cannibal rules accepted.
+        /// Food-chain prey stays false. The brain still does not apply the bite.
+        /// </summary>
+        public readonly bool IsCannibalTarget;
 
         public NpcDecision(
             NpcBehaviorState state,
@@ -20,7 +25,8 @@ namespace DragonflyHunter.Core
             bool hasTarget,
             int targetId,
             NpcDirection direction,
-            float urgency)
+            float urgency,
+            bool isCannibalTarget = false)
         {
             State = state;
             Intent = intent;
@@ -30,6 +36,7 @@ namespace DragonflyHunter.Core
             if (float.IsNaN(urgency) || urgency < 0f) urgency = 0f;
             if (urgency > 1f) urgency = 1f;
             Urgency = urgency;
+            IsCannibalTarget = hasTarget && isCannibalTarget;
         }
     }
 }

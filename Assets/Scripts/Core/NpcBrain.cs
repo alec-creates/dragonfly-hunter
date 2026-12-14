@@ -11,6 +11,14 @@ namespace DragonflyHunter.Core
     /// wobbling on a boundary does not flicker. Prey and threats come from <see cref="FoodChain"/>
     /// and <see cref="PredationRules"/>. This type does not keep a second diet table.
     ///
+    /// An adult whose species allows cannibalism can also open a hunt on its own species, using the
+    /// same gates as <see cref="PvpStrikeRules"/>: hatch protection and a shared non-zero lineage refuse
+    /// the fight. A clearly weaker rival (smaller instar, earlier stage, smaller size, or low vitality)
+    /// is taken outright. A merely equal rival is taken only when hunger clears
+    /// <see cref="NpcSpeciesDecisionTuning.CannibalHungerWeight"/> and the rival roll lands under that bar.
+    /// The roll is an input. NaN draws one sample from <see cref="INpcRandom"/>, and only on a tick that
+    /// actually judges a new borderline rival, so wander headings stay put until then.
+    ///
     /// Lineage id 0 is unaffiliated, which is what NPC backfill uses, so those bugs still hunt
     /// each other. A shared non-zero lineage is an ally and is never a target. The deciding bug's
     /// own id is never a target either.
@@ -33,6 +41,10 @@ namespace DragonflyHunter.Core
         private NpcDirection lastFleeDirection;
         private float lastFleeUrgency;
         private NpcDirection lastChaseDirection;
+        private readonly SpeciesCombatTuning combat;
+        private readonly float instarPower;
+        /// <summary>Keeps a moth at the same distance ahead of a hunger-only rival.</summary>
+        private const float RivalTieBreak = 0.02f;
 
         public NpcBrain(SpeciesId species, int seed)
             : this(species, NpcDecisionConfig.CreateDefault(), new SeededNpcRandom(seed))
@@ -40,22 +52,38 @@ namespace DragonflyHunter.Core
         }
 
         public NpcBrain(SpeciesId species, NpcDecisionConfig config, INpcRandom random)
+            : this(species, config, random, null)
+        {
+        }
+
+        /// <summary>
+        /// <paramref name="combatConfig"/> supplies this species' cannibal flag and instar power.
+        /// Null uses <see cref="SpeciesCombatTuning.CreateDefault"/> and <see cref="PvpCombatConfig.DefaultInstarPower"/>.
+        /// </summary>
+        public NpcBrain(SpeciesId species, NpcDecisionConfig config, INpcRandom random, PvpCombatConfig combatConfig)
         {
             if (config == null) throw new ArgumentNullException(nameof(config));
             if (random == null) throw new ArgumentNullException(nameof(random));
             tuning = config.TuningFor(species);
             this.random = random;
+            combat = CombatFor(tuning.Species, combatConfig, out instarPower);
             state = tuning.CalmState;
             RollHeading();
             wanderHoldRemaining = tuning.WanderHoldSeconds;
         }
 
         public NpcBrain(NpcSpeciesDecisionTuning tuning, INpcRandom random)
+            : this(tuning, random, null)
+        {
+        }
+
+        public NpcBrain(NpcSpeciesDecisionTuning tuning, INpcRandom random, PvpCombatConfig combatConfig)
         {
             if (tuning == null) throw new ArgumentNullException(nameof(tuning));
             if (random == null) throw new ArgumentNullException(nameof(random));
             this.tuning = tuning;
             this.random = random;
+            combat = CombatFor(tuning.Species, combatConfig, out instarPower);
             state = tuning.CalmState;
             RollHeading();
             wanderHoldRemaining = tuning.WanderHoldSeconds;
@@ -70,8 +98,15 @@ namespace DragonflyHunter.Core
         /// Senses <paramref name="nearby"/> and returns the order for this tick.
         /// A non-positive or non-finite <paramref name="deltaTime"/> still senses, and does not advance dwell or the wander hold.
         /// The frame that enters a state cannot leave it, but a positive delta on that frame still counts toward the dwell.
+        /// <paramref name="rivalRoll"/> is in [0, 1]. It gates a borderline cannibal only; a clearly weaker rival does not use it.
+        /// NaN draws one sample from the injected <see cref="INpcRandom"/> if that borderline choice comes up.
+        /// A value outside [0, 1] declines the borderline choice and does not draw.
         /// </summary>
-        public NpcDecision Tick(float deltaTime, in NpcSelfState self, ReadOnlySpan<NearbyBugSnapshot> nearby)
+        public NpcDecision Tick(
+            float deltaTime,
+            in NpcSelfState self,
+            ReadOnlySpan<NearbyBugSnapshot> nearby,
+            float rivalRoll = float.NaN)
         {
             if (self.Species != tuning.Species)
                 throw new InvalidOperationException(
@@ -82,7 +117,7 @@ namespace DragonflyHunter.Core
             if (!self.IsAlive)
                 return new NpcDecision(state, NpcIntent.Hold, false, 0, NpcDirection.Zero, 0f);
 
-            Sense sense = SenseWorld(self, nearby);
+            Sense sense = SenseWorld(self, nearby, rivalRoll);
             NpcBehaviorState next = Choose(sense);
             bool changed = next != state;
             if (changed)
@@ -196,7 +231,8 @@ namespace DragonflyHunter.Core
             Remember(sense.Prey);
             lastChaseDirection = sense.Prey.Toward;
             if (sense.Prey.Distance <= tuning.StrikeRadius)
-                return new NpcDecision(NpcBehaviorState.Hunt, NpcIntent.Strike, true, sense.Prey.Id, sense.Prey.Toward, 1f);
+                return new NpcDecision(
+                    NpcBehaviorState.Hunt, NpcIntent.Strike, true, sense.Prey.Id, sense.Prey.Toward, 1f, sense.Prey.IsRival);
 
             float urgency = Blend(
                 sense.Prey.Distance,
@@ -204,7 +240,8 @@ namespace DragonflyHunter.Core
                 tuning.HuntAcquireRadius,
                 NpcSpeciesDecisionTuning.HuntApproachMinUrgency,
                 NpcSpeciesDecisionTuning.HuntApproachMaxUrgency);
-            return new NpcDecision(NpcBehaviorState.Hunt, NpcIntent.Approach, true, sense.Prey.Id, sense.Prey.Toward, urgency);
+            return new NpcDecision(
+                NpcBehaviorState.Hunt, NpcIntent.Approach, true, sense.Prey.Id, sense.Prey.Toward, urgency, sense.Prey.IsRival);
         }
 
         private NpcDecision BuildStalk(in Sense sense)
@@ -279,12 +316,14 @@ namespace DragonflyHunter.Core
             targetId = pick.Id;
         }
 
-        private Sense SenseWorld(in NpcSelfState self, ReadOnlySpan<NearbyBugSnapshot> nearby)
+        private Sense SenseWorld(in NpcSelfState self, ReadOnlySpan<NearbyBugSnapshot> nearby, float rivalRoll)
         {
             bool preySticky = hasTarget && (state == NpcBehaviorState.Hunt || state == NpcBehaviorState.Stalk || state == NpcBehaviorState.Ambush);
             bool threatSticky = hasTarget && state == NpcBehaviorState.Flee;
             float preyLeash = WidestPreyLeash();
             float threatLeash = tuning.CanFlee ? tuning.FleeLeashRadius : 0f;
+            bool rollReady = !float.IsNaN(rivalRoll);
+            float roll = rollReady ? ClampRivalRoll(rivalRoll) : 1f;
 
             Sense sense = default;
             Pick preyBest = default;
@@ -302,8 +341,16 @@ namespace DragonflyHunter.Core
                 if (threatLeash > 0f && distance <= threatLeash && FoodChain.CanPreyOn(bug.Species, self.Species))
                     ConsiderThreat(self, bug, distance, threatSticky, ref sense, ref threatBest, ref threatCurrent);
 
-                if (preyLeash > 0f && distance <= preyLeash && FoodChain.CanPreyOn(self.Species, bug.Species))
-                    ConsiderPrey(self, bug, distance, preySticky, ref sense, ref preyBest, ref preyCurrent);
+                if (preyLeash <= 0f || distance > preyLeash) continue;
+                if (FoodChain.CanPreyOn(self.Species, bug.Species))
+                {
+                    ConsiderPrey(self, bug, distance, preySticky, false, false, ref sense, ref preyBest, ref preyCurrent);
+                    continue;
+                }
+
+                bool holding = preySticky && bug.Id == targetId;
+                if (TryOpenRival(self, bug, holding, ref rollReady, ref roll, out bool clearlyWeaker))
+                    ConsiderPrey(self, bug, distance, preySticky, true, clearlyWeaker, ref sense, ref preyBest, ref preyCurrent);
             }
 
             sense.Threat = Stick(threatCurrent, threatBest, tuning.RetargetMargin);
@@ -338,6 +385,8 @@ namespace DragonflyHunter.Core
             in NearbyBugSnapshot bug,
             float distance,
             bool sticky,
+            bool isRival,
+            bool clearlyWeaker,
             ref Sense sense,
             ref Pick best,
             ref Pick current)
@@ -350,7 +399,9 @@ namespace DragonflyHunter.Core
             if (tuning.CanHunt && distance <= tuning.HuntLeashRadius) sense.PreyInHuntLeash = true;
 
             float score = PreyScore(bug, distance);
-            Pick pick = MakePick(self, bug, distance, score, distance <= tuning.StrikeRadius);
+            if (isRival)
+                score += clearlyWeaker ? tuning.CannibalPreference : -RivalTieBreak;
+            Pick pick = MakePick(self, bug, distance, score, distance <= tuning.StrikeRadius, isRival);
             if (sticky && bug.Id == targetId)
                 current = pick;
             if (Outranks(pick, best))
@@ -398,7 +449,13 @@ namespace DragonflyHunter.Core
             return PredationRules.ComputePredatorThreatIntensity(self, sample, PredationRules.DefaultAwarenessRadius);
         }
 
-        private static Pick MakePick(in NpcSelfState self, in NearbyBugSnapshot bug, float distance, float score, bool preferredTier)
+        private static Pick MakePick(
+            in NpcSelfState self,
+            in NearbyBugSnapshot bug,
+            float distance,
+            float score,
+            bool preferredTier,
+            bool isRival = false)
         {
             NpcDirection toward;
             if (!NpcDirection.TryUnit(bug.DirectionX, bug.DirectionY, bug.DirectionZ, out toward))
@@ -410,8 +467,134 @@ namespace DragonflyHunter.Core
             pick.Distance = distance;
             pick.Score = score;
             pick.PreferredTier = preferredTier;
+            pick.IsRival = isRival;
             pick.Toward = toward;
             return pick;
+        }
+
+        /// <summary>
+        /// Same-species prey the strike rules would allow. A clearly weaker rival is always accepted.
+        /// Hunger only opens a not-larger rival, and only when the roll lands under the hunger bar.
+        /// A rival this brain is already hunting stays accepted so a new roll cannot drop the chase.
+        /// </summary>
+        private bool TryOpenRival(
+            in NpcSelfState self,
+            in NearbyBugSnapshot bug,
+            bool stickyHold,
+            ref bool rollReady,
+            ref float roll,
+            out bool clearlyWeaker)
+        {
+            clearlyWeaker = false;
+            if (!tuning.CanHunt || !combat.AllowsCannibalism) return false;
+            if (self.Stage != LifeStageId.Adult || self.Instar < 0 || bug.Instar < 0) return false;
+            if (bug.Species != self.Species) return false;
+            if (IsSpawnProtected(self.SpawnProtectionRemaining) || IsSpawnProtected(bug.SpawnProtectionRemaining))
+                return false;
+            if (!TryVitalityFraction(bug, out float vitalityFraction)) return false;
+
+            int selfStage = StageIndex(self.Species, self.Stage);
+            int bugStage = StageIndex(bug.Species, bug.Stage);
+            if (selfStage < 0 || bugStage < 0 || bugStage > selfStage) return false;
+
+            float selfPower = SizePower(self.Stage, self.Instar);
+            float bugPower = SizePower(bug.Stage, bug.Instar);
+            if (!(selfPower > 0f) || !(bugPower > 0f)) return false;
+            float sizeRatio = bugPower / selfPower;
+
+            bool lowerInstar = bug.Instar <= self.Instar - tuning.CannibalMinInstarAdvantage;
+            bool earlierStage = bugStage < selfStage;
+            bool notLarger = sizeRatio <= 1f;
+            clearlyWeaker = ((earlierStage || lowerInstar) && notLarger)
+                || sizeRatio <= tuning.CannibalMaxSizeRatio
+                || (vitalityFraction <= tuning.CannibalWeakVitalityFraction
+                    && bug.Instar <= self.Instar
+                    && bugStage <= selfStage);
+
+            float willingness = 0f;
+            if (clearlyWeaker)
+                willingness = 1f;
+            else if (sizeRatio <= tuning.CannibalHungerSizeRatio && bug.Instar <= self.Instar && bugStage <= selfStage)
+                willingness = Hunger01(self.FoodFraction) * tuning.CannibalHungerWeight;
+
+            if (!(willingness > 0f)) return false;
+            // The certain meal does not spend the generator. Hunger is the only roll.
+            if (stickyHold || willingness >= 1f) return true;
+            if (!rollReady)
+            {
+                roll = DrawRivalRoll();
+                rollReady = true;
+            }
+
+            return roll < willingness;
+        }
+
+        private float DrawRivalRoll()
+        {
+            float drawn = random.NextUnitFloat();
+            return ClampRivalRoll(drawn);
+        }
+
+        private static float ClampRivalRoll(float roll)
+        {
+            if (float.IsNaN(roll) || float.IsInfinity(roll) || roll < 0f || roll > 1f) return 1f;
+            return roll;
+        }
+
+        private static bool IsSpawnProtected(float remaining)
+        {
+            if (float.IsNaN(remaining) || float.IsInfinity(remaining)) return true;
+            return remaining > 0f;
+        }
+
+        private static float Hunger01(float foodFraction)
+        {
+            if (float.IsNaN(foodFraction) || float.IsInfinity(foodFraction)) return 0f;
+            if (foodFraction < 0f) return 1f;
+            if (foodFraction > 1f) return 0f;
+            return 1f - foodFraction;
+        }
+
+        private bool TryVitalityFraction(in NearbyBugSnapshot bug, out float fraction)
+        {
+            fraction = 0f;
+            if (float.IsNaN(bug.Vitality) || float.IsInfinity(bug.Vitality) || !(bug.Vitality > 0f)) return false;
+            if (!combat.TryGetStage(bug.Stage, out StageCombatTuning row) || !(row.MaxVitality > 0f)) return false;
+            fraction = bug.Vitality / row.MaxVitality;
+            if (fraction > 1f) fraction = 1f;
+            return true;
+        }
+
+        private float SizePower(LifeStageId stage, int instar)
+        {
+            if (instar < 0) return 0f;
+            if (!combat.TryGetStage(stage, out StageCombatTuning row)) return 0f;
+            float power = row.SizePower + instar * instarPower;
+            if (float.IsNaN(power) || float.IsInfinity(power) || power <= 0f) return 0f;
+            return power;
+        }
+
+        private static int StageIndex(SpeciesId species, LifeStageId stage)
+        {
+            SpeciesDefinition definition = SpeciesCatalog.Get(species);
+            if (definition == null || definition.LifeStages == null) return -1;
+            for (int i = 0; i < definition.LifeStages.Length; i++)
+                if (definition.LifeStages[i] == stage) return i;
+            return -1;
+        }
+
+        private static SpeciesCombatTuning CombatFor(SpeciesId species, PvpCombatConfig combatConfig, out float power)
+        {
+            if (combatConfig == null)
+            {
+                power = PvpCombatConfig.DefaultInstarPower;
+                return SpeciesCombatTuning.CreateDefault(species);
+            }
+
+            if (!combatConfig.TryGetTuning(species, out SpeciesCombatTuning speciesCombat))
+                throw new ArgumentException("Combat config has no row for " + species + ".", nameof(combatConfig));
+            power = combatConfig.InstarPower;
+            return speciesCombat;
         }
 
         /// <summary>
@@ -491,6 +674,7 @@ namespace DragonflyHunter.Core
             public float Distance;
             public float Score;
             public bool PreferredTier;
+            public bool IsRival;
             public NpcDirection Toward;
         }
 

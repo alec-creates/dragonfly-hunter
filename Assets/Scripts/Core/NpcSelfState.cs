@@ -19,6 +19,22 @@ namespace DragonflyHunter.Core
         public readonly float ForageX;
         public readonly float ForageY;
         public readonly float ForageZ;
+        /// <summary>
+        /// Only an <see cref="LifeStageId.Adult"/> starts a same-species hunt. Omitted callers stay a larva,
+        /// so a brain ticked the old way never opens a cannibal fight.
+        /// </summary>
+        public readonly LifeStageId Stage;
+        /// <summary>Instar within <see cref="Stage"/>. Compared with the rival's instar.</summary>
+        public readonly int Instar;
+        /// <summary>
+        /// Hatch protection still left, in seconds. Above zero, or non-finite, this adult will not start a cannibal fight.
+        /// </summary>
+        public readonly float SpawnProtectionRemaining;
+        /// <summary>
+        /// Fraction of a full stomach still left, matching <c>DragonflyHunger.Normalized</c>: 1 is full, 0 is empty.
+        /// NaN means the host did not report it, which counts as sated so hunger cannot widen the hunt.
+        /// </summary>
+        public readonly float FoodFraction;
 
         public NpcSelfState(
             int id,
@@ -29,7 +45,11 @@ namespace DragonflyHunter.Core
             bool hasForageBearing,
             float forageX,
             float forageY,
-            float forageZ)
+            float forageZ,
+            LifeStageId stage = LifeStageId.Larva,
+            int instar = 0,
+            float spawnProtectionRemaining = 0f,
+            float foodFraction = float.NaN)
         {
             Id = id;
             LineageId = lineageId;
@@ -40,6 +60,10 @@ namespace DragonflyHunter.Core
             ForageX = forageX;
             ForageY = forageY;
             ForageZ = forageZ;
+            Stage = stage;
+            Instar = instar;
+            SpawnProtectionRemaining = spawnProtectionRemaining;
+            FoodFraction = foodFraction;
         }
     }
 }
