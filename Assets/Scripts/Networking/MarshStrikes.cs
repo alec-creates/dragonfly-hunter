@@ -1,0 +1,103 @@
+using DragonflyHunter.Core;
+using UnityEngine;
+
+namespace DragonflyHunter.Networking
+{
+    /// <summary>
+    /// Resolves one bite between two bugs where the world is decided (offline, or on the host), with the Core
+    /// <see cref="PvpStrikeRules"/> and a roll drawn here, never by a client. Players and NPCs use the same call.
+    /// The configs are the marsh's single, read-only tuning: the rule defaults from Core.
+    /// </summary>
+    public static class MarshStrikes
+    {
+        public static readonly PvpCombatConfig Combat = PvpCombatConfig.CreateDefault();
+        public static readonly LifeScoreConfig Score = LifeScoreConfig.CreateDefault();
+
+        /// <summary>
+        /// A bite from <paramref name="attacker"/> at <paramref name="defender"/>. Both vitals are updated, the
+        /// target hears about it if the swing was committed, and the attacker always hears the outcome.
+        /// </summary>
+        public static BugStrikeResult Strike(ICombatBug attacker, ICombatBug defender)
+        {
+            if (attacker == null || defender == null || ReferenceEquals(attacker, defender)
+                || !attacker.Vitals.Hatched || !defender.Vitals.Hatched
+                || attacker.Bug?.Body == null || defender.Bug?.Body == null)
+                return default;
+
+            // A bug out of play (dead, choosing a perk, respawning) cannot be bitten, whatever its vitals say.
+            if (!defender.Bug.IsHuntable)
+            {
+                var gone = new BugStrikeResult(StrikeOutcome.DefenderDead, 0f, 0f, 0f, false, false, default);
+                attacker.OnBiteResolved(gone, defender);
+                return gone;
+            }
+
+            BugCombatant a = attacker.Vitals.State;
+            BugCombatant d = defender.Vitals.State;
+            float distance = Vector3.Distance(attacker.Bug.Body.position, defender.Bug.Body.position);
+            float roll = Random.value;
+            BugStrikeResult result = PvpStrikeRules.Resolve(a, d, distance, roll, Combat);
+
+            attacker.Vitals.Set(a.ApplyAttacker(result));
+            defender.Vitals.Set(d.ApplyDefender(result));
+
+            // The attacker hears first, so a kill is on its record before a victim on the same machine dies.
+            attacker.OnBiteResolved(result, defender);
+            if (result.Committed) defender.OnStruck(result, attacker);
+            return result;
+        }
+
+        /// <summary>True if an adult of this species has a bite at all (a moth does not).</summary>
+        public static bool AdultBites(SpeciesId species) =>
+            Combat.TryGetTuning(species, out SpeciesCombatTuning tuning)
+            && tuning.TryGetStage(LifeStageId.Adult, out StageCombatTuning stage)
+            && stage.AttackDamage > 0f;
+
+        /// <summary>A short line for the HUD about a bite this player made.</summary>
+        public static string DescribeOwnBite(in BugStrikeResult result, SpeciesId target)
+        {
+            string name = Name(target);
+            switch (result.Outcome)
+            {
+                case StrikeOutcome.Hit: return $"You bit the {name}  -{Mathf.RoundToInt(result.Damage)}";
+                case StrikeOutcome.Eaten: return $"You ate the {name}!  +{result.Reward.EcoPoints} Eco-Points";
+                case StrikeOutcome.Evaded: return $"The {name} dodged";
+                case StrikeOutcome.Escaped: return $"The {name} slipped away";
+                case StrikeOutcome.Absorbed: return $"The {name}'s shield took the bite";
+                case StrikeOutcome.DefenderProtected: return $"The {name} just hatched: protected";
+                case StrikeOutcome.AttackerProtected: return "You just emerged: you can't bite yet";
+                case StrikeOutcome.LineageImmune: return "That is your own family";
+                case StrikeOutcome.IllegalMatchup: return $"You can't hurt a {name}";
+                case StrikeOutcome.OutOfRange: return "Too far to bite";
+                case StrikeOutcome.OnCooldown: return "Jaws not ready";
+                case StrikeOutcome.AmbushRequired: return "Charge your ambush first";
+                case StrikeOutcome.DefenderDead: return $"The {name} is already gone";
+                default: return "";
+            }
+        }
+
+        /// <summary>A short line for the HUD about a bite this player took.</summary>
+        public static string DescribeBiteTaken(StrikeOutcome outcome, float damage, SpeciesId attacker)
+        {
+            string name = Name(attacker);
+            switch (outcome)
+            {
+                case StrikeOutcome.Hit: return $"A {name} bit you  -{Mathf.RoundToInt(damage)}";
+                case StrikeOutcome.Eaten: return $"Eaten by a {name}";
+                case StrikeOutcome.Evaded: return $"You dodged a {name}";
+                case StrikeOutcome.Escaped: return $"You slipped a {name}'s bite";
+                case StrikeOutcome.Absorbed: return $"Your shield took a {name}'s bite";
+                default: return "";
+            }
+        }
+
+        public static string Name(SpeciesId species)
+        {
+            SpeciesDefinition definition = SpeciesCatalog.Get(species);
+            return definition != null ? definition.Name.ToLowerInvariant() : species.ToString().ToLowerInvariant();
+        }
+
+        /// <summary>A stable, non-negative combat id for a bug body this session (the same id NPC senses use).</summary>
+        public static int IdOf(Transform body) => System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(body) & 0x7fffffff;
+    }
+}

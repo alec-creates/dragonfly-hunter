@@ -77,6 +77,8 @@ namespace DragonflyHunter.EditorTools
             MothHUD mothHud = systems.AddComponent<MothHUD>();
             MothEscapeWatcher escape = systems.AddComponent<MothEscapeWatcher>();
             SetRef(escape, "life", mothLife);
+            LocalCombat combat = systems.AddComponent<LocalCombat>();
+            SetRef(systems.AddComponent<CombatHUD>(), "combat", combat);
 
             // The nymph pond under the birth pond, and reeds above its reed beds to climb out on.
             Vector3 pondCentre = new Vector3(0f, -PondDepth, BirthPondZ);

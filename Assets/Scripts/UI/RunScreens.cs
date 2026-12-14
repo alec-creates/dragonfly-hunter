@@ -85,6 +85,7 @@ namespace DragonflyHunter.UI
             LifeReward reward = session.LastLifeReward;
             if (reward.EcoPointsAwarded > 0)
                 GUILayout.Label($"Eco-Points +{reward.EcoPointsAwarded}  (total {reward.EcoPointsTotal}), spent on new species", quiet);
+            DrawLifeRecap(session);
             GUILayout.Space(6);
 
             // Body parts
@@ -203,6 +204,29 @@ namespace DragonflyHunter.UI
 
         // ---------- Death ----------
 
+        /// <summary>
+        /// The ended life's score from <see cref="LifeScoreRules"/>: each line, what was banked when the kills landed,
+        /// and what was banked now. Nothing is shown when no life was scored (the nymph sandbox).
+        /// </summary>
+        private void DrawLifeRecap(GameSession session)
+        {
+            LifeRecord life = session.LastLifeRecord;
+            if (life == null) return;
+            LifeScoreBreakdown score = session.LastLifeScore;
+            GUILayout.Space(6);
+            GUILayout.Label($"Life score: {score.RecapTotal} Eco-Points", heading);
+            string stage = life.HasStage ? life.HighestStage.ToString() : "-";
+            if (life.HasStage && life.HighestInstar > 0) stage += " instar " + life.HighestInstar;
+            GUILayout.Label(
+                $"Time alive {Mathf.FloorToInt(life.SecondsAlive)}s +{score.TimePoints}     Reached {stage} +{score.StagePoints + score.InstarPoints}     " +
+                $"Damage dealt {Mathf.RoundToInt(life.DamageDealt)} +{score.DamageDealtPoints}     Damage taken {Mathf.RoundToInt(life.DamageTaken)} +{score.DamageTakenPoints}     " +
+                $"Eggs {life.EggsLaid} +{score.EggPoints}", quiet);
+            GUILayout.Label(
+                $"Eaten: {life.NpcPreyEaten} wild bugs, {life.PlayerPreyEaten} players, {life.PvpKills} rival {life.Species.ToString().ToLowerInvariant()}s " +
+                $"+{score.AlreadyBanked} (banked as they landed)", quiet);
+            GUILayout.Label($"Banked now: +{score.BankAtDeath} Eco-Points   (account total {session.Account.EcoPoints})", quiet);
+        }
+
         private void DrawLineageOver(GameSession session, RunState run)
         {
             Dim(0.7f);
@@ -215,6 +239,7 @@ namespace DragonflyHunter.UI
             GUILayout.Space(8);
             GUILayout.Label($"Genetic memory +{session.MemoryEarned}  (total {session.GeneticMemory})", heading);
             GUILayout.Label($"Your next lineage starts with {session.StartingBonus} bonus EP.", quiet);
+            DrawLifeRecap(session);
             GUILayout.Space(8);
             DrawGeneCodex(session);
             GUILayout.Space(8);

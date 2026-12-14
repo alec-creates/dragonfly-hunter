@@ -76,6 +76,7 @@ namespace DragonflyHunter.EditorTools
             foreach (Behaviour behaviour in ownerOnly) behaviour.enabled = false;
 
             var network = root.AddComponent<NetworkDragonfly>();
+            root.AddComponent<PlayerCombat>();
             var nso = new SerializedObject(network);
             SerializedProperty list = nso.FindProperty("ownerOnly");
             list.arraySize = ownerOnly.Length;

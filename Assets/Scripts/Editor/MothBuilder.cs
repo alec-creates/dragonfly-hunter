@@ -120,6 +120,7 @@ namespace DragonflyHunter.EditorTools
             modelSync.SyncPositionX = modelSync.SyncPositionY = modelSync.SyncPositionZ = false;
             modelSync.SyncScaleX = modelSync.SyncScaleY = modelSync.SyncScaleZ = false;
             root.AddComponent<NetworkMoth>();
+            root.AddComponent<PlayerCombat>();
 
             GameObject saved = PrefabUtility.SaveAsPrefabAsset(root, NetworkMothPath);
             Object.DestroyImmediate(root);

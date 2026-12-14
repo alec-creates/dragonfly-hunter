@@ -66,6 +66,7 @@ namespace DragonflyHunter.Networking
         /// <summary>The owner's Unity Gaming Services player id (also their voice id), or empty offline and in local tests.</summary>
         public string ServicesPlayerId => playerId;
         public bool IsPlayerControlled => true;
+        public int LineageId => PlayerLineage.Of(this);
 
         /// <summary>True when flies should flee this player and birds may hunt it.</summary>
         public bool IsHuntable => CurrentState == PlayState.Playing;

@@ -37,6 +37,13 @@ namespace DragonflyHunter.Adult
         /// <summary>A new life in the shared marsh starts with the usual stomach.</summary>
         public void ResetForNewLife() => Food = startFood;
 
+        /// <summary>A kill bite fed this dragonfly: a fraction of a full stomach, clamped to full.</summary>
+        public void Feed(float stomachFraction)
+        {
+            if (!(stomachFraction > 0f)) return;
+            Food = Mathf.Min(maxFood, Food + stomachFraction * maxFood);
+        }
+
         private void OnCaughtFly(int evolutionPoints) => Food = Mathf.Min(maxFood, Food + foodPerFly * Traits.Get(Stat.FoodPerFly));
 
         private void Update()
