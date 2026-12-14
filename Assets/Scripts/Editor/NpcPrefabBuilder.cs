@@ -56,6 +56,10 @@ namespace DragonflyHunter.EditorTools
             w.transform.localPosition = new Vector3(0f, 0.06f, 0f);
             w.transform.localScale = new Vector3(0.9f, 0.01f, 0.4f);
             NpcBug bug = AddBug(root, SpeciesId.Moth, flies: true);
+            // A patrolling moth is slow; a startled one bolts, so a hunting dragonfly has to work for it.
+            var tuning = new SerializedObject(bug);
+            tuning.FindProperty("fleeSpeedScale").floatValue = 3.5f;
+            tuning.ApplyModifiedPropertiesWithoutUndo();
             return Save(root, MothPath, bug);
         }
 

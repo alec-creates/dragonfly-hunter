@@ -45,7 +45,7 @@ Dying at any point ends the lineage; press **R** to start a new one in the pond.
 
 `NymphTest` and `FlightTest` stay as sandboxes for one stage each. Molting in `NymphTest` loads `MarshRun` and starts there as the adult.
 
-Habitat zones (`HabitatZone`, under **LiveMarsh**) say where each species' juvenile starts: the sunken pond for dragonfly nymphs, and placeholder grass (moth larvae) and reed (mantis nymphs) zones for the species still to come. `EcosystemDirector` runs the ecosystem planner offline and on the host; NPC bugs plug into it later.
+Habitat zones (`HabitatZone`, under **LiveMarsh**) say where each species' juvenile starts: the sunken pond for dragonfly nymphs, and placeholder grass (moth larvae) and reed (mantis nymphs) zones for the species still to come. `EcosystemDirector` runs the ecosystem planner offline and on the host, and `MarshNpcSpawner` keeps the marsh stocked with NPC bugs to match: orange-red NPC dragonflies over the whole marsh, moths over the meadow, and mantises in the reed thicket (moth and mantis bodies are placeholders). The 12 player slots are shared: as players join, NPC backfill leaves. Each NPC runs its own `NpcBrain` on the host; clients only see its synced position. Catch moths in your basket for EP like flies. NPC dragonflies hunt moths, and a mantis that has held still in the reeds can snatch a dragonfly, you included, so don't hover low in the thicket. A dead NPC is replaced after its species' respawn cooldown.
 
 ## Evolution between generations
 
