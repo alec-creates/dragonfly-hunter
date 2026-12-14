@@ -28,18 +28,24 @@ The repo holds `Assets/` and Git config only. Unity makes `ProjectSettings/` and
 
 ## Play a full generation
 
+A whole life happens in one live scene, `MarshRun`: the nymph pond lies under the birth pond at the south end, and molting brings the adult out right above it. Nothing loads between stages, so an online marsh carries on through molts, deaths and hatches.
+
 1. Run all three builders once: **Dragonfly Hunter > Build Nymph Test Scene**, **Build Flight Test Scene** and **Build Marsh Run Scene**. Each adds its scene to the build list.
-2. Open `NymphTest` and press Play.
+2. Open `MarshRun` and press Play. A new lineage picks its species first (only the dragonfly has a body so far).
 3. Hunt as a nymph. At halfway on the growth bar an **Instar molt** card pauses the pond: pick 1 of 3 temporary perks (click, or keys **1** / **2** / **3**). The white tick on the growth bar is that halfway mark. It also fires in Quick Test Mode, usually on the second tadpole.
 4. Fill the growth bar, swim into a reed bed and press **E** (or **Y**) to climb out and molt.
-5. After the molt fade (or as soon as you press Play on `MarshRun`), an **Emergence** card offers 1 of 3 temporary perks for that flight. Same controls.
+5. The adult appears above the reed bed you climbed, among the emergence reeds. After the molt fade, an **Emergence** card offers 1 of 3 temporary perks for that flight. Same controls.
 6. As an adult, keep your food bar up by catching flies, dart away from diving birds, and follow the light column to the better pond.
 7. Once you have enough flies (3 normally, 1 in Quick Test Mode), hover in the pond and hold **E** (or **Y**) to lay eggs safely. Or keep hunting: each extra fly builds a **clutch bonus** (EP banked when you lay, and every second extra fly earns a mutation reroll) while birds hunt harder.
-8. On the evolution screen, spend a free reroll or 8 EP to roll a fresh mutation offer. Press **R** (or **Start**) to hatch the next generation.
+8. On the evolution screen, spend a free reroll or 8 EP to roll a fresh mutation offer. Press **R** (or **Start**) to hatch the next generation, back in the pond as a nymph.
 
 Temporary perks are not lineage mutations. They end when the next generation hatches. Laying eggs at the quota, with no extra flies, works exactly as before.
 
-Dying at any point ends the lineage; press **R** to start a new one. Evolution points carry over from nymph to adult and between generations.
+Dying at any point ends the lineage; press **R** to start a new one in the pond. Species Select then offers the species you just played first (**Keep**, or **R** again), or another. Evolution points carry over from nymph to adult and between generations.
+
+`NymphTest` and `FlightTest` stay as sandboxes for one stage each. Molting in `NymphTest` loads `MarshRun` and starts there as the adult.
+
+Habitat zones (`HabitatZone`, under **LiveMarsh**) say where each species' juvenile starts: the sunken pond for dragonfly nymphs, and placeholder grass (moth larvae) and reed (mantis nymphs) zones for the species still to come. `EcosystemDirector` runs the ecosystem planner offline and on the host; NPC bugs plug into it later.
 
 ## Evolution between generations
 
@@ -127,7 +133,7 @@ Up to 12 players share one marsh over Unity Gaming Services. The host is a playe
 
 No keys live in the repo: the cloud link is in `ProjectSettings/ProjectSettings.asset`, and the services read it at runtime.
 
-**Playing:** open **MarshRun** and use the marsh panel at the top right. **Quick Play** joins an open marsh or hosts one. **Browse** lists public marshes, **Host public / private** starts one (private ones show a join code), and **Join code** joins a friend's. You only meet players on the same game version (`Application.version`). A new lineage picks its species in the nymph pond; an online join uses that species.
+**Playing:** open **MarshRun** and use the marsh panel at the top right. **Quick Play** joins an open marsh or hosts one. **Browse** lists public marshes, **Host public / private** starts one (private ones show a join code), and **Join code** joins a friend's. You only meet players on the same game version (`Application.version`). Every player's life starts as a nymph in their own copy of the pond (other players can't see it yet); once it molts, the adult joins the shared marsh above and everyone sees it. A new lineage picks its species in the pond.
 
 **Voice:** each marsh has a 3D voice channel. Voices are full volume within 6 m and gone by 40 m. Hold **V** (gamepad View) to talk, or tick **Open mic**. **Mute other players** silences everyone.
 

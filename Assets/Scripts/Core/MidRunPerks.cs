@@ -109,12 +109,12 @@ namespace DragonflyHunter.Core
             }
         }
 
-        /// <summary>Sum of temporary bonuses for one stat. Emergence perks apply only in the adult scene.</summary>
+        /// <summary>Sum of temporary bonuses for one stat. Emergence perks apply only to the adult.</summary>
         public static float StatBonus(LineageData lineage, Stat stat)
         {
             if (lineage == null) return 0f;
             float bonus = Sum(lineage.InstarPerkId, stat);
-            if (GameSession.Exists && GameSession.Instance.InAdultScene)
+            if (GameSession.Exists && GameSession.Instance.InAdultStage)
                 bonus += Sum(lineage.EmergencePerkId, stat);
             return bonus;
         }

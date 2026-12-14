@@ -7,16 +7,19 @@ using UnityEngine;
 namespace DragonflyHunter.Networking
 {
     /// <summary>
-    /// Spawns a player's bug only after they pick a species, instead of NGO's automatic player prefab.
+    /// Spawns a player's shared bug only when the player asks, instead of NGO's automatic player prefab.
     /// Connection approval admits up to <see cref="MarshSessionConfig.MaxPlayers"/> players on the host's game
-    /// version (sent as the connection payload) and never creates a player object; the client then asks the host for its species with a named message, and the host spawns
-    /// the matching prefab as that client's player object. Every new life after a death is a fresh spawn
-    /// from here, so Phase 3 can pick a juvenile body and its habitat (pond, grass, reeds) in one place:
-    /// <see cref="PrefabFor"/> and <see cref="SpawnPosition"/>. Plain C#: the connect panel owns one.
+    /// version (sent as the connection payload) and never creates a player object. In the live marsh a new life
+    /// starts as a local juvenile, so a client asks for its adult when it molts (at its emergence point) and asks
+    /// for it to be removed when its next life starts. Both go through one named message to the host, which owns
+    /// every spawn; <see cref="PrefabFor"/> is where juvenile and NPC bodies will plug in.
+    /// Plain C#: the connect panel owns one.
     /// </summary>
     public sealed class MarshPlayerSpawner
     {
         private const string SpawnMessage = "marsh-spawn";
+        private const int RemoveRequest = -1;
+        private const int RequestBytes = sizeof(int) + sizeof(float) * 4;
 
         private readonly NetworkManager manager;
         private readonly GameObject dragonflyPrefab;
@@ -55,18 +58,29 @@ namespace DragonflyHunter.Networking
             }
         }
 
-        /// <summary>Asks the host to spawn this machine's bug as the given species, replacing any bug it already has.</summary>
-        public void RequestSpawn(SpeciesId species)
+        /// <summary>
+        /// Asks the host to spawn this machine's adult of the given species at this pose, replacing any bug it
+        /// already has. Called when the local juvenile molts, or on joining a marsh as an adult.
+        /// </summary>
+        public void RequestSpawn(SpeciesId species, Vector3 position, Quaternion rotation) =>
+            Send((int)species, position, rotation.eulerAngles.y);
+
+        /// <summary>Asks the host to remove this machine's bug: a new life starts as a local juvenile.</summary>
+        public void RequestRemove() => Send(RemoveRequest, Vector3.zero, 0f);
+
+        private void Send(int request, Vector3 position, float yaw)
         {
             if (!manager.IsListening) return;
             if (manager.IsServer)
             {
-                Spawn(manager.LocalClientId, species);
+                Handle(manager.LocalClientId, request, position, yaw);
                 return;
             }
 
-            using var writer = new FastBufferWriter(sizeof(int), Allocator.Temp);
-            writer.WriteValueSafe((int)species);
+            using var writer = new FastBufferWriter(RequestBytes, Allocator.Temp);
+            writer.WriteValueSafe(request);
+            writer.WriteValueSafe(position);
+            writer.WriteValueSafe(yaw);
             manager.CustomMessagingManager.SendNamedMessage(SpawnMessage, NetworkManager.ServerClientId, writer, NetworkDelivery.Reliable);
         }
 
@@ -79,18 +93,21 @@ namespace DragonflyHunter.Networking
             if (manager.ConnectionApprovalCallback == Approve) manager.ConnectionApprovalCallback = null;
         }
 
-        /// <summary>The body a new life starts in. Adult Dragonfly only for now; Phase 3 returns each species' juvenile.</summary>
+        /// <summary>The shared body for a species' adult. Adult Dragonfly only for now; juveniles are local to each player.</summary>
         private GameObject PrefabFor(SpeciesId species) => species == SpeciesId.Dragonfly ? dragonflyPrefab : null;
 
         /// <summary>
-        /// Where a new life appears: the prefab's marsh spawn, spread sideways per player. Client ids count up
-        /// and are never reused, so they wrap to keep spawns in the marsh. Phase 3 picks the species' habitat here.
+        /// A spawn point the host trusts: the requested one when it is a real position, otherwise the prefab's marsh
+        /// spawn spread sideways per player (client ids count up and are never reused, so they wrap).
         /// </summary>
-        private static Vector3 SpawnPosition(ulong clientId, SpeciesId species, GameObject prefab)
+        private static Vector3 SpawnPosition(ulong clientId, Vector3 requested, GameObject prefab)
         {
+            if (IsFinite(requested) && requested.sqrMagnitude > 0.0001f) return requested;
             ulong slot = clientId % (ulong)MarshSessionConfig.MaxPlayers;
             return prefab.transform.position + Vector3.right * (MarshSessionConfig.SpawnSpacing * slot);
         }
+
+        private static bool IsFinite(Vector3 v) => !float.IsNaN(v.x + v.y + v.z) && !float.IsInfinity(v.x + v.y + v.z);
 
         private void Approve(NetworkManager.ConnectionApprovalRequest request, NetworkManager.ConnectionApprovalResponse response)
         {
@@ -123,12 +140,28 @@ namespace DragonflyHunter.Networking
 
         private void OnSpawnRequest(ulong senderId, FastBufferReader reader)
         {
-            reader.ReadValueSafe(out int species);
-            Spawn(senderId, (SpeciesId)species);
+            reader.ReadValueSafe(out int request);
+            reader.ReadValueSafe(out Vector3 position);
+            reader.ReadValueSafe(out float yaw);
+            Handle(senderId, request, position, yaw);
         }
 
-        /// <summary>Host only. A new life is always a fresh body: the old one (a dead bug) is despawned first.</summary>
-        private void Spawn(ulong clientId, SpeciesId species)
+        private void Handle(ulong clientId, int request, Vector3 position, float yaw)
+        {
+            if (request == RemoveRequest) Remove(clientId);
+            else Spawn(clientId, (SpeciesId)request, position, yaw);
+        }
+
+        /// <summary>Host only: the player's shared bug goes away while their next juvenile grows.</summary>
+        private void Remove(ulong clientId)
+        {
+            if (!manager.ConnectedClients.TryGetValue(clientId, out NetworkClient client)) return;
+            NetworkObject current = client.PlayerObject;
+            if (current != null && current.IsSpawned) current.Despawn(true);
+        }
+
+        /// <summary>Host only. A new adult is always a fresh body: any old one (a dead bug) is despawned first.</summary>
+        private void Spawn(ulong clientId, SpeciesId species, Vector3 position, float yaw)
         {
             GameObject prefab = PrefabFor(species);
             if (prefab == null || !manager.ConnectedClients.TryGetValue(clientId, out NetworkClient client)) return;
@@ -136,7 +169,8 @@ namespace DragonflyHunter.Networking
             NetworkObject current = client.PlayerObject;
             if (current != null) current.Despawn(true);
 
-            GameObject instance = Object.Instantiate(prefab, SpawnPosition(clientId, species, prefab), prefab.transform.rotation);
+            float facing = float.IsNaN(yaw) || float.IsInfinity(yaw) ? 0f : yaw;
+            GameObject instance = Object.Instantiate(prefab, SpawnPosition(clientId, position, prefab), Quaternion.Euler(0f, facing, 0f));
             if (instance.TryGetComponent(out NetworkDragonfly bug)) bug.SetSpecies(species);
             instance.GetComponent<NetworkObject>().SpawnAsPlayerObject(clientId, true);
         }

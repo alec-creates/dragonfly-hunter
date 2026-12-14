@@ -1,5 +1,7 @@
 using DragonflyHunter.Adult;
 using DragonflyHunter.Core;
+using DragonflyHunter.Networking;
+using DragonflyHunter.Nymph;
 using DragonflyHunter.UI;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -9,11 +11,12 @@ using static DragonflyHunter.EditorTools.SceneBuildUtils;
 namespace DragonflyHunter.EditorTools
 {
     /// <summary>
-    /// Builds the MarshRun scene for Milestone 3: the adult phase of a full generation.
-    /// The dragonfly starts over its birth pond at the south end of a long marsh, has to keep
-    /// eating flies, dodge diving birds, and reach the better pond at the north end to lay eggs.
-    /// The scene also carries a NetworkManager and a Host / Join panel for local two-player tests:
-    /// without a session the scene's own dragonfly plays as before.
+    /// Builds MarshRun, the one live scene a whole life happens in. A life starts as a nymph in the pond sunk
+    /// under the birth pond at the south end (the same pond as NymphTest, with its tadpoles, rare prey, reeds
+    /// and fish). Molting in a reed bed brings the adult out right above it, among emergence reeds; it then eats
+    /// flies, dodges diving birds, and lays eggs in the better pond at the north end, and the next generation
+    /// hatches back in the pond. Placeholder habitat zones mark where moth larvae (grass) and mantis nymphs (reeds)
+    /// will live. The scene also carries the NetworkManager and the marsh panel for online play.
     /// Menu: Dragonfly Hunter > Build Marsh Run Scene. Safe to run again.
     /// </summary>
     public static class MarshRunSceneBuilder
@@ -21,6 +24,12 @@ namespace DragonflyHunter.EditorTools
         private const string ScenePath = "Assets/Scenes/MarshRun.unity";
         private const float HalfWidth = 40f;   // X
         private const float HalfLength = 110f; // Z
+
+        // The nymph pond sits this deep under the birth pond. The nymph's top-down camera rides about 14 m above
+        // the nymph, so it stays under the marsh floor, which is one-sided and invisible from below.
+        private const float PondDepth = 20f;
+        private const float BirthPondZ = -HalfLength + 15f;
+        private const float BirthPondDiameter = 34f;
 
         [MenuItem("Dragonfly Hunter/Build Marsh Run Scene")]
         public static void Build()
@@ -56,7 +65,13 @@ namespace DragonflyHunter.EditorTools
 
             var systems = new GameObject("RunSystems");
             systems.AddComponent<RunState>();
-            systems.AddComponent<FlightHUD>();
+            FlightHUD flightHud = systems.AddComponent<FlightHUD>();
+            NymphHUD nymphHud = systems.AddComponent<NymphHUD>();
+
+            // The nymph pond under the birth pond, and reeds above its reed beds to climb out on.
+            Vector3 pondCentre = new Vector3(0f, -PondDepth, BirthPondZ);
+            GameObject nymph = NymphTestSceneBuilder.BuildPond(null, pondCentre, 3f, out _);
+            BuildEmergenceReeds(reed, pondCentre);
 
             GameObject marker = Visual(PrimitiveType.Sphere, null, leadMat, "LeadMarker");
             marker.transform.localScale = Vector3.one * 0.35f;
@@ -65,14 +80,19 @@ namespace DragonflyHunter.EditorTools
             dragonfly.transform.position = new Vector3(0f, 3f, -HalfLength + 12f);
             dragonfly.transform.rotation = Quaternion.identity; // facing north, toward the better pond
             dragonfly.gameObject.AddComponent<DragonflyHunger>();
+            dragonfly.gameObject.AddComponent<DragonflyLifeBody>();
 
             Vector2 arena = new Vector2(HalfWidth - 2f, HalfLength - 2f);
             var so = new SerializedObject(dragonfly);
             so.FindProperty("arenaHalfSize").vector2Value = arena;
             so.ApplyModifiedPropertiesWithoutUndo();
 
+            // One camera: the chase camera for the adult, the top-down camera for the nymph.
             Camera cam = FlightTestSceneBuilder.BuildChaseCamera(dragonfly);
-            AttachThreatFeedback(systems, cam, null, cam.GetComponent<ChaseCamera>());
+            ChaseCamera chase = cam.GetComponent<ChaseCamera>();
+            TopDownCamera topDown = cam.gameObject.AddComponent<TopDownCamera>();
+            topDown.SetTarget(nymph.transform);
+            AttachThreatFeedback(systems, cam, topDown, chase);
 
             // Flies along the whole route so there is always food ahead.
             FlyPrey flyPrefab = FlightTestSceneBuilder.BuildFlyPrefab(flyMat, wing);
@@ -93,13 +113,107 @@ namespace DragonflyHunter.EditorTools
             NetworkPrefabBuilder.AddNetworkManager(player, flyPrefab, birdPrefab,
                 AssetDatabase.LoadAssetAtPath<FlyPrey>(PrefabFolder + "/SpeedyHorsefly.prefab"),
                 AssetDatabase.LoadAssetAtPath<FlyPrey>(PrefabFolder + "/GlowingMoth.prefab"));
-            NetworkPrefabBuilder.AddConnectUI(dragonfly, marker);
+            NetworkConnectUI connect = NetworkPrefabBuilder.AddConnectUI(dragonfly);
+
+            LiveMarsh live = BuildLiveMarsh(nymph, dragonfly, marker, pondCentre,
+                new Behaviour[] { nymphHud, topDown }, new Behaviour[] { flightHud, chase });
+            SetRef(connect, "liveMarsh", live);
+
+            // The ecosystem planner runs here; the NPC step gives it a spawner.
+            var ecosystem = new GameObject("EcosystemDirector").AddComponent<EcosystemDirector>();
+            SetRef(ecosystem, "liveMarsh", live);
 
             EditorSceneManager.SaveScene(scene, ScenePath);
             AddSceneToBuildSettings(ScenePath);
             AssetDatabase.SaveAssets();
 
-            Debug.Log("Dragonfly Hunter: built " + ScenePath + ". For the full loop, play NymphTest; this scene loads when you molt.");
+            Debug.Log("Dragonfly Hunter: built " + ScenePath + ". Press Play: a life starts as a nymph in the pond under the birth pond, " +
+                      "molts into the adult above it, and every new life starts back in the pond.");
+        }
+
+        /// <summary>
+        /// The live marsh: the nymph and the adult as this player's two bodies, the camera and HUD for each stage,
+        /// the dragonfly nymph's habitat (the sunken pond), and placeholder zones for moth larvae and mantis nymphs.
+        /// </summary>
+        private static LiveMarsh BuildLiveMarsh(GameObject nymph, DragonflyController dragonfly, GameObject marker, Vector3 pondCentre,
+                                                Behaviour[] juvenileOnly, Behaviour[] adultOnly)
+        {
+            var root = new GameObject("LiveMarsh");
+            var live = root.AddComponent<LiveMarsh>();
+
+            float pondWidth = NymphTestSceneBuilder.PondHalf * 2f - 2f;
+            HabitatZone pond = MakeHabitat(root.transform, "Habitat_DragonflyNymph_Pond", SpeciesId.Dragonfly, LifeStageId.Nymph,
+                pondCentre + Vector3.up * (PondDepth * 0.5f), new Vector3(pondWidth, PondDepth, pondWidth), 0.5f, false);
+
+            Material grass = MakeMaterial("MeadowGrass", new Color(0.55f, 0.70f, 0.30f));
+            Vector3 meadow = new Vector3(-24f, 1f, -40f);
+            HabitatZone mothLarva = MakeHabitat(root.transform, "Habitat_MothLarva_Grass (placeholder)", SpeciesId.Moth, LifeStageId.Larva,
+                meadow, new Vector3(22f, 2f, 30f), 0.2f, true);
+            GameObject patch = Visual(PrimitiveType.Cube, mothLarva.transform, grass, "GrassPatch");
+            patch.transform.position = new Vector3(meadow.x, 0.03f, meadow.z);
+            patch.transform.localScale = new Vector3(22f, 0.05f, 30f);
+
+            Material reedDark = MakeMaterial("MantisReeds", new Color(0.25f, 0.45f, 0.18f));
+            Vector3 thicket = new Vector3(26f, 2f, 12f);
+            HabitatZone mantisNymph = MakeHabitat(root.transform, "Habitat_MantisNymph_Reeds (placeholder)", SpeciesId.PrayingMantis, LifeStageId.Nymph,
+                thicket, new Vector3(16f, 4f, 24f), 0.5f, true);
+            var rng = new System.Random(777);
+            for (int i = 0; i < 30; i++)
+            {
+                GameObject stalk = Visual(PrimitiveType.Cylinder, mantisNymph.transform, reedDark, "Reed");
+                float h = 2f + (float)rng.NextDouble() * 3f;
+                stalk.transform.position = new Vector3(thicket.x + ((float)rng.NextDouble() * 2f - 1f) * 7f, h,
+                                                       thicket.z + ((float)rng.NextDouble() * 2f - 1f) * 11f);
+                stalk.transform.localScale = new Vector3(0.18f, h, 0.18f);
+            }
+
+            var so = new SerializedObject(live);
+            so.FindProperty("juvenileBody").objectReferenceValue = nymph;
+            so.FindProperty("adultBody").objectReferenceValue = dragonfly.gameObject;
+            SetArray(so.FindProperty("adultExtras"), marker);
+            SetArray(so.FindProperty("juvenileOnly"), juvenileOnly);
+            SetArray(so.FindProperty("adultOnly"), adultOnly);
+            SetArray(so.FindProperty("habitats"), pond, mothLarva, mantisNymph);
+            so.ApplyModifiedPropertiesWithoutUndo();
+            return live;
+        }
+
+        private static HabitatZone MakeHabitat(Transform parent, string name, SpeciesId species, LifeStageId stage,
+                                               Vector3 centre, Vector3 size, float startHeight, bool placeholder)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.position = centre;
+            var zone = go.AddComponent<HabitatZone>();
+            zone.Configure(species, stage, size, startHeight, placeholder);
+            return zone;
+        }
+
+        private static void SetArray(SerializedProperty list, params Object[] items)
+        {
+            list.arraySize = items.Length;
+            for (int i = 0; i < items.Length; i++) list.GetArrayElementAtIndex(i).objectReferenceValue = items[i];
+        }
+
+        /// <summary>Tall reeds rising out of the birth pond above each underwater reed bed: where an adult emerges.</summary>
+        private static void BuildEmergenceReeds(Material reed, Vector3 pondCentre)
+        {
+            var root = new GameObject("EmergenceReeds").transform;
+            var rng = new System.Random(2468);
+            for (int bed = 0; bed < NymphTestSceneBuilder.ReedBedOffsets.Length; bed++)
+            {
+                Vector3 c = NymphTestSceneBuilder.ReedBedOffsets[bed];
+                float r = NymphTestSceneBuilder.ReedBedRadii[bed];
+                for (int i = 0; i < 7; i++)
+                {
+                    GameObject stalk = Visual(PrimitiveType.Cylinder, root, reed, "Reed");
+                    float h = 2.5f + (float)rng.NextDouble() * 2.5f;
+                    float x = pondCentre.x + c.x + ((float)rng.NextDouble() * 2f - 1f) * r * 0.8f;
+                    float z = pondCentre.z + c.z + ((float)rng.NextDouble() * 2f - 1f) * r * 0.8f;
+                    stalk.transform.position = new Vector3(x, h, z);
+                    stalk.transform.localScale = new Vector3(0.15f, h, 0.15f);
+                }
+            }
         }
 
         private static void BuildMarsh(Material mud, Material water, Material lilyPad, Material reed)
@@ -108,9 +222,11 @@ namespace DragonflyHunter.EditorTools
             ground.name = "MarshGround";
             ground.transform.localScale = new Vector3(HalfWidth * 0.2f, 1f, HalfLength * 0.2f);
             ground.GetComponent<Renderer>().sharedMaterial = mud;
+            // The nymph pond lies under the ground: it must not sit in the ground's shadow.
+            ground.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
 
-            // Birth pond at the south end.
-            MakeWaterDisc("BirthPond", water, new Vector3(0f, 0.02f, -HalfLength + 15f), 26f);
+            // Birth pond at the south end, over the sunken nymph pond.
+            MakeWaterDisc("BirthPond", water, new Vector3(0f, 0.02f, BirthPondZ), BirthPondDiameter);
 
             var rng = new System.Random(4321);
             float Range(float min, float max) => min + (float)rng.NextDouble() * (max - min);
@@ -184,6 +300,7 @@ namespace DragonflyHunter.EditorTools
             disc.transform.position = position;
             disc.transform.localScale = new Vector3(diameter, 0.01f, diameter);
             disc.GetComponent<Renderer>().sharedMaterial = mat;
+            disc.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             return disc;
         }
 

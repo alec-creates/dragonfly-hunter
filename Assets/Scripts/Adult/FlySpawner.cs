@@ -55,7 +55,7 @@ namespace DragonflyHunter.Adult
         private void Refill()
         {
             if (role == WorldRole.Remote) return;
-            DragonflyController dragonfly = FindAnyObjectByType<DragonflyController>();
+            DragonflyController dragonfly = FindAnyObjectByType<DragonflyController>(FindObjectsInactive.Include);
             player = dragonfly != null ? dragonfly.transform : null;
             for (int i = 0; i < targetCount; i++) Spawn();
         }

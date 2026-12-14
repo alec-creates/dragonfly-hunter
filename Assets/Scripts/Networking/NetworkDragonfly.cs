@@ -17,7 +17,8 @@ namespace DragonflyHunter.Networking
     /// never catches flies, enters the goal pond, or bumps the local player.
     /// The owner also shares what the host's flies and birds need to treat every player alike:
     /// whether this player is in play, its velocity for leading a dive, and whether its Molt Husk
-    /// is stunning predators. Death and egg-laying respawn the owner here instead of leaving the marsh.
+    /// is stunning predators. It lives for one adult life: the live marsh asks the host to remove it when the
+    /// owner's next life starts as a juvenile, and to spawn a fresh one when that juvenile molts.
     /// On the host it is listed in <see cref="MarshBugs"/>, the same list Phase 3's NPC bugs will join.
     /// </summary>
     [RequireComponent(typeof(DragonflyController))]
@@ -55,15 +56,9 @@ namespace DragonflyHunter.Networking
         private readonly NetworkVariable<SpeciesId> sharedSpecies = new NetworkVariable<SpeciesId>(SpeciesId.Dragonfly);
 
         private DragonflyController controller;
-        private DragonflyCatcher catcher;
-        private DragonflyHunger hunger;
-        private NetworkTransform networkTransform;
         private Rigidbody body;
         private Collider[] colliders;
         private Renderer[] renderers;
-        private RunState boundRun;
-        private Vector3 spawnPosition;
-        private Quaternion spawnRotation;
         private bool markerDetached;
 
         public Transform Body => transform;
@@ -103,9 +98,6 @@ namespace DragonflyHunter.Networking
         private void Awake()
         {
             controller = GetComponent<DragonflyController>();
-            catcher = GetComponent<DragonflyCatcher>();
-            hunger = GetComponent<DragonflyHunger>();
-            networkTransform = GetComponent<NetworkTransform>();
             body = GetComponent<Rigidbody>();
             colliders = GetComponentsInChildren<Collider>(true);
             renderers = GetComponentsInChildren<Renderer>(true);
@@ -126,7 +118,6 @@ namespace DragonflyHunter.Networking
         public override void OnNetworkDespawn()
         {
             MarshBugs.Unregister(this);
-            UnbindRun();
             sharedState.OnValueChanged -= OnRemoteStateChanged;
             sharedPlayerId.OnValueChanged -= OnPlayerIdChanged;
         }
@@ -135,10 +126,6 @@ namespace DragonflyHunter.Networking
 
         private void BecomeLocalPlayer()
         {
-            // The host already placed this bug at its spawn point (MarshPlayerSpawner); in-place respawns return here.
-            spawnPosition = transform.position;
-            spawnRotation = transform.rotation;
-
             if (leadMarker != null)
             {
                 leadMarker.SetParent(null, true);
@@ -150,8 +137,6 @@ namespace DragonflyHunter.Networking
                 if (ownerOnly[i] != null) ownerOnly[i].enabled = true;
             }
 
-            boundRun = RunState.Instance;
-            if (boundRun != null) boundRun.Respawned += Respawn;
 
             LocalDragonflyBinder.Bind(controller);
 
@@ -201,23 +186,6 @@ namespace DragonflyHunter.Networking
                 sharedVelocity.Value = velocity;
         }
 
-        /// <summary>Owner only: a new life in the shared marsh starts back at this player's spawn point.</summary>
-        private void Respawn()
-        {
-            if (networkTransform != null && networkTransform.CanCommitToTransform)
-                networkTransform.Teleport(spawnPosition, spawnRotation, transform.localScale);
-            else
-                transform.SetPositionAndRotation(spawnPosition, spawnRotation);
-
-            controller.ResetForNewLife(spawnPosition, spawnRotation);
-            if (catcher != null) catcher.ResetForNewLife();
-            if (hunger != null) hunger.ResetForNewLife();
-            sharedVelocity.Value = Vector3.zero;
-
-            // Rebinding also resets the goal pond's clutch for the new generation.
-            LocalDragonflyBinder.Bind(controller);
-        }
-
         private void OnRemoteStateChanged(PlayState previous, PlayState current) => SetVisible(current != PlayState.Down);
 
         private void SetVisible(bool visible)
@@ -225,16 +193,9 @@ namespace DragonflyHunter.Networking
             for (int i = 0; i < renderers.Length; i++) renderers[i].enabled = visible;
         }
 
-        private void UnbindRun()
-        {
-            if (boundRun != null) boundRun.Respawned -= Respawn;
-            boundRun = null;
-        }
-
         public override void OnDestroy()
         {
             MarshBugs.Unregister(this);
-            UnbindRun();
             if (markerDetached && leadMarker != null) Destroy(leadMarker.gameObject);
             base.OnDestroy();
         }

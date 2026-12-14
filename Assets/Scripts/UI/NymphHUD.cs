@@ -19,7 +19,7 @@ namespace DragonflyHunter.UI
 
         private void Start()
         {
-            nymph = FindFirstObjectByType<NymphController>();
+            nymph = NymphController.FindInScene();
         }
 
         private void Update()

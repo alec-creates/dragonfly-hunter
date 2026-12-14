@@ -21,7 +21,8 @@ namespace DragonflyHunter.Nymph
         [SerializeField] private float arenaHalfSize = 13f;
 
         private Rigidbody body;
-        private Transform threat;
+        private NymphController threat;
+        private Prey prey;
         private Vector3 heading;
         private float turnSign = 1f;
         private float turnTimer;
@@ -37,8 +38,8 @@ namespace DragonflyHunter.Nymph
 
         private void Start()
         {
-            NymphController nymph = FindAnyObjectByType<NymphController>();
-            if (nymph != null) threat = nymph.transform;
+            threat = NymphController.FindInScene();
+            prey = GetComponent<Prey>();
         }
 
         private void FixedUpdate()
@@ -53,9 +54,9 @@ namespace DragonflyHunter.Nymph
             cooldownLeft = Mathf.Max(0f, cooldownLeft - dt);
             Vector3 p = transform.position;
 
-            if (burstTimeLeft <= 0f && cooldownLeft <= 0f && threat != null)
+            if (burstTimeLeft <= 0f && cooldownLeft <= 0f && NymphController.IsInPlay(threat))
             {
-                Vector3 away = p - threat.position;
+                Vector3 away = p - threat.transform.position;
                 away.y = 0f;
                 if (away.sqrMagnitude < panicRadius * panicRadius && away.sqrMagnitude > 0.0001f)
                 {
@@ -83,8 +84,9 @@ namespace DragonflyHunter.Nymph
                 speed = cruiseSpeed;
             }
 
-            if (Mathf.Abs(p.x) > arenaHalfSize || Mathf.Abs(p.z) > arenaHalfSize)
-                heading = new Vector3(-p.x, 0f, -p.z).normalized;
+            Vector3 fromCentre = p - (prey != null ? prey.ArenaCentre : Vector3.zero);
+            if (Mathf.Abs(fromCentre.x) > arenaHalfSize || Mathf.Abs(fromCentre.z) > arenaHalfSize)
+                heading = new Vector3(-fromCentre.x, 0f, -fromCentre.z).normalized;
 
             body.linearVelocity = heading * speed;
             body.MoveRotation(Quaternion.LookRotation(heading, Vector3.up));
