@@ -490,3 +490,5 @@ MonoBehaviour:
   chaseSpeedScale: 1.6
   steering: 4
   strikeCooldown: 0.8
+  grudgeSeconds: 8
+  grudgeBiteRange: 3
