@@ -21,8 +21,8 @@ namespace DragonflyHunter.Networking
     /// Runs <see cref="MarshEcosystemPlanner"/> every couple of seconds wherever the marsh's creatures are decided:
     /// offline, or on the host of an online marsh (never on a client). It counts players per species, asks the
     /// planner how many NPC bugs each species should have, and hands the result to <see cref="Spawner"/>.
-    /// No NPCs exist yet, so <see cref="Spawner"/> is empty and the plan is only kept in <see cref="LastPlan"/>
-    /// to read in the Inspector's debug view; the NPC step assigns a spawner here and nothing else changes.
+    /// The marsh's <see cref="MarshNpcSpawner"/> assigns itself as the spawner. With no spawner the plan is only kept
+    /// in <see cref="LastPlan"/>. Twelve player slots are shared with NPCs: as players join, NPC backfill leaves.
     /// </summary>
     public class EcosystemDirector : MonoBehaviour
     {
@@ -36,7 +36,7 @@ namespace DragonflyHunter.Networking
         private NpcPopulationDirective[] plan;
         private float nextPlan;
 
-        /// <summary>The NPC spawner, assigned by the NPC step. Null: plan only.</summary>
+        /// <summary>The NPC spawner. Null: plan only.</summary>
         public INpcSpawner Spawner { get; set; }
 
         /// <summary>The most recent plan, one entry per <see cref="SpeciesId"/>.</summary>

@@ -137,9 +137,30 @@ namespace DragonflyHunter.EditorTools
             col.height = 1.2f;
             root.AddComponent<Rigidbody>();
 
+            Transform model = BuildDragonflyModel(root.transform, bodyMat, eyeMat, wingMat);
+
+            var controller = root.AddComponent<DragonflyController>();
+            SetRef(controller, "model", model);
+
+            var assist = root.AddComponent<InterceptAssist>();
+            SetRef(assist, "leadMarker", leadMarker);
+
+            var catcher = root.AddComponent<DragonflyCatcher>();
+            SetRef(catcher, "burstMaterial", burstMat);
+            root.AddComponent<AudioSource>().playOnAwake = false;
+
+            return controller;
+        }
+
+        /// <summary>
+        /// The dragonfly's body: thorax, head, abdomen and four flapping wings on a "Model" child, so the model can
+        /// bank and pitch without turning the root. Shared by the player and the NPC dragonflies.
+        /// </summary>
+        internal static Transform BuildDragonflyModel(Transform root, Material bodyMat, Material eyeMat, Material wingMat)
+        {
             // Model is a child so it can bank and pitch without turning the physics body.
             var model = new GameObject("Model").transform;
-            model.SetParent(root.transform, false);
+            model.SetParent(root, false);
 
             GameObject thorax = Visual(PrimitiveType.Capsule, model, bodyMat, "Thorax");
             thorax.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
@@ -160,21 +181,10 @@ namespace DragonflyHunter.EditorTools
             hind.Add(MakeWing(model, wingMat, -1f, -0.12f));
             hind.Add(MakeWing(model, wingMat, 1f, -0.12f));
 
-            var controller = root.AddComponent<DragonflyController>();
-            SetRef(controller, "model", model);
-
-            var assist = root.AddComponent<InterceptAssist>();
-            SetRef(assist, "leadMarker", leadMarker);
-
-            var catcher = root.AddComponent<DragonflyCatcher>();
-            SetRef(catcher, "burstMaterial", burstMat);
-            root.AddComponent<AudioSource>().playOnAwake = false;
-
             var flap = model.gameObject.AddComponent<WingFlap>();
             SetRefArray(flap, "foreWings", fore);
             SetRefArray(flap, "hindWings", hind);
-
-            return controller;
+            return model;
         }
 
         private static Transform MakeWing(Transform model, Material mat, float side, float z)
