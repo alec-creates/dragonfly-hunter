@@ -45,7 +45,15 @@ Dying at any point ends the lineage; press **R** to start a new one in the pond.
 
 `NymphTest` and `FlightTest` stay as sandboxes for one stage each. Molting in `NymphTest` loads `MarshRun` and starts there as the adult.
 
-Habitat zones (`HabitatZone`, under **LiveMarsh**) say where each species' juvenile starts: the sunken pond for dragonfly nymphs, and placeholder grass (moth larvae) and reed (mantis nymphs) zones for the species still to come. `EcosystemDirector` runs the ecosystem planner offline and on the host, and `MarshNpcSpawner` keeps the marsh stocked with NPC bugs to match: orange-red NPC dragonflies over the whole marsh, moths over the meadow, and mantises in the reed thicket (moth and mantis bodies are placeholders). The 12 player slots are shared: as players join, NPC backfill leaves. Each NPC runs its own `NpcBrain` on the host; clients only see its synced position. Catch moths in your basket for EP like flies. NPC dragonflies hunt moths, and a mantis that has held still in the reeds can snatch a dragonfly, you included, so don't hover low in the thicket. A dead NPC is replaced after its species' respawn cooldown.
+Habitat zones (`HabitatZone`, under **LiveMarsh**) say where each species' juvenile starts: the sunken pond for dragonfly nymphs, the meadow grass for moth larvae, and a placeholder reed zone for mantis nymphs, still to come. `EcosystemDirector` runs the ecosystem planner offline and on the host, and `MarshNpcSpawner` keeps the marsh stocked with NPC bugs to match: orange-red NPC dragonflies over the whole marsh, moths over the meadow, and mantises in the reed thicket (moth and mantis bodies are placeholders). The 12 player slots are shared: as players join, NPC backfill leaves. Each NPC runs its own `NpcBrain` on the host; clients only see its synced position. Catch moths in your basket for EP like flies. NPC dragonflies hunt moths, and a mantis that has held still in the reeds can snatch a dragonfly, you included, so don't hover low in the thicket. A dead NPC is replaced after its species' respawn cooldown.
+
+### Play as the Moth
+
+Pick **Moth** in Species Select. You start as a caterpillar in the meadow grass west of the route (W/S crawl, A/D turn, Shift scurries). Crawl over leaves to eat and grow; the first leaf is the *Larva fed* milestone. Once grown, press **E** (or **Y**) to spin a cocoon and emerge in place as the adult moth.
+
+The adult flies with the dragonfly's controls but is slower and floatier: it eases into speed, drifts down when you stop climbing, and turns tightly, so it can weave between the meadow's grass stems. Shift is a short flutter instead of a dart. Hover inside a yellow flower to sip nectar (it closes and refills after a while); four sips fill the nectar bar. The glowing purple **rare bloom** is a milestone of its own, and getting clear of a dragonfly that came close counts as *Evaded a predator*. With full nectar, fly to the dark green **host plant** in the meadow's north-west corner and hold **E** to lay your eggs and finish the generation. The moth HUD tracks nectar and the four milestones, which the account banks through `MothLifeTracker`.
+
+You are prey: NPC dragonflies hunt you, and online a dragonfly player can catch you in their basket like a fly. Birds leave moths alone for now.
 
 ## Evolution between generations
 
