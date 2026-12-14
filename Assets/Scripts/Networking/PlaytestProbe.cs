@@ -210,6 +210,8 @@ namespace DragonflyHunter.Networking
                 Debug.LogWarning("Dragonfly Hunter: playtest session log could not start in " + root);
                 return;
             }
+            SaveLoadResult load = GameSession.Exists ? GameSession.Instance.LastLoad : null;
+            if (load != null) sessions.RecordSaveLoad(load.Status, load.FoundVersion, load.Detail);
             if (!lifeOpen) return;
             sessions.RecordSpecies(lifeSpecies);
             sessions.BeginLife(lifeId, lifeSpecies);

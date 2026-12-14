@@ -14,13 +14,14 @@ namespace DragonflyHunter.Core
     /// In a scene with a <see cref="LiveMarsh"/> every move happens in place (no scene load); the
     /// nymph and flight sandboxes without one still load the next scene.
     /// Each scene's <see cref="RunState"/> handles moment-to-moment counters. Created automatically
-    /// before the first scene loads, so any scene can be played directly. The end and evolution
-    /// screens are drawn by UI.RunScreens.
+    /// before the first scene loads, so any scene can be played directly. <see cref="Screens"/> decides which
+    /// full-screen menu or card is up; UI.RunScreens draws the recap card.
     /// </summary>
     public class GameSession : MonoBehaviour
     {
         public const string NymphScene = "NymphTest";
         public const string AdultScene = "MarshRun";
+        public const string MenuScene = "MainMenu";
 
         /// <summary>Genetic memory earned per generation completed when a lineage ends.</summary>
         public const int MemoryPerGeneration = 5;
@@ -50,6 +51,13 @@ namespace DragonflyHunter.Core
         private AccountProgressionService account;
         private LiveMarsh liveMarsh;
         private bool arriveAsAdult;
+
+        /// <summary>Which screen is up (Main Menu, recap, Species Select, Pause, or none). One owner, so screens never overlap.</summary>
+        public ScreenFlow Screens { get; } = new ScreenFlow();
+        /// <summary>How the save file loaded at launch, for the session log.</summary>
+        public SaveLoadResult LastLoad { get; private set; }
+        /// <summary>The life that just ended, shown on the recap card until the player continues.</summary>
+        public LifeRecap PendingRecap => save.Recap;
 
         /// <summary>The permanent ecosystem account: Eco-Points and unlocked species. Saved with <see cref="SaveAccount"/>.</summary>
         public AccountProgressionService Account => account ??= new AccountProgressionService(save.Account);
@@ -83,6 +91,7 @@ namespace DragonflyHunter.Core
         {
             LastLifeRecord = record;
             LastLifeScore = score;
+            if (recapAwaitsScore) FillRecap(record, score);
             if (score.BankAtDeath > 0) BankEcoPoints(score.BankAtDeath);
             else Persist();
         }
@@ -118,26 +127,34 @@ namespace DragonflyHunter.Core
         /// <summary>Species of the lineage that died last, so Species Select can offer to keep it. Null before any death.</summary>
         public SpeciesId? PreviousLineageSpecies { get; private set; }
 
-        /// <summary>Set while Species Select is open for a new lineage. Holds the pond still like the other menus.</summary>
-        public bool ChoosingSpecies { get; set; }
+        /// <summary>True while Species Select is open for a new lineage. Holds the pond still like the other menus.</summary>
+        public bool ChoosingSpecies => Screens.Current == MenuScreen.SpeciesSelect;
+
+        /// <summary>True when a brand-new lineage in its juvenile stage still has to pick its species.</summary>
+        public bool NeedsSpecies => !InAdultStage && !Lineage.SpeciesChosen && Lineage.Generation <= 1;
 
         /// <summary>Set by the networking layer while this machine is in a shared marsh session.</summary>
         public bool InSharedWorld { get; set; }
 
-        /// <summary>Death, the evolution screen, a fade, or a mid-run perk card. Actors should hold still.</summary>
+        /// <summary>
+        /// Death, a recap or Species Select or Main Menu screen, a fade, or a mid-run perk card. Actors should hold
+        /// still. The pause menu is not part of this: it stops time or input itself and must stay openable.
+        /// </summary>
         public static bool GameplayPaused
         {
             get
             {
                 if (RunState.Instance != null && RunState.Instance.IsDead) return true;
                 if (!Exists) return false;
-                return Instance.GenerationComplete || Instance.IsTransitioning || Instance.MidRunChoiceOpen || Instance.ChoosingSpecies;
+                return Instance.GenerationComplete || Instance.IsTransitioning || Instance.MidRunChoiceOpen || Instance.Screens.HoldsGameplay;
             }
         }
 
         private readonly List<string> midRunOffer = new List<string>(3);
         private bool inAdultScene;
         private bool sceneHooked;
+        private bool firstSceneSeen;
+        private bool recapAwaitsScore;
 
         private float fade;
         private string fadeText;
@@ -156,10 +173,10 @@ namespace DragonflyHunter.Core
             }
             instance = this;
             DontDestroyOnLoad(gameObject);
-            save = SaveSystem.Load();
+            LastLoad = SaveSystem.LoadWithReport();
+            save = LastLoad.Data;
             if (Lineage.InstarPerkId == null) Lineage.InstarPerkId = "";
             if (Lineage.EmergencePerkId == null) Lineage.EmergencePerkId = "";
-            if (save.UnlockedGenes == null) save.UnlockedGenes = new List<string>();
             ScrubOwnedFromOffer();
             if (!sceneHooked)
             {
@@ -171,6 +188,7 @@ namespace DragonflyHunter.Core
         private void Start()
         {
             RefreshAdultScene();
+            if (!firstSceneSeen) EnterScene(SceneManager.GetActiveScene().name);
             TryOfferEmergence();
         }
 
@@ -183,7 +201,29 @@ namespace DragonflyHunter.Core
             }
         }
 
-        private void OnSceneLoaded(Scene scene, LoadSceneMode mode) => inAdultScene = scene.name == AdultScene;
+        private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+        {
+            inAdultScene = scene.name == AdultScene;
+            EnterScene(scene.name);
+        }
+
+        /// <summary>
+        /// The Main Menu scene always shows the Main Menu. Any other scene that is the first one loaded (the Editor playing
+        /// the marsh or a sandbox directly) acts as if Play was pressed, so it still runs the recap and Species Select.
+        /// </summary>
+        private void EnterScene(string sceneName)
+        {
+            bool first = !firstSceneSeen;
+            firstSceneSeen = true;
+            if (sceneName == MenuScene)
+            {
+                Screens.ShowMainMenu();
+                return;
+            }
+            if (!first) return;
+            Screens.ShowMainMenu();
+            Screens.Play(save.Recap.Pending || GenerationComplete, NeedsSpecies);
+        }
 
         private void RefreshAdultScene() => inAdultScene = SceneManager.GetActiveScene().name == AdultScene;
 
@@ -234,6 +274,7 @@ namespace DragonflyHunter.Core
         {
             if (liveMarsh != null) liveMarsh.BeginJuvenile();
             if (RunState.Instance != null) RunState.Instance.BeginNewLife();
+            if (NeedsSpecies) Screens.ShowSpeciesSelect();
         }
 
         /// <summary>
@@ -249,6 +290,7 @@ namespace DragonflyHunter.Core
         public void CompleteGeneration(in LifeCompletion completion, int clutchBonusEp = 0, int clutchRerolls = 0)
         {
             if (GenerationComplete) return;
+            BeginRecap(false, "");
             if (clutchBonusEp > 0 && RunState.Instance != null) RunState.Instance.AddEvolutionPoints(clutchBonusEp);
             BankEvolutionPoints();
             if (clutchRerolls > 0) Lineage.MutationRerolls += clutchRerolls;
@@ -278,6 +320,8 @@ namespace DragonflyHunter.Core
         /// <summary>Called by RunState when the player dies. Ends the lineage and banks genetic memory.</summary>
         public void OnPlayerDied()
         {
+            // Before the lineage is replaced, so the card names the generation that ended.
+            BeginRecap(true, RunState.Instance != null ? RunState.Instance.DeathCause : "");
             BankEvolutionPoints();
             FallenLineage = Lineage;
             PreviousLineageSpecies = Lineage.SpeciesId;
@@ -296,6 +340,48 @@ namespace DragonflyHunter.Core
             LastLifeRecord = null;
             if (liveMarsh != null) StartCoroutine(FadeInPlace("A new lineage begins", StartJuvenileStage));
             else StartCoroutine(LoadWithFade(NymphScene, "A new lineage begins"));
+        }
+
+        // ---------- Recap ----------
+
+        /// <summary>A life ended: remember its summary (also saved, so quitting keeps it) and put the recap card up.</summary>
+        private void BeginRecap(bool lineageEnded, string cause)
+        {
+            save.Recap = new LifeRecap { Pending = true, LineageEnded = lineageEnded, Generation = Generation, Cause = cause ?? "" };
+            recapAwaitsScore = LastLifeRecord == null;
+            if (!recapAwaitsScore) FillRecap(LastLifeRecord, LastLifeScore);
+            Screens.ShowRecap();
+        }
+
+        // The life is scored a moment after it ends, from LocalCombat, so the recap is filled by whichever comes second.
+        // A recap loaded from the save is already complete and is never overwritten by a later, unrelated score.
+        private void FillRecap(LifeRecord record, in LifeScoreBreakdown score)
+        {
+            recapAwaitsScore = false;
+            LifeRecap recap = save.Recap;
+            recap.EcoPoints = score.RecapTotal;
+            recap.SecondsAlive = Mathf.FloorToInt(record.SecondsAlive);
+            recap.Hunts = record.NpcPreyEaten + record.PlayerPreyEaten + record.PvpKills;
+        }
+
+        /// <summary>
+        /// Continue on the recap card: a dead lineage starts over, and a finished generation hatches the next one.
+        /// Species Select follows when the new juvenile's lineage still needs a species.
+        /// </summary>
+        public void ContinueFromRecap()
+        {
+            if (IsTransitioning || !Screens.ContinueRecap()) return;
+            bool lineageEnded = save.Recap.LineageEnded;
+            save.Recap.Pending = false;
+            Persist();
+            if (lineageEnded || !GenerationComplete)
+            {
+                NewLineage();
+                return;
+            }
+            // The recap card offers no mutation pick, so the unused offer is dropped to let the next generation hatch.
+            Lineage.PendingOffer.Clear();
+            NextGeneration();
         }
 
         // ---------- Evolution ----------
@@ -565,8 +651,12 @@ namespace DragonflyHunter.Core
             save = new SaveData();
             account = null;
             FallenLineage = null;
+            LastLifeRecord = null;
             CloseMidRunChoice();
             Persist();
+            // The cleared save has no recap to show, and its new lineage needs a species.
+            Screens.ContinueRecap();
+            if (NeedsSpecies) Screens.ShowSpeciesSelect();
         }
 
         private void Update()
@@ -575,10 +665,7 @@ namespace DragonflyHunter.Core
             PickMidRunByKey();
 
             if (IsTransitioning || MidRunChoiceOpen || !CommonInput.RestartPressed) return;
-
-            RunState run = RunState.Instance;
-            if (run != null && run.IsDead) NewLineage();
-            else if (CanHatch) NextGeneration();
+            if (Screens.Current == MenuScreen.Recap) ContinueFromRecap();
         }
 
         // ---------- Fades ----------
@@ -590,6 +677,7 @@ namespace DragonflyHunter.Core
             AsyncOperation load = SceneManager.LoadSceneAsync(scene);
             while (load != null && !load.isDone) yield return null;
             inAdultScene = scene == AdultScene;
+            if (NeedsSpecies) Screens.ShowSpeciesSelect();
             yield return FadeIn();
         }
 

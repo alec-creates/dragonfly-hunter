@@ -7,6 +7,7 @@ namespace DragonflyHunter.Core
     public static class SessionEventKind
     {
         public const string SessionStart = "session_start";
+        public const string SaveLoad = "save_load";
         public const string SpeciesPicked = "species_picked";
         public const string LifeStart = "life_start";
         public const string Kill = "kill";

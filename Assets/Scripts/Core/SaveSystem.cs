@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using UnityEngine;
 
@@ -72,6 +73,11 @@ namespace DragonflyHunter.Core
     [Serializable]
     public class SaveData
     {
+        /// <summary>
+        /// The <see cref="SaveSystem.CurrentVersion"/> this file was written with. Files from before versioning have no
+        /// field, which <c>JsonUtility</c> reads as 0, so load can tell an old file from a current one.
+        /// </summary>
+        public int Version;
         public LineageData Lineage = new LineageData();
         /// <summary>Meta currency earned when a lineage ends. New lineages start with bonus EP from it.</summary>
         public int GeneticMemory;
@@ -87,47 +93,99 @@ namespace DragonflyHunter.Core
         /// and starter species stay unlocked when the bought-species list is empty, so an old lineage.json still plays.
         /// </summary>
         public AccountProgressionData Account = new AccountProgressionData();
+        /// <summary>The life that just ended, until the player continues past its recap card.</summary>
+        public LifeRecap Recap = new LifeRecap();
     }
 
     /// <summary>Reads and writes <see cref="SaveData"/> as JSON in the player's persistent data folder.</summary>
     public static class SaveSystem
     {
+        /// <summary>Bump when the save layout changes in a way an older file cannot be read into.</summary>
+        public const int CurrentVersion = 2;
+
         private static string FilePath => Path.Combine(Application.persistentDataPath, "lineage.json");
 
-        public static SaveData Load()
+        /// <summary>
+        /// Reads the save. A file that cannot be used is copied aside as <c>lineage.corrupt-*.json</c> before the clean
+        /// save replaces it, so a bad load never destroys the player's data.
+        /// </summary>
+        public static SaveLoadResult LoadWithReport()
         {
+            SaveLoadResult result;
             try
             {
-                if (File.Exists(FilePath))
-                {
-                    SaveData data = JsonUtility.FromJson<SaveData>(File.ReadAllText(FilePath));
-                    if (data != null && data.Lineage != null && data.Lineage.PartTiers != null && data.Lineage.PartTiers.Length == 4)
-                    {
-                        // JsonUtility leaves a missing list or nested object null instead of the field initializer.
-                        if (data.UnlockedGenes == null) data.UnlockedGenes = new List<string>();
-                        if (data.Account == null) data.Account = new AccountProgressionData();
-                        AccountProgressionData.Normalize(data.Account);
-                        // A missing lineage id is 0. Mint one and write it back so the next load keeps the same family.
-                        if (LineageIdentity.Ensure(data.Lineage)) Save(data);
-                        return data;
-                    }
-                }
+                string json = File.Exists(FilePath) ? File.ReadAllText(FilePath) : null;
+                result = Parse(json);
             }
             catch (Exception e)
             {
-                Debug.LogWarning($"Dragonfly Hunter: couldn't read save, starting fresh. {e.Message}");
+                result = Reject(SaveLoadStatus.Corrupt, 0, e.Message);
             }
 
-            SaveData created = new SaveData();
-            LineageIdentity.Ensure(created.Lineage);
-            return created;
+            if (result.Status == SaveLoadStatus.Corrupt || result.Status == SaveLoadStatus.Unsupported) BackUpBadFile();
+            if (result.Status != SaveLoadStatus.Fresh && result.Status != SaveLoadStatus.Loaded)
+            {
+                Save(result.Data);
+                Debug.LogWarning($"Dragonfly Hunter: save {result.Status} (file version {result.FoundVersion}). {result.Detail}");
+            }
+            return result;
+        }
+
+        /// <summary>
+        /// Turns save text into a playable <see cref="SaveData"/> without touching the disk. Never throws and never returns
+        /// null data: anything unusable becomes a fresh save with the reason in <see cref="SaveLoadResult.Status"/>.
+        /// </summary>
+        public static SaveLoadResult Parse(string json)
+        {
+            if (string.IsNullOrWhiteSpace(json)) return new SaveLoadResult(CreateFresh(), SaveLoadStatus.Fresh, 0, "");
+
+            // JsonUtility accepts some broken text and returns defaults, so the outline is checked first.
+            string trimmed = json.Trim();
+            if (trimmed[0] != '{' || trimmed[trimmed.Length - 1] != '}')
+                return Reject(SaveLoadStatus.Corrupt, 0, "The save is not a JSON object.");
+
+            SaveData data;
+            try
+            {
+                data = JsonUtility.FromJson<SaveData>(trimmed);
+            }
+            catch (Exception e)
+            {
+                return Reject(SaveLoadStatus.Corrupt, 0, e.Message);
+            }
+
+            if (data == null || data.Lineage == null || data.Lineage.PartTiers == null || data.Lineage.PartTiers.Length != 4)
+                return Reject(SaveLoadStatus.Corrupt, 0, "The save has no usable lineage.");
+
+            int found = data.Version;
+            if (found > CurrentVersion)
+                return Reject(SaveLoadStatus.Unsupported, found, $"The save was written by a newer version ({found}, this build reads {CurrentVersion}).");
+
+            NormalizeAccount(data);
+            if (found < CurrentVersion)
+            {
+                // The lineage layout and recap flow changed: keep what outlives a lineage and start a new one.
+                data.Lineage = new LineageData { EvolutionPoints = Math.Min(data.GeneticMemory, GameSession.MaxStartingBonus) };
+                data.Recap = new LifeRecap();
+                data.Version = CurrentVersion;
+                LineageIdentity.Ensure(data.Lineage);
+                return new SaveLoadResult(data, SaveLoadStatus.Upgraded, found, "Kept the account and started a new lineage.");
+            }
+
+            NormalizeLineage(data.Lineage);
+            if (data.Recap == null) data.Recap = new LifeRecap();
+            if (data.Recap.Cause == null) data.Recap.Cause = "";
+            LineageIdentity.Ensure(data.Lineage);
+            return new SaveLoadResult(data, SaveLoadStatus.Loaded, found, "");
         }
 
         public static void Save(SaveData data)
         {
+            if (data == null) return;
+            data.Version = CurrentVersion;
             // A new lineage object starts at 0. Minting here means a death still gets an id if the caller
             // forgot StartNew, and a real id is never replaced.
-            if (data != null && data.Lineage != null)
+            if (data.Lineage != null)
                 LineageIdentity.Ensure(data.Lineage);
             try
             {
@@ -139,9 +197,51 @@ namespace DragonflyHunter.Core
             }
         }
 
+        /// <summary>Removes the save. Backups of bad files are kept.</summary>
         public static void Delete()
         {
             if (File.Exists(FilePath)) File.Delete(FilePath);
+        }
+
+        private static SaveData CreateFresh()
+        {
+            var created = new SaveData { Version = CurrentVersion };
+            LineageIdentity.Ensure(created.Lineage);
+            return created;
+        }
+
+        private static SaveLoadResult Reject(SaveLoadStatus status, int foundVersion, string detail) =>
+            new SaveLoadResult(CreateFresh(), status, foundVersion, detail);
+
+        // JsonUtility leaves a missing list or nested object null instead of the field initializer.
+        private static void NormalizeAccount(SaveData data)
+        {
+            if (data.UnlockedGenes == null) data.UnlockedGenes = new List<string>();
+            if (data.Account == null) data.Account = new AccountProgressionData();
+            AccountProgressionData.Normalize(data.Account);
+        }
+
+        private static void NormalizeLineage(LineageData lineage)
+        {
+            if (lineage.Mutations == null) lineage.Mutations = new List<string>();
+            if (lineage.History == null) lineage.History = new List<GenerationRecord>();
+            if (lineage.PendingOffer == null) lineage.PendingOffer = new List<string>();
+            if (lineage.PartsBoughtThisGeneration == null) lineage.PartsBoughtThisGeneration = "";
+        }
+
+        private static void BackUpBadFile()
+        {
+            try
+            {
+                if (!File.Exists(FilePath)) return;
+                string stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
+                string backup = Path.Combine(Path.GetDirectoryName(FilePath), $"lineage.corrupt-{stamp}.json");
+                File.Copy(FilePath, backup, true);
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning($"Dragonfly Hunter: couldn't back up the unreadable save. {e.Message}");
+            }
         }
     }
 }

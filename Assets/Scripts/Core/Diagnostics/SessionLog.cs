@@ -93,6 +93,20 @@ namespace DragonflyHunter.Core
             }
         }
 
+        /// <summary>How the save loaded this launch, so a bug report shows when a save was upgraded, reset, or backed up.</summary>
+        public bool RecordSaveLoad(SaveLoadStatus status, int foundVersion, string detail)
+        {
+            lock (sync)
+            {
+                if (writer == null || !Defined(status)) return false;
+                StartLine(SessionEventKind.SaveLoad);
+                DiagnosticJson.AddString(line, SessionEventFields.SaveStatus, status.ToString());
+                DiagnosticJson.AddInt(line, SessionEventFields.SaveVersion, foundVersion);
+                DiagnosticJson.AddString(line, SessionEventFields.Detail, OneLine(detail, MaxReasonChars));
+                return Append();
+            }
+        }
+
         public bool RecordSpecies(SpeciesId species)
         {
             lock (sync)

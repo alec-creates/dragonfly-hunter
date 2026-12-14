@@ -9,12 +9,11 @@ namespace DragonflyHunter.UI
     /// The first scene: a softly blurred, darkened view of the marsh with a left-aligned menu. Play runs Quick Play and
     /// Browse Marshes opens the marsh browser; both load the marsh and hand the request to its online panel
     /// (<see cref="MarshLaunch"/>), which runs it once sign-in finishes. Settings and Controls open in place.
+    /// Which page is up is <see cref="ScreenFlow"/>'s call (owned by <see cref="GameSession"/>), not this component's.
     /// The build label sits in the bottom-right corner.
     /// </summary>
     public sealed class MainMenu : MonoBehaviour
     {
-        public enum Page { Main, Settings, Controls }
-
         [Tooltip("Blurred still of the marsh, made by the main menu builder.")]
         [SerializeField] private Texture2D backdrop;
         [SerializeField] private string marshScene = GameSession.AdultScene;
@@ -26,7 +25,7 @@ namespace DragonflyHunter.UI
         private readonly UiNav nav = new UiNav();
         private readonly SettingsView settingsView = new SettingsView();
         private readonly ControlsView controlsView = new ControlsView();
-        private Page page;
+        private MenuScreen shown;
         private float pageOpenedAt;
         private float leavingAt = -1f;
         private MarshLaunch.Request leavingWith;
@@ -34,9 +33,17 @@ namespace DragonflyHunter.UI
         private string buildLabel = "";
         private Texture2D shade;
 
-        public Page CurrentPage => page;
         public bool IsLeaving => leavingAt >= 0f;
         public SettingsView Settings => settingsView;
+
+        private static ScreenFlow Flow => GameSession.Instance.Screens;
+
+        private void OnEnable() => GameSession.Instance.Screens.Changed += OnScreenChanged;
+
+        private void OnDisable()
+        {
+            if (GameSession.Exists) GameSession.Instance.Screens.Changed -= OnScreenChanged;
+        }
 
         private void Start()
         {
@@ -45,7 +52,16 @@ namespace DragonflyHunter.UI
             Cursor.visible = true;
             buildLabel = BuildLabel.Read().DisplayLabel;
             shade = MakeShade();
-            Open(Page.Main);
+            OnScreenChanged(Flow.Current);
+        }
+
+        // Each screen change fades its page in and puts focus back on the entry that opened it.
+        private void OnScreenChanged(MenuScreen screen)
+        {
+            int focus = screen == MenuScreen.MainMenu ? (shown == MenuScreen.Settings ? 2 : shown == MenuScreen.Controls ? 3 : 0) : 0;
+            shown = screen;
+            pageOpenedAt = Time.unscaledTime;
+            nav.Reset(focus);
         }
 
         private void OnDestroy()
@@ -60,8 +76,9 @@ namespace DragonflyHunter.UI
                 if (Time.unscaledTime - leavingAt >= LeaveFadeSeconds) FinishLeaving();
                 return;
             }
+            if (!Flow.InMainMenu) return;
             nav.Poll();
-            if (nav.BackPressed && page != Page.Main) Open(Page.Main);
+            if (nav.BackPressed) Flow.Back();
         }
 
         // ---------- Actions (public for play-mode checks) ----------
@@ -69,14 +86,6 @@ namespace DragonflyHunter.UI
         public void Play() => Leave(MarshLaunch.Request.QuickPlay);
 
         public void Browse() => Leave(MarshLaunch.Request.Browse);
-
-        public void Open(Page next)
-        {
-            int focus = page == Page.Settings ? 2 : page == Page.Controls ? 3 : 0;
-            page = next;
-            pageOpenedAt = Time.unscaledTime;
-            nav.Reset(next == Page.Main ? focus : 0);
-        }
 
         public void Quit()
         {
@@ -86,6 +95,7 @@ namespace DragonflyHunter.UI
 
         private void Leave(MarshLaunch.Request request)
         {
+            if (IsLeaving || Flow.Current != MenuScreen.MainMenu) return;
             leavingWith = request;
             leavingAt = Time.unscaledTime;
         }
@@ -102,6 +112,9 @@ namespace DragonflyHunter.UI
 #endif
                 return;
             }
+            // Decided as the menu closes: a pending recap, then Species Select, then straight into the marsh.
+            GameSession session = GameSession.Instance;
+            session.Screens.Play(session.PendingRecap.Pending || session.GenerationComplete, session.NeedsSpecies);
             MarshLaunch.Ask(leavingWith);
             SceneManager.LoadScene(marshScene);
         }
@@ -114,21 +127,27 @@ namespace DragonflyHunter.UI
             GUI.depth = 0;
             DrawBackdrop();
 
-            Color old = GUI.color;
-            GUI.color = new Color(1f, 1f, 1f, UiWidgets.FadeIn(pageOpenedAt));
-            nav.BeginPass();
-            switch (page)
+            ScreenFlow flow = Flow;
+            if (flow.InMainMenu)
             {
-                case Page.Main: DrawMain(); break;
-                case Page.Settings:
-                    if (settingsView.Draw(nav, LeftPanel(SettingsView.PanelHeight))) Open(Page.Main);
-                    break;
-                default:
-                    if (controlsView.Draw(nav, LeftPanel(ControlsView.PanelHeight))) Open(Page.Main);
-                    break;
+                Color old = GUI.color;
+                GUI.color = new Color(1f, 1f, 1f, UiWidgets.FadeIn(pageOpenedAt));
+                nav.BeginPass();
+                switch (flow.Current)
+                {
+                    case MenuScreen.Settings:
+                        if (settingsView.Draw(nav, LeftPanel(SettingsView.PanelHeight))) flow.Back();
+                        break;
+                    case MenuScreen.Controls:
+                        if (controlsView.Draw(nav, LeftPanel(ControlsView.PanelHeight))) flow.Back();
+                        break;
+                    default:
+                        DrawMain();
+                        break;
+                }
+                nav.EndPass();
+                GUI.color = old;
             }
-            nav.EndPass();
-            GUI.color = old;
 
             float margin = UiTheme.S(28f);
             UiTheme.Label(new Rect(margin, Screen.height - margin - UiTheme.S(28f), Screen.width - margin * 2f, UiTheme.S(20f)),
@@ -161,9 +180,9 @@ namespace DragonflyHunter.UI
             item.y += itemHeight + gap;
             if (UiWidgets.MenuItem(nav, item, "Browse Marshes")) Browse();
             item.y += itemHeight + gap;
-            if (UiWidgets.MenuItem(nav, item, "Settings")) Open(Page.Settings);
+            if (UiWidgets.MenuItem(nav, item, "Settings")) Flow.OpenSettings();
             item.y += itemHeight + gap;
-            if (UiWidgets.MenuItem(nav, item, "Controls")) Open(Page.Controls);
+            if (UiWidgets.MenuItem(nav, item, "Controls")) Flow.OpenControls();
             item.y += itemHeight + gap;
             if (UiWidgets.MenuItem(nav, item, "Quit")) Quit();
         }

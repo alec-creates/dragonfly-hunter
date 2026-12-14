@@ -135,6 +135,24 @@ namespace DragonflyHunter.Tests.EditMode
         }
 
         [Test]
+        public void SaveLoad_WritesOneLineWithTheStatusVersionAndDetail()
+        {
+            using (var fx = new DiagnosticsTestSupport())
+            using (SessionLog log = Open(fx, SessionRole.Solo))
+            {
+                Assert.IsTrue(log.RecordSaveLoad(SaveLoadStatus.Upgraded, 0, "Kept the \"account\"\r\nnew lineage"));
+                Assert.IsFalse(log.RecordSaveLoad((SaveLoadStatus)99, 0, ""));
+
+                string[] lines = File.ReadAllLines(log.FilePath);
+                Assert.AreEqual(2, lines.Length);
+                StringAssert.Contains("\"kind\":\"" + SessionEventKind.SaveLoad + "\"", lines[1]);
+                StringAssert.Contains("\"saveStatus\":\"Upgraded\"", lines[1]);
+                StringAssert.Contains("\"saveVersion\":0", lines[1]);
+                StringAssert.Contains("Kept the \\\"account\\\"", lines[1]);
+            }
+        }
+
+        [Test]
         public void BadSamplesAndUnknownSpecies_AreNotWritten()
         {
             using (var fx = new DiagnosticsTestSupport())

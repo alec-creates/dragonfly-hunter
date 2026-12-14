@@ -67,7 +67,7 @@ After laying eggs, the evolution screen opens (mouse or trackpad):
 
 Death ends the lineage and earns **genetic memory** (5 per generation completed, plus 1 per 10 EP). New lineages start with bonus EP equal to your genetic memory, up to 50.
 
-Progress saves automatically to `lineage.json` in Unity's persistent data folder. **Dragonfly Hunter > Delete Save Data** wipes it, including discovered genes. All parts and mutations are defined in `Assets/Scripts/Core/Evolution.cs`.
+Progress saves automatically to `lineage.json` in Unity's persistent data folder. **Dragonfly Hunter > Diagnostics > Clear Save Data** wipes it, including discovered genes. All parts and mutations are defined in `Assets/Scripts/Core/Evolution.cs`.
 
 ## Rare genes
 
