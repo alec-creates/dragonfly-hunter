@@ -21,7 +21,7 @@ namespace DragonflyHunter.UI
         public static readonly Color LineStrong = new Color(1f, 1f, 1f, 0.22f);
         public static readonly Color Text = new Color32(0xEC, 0xEA, 0xE4, 0xFF);
         public static readonly Color Muted = new Color32(0xA2, 0xAD, 0xA8, 0xFF);
-        public static readonly Color Faint = new Color32(0x6E, 0x7B, 0x76, 0xFF);
+        public static readonly Color Faint = new Color32(0x8A, 0x96, 0x91, 0xFF);
         public static readonly Color Accent = new Color32(0xE8, 0xA3, 0x3D, 0xFF);
         public static readonly Color Danger = new Color32(0xE0, 0x6C, 0x5F, 0xFF);
 

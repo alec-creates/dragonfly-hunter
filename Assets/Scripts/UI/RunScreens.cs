@@ -267,7 +267,7 @@ namespace DragonflyHunter.UI
             int rows = life != null ? 6 : 0;
             float width = Mathf.Min(UiTheme.S(640f), Screen.width - UiTheme.S(80f));
             float height = UiTheme.S(40f + 22f + 44f + 30f + 28f) + (life != null ? UiTheme.S(26f + 70f + 16f) + rows * rowHeight + UiTheme.S(28f) : 0f)
-                           + UiTheme.S(28f + 50f + 26f + 30f + 46f + 40f);
+                           + UiTheme.S(28f + 30f + 30f + 50f + 40f);
             height = Mathf.Min(height, Screen.height - UiTheme.S(60f));
             var card = new Rect((Screen.width - width) * 0.5f, (Screen.height - height) * 0.5f, width, height);
 

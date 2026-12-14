@@ -131,8 +131,8 @@ namespace DragonflyHunter.UI
             GUI.color = old;
 
             float margin = UiTheme.S(28f);
-            GUI.Label(new Rect(margin, Screen.height - margin - UiTheme.S(20f), Screen.width - margin * 2f, UiTheme.S(20f)),
-                buildLabel, UiTheme.SmallRight);
+            UiTheme.Label(new Rect(margin, Screen.height - margin - UiTheme.S(28f), Screen.width - margin * 2f, UiTheme.S(20f)),
+                buildLabel, UiTheme.SmallRight, UiTheme.Muted);
 
             if (IsLeaving)
             {

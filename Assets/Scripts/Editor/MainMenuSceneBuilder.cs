@@ -4,8 +4,6 @@ using DragonflyHunter.UI;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
-using UnityEngine.Rendering;
-using UnityEngine.SceneManagement;
 using static DragonflyHunter.EditorTools.SceneBuildUtils;
 
 namespace DragonflyHunter.EditorTools
@@ -74,14 +72,14 @@ namespace DragonflyHunter.EditorTools
 
         // ---------- Backdrop ----------
 
-        /// <summary>The marsh from above the birth pond, looking north up the route, softened and darkened.</summary>
+        /// <summary>The marsh at reed height, looking north across the ponds, softened and darkened.</summary>
         private static Texture2D RenderBackdrop()
         {
             EditorSceneManager.OpenScene(MarshScenePath, OpenSceneMode.Single);
             var camGo = new GameObject("BackdropCamera");
             Camera cam = camGo.AddComponent<Camera>();
-            cam.transform.position = new Vector3(-6f, 9f, -104f);
-            cam.transform.rotation = Quaternion.Euler(14f, 8f, 0f);
+            cam.transform.position = new Vector3(0f, 6f, -30f);
+            cam.transform.rotation = Quaternion.Euler(6f, 15f, 0f);
             cam.fieldOfView = 60f;
             cam.farClipPlane = 600f;
             cam.clearFlags = CameraClearFlags.Skybox;
@@ -107,85 +105,113 @@ namespace DragonflyHunter.EditorTools
 
         // ---------- Species silhouettes ----------
 
-        private static void RenderSilhouettes()
+        /// <summary>One soft-edged shape of a silhouette: an ellipse (or a capsule) and how opaque it is.</summary>
+        private readonly struct Shape
         {
-            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-            Material black = new Material(Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Unlit/Color")) { color = Color.black };
-            black.SetColor("_BaseColor", Color.black);
+            public readonly bool Capsule;
+            public readonly Vector2 A;
+            public readonly Vector2 B;
+            public readonly float Radius;
+            public readonly float Angle;
+            public readonly float Alpha;
 
-            // Dragonfly and moth from above with wings spread; the mantis from the side. Heads point right.
-            RenderSilhouette(scene, "NpcDragonfly", "Dragonfly", black, topDown: true);
-            RenderSilhouette(scene, "NpcMoth", "Moth", black, topDown: true);
-            RenderSilhouette(scene, "NpcMantis", "PrayingMantis", black, topDown: false);
-            Object.DestroyImmediate(black);
+            private Shape(bool capsule, Vector2 a, Vector2 b, float radius, float angle, float alpha)
+            {
+                Capsule = capsule;
+                A = a;
+                B = b;
+                Radius = radius;
+                Angle = angle;
+                Alpha = alpha;
+            }
+
+            /// <summary>An ellipse centred at (x, y) with half-axes rx, ry, turned by degrees.</summary>
+            public static Shape Ellipse(float x, float y, float rx, float ry, float degrees = 0f, float alpha = 1f) =>
+                new Shape(false, new Vector2(x, y), new Vector2(rx, ry), 0f, degrees, alpha);
+
+            /// <summary>A rounded line from (x1, y1) to (x2, y2).</summary>
+            public static Shape Line(float x1, float y1, float x2, float y2, float radius, float alpha = 1f) =>
+                new Shape(true, new Vector2(x1, y1), new Vector2(x2, y2), radius, 0f, alpha);
+
+            /// <summary>A wing: an ellipse from a root point, pointing at an angle, with a length and half-width.</summary>
+            public static Shape Wing(float rootX, float rootY, float degrees, float length, float halfWidth, float alpha)
+            {
+                float r = degrees * Mathf.Deg2Rad;
+                var centre = new Vector2(rootX, rootY) + new Vector2(Mathf.Cos(r), Mathf.Sin(r)) * (length * 0.5f);
+                return Ellipse(centre.x, centre.y, length * 0.5f, halfWidth, degrees, alpha);
+            }
+
+            /// <summary>Signed distance in pixels (negative inside), approximate for ellipses.</summary>
+            public float Distance(Vector2 p)
+            {
+                if (Capsule)
+                {
+                    Vector2 ab = B - A;
+                    float t = Mathf.Clamp01(Vector2.Dot(p - A, ab) / Mathf.Max(ab.sqrMagnitude, 0.0001f));
+                    return Vector2.Distance(p, A + ab * t) - Radius;
+                }
+                float c = Mathf.Cos(-Angle * Mathf.Deg2Rad), s = Mathf.Sin(-Angle * Mathf.Deg2Rad);
+                Vector2 d = p - A;
+                var local = new Vector2(d.x * c - d.y * s, d.x * s + d.y * c);
+                float k = new Vector2(local.x / B.x, local.y / B.y).magnitude;
+                return (k - 1f) * Mathf.Min(B.x, B.y);
+            }
         }
 
-        private static void RenderSilhouette(Scene scene, string prefabName, string fileName, Material black, bool topDown)
+        /// <summary>
+        /// Clean drawn silhouettes for the Species Select cards (the marsh bodies are still greybox): the dragonfly
+        /// and moth from above, the mantis from the side, heads to the right. Wings are part see-through.
+        /// </summary>
+        private static void RenderSilhouettes()
         {
-            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabFolder + "/" + prefabName + ".prefab");
-            if (prefab == null)
+            var dragonfly = new[]
             {
-                Debug.LogWarning("Main menu builder: no prefab " + prefabName + "; its species card shows no art.");
-                return;
-            }
-            var go = (GameObject)PrefabUtility.InstantiatePrefab(prefab, scene);
-            go.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+                Shape.Wing(326f, 128f, 78f, 104f, 13f, 0.55f), Shape.Wing(326f, 128f, -78f, 104f, 13f, 0.55f),
+                Shape.Wing(306f, 128f, 100f, 98f, 16f, 0.55f), Shape.Wing(306f, 128f, -100f, 98f, 16f, 0.55f),
+                Shape.Line(300f, 128f, 128f, 128f, 5.5f), Shape.Line(150f, 128f, 118f, 128f, 4f),
+                Shape.Ellipse(322f, 128f, 26f, 12f), Shape.Ellipse(357f, 128f, 12f, 15f),
+            };
+            var moth = new[]
+            {
+                Shape.Wing(286f, 128f, 112f, 150f, 40f, 0.9f), Shape.Wing(286f, 128f, -112f, 150f, 40f, 0.9f),
+                Shape.Wing(262f, 128f, 148f, 100f, 36f, 0.75f), Shape.Wing(262f, 128f, -148f, 100f, 36f, 0.75f),
+                Shape.Line(222f, 128f, 300f, 128f, 13f), Shape.Ellipse(312f, 128f, 12f, 12f),
+                Shape.Line(318f, 122f, 352f, 92f, 2.5f), Shape.Line(318f, 134f, 352f, 164f, 2.5f),
+                Shape.Ellipse(352f, 92f, 5f, 9f, 40f), Shape.Ellipse(352f, 164f, 5f, 9f, -40f),
+            };
+            // Side view; y grows upward in the image, so the legs point to small y.
+            var mantis = new[]
+            {
+                Shape.Ellipse(186f, 112f, 86f, 17f, 6f), Shape.Ellipse(190f, 124f, 78f, 11f, 6f, 0.55f),
+                Shape.Line(262f, 120f, 334f, 152f, 7f), Shape.Ellipse(350f, 160f, 14f, 10f, -15f),
+                Shape.Line(356f, 168f, 398f, 196f, 1.6f), Shape.Line(352f, 168f, 384f, 206f, 1.6f),
+                Shape.Line(326f, 148f, 346f, 108f, 6.5f), Shape.Line(346f, 108f, 372f, 140f, 5f), Shape.Line(372f, 140f, 380f, 126f, 3f),
+                Shape.Line(266f, 116f, 250f, 66f, 3f), Shape.Line(250f, 66f, 266f, 30f, 2.5f),
+                Shape.Line(250f, 112f, 226f, 64f, 3f), Shape.Line(226f, 64f, 216f, 28f, 2.5f),
+                Shape.Line(214f, 104f, 168f, 64f, 3f), Shape.Line(168f, 64f, 132f, 28f, 2.5f),
+                Shape.Line(200f, 102f, 160f, 70f, 3f), Shape.Line(160f, 70f, 118f, 34f, 2.5f),
+            };
+            SaveSilhouette("Dragonfly", dragonfly);
+            SaveSilhouette("Moth", moth);
+            SaveSilhouette("PrayingMantis", mantis);
+        }
 
-            Bounds bounds = default;
-            bool any = false;
-            foreach (Renderer r in go.GetComponentsInChildren<Renderer>())
+        private static void SaveSilhouette(string fileName, Shape[] shapes)
+        {
+            var pixels = new Color[SilhouetteWidth * SilhouetteHeight];
+            for (int y = 0; y < SilhouetteHeight; y++)
+            for (int x = 0; x < SilhouetteWidth; x++)
             {
-                if (!r.enabled || !r.gameObject.activeInHierarchy || r is ParticleSystemRenderer || r is TrailRenderer || r is LineRenderer)
+                var p = new Vector2(x + 0.5f, y + 0.5f);
+                float alpha = 0f;
+                for (int i = 0; i < shapes.Length; i++)
                 {
-                    r.enabled = false;
-                    continue;
+                    float coverage = Mathf.Clamp01(0.5f - shapes[i].Distance(p)) * shapes[i].Alpha;
+                    alpha = Mathf.Max(alpha, coverage);
                 }
-                var mats = new Material[r.sharedMaterials.Length];
-                for (int i = 0; i < mats.Length; i++) mats[i] = black;
-                r.sharedMaterials = mats;
-                if (!any) bounds = r.bounds;
-                else bounds.Encapsulate(r.bounds);
-                any = true;
+                pixels[y * SilhouetteWidth + x] = new Color(1f, 1f, 1f, alpha);
             }
-            if (!any)
-            {
-                Object.DestroyImmediate(go);
-                return;
-            }
-
-            var camGo = new GameObject("SilhouetteCamera");
-            Camera cam = camGo.AddComponent<Camera>();
-            cam.orthographic = true;
-            cam.clearFlags = CameraClearFlags.SolidColor;
-            cam.backgroundColor = Color.white;
-            float aspect = SilhouetteWidth / (float)SilhouetteHeight;
-            Vector3 size = bounds.size;
-            if (topDown)
-            {
-                // Looking down with +Z (the head) toward the right of the image.
-                cam.transform.SetPositionAndRotation(bounds.center + Vector3.up * (size.y + 10f), Quaternion.LookRotation(Vector3.down, Vector3.left));
-                cam.orthographicSize = Mathf.Max(size.x * 0.5f, size.z * 0.5f / aspect) * 1.1f;
-            }
-            else
-            {
-                // From the +X side, so +Z (the head) is on the right.
-                cam.transform.SetPositionAndRotation(bounds.center + Vector3.right * (size.x + 10f), Quaternion.LookRotation(Vector3.left, Vector3.up));
-                cam.orthographicSize = Mathf.Max(size.y * 0.5f, size.z * 0.5f / aspect) * 1.1f;
-            }
-            cam.nearClipPlane = 0.01f;
-            cam.farClipPlane = 100f;
-
-            Color[] pixels = Render(cam, SilhouetteWidth * 2, SilhouetteHeight * 2);
-            Object.DestroyImmediate(camGo);
-            Object.DestroyImmediate(go);
-
-            Color[] small = Downsample(pixels, SilhouetteWidth * 2, SilhouetteHeight * 2, 2);
-            for (int i = 0; i < small.Length; i++)
-            {
-                float alpha = 1f - small[i].grayscale;
-                small[i] = new Color(1f, 1f, 1f, Mathf.Clamp01(alpha * 1.05f));
-            }
-            SavePng(SpeciesFolder + "/" + fileName + ".png", small, SilhouetteWidth, SilhouetteHeight, alpha: true);
+            SavePng(SpeciesFolder + "/" + fileName + ".png", pixels, SilhouetteWidth, SilhouetteHeight, alpha: true);
         }
 
         // ---------- Pixels ----------

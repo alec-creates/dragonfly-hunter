@@ -91,8 +91,10 @@ namespace DragonflyHunter.UI
             float y = artRect.yMax + UiTheme.S(22f);
             GUI.Label(new Rect(x, y, width, UiTheme.S(30f)), species.Name, UiTheme.Subheading);
             y += UiTheme.S(32f);
-            GUI.Label(new Rect(x, y, width, UiTheme.S(20f)), Words(species.Role.ToString()) + "  ·  " + Diet(species.Diet), UiTheme.Small);
-            y += UiTheme.S(34f);
+            GUI.Label(new Rect(x, y, width, UiTheme.S(20f)), Words(species.Role.ToString()), UiTheme.Small);
+            y += UiTheme.S(20f);
+            GUI.Label(new Rect(x, y, width, UiTheme.S(20f)), Diet(species.Diet), UiTheme.Small);
+            y += UiTheme.S(32f);
             float summaryHeight = UiTheme.Height(UiTheme.Muted16, species.Summary, width);
             GUI.Label(new Rect(x, y, width, summaryHeight), species.Summary, UiTheme.Muted16);
 
@@ -149,8 +151,8 @@ namespace DragonflyHunter.UI
 
         private static string Diet(DietType diet)
         {
-            if ((diet & DietType.NectarPollen) != 0) return "Nectar and pollen";
-            if ((diet & DietType.PlayerBugs) != 0) return "Hunts bugs and players";
+            if ((diet & DietType.NectarPollen) != 0) return "Feeds on nectar and pollen";
+            if ((diet & DietType.PlayerBugs) != 0) return "Hunts bugs and other players";
             if ((diet & DietType.SmallPrey) != 0) return "Hunts small prey";
             return Words(diet.ToString());
         }
