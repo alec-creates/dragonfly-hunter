@@ -47,6 +47,14 @@ namespace DragonflyHunter.Core
         public int Species;
         /// <summary>False until the player picks the species for a new lineage. Old saves load this as false.</summary>
         public bool SpeciesChosen;
+        /// <summary>
+        /// Stable id for this lineage. Zero means unset: an old save (JsonUtility turns a missing int into 0),
+        /// or a lineage object that has not been through <see cref="LineageIdentity.Ensure"/> or
+        /// <see cref="LineageIdentity.StartNew"/>. Combat treats 0 as unaffiliated, so a player id is always
+        /// positive once ensured. The same id stays across generations and a Keep-species pick.
+        /// A new lineage replaces it.
+        /// </summary>
+        public int LineageId;
 
         public SpeciesId SpeciesId => (SpeciesId)Species;
 
@@ -99,6 +107,8 @@ namespace DragonflyHunter.Core
                         if (data.UnlockedGenes == null) data.UnlockedGenes = new List<string>();
                         if (data.Account == null) data.Account = new AccountProgressionData();
                         AccountProgressionData.Normalize(data.Account);
+                        // A missing lineage id is 0. Mint one and write it back so the next load keeps the same family.
+                        if (LineageIdentity.Ensure(data.Lineage)) Save(data);
                         return data;
                     }
                 }
@@ -107,11 +117,18 @@ namespace DragonflyHunter.Core
             {
                 Debug.LogWarning($"Dragonfly Hunter: couldn't read save, starting fresh. {e.Message}");
             }
-            return new SaveData();
+
+            SaveData created = new SaveData();
+            LineageIdentity.Ensure(created.Lineage);
+            return created;
         }
 
         public static void Save(SaveData data)
         {
+            // A new lineage object starts at 0. Minting here means a death still gets an id if the caller
+            // forgot StartNew, and a real id is never replaced.
+            if (data != null && data.Lineage != null)
+                LineageIdentity.Ensure(data.Lineage);
             try
             {
                 File.WriteAllText(FilePath, JsonUtility.ToJson(data, true));

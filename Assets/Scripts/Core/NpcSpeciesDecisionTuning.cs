@@ -30,6 +30,18 @@ namespace DragonflyHunter.Core
         public const float HuntApproachMinUrgency = 0.45f;
         public const float HuntApproachMaxUrgency = 0.85f;
         public const float StalkApproachMaxUrgency = 0.5f;
+        /// <summary>Same-stage rival must be this many instars smaller to count as clearly weaker.</summary>
+        public const int DefaultCannibalMinInstarAdvantage = 1;
+        /// <summary>Target size power divided by ours. At or below this, the rival is clearly smaller.</summary>
+        public const float DefaultCannibalMaxSizeRatio = 0.8f;
+        /// <summary>Vitality divided by the stage maximum. At or below this, a rival who is not larger is hurt enough to hunt.</summary>
+        public const float DefaultCannibalWeakVitalityFraction = 0.45f;
+        /// <summary>How far an empty stomach pushes a borderline, not-larger rival. 0 leaves hunger out of the choice.</summary>
+        public const float DefaultCannibalHungerWeight = 0.7f;
+        /// <summary>Hunger will not consider a rival whose size ratio is above this. 1 means "not larger than us".</summary>
+        public const float DefaultCannibalHungerSizeRatio = 1f;
+        /// <summary>Added to the prey score of a clearly weaker rival so they beat a moth at the same distance.</summary>
+        public const float DefaultCannibalPreference = 0.35f;
 
         public NpcSpeciesDecisionTuning(
             SpeciesId species,
@@ -57,7 +69,13 @@ namespace DragonflyHunter.Core
             float closingScoreWeight = DefaultClosingScoreWeight,
             float wanderHoldSeconds = DefaultWanderHoldSeconds,
             float wanderUrgency = DefaultWanderUrgency,
-            float forageUrgency = DefaultForageUrgency)
+            float forageUrgency = DefaultForageUrgency,
+            int cannibalMinInstarAdvantage = DefaultCannibalMinInstarAdvantage,
+            float cannibalMaxSizeRatio = DefaultCannibalMaxSizeRatio,
+            float cannibalWeakVitalityFraction = DefaultCannibalWeakVitalityFraction,
+            float cannibalHungerWeight = DefaultCannibalHungerWeight,
+            float cannibalHungerSizeRatio = DefaultCannibalHungerSizeRatio,
+            float cannibalPreference = DefaultCannibalPreference)
         {
             if (!Enum.IsDefined(typeof(SpeciesId), species))
                 throw new ArgumentOutOfRangeException(nameof(species), "Unknown species.");
@@ -134,6 +152,23 @@ namespace DragonflyHunter.Core
             WanderHoldSeconds = RequirePositive(nameof(wanderHoldSeconds), wanderHoldSeconds);
             WanderUrgency = RequireRange(nameof(wanderUrgency), wanderUrgency, 0f, 1f);
             ForageUrgency = RequireRange(nameof(forageUrgency), forageUrgency, 0f, 1f);
+
+            if (cannibalMinInstarAdvantage < 1)
+                throw new ArgumentOutOfRangeException(
+                    nameof(cannibalMinInstarAdvantage),
+                    "Instar advantage must be at least 1 so an equal instar is not treated as weaker.");
+            CannibalMinInstarAdvantage = cannibalMinInstarAdvantage;
+            // Strictly below 1: two equal adults are not "clearly smaller".
+            CannibalMaxSizeRatio = RequireOpenUnit(nameof(cannibalMaxSizeRatio), cannibalMaxSizeRatio);
+            CannibalWeakVitalityFraction = RequireOpenUnit(
+                nameof(cannibalWeakVitalityFraction), cannibalWeakVitalityFraction);
+            CannibalHungerWeight = RequireRange(nameof(cannibalHungerWeight), cannibalHungerWeight, 0f, 1f);
+            CannibalHungerSizeRatio = RequireRange(nameof(cannibalHungerSizeRatio), cannibalHungerSizeRatio, 0.01f, 1.5f);
+            if (CannibalHungerSizeRatio < CannibalMaxSizeRatio)
+                throw new ArgumentException(
+                    "Hunger may look at a larger rival than the clearly-weaker cutoff, so its size ratio must sit at or above that cutoff.",
+                    nameof(cannibalHungerSizeRatio));
+            CannibalPreference = RequireRange(nameof(cannibalPreference), cannibalPreference, 0f, 1f);
         }
 
         public SpeciesId Species { get; }
@@ -162,6 +197,12 @@ namespace DragonflyHunter.Core
         public float WanderHoldSeconds { get; }
         public float WanderUrgency { get; }
         public float ForageUrgency { get; }
+        public int CannibalMinInstarAdvantage { get; }
+        public float CannibalMaxSizeRatio { get; }
+        public float CannibalWeakVitalityFraction { get; }
+        public float CannibalHungerWeight { get; }
+        public float CannibalHungerSizeRatio { get; }
+        public float CannibalPreference { get; }
 
         public float FleeLeashRadius => FleeRadius * FleeExitDistanceScale;
         public float HuntLeashRadius => HuntAcquireRadius * EngageExitDistanceScale;
@@ -264,6 +305,14 @@ namespace DragonflyHunter.Core
             value = RequireFinite(name, value);
             if (value < min || value > max)
                 throw new ArgumentOutOfRangeException(name, "Value must be between " + min + " and " + max + ".");
+            return value;
+        }
+
+        private static float RequireOpenUnit(string name, float value)
+        {
+            value = RequireFinite(name, value);
+            if (!(value > 0f) || !(value < 1f))
+                throw new ArgumentOutOfRangeException(name, "Value must sit strictly between 0 and 1.");
             return value;
         }
     }

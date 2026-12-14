@@ -26,6 +26,23 @@ namespace DragonflyHunter.Core
         public readonly float DirectionX;
         public readonly float DirectionY;
         public readonly float DirectionZ;
+        /// <summary>
+        /// Life stage for a rival check. Omitted rows stay <see cref="LifeStageId.Larva"/>, which a dragonfly
+        /// does not have, so an old caller that only fills the food-chain fields is not a cannibal target.
+        /// </summary>
+        public readonly LifeStageId Stage;
+        /// <summary>Instar within <see cref="Stage"/>. Negative rows are not rivals.</summary>
+        public readonly int Instar;
+        /// <summary>
+        /// Current vitality. NaN means this row has no combat profile and cannot be a rival.
+        /// Zero or less is already dead to <see cref="PvpStrikeRules"/>, so it is not a target either.
+        /// </summary>
+        public readonly float Vitality;
+        /// <summary>
+        /// Hatch protection still left, in seconds. Above zero, or non-finite, the rival rules will not start a fight.
+        /// Zero or negative means the protection has finished.
+        /// </summary>
+        public readonly float SpawnProtectionRemaining;
 
         public NearbyBugSnapshot(
             int id,
@@ -38,7 +55,11 @@ namespace DragonflyHunter.Core
             bool ambushReady,
             float directionX,
             float directionY,
-            float directionZ)
+            float directionZ,
+            LifeStageId stage = LifeStageId.Larva,
+            int instar = 0,
+            float vitality = float.NaN,
+            float spawnProtectionRemaining = 0f)
         {
             Id = id;
             LineageId = lineageId;
@@ -51,6 +72,10 @@ namespace DragonflyHunter.Core
             DirectionX = directionX;
             DirectionY = directionY;
             DirectionZ = directionZ;
+            Stage = stage;
+            Instar = instar;
+            Vitality = vitality;
+            SpawnProtectionRemaining = spawnProtectionRemaining;
         }
     }
 }

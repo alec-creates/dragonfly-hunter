@@ -14,7 +14,11 @@ namespace DragonflyHunter.Tests.EditMode
             bool hasForageBearing = false,
             float forageX = 0f,
             float forageY = 0f,
-            float forageZ = 0f)
+            float forageZ = 0f,
+            LifeStageId stage = LifeStageId.Larva,
+            int instar = 0,
+            float spawnProtectionRemaining = 0f,
+            float foodFraction = float.NaN)
         {
             return new NpcSelfState(
                 id,
@@ -25,7 +29,11 @@ namespace DragonflyHunter.Tests.EditMode
                 hasForageBearing,
                 forageX,
                 forageY,
-                forageZ);
+                forageZ,
+                stage,
+                instar,
+                spawnProtectionRemaining,
+                foodFraction);
         }
 
         public static NearbyBugSnapshot Bug(
@@ -39,7 +47,11 @@ namespace DragonflyHunter.Tests.EditMode
             bool ambushReady = false,
             float directionX = 1f,
             float directionY = 0f,
-            float directionZ = 0f)
+            float directionZ = 0f,
+            LifeStageId stage = LifeStageId.Larva,
+            int instar = 0,
+            float vitality = float.NaN,
+            float spawnProtectionRemaining = 0f)
         {
             return new NearbyBugSnapshot(
                 id,
@@ -52,7 +64,11 @@ namespace DragonflyHunter.Tests.EditMode
                 ambushReady,
                 directionX,
                 directionY,
-                directionZ);
+                directionZ,
+                stage,
+                instar,
+                vitality,
+                spawnProtectionRemaining);
         }
 
         public static NpcBrain Brain(SpeciesId species, INpcRandom random = null, int seed = 1)
@@ -60,15 +76,30 @@ namespace DragonflyHunter.Tests.EditMode
             return new NpcBrain(species, NpcDecisionConfig.CreateDefault(), random ?? new SeededNpcRandom(seed));
         }
 
-        public static NpcBrain Brain(NpcSpeciesDecisionTuning tuning, INpcRandom random = null, int seed = 1)
+        public static NpcBrain Brain(
+            NpcSpeciesDecisionTuning tuning,
+            INpcRandom random = null,
+            int seed = 1,
+            PvpCombatConfig combat = null)
         {
-            return new NpcBrain(tuning, random ?? new SeededNpcRandom(seed));
+            return new NpcBrain(tuning, random ?? new SeededNpcRandom(seed), combat);
         }
 
         public static NpcDecision Tick(NpcBrain brain, NpcSelfState self, float deltaTime, params NearbyBugSnapshot[] nearby)
         {
             if (nearby == null) nearby = Array.Empty<NearbyBugSnapshot>();
             return brain.Tick(deltaTime, self, nearby);
+        }
+
+        public static NpcDecision Tick(
+            NpcBrain brain,
+            NpcSelfState self,
+            float deltaTime,
+            float rivalRoll,
+            params NearbyBugSnapshot[] nearby)
+        {
+            if (nearby == null) nearby = Array.Empty<NearbyBugSnapshot>();
+            return brain.Tick(deltaTime, self, nearby, rivalRoll);
         }
 
         public static NpcSpeciesDecisionTuning Copy(
