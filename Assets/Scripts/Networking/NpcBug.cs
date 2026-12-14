@@ -1,0 +1,308 @@
+using System;
+using System.Runtime.CompilerServices;
+using DragonflyHunter.Adult;
+using DragonflyHunter.Core;
+using Unity.Netcode;
+using UnityEngine;
+
+namespace DragonflyHunter.Networking
+{
+    /// <summary>
+    /// An NPC bug in the shared marsh. Where the world is decided (offline, or on the host) it senses nearby bugs
+    /// from <see cref="MarshBugs"/>, ticks its own <see cref="NpcBrain"/>, and turns the decision into movement
+    /// inside its habitat area. A strike is resolved with the existing rules: <see cref="PredationRules"/> for a
+    /// dragonfly, the <see cref="MantisAmbushTracker"/> lunge for a mantis. A caught NPC is removed; a caught player
+    /// dies through its own <see cref="RunState"/>, by RPC when it lives on a client. Clients run none of this and
+    /// only show the host's synced transform. Prey a player may eat (a moth, for a dragonfly) also carries a
+    /// <see cref="FlyPrey"/> with custom movement, so the dragonfly's catch basket eats it like any fly.
+    /// </summary>
+    public class NpcBug : NetworkBehaviour, IMarshBug
+    {
+        private const int MaxNearby = 24;
+        private const float SenseRadius = 16f;
+
+        [SerializeField] private SpeciesId species = SpeciesId.Dragonfly;
+        [Tooltip("Flyers keep to a cruising height inside the area; walkers stay on its floor.")]
+        [SerializeField] private bool flies = true;
+        [Tooltip("Speed multiplier while fleeing, on top of the species patrol speed and the urgency.")]
+        [SerializeField] private float fleeSpeedScale = 2f;
+        [Tooltip("Speed multiplier while chasing prey.")]
+        [SerializeField] private float chaseSpeedScale = 1.6f;
+        [Tooltip("How fast the bug turns toward the brain's direction.")]
+        [SerializeField] private float steering = 4f;
+        [Tooltip("Seconds between dragonfly strikes, so a miss is not retried every frame.")]
+        [SerializeField] private float strikeCooldown = 0.8f;
+
+        private readonly NearbyBugSnapshot[] nearby = new NearbyBugSnapshot[MaxNearby];
+        private readonly IMarshBug[] nearbyBugs = new IMarshBug[MaxNearby];
+
+        private NpcBrain brain;
+        private NpcSpeciesProfile profile;
+        private MantisAmbushTracker mantis;
+        private FlyPrey asPrey;
+        private Vector3 areaCentre;
+        private Vector3 areaHalfSize = new Vector3(10f, 2f, 10f);
+        private float cruiseHeight;
+        private float strikeReady;
+        private bool registered;
+        private bool dead;
+
+        /// <summary>Raised on the deciding machine when this NPC is caught or removed.</summary>
+        public event Action<NpcBug> Removed;
+
+        public Transform Body => transform;
+        public SpeciesId Species => species;
+        public bool IsPlayerControlled => false;
+        public bool IsHuntable => !dead && isActiveAndEnabled;
+        public Vector3 Velocity { get; private set; }
+        public bool StunsPredators => false;
+
+        /// <summary>What the brain is doing, for tests and the Inspector.</summary>
+        public NpcDecision LastDecision { get; private set; }
+
+        /// <summary>True on a client: the host moves this bug.</summary>
+        private bool IsRemoteCopy => IsSpawned && !NetSession.HasWorldAuthority;
+
+        /// <summary>
+        /// Called by the spawner right after Instantiate, before it is spawned for clients. The brain is seeded
+        /// so the same spawn order replays the same choices; the area is the habitat box it lives in.
+        /// </summary>
+        public void Begin(NpcDecisionConfig config, int seed, Vector3 centre, Vector3 halfSize)
+        {
+            areaCentre = centre;
+            areaHalfSize = halfSize;
+            profile = NpcSpeciesProfile.Get(species);
+            brain = new NpcBrain(species, config, new SeededNpcRandom(seed));
+            mantis = species == SpeciesId.PrayingMantis ? new MantisAmbushTracker() : null;
+            var heightRandom = new SeededNpcRandom(seed ^ 0x5bd1e995);
+            cruiseHeight = Mathf.Lerp(-0.4f, 0.6f, heightRandom.NextUnitFloat()) * areaHalfSize.y;
+        }
+
+        private void Awake() => asPrey = GetComponent<FlyPrey>();
+
+        private void Start()
+        {
+            // Offline there is no network spawn; the deciding machine lists the bug here instead.
+            if (!IsSpawned && NetSession.HasWorldAuthority) Register();
+        }
+
+        public override void OnNetworkSpawn()
+        {
+            if (IsServer) Register();
+        }
+
+        public override void OnNetworkDespawn() => Unregister();
+
+        public override void OnDestroy()
+        {
+            Unregister();
+            base.OnDestroy();
+        }
+
+        private void Register()
+        {
+            if (registered) return;
+            registered = true;
+            MarshBugs.Register(this);
+        }
+
+        private void Unregister()
+        {
+            if (!registered) return;
+            registered = false;
+            MarshBugs.Unregister(this);
+            if (!dead)
+            {
+                dead = true;
+                Removed?.Invoke(this);
+            }
+        }
+
+        /// <summary>Removes this NPC: caught by a predator, or culled by the ecosystem plan.</summary>
+        public void Remove()
+        {
+            if (dead) return;
+            dead = true;
+            Removed?.Invoke(this);
+            NetSession.Remove(gameObject);
+        }
+
+        private void Update()
+        {
+            if (IsRemoteCopy || brain == null || dead) return;
+
+            float dt = Time.deltaTime;
+            if (!NetSession.IsActive && GameSession.GameplayPaused)
+            {
+                SetVelocity(Vector3.zero);
+                return;
+            }
+
+            int count = Sense();
+            var self = new NpcSelfState(SelfId, 0, species, true,
+                mantis != null && mantis.IsLungeReady, false, 0f, 0f, 0f);
+            NpcDecision decision = brain.Tick(dt, self, new ReadOnlySpan<NearbyBugSnapshot>(nearby, 0, count));
+            LastDecision = decision;
+
+            Vector3 direction = new Vector3(decision.Direction.X, decision.Direction.Y, decision.Direction.Z);
+            float speed = 0f;
+            switch (decision.Intent)
+            {
+                case NpcIntent.Wander:
+                case NpcIntent.Forage:
+                    speed = profile.PatrolSpeed;
+                    break;
+                case NpcIntent.Approach:
+                    speed = profile.PatrolSpeed * Mathf.Lerp(1f, chaseSpeedScale, decision.Urgency);
+                    break;
+                case NpcIntent.Flee:
+                    speed = profile.PatrolSpeed * Mathf.Lerp(1.2f, fleeSpeedScale, decision.Urgency);
+                    break;
+                case NpcIntent.Strike:
+                    speed = species == SpeciesId.PrayingMantis ? 0f : profile.PatrolSpeed * chaseSpeedScale;
+                    TryStrike(decision, count);
+                    break;
+            }
+
+            Vector3 desired = direction.sqrMagnitude > 0.0001f ? direction.normalized * speed : Vector3.zero;
+            desired = KeepInArea(desired);
+            Vector3 velocity = Vector3.Lerp(Velocity, desired, 1f - Mathf.Exp(-steering * dt));
+            mantis?.Tick(dt, velocity.magnitude);
+            Move(velocity, dt);
+        }
+
+        // Identity hash: a stable int per object for this session, no allocation, and the same id every NPC sees.
+        private int SelfId => RuntimeHelpers.GetHashCode(transform);
+
+        private static int IdOf(IMarshBug bug) => RuntimeHelpers.GetHashCode(bug.Body);
+
+        /// <summary>Fills the reused snapshot buffer from the marsh's bug list: every live bug within sensing range.</summary>
+        private int Sense()
+        {
+            int count = 0;
+            Vector3 here = transform.position;
+            var bugs = MarshBugs.All;
+            for (int i = 0; i < bugs.Count && count < MaxNearby; i++)
+            {
+                IMarshBug other = bugs[i];
+                if (ReferenceEquals(other, this) || other == null || other.Body == null) continue;
+                Vector3 toOther = other.Body.position - here;
+                float distance = toOther.magnitude;
+                if (distance > SenseRadius) continue;
+                Vector3 toward = distance > 0.0001f ? toOther / distance : Vector3.zero;
+                float closing = distance > 0.0001f ? Vector3.Dot(Velocity - other.Velocity, toward) : 0f;
+                bool ambushReady = other is NpcBug npc && npc.mantis != null && npc.mantis.IsAmbushReady;
+                // Each player is its own lineage; NPC backfill is unaffiliated (0).
+                int lineage = other.IsPlayerControlled ? IdOf(other) : 0;
+                nearby[count] = new NearbyBugSnapshot(IdOf(other), lineage, other.Species, distance, closing,
+                    other.IsPlayerControlled, other.IsHuntable, ambushReady, toward.x, toward.y, toward.z);
+                nearbyBugs[count] = other;
+                count++;
+            }
+            for (int i = count; i < MaxNearby; i++) nearbyBugs[i] = null;
+            return count;
+        }
+
+        private void TryStrike(in NpcDecision decision, int count)
+        {
+            if (!decision.HasTarget) return;
+            IMarshBug target = null;
+            float distance = 0f;
+            for (int i = 0; i < count; i++)
+            {
+                if (nearby[i].Id != decision.TargetId) continue;
+                target = nearbyBugs[i];
+                distance = nearby[i].Distance;
+                break;
+            }
+            if (target == null || !target.IsHuntable || target.StunsPredators) return;
+
+            bool caught;
+            if (species == SpeciesId.PrayingMantis)
+            {
+                bool lunged = mantis.TryLunge(distance);
+                caught = lunged && FoodChain.CatchSucceeds(species, target.Species, true);
+            }
+            else
+            {
+                if (Time.time < strikeReady) return;
+                strikeReady = Time.time + strikeCooldown;
+                PredationOutcome outcome = PredationRules.Evaluate(
+                    new PredationAttempt(species, target.Species, distance, profile.AggroRadius, false));
+                caught = outcome.Caught;
+            }
+            if (caught) Catch(target);
+        }
+
+        private void Catch(IMarshBug target)
+        {
+            if (target is NpcBug npc)
+            {
+                npc.Remove();
+                return;
+            }
+
+            string cause = species == SpeciesId.PrayingMantis ? "Snatched by a mantis" : "Caught by a " + species.ToString().ToLowerInvariant();
+            Vector3 victim = target.Body.position;
+            if (target is NetworkDragonfly player && player.IsSpawned && !player.IsOwner)
+            {
+                CaughtPlayerRpc(transform.position, victim, species == SpeciesId.PrayingMantis,
+                    RpcTarget.Single(player.OwnerClientId, RpcTargetUse.Temp));
+                return;
+            }
+            // The local player: offline, or the host's own bug.
+            if (RunState.Instance != null) RunState.Instance.KillFromThreat(cause, transform.position, victim);
+        }
+
+        [Rpc(SendTo.SpecifiedInParams)]
+        private void CaughtPlayerRpc(Vector3 hunterPosition, Vector3 victimPosition, bool byMantis, RpcParams rpcParams)
+        {
+            string cause = byMantis ? "Snatched by a mantis" : "Caught by a " + species.ToString().ToLowerInvariant();
+            if (RunState.Instance != null) RunState.Instance.KillFromThreat(cause, hunterPosition, victimPosition);
+        }
+
+        /// <summary>Soft walls: past the area's edge the bug turns back in. Flyers drift toward their cruising height.</summary>
+        private Vector3 KeepInArea(Vector3 desired)
+        {
+            Vector3 offset = transform.position - areaCentre;
+            Vector3 push = Vector3.zero;
+            if (offset.x > areaHalfSize.x) push.x = -1f;
+            else if (offset.x < -areaHalfSize.x) push.x = 1f;
+            if (offset.z > areaHalfSize.z) push.z = -1f;
+            else if (offset.z < -areaHalfSize.z) push.z = 1f;
+
+            float speed = Mathf.Max(desired.magnitude, profile.PatrolSpeed * 0.5f);
+            if (push.sqrMagnitude > 0f) desired = Vector3.Lerp(desired, push.normalized * speed, 0.75f);
+
+            if (flies)
+            {
+                float heightError = cruiseHeight - offset.y;
+                desired.y += Mathf.Clamp(heightError, -1f, 1f) * profile.PatrolSpeed * 0.5f;
+            }
+            else
+            {
+                desired.y = 0f;
+            }
+            return desired;
+        }
+
+        private void Move(Vector3 velocity, float dt)
+        {
+            Vector3 position = transform.position + velocity * dt;
+            float floor = areaCentre.y - areaHalfSize.y;
+            float ceiling = areaCentre.y + areaHalfSize.y;
+            position.y = flies ? Mathf.Clamp(position.y, floor, ceiling) : floor;
+            transform.position = position;
+
+            Vector3 flat = new Vector3(velocity.x, 0f, velocity.z);
+            if (flat.sqrMagnitude > 0.04f) transform.rotation = Quaternion.LookRotation(flat);
+            SetVelocity(velocity);
+        }
+
+        private void SetVelocity(Vector3 velocity)
+        {
+            Velocity = velocity;
+            if (asPrey != null) asPrey.SetExternalVelocity(velocity);
+        }
+    }
+}

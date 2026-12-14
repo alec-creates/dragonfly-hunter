@@ -81,6 +81,7 @@ namespace DragonflyHunter.EditorTools
             dragonfly.transform.rotation = Quaternion.identity; // facing north, toward the better pond
             dragonfly.gameObject.AddComponent<DragonflyHunger>();
             dragonfly.gameObject.AddComponent<DragonflyLifeBody>();
+            dragonfly.gameObject.AddComponent<LocalPlayerBug>(); // NPCs sense the single-player dragonfly
 
             Vector2 arena = new Vector2(HalfWidth - 2f, HalfLength - 2f);
             var so = new SerializedObject(dragonfly);
@@ -110,7 +111,12 @@ namespace DragonflyHunter.EditorTools
             // Local two-player: Host / Join swaps the scene dragonfly for one networked player each.
             GameObject player = NetworkPrefabBuilder.BuildPlayerPrefab(dragonflyBody, dragonflyEyes, wing, leadMat, burstMat,
                                                                        dragonfly.transform.position, arena);
-            NetworkPrefabBuilder.AddNetworkManager(player, flyPrefab, birdPrefab,
+            // NPC bugs: the host spawns them from the ecosystem plan.
+            NpcBug npcDragonfly = NpcPrefabBuilder.BuildDragonfly(wing);
+            NpcBug npcMoth = NpcPrefabBuilder.BuildMoth();
+            NpcBug npcMantis = NpcPrefabBuilder.BuildMantis();
+
+            NetworkPrefabBuilder.AddNetworkManager(player, flyPrefab, birdPrefab, npcDragonfly, npcMoth, npcMantis,
                 AssetDatabase.LoadAssetAtPath<FlyPrey>(PrefabFolder + "/SpeedyHorsefly.prefab"),
                 AssetDatabase.LoadAssetAtPath<FlyPrey>(PrefabFolder + "/GlowingMoth.prefab"));
             NetworkConnectUI connect = NetworkPrefabBuilder.AddConnectUI(dragonfly);
@@ -119,9 +125,10 @@ namespace DragonflyHunter.EditorTools
                 new Behaviour[] { nymphHud, topDown }, new Behaviour[] { flightHud, chase });
             SetRef(connect, "liveMarsh", live);
 
-            // The ecosystem planner runs here; the NPC step gives it a spawner.
+            // The ecosystem planner decides how many NPCs of each species; the spawner puts them in their habitats.
             var ecosystem = new GameObject("EcosystemDirector").AddComponent<EcosystemDirector>();
             SetRef(ecosystem, "liveMarsh", live);
+            BuildNpcSpawner(ecosystem, live, npcDragonfly, npcMoth, npcMantis);
 
             EditorSceneManager.SaveScene(scene, ScenePath);
             AddSceneToBuildSettings(ScenePath);
@@ -176,6 +183,42 @@ namespace DragonflyHunter.EditorTools
             SetArray(so.FindProperty("habitats"), pond, mothLarva, mantisNymph);
             so.ApplyModifiedPropertiesWithoutUndo();
             return live;
+        }
+
+        /// <summary>
+        /// Where adult NPCs live: dragonflies over the whole marsh, moths over the meadow, mantises in the reed thicket
+        /// (the last two are placeholders). The zones sit under LiveMarsh with the juvenile ones.
+        /// </summary>
+        private static void BuildNpcSpawner(EcosystemDirector director, LiveMarsh live, NpcBug dragonfly, NpcBug moth, NpcBug mantis)
+        {
+            Transform zones = live.transform;
+            Vector3 airSize = new Vector3((HalfWidth - 6f) * 2f, 6f, (HalfLength - 25f) * 2f);
+            HabitatZone air = MakeHabitat(zones, "Habitat_DragonflyAdult_MarshAir", SpeciesId.Dragonfly, LifeStageId.Adult,
+                new Vector3(0f, 5f, 0f), airSize, 3f, false);
+            Vector3 meadowSize = new Vector3(22f, 3f, 30f);
+            HabitatZone meadow = MakeHabitat(zones, "Habitat_MothAdult_Meadow (placeholder)", SpeciesId.Moth, LifeStageId.Adult,
+                new Vector3(-24f, 2.5f, -40f), meadowSize, 1.5f, true);
+            Vector3 thicketSize = new Vector3(16f, 1f, 24f);
+            HabitatZone thicket = MakeHabitat(zones, "Habitat_MantisAdult_Reeds (placeholder)", SpeciesId.PrayingMantis, LifeStageId.Adult,
+                new Vector3(26f, 0.9f, 12f), thicketSize, 0f, true);
+
+            var spawner = new GameObject("NpcSpawner").AddComponent<MarshNpcSpawner>();
+            var so = new SerializedObject(spawner);
+            so.FindProperty("director").objectReferenceValue = director;
+            SerializedProperty list = so.FindProperty("habitats");
+            list.arraySize = 3;
+            SetNpcHabitat(list.GetArrayElementAtIndex(0), SpeciesId.Dragonfly, dragonfly, air, airSize * 0.5f);
+            SetNpcHabitat(list.GetArrayElementAtIndex(1), SpeciesId.Moth, moth, meadow, meadowSize * 0.5f);
+            SetNpcHabitat(list.GetArrayElementAtIndex(2), SpeciesId.PrayingMantis, mantis, thicket, thicketSize * 0.5f);
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static void SetNpcHabitat(SerializedProperty entry, SpeciesId species, NpcBug prefab, HabitatZone zone, Vector3 halfSize)
+        {
+            entry.FindPropertyRelative("species").enumValueIndex = (int)species;
+            entry.FindPropertyRelative("prefab").objectReferenceValue = prefab;
+            entry.FindPropertyRelative("zone").objectReferenceValue = zone;
+            entry.FindPropertyRelative("areaHalfSize").vector3Value = halfSize;
         }
 
         private static HabitatZone MakeHabitat(Transform parent, string name, SpeciesId species, LifeStageId stage,
