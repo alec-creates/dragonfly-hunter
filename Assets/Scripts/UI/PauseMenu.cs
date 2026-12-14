@@ -9,7 +9,8 @@ using UnityEngine.SceneManagement;
 namespace DragonflyHunter.UI
 {
     /// <summary>
-    /// The in-game menu on Esc (or gamepad Start while playing): Resume, Settings, Controls, Leave Marsh.
+    /// The in-game menu on Esc (or gamepad Start while playing): Resume, Settings, Controls, Report a bug, Leave Marsh.
+    /// Report a bug bundles the playtest logs (<see cref="PlaytestProbe.CreateReport"/>) and opens the folder.
     /// Offline it pauses time; in an online marsh the world keeps running, so it only takes over the controls.
     /// It does not open over the death, evolution or perk screens, or Species Select (they own the screen then).
     /// Leaving loads the main menu; the marsh's online panel leaves the session as it unloads.
@@ -33,6 +34,11 @@ namespace DragonflyHunter.UI
         private Page page;
         private float pageOpenedAt;
         private float leavingAt = -1f;
+        private string reportStatus = "";
+        private float reportAt = -100f;
+
+        /// <summary>The last Report a bug result, for play-mode checks.</summary>
+        public FeedbackResult LastReport { get; private set; }
 
         /// <summary>True while the pause menu is on screen.</summary>
         public static bool IsOpen => instance != null && instance.open;
@@ -147,6 +153,17 @@ namespace DragonflyHunter.UI
 
         public void LeaveMarsh() => leavingAt = Time.unscaledTime;
 
+        /// <summary>Builds the feedback bundle (logs, errors, system summary) and opens its folder.</summary>
+        public void ReportBug()
+        {
+            LastReport = PlaytestProbe.CreateReport(null);
+            reportAt = Time.unscaledTime;
+            if (LastReport == null) reportStatus = "Logging is off, so there is nothing to report.";
+            else if (LastReport.Succeeded) reportStatus = "Report saved. Send the zip next to the folder that opened.";
+            else if (!string.IsNullOrEmpty(LastReport.FolderPath)) reportStatus = "Report folder saved, but the zip failed.";
+            else reportStatus = "Couldn't save the report.";
+        }
+
         private void FinishLeaving()
         {
             leavingAt = -1f;
@@ -195,7 +212,8 @@ namespace DragonflyHunter.UI
             bool online = NetSession.IsActive;
             float itemHeight = UiTheme.S(54f);
             float gap = UiTheme.S(4f);
-            float height = UiTheme.S(40f + 44f + (online ? 34f : 0f) + 32f + 40f) + 4 * (itemHeight + gap);
+            bool showReport = reportStatus.Length > 0 && Time.unscaledTime - reportAt < 8f;
+            float height = UiTheme.S(40f + 44f + (online ? 34f : 0f) + 32f + 40f + (showReport ? 34f : 0f)) + 5 * (itemHeight + gap);
             Rect panel = LeftPanel(height);
             float pad = UiTheme.S(40f);
             float x = panel.x + pad;
@@ -217,7 +235,13 @@ namespace DragonflyHunter.UI
             item.y += itemHeight + gap;
             if (UiWidgets.MenuItem(nav, item, "Controls")) Show(Page.Controls);
             item.y += itemHeight + gap;
+            if (UiWidgets.MenuItem(nav, item, "Report a bug")) ReportBug();
+            item.y += itemHeight + gap;
             if (UiWidgets.MenuItem(nav, item, "Leave Marsh")) LeaveMarsh();
+            if (showReport)
+            {
+                GUI.Label(new Rect(x, item.yMax + UiTheme.S(10f), panel.width - pad * 2f, UiTheme.S(24f)), reportStatus, UiTheme.Muted16);
+            }
         }
 
         private static Rect LeftPanel(float height)

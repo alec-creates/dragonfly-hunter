@@ -14,7 +14,9 @@ namespace DragonflyHunter.Networking
     /// <see cref="PvpStrikeRules"/>, the same call a player's bite makes: vitality, dodges, slips and the kill all come
     /// from there, and a mantis still needs its <see cref="MantisAmbushTracker"/> charge. An eaten NPC is removed; a
     /// bitten player hears about it through its own combat body. An NPC dragonfly bitten by another dragonfly turns on
-    /// it for a while (the cannibal rules let it bite back; the brain itself never starts a cannibal fight). Clients
+    /// it for a while, and an adult NPC dragonfly also starts its own cannibal hunt on a clearly weaker dragonfly (or an
+    /// equal when hungry): each row carries the other bug's combat profile (stage, instar, vitality, hatch protection)
+    /// and the brain gets <see cref="MarshStrikes.Combat"/>, so <see cref="PvpStrikeRules"/> family and protection gates apply. Clients
     /// run none of this and only show the host's synced transform. Prey a player may eat (a moth, for a dragonfly) also carries a
     /// <see cref="FlyPrey"/> with custom movement, so the dragonfly's catch basket eats it like any fly.
     /// </summary>
@@ -55,6 +57,7 @@ namespace DragonflyHunter.Networking
         private readonly BugVitals vitals = new BugVitals();
         private ICombatBug rival;
         private float rivalUntil;
+        private SeededNpcRandom rivalRandom;
 
         /// <summary>Raised on the deciding machine when this NPC is caught or removed.</summary>
         public event Action<NpcBug> Removed;
@@ -84,7 +87,9 @@ namespace DragonflyHunter.Networking
             areaCentre = centre;
             areaHalfSize = halfSize;
             profile = NpcSpeciesProfile.Get(species);
-            brain = new NpcBrain(species, config, new SeededNpcRandom(seed));
+            // The combat config turns on the brain's cannibal hunt (adult self + rival rows with a combat profile).
+            brain = new NpcBrain(species, config, new SeededNpcRandom(seed), MarshStrikes.Combat);
+            rivalRandom = new SeededNpcRandom(seed ^ 0x51f2c0e3);
             mantis = species == SpeciesId.PrayingMantis ? new MantisAmbushTracker() : null;
             var heightRandom = new SeededNpcRandom(seed ^ 0x5bd1e995);
             cruiseHeight = Mathf.Lerp(-0.4f, 0.6f, heightRandom.NextUnitFloat()) * areaHalfSize.y;
@@ -153,9 +158,13 @@ namespace DragonflyHunter.Networking
             }
 
             int count = Sense();
+            BugCombatant body = vitals.State;
+            // NPCs have no stomach yet: NaN counts as sated, so only a clearly weaker rival is hunted.
             var self = new NpcSelfState(SelfId, 0, species, true,
-                mantis != null && mantis.IsLungeReady, false, 0f, 0f, 0f);
-            NpcDecision decision = brain.Tick(dt, self, new ReadOnlySpan<NearbyBugSnapshot>(nearby, 0, count));
+                mantis != null && mantis.IsLungeReady, false, 0f, 0f, 0f,
+                body.Stage, body.Instar, body.SpawnProtectionRemaining, float.NaN);
+            NpcDecision decision = brain.Tick(dt, self, new ReadOnlySpan<NearbyBugSnapshot>(nearby, 0, count),
+                rivalRandom.NextUnitFloat());
             LastDecision = decision;
 
             Vector3 direction = new Vector3(decision.Direction.X, decision.Direction.Y, decision.Direction.Z);
@@ -209,8 +218,20 @@ namespace DragonflyHunter.Networking
                 float closing = distance > 0.0001f ? Vector3.Dot(Velocity - other.Velocity, toward) : 0f;
                 bool ambushReady = other is NpcBug npc && npc.mantis != null && npc.mantis.IsAmbushReady;
                 // The real lineage: one id for all of a player's bugs, 0 for NPC backfill, so family immunity can trip.
-                nearby[count] = new NearbyBugSnapshot(IdOf(other), other.LineageId, other.Species, distance, closing,
-                    other.IsPlayerControlled, other.IsHuntable, ambushReady, toward.x, toward.y, toward.z);
+                // A hatched combat body makes the row a possible rival; anything else keeps NaN vitality (food chain only).
+                ICombatBug combat = other as ICombatBug ?? other.Body.GetComponent<ICombatBug>();
+                if (combat != null && combat.Vitals != null && combat.Vitals.Hatched)
+                {
+                    BugCombatant b = combat.Vitals.State;
+                    nearby[count] = new NearbyBugSnapshot(IdOf(other), other.LineageId, other.Species, distance, closing,
+                        other.IsPlayerControlled, other.IsHuntable, ambushReady, toward.x, toward.y, toward.z,
+                        b.Stage, b.Instar, b.Vitality, b.SpawnProtectionRemaining);
+                }
+                else
+                {
+                    nearby[count] = new NearbyBugSnapshot(IdOf(other), other.LineageId, other.Species, distance, closing,
+                        other.IsPlayerControlled, other.IsHuntable, ambushReady, toward.x, toward.y, toward.z);
+                }
                 nearbyBugs[count] = other;
                 count++;
             }

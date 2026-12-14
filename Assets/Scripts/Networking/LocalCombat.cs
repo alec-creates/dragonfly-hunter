@@ -26,6 +26,8 @@ namespace DragonflyHunter.Networking
         private bool listening;
         private SpeciesId lifeSpecies;
         private LifeStageId juvenileStage;
+        // Unique per life in this process, so the playtest log never drops a second life's end as a repeat.
+        private int lifeId;
 
         private bool eatenPending;
         private SpeciesId killerSpecies;
@@ -82,20 +84,13 @@ namespace DragonflyHunter.Networking
                 ? definition.LifeStages[0]
                 : LifeStageId.Nymph;
             bool adult = GameSession.Exists && GameSession.Instance.InAdultStage;
-            life.Begin(0, LocalLineage, lifeSpecies, adult ? LifeStageId.Adult : juvenileStage, 0, true);
+            lifeId = PlaytestProbe.BeginLife(lifeSpecies);
+            life.Begin(lifeId, LocalLineage, lifeSpecies, adult ? LifeStageId.Adult : juvenileStage, 0, true);
             eatenPending = false;
         }
 
-        private static int LocalLineage
-        {
-            get
-            {
-                NetworkManager network = NetworkManager.Singleton;
-                if (!NetSession.IsActive || network == null) return PlayerLineage.Offline;
-                ulong id = network.LocalClientId + 1;
-                return id > int.MaxValue ? int.MaxValue : (int)id;
-            }
-        }
+        // The save's lineage id (distinct per Multiplayer Play Mode window): the same family the host stamps on our bug.
+        private static int LocalLineage => PlayerLineage.Local;
 
         private void Update()
         {
@@ -146,6 +141,7 @@ namespace DragonflyHunter.Networking
             eatenPending = false;
             if (record == null || !GameSession.Exists) return;
             LifeScoreBreakdown score = LifeScoreRules.Score(record, MarshStrikes.Score);
+            PlaytestProbe.EndLife(record);
             GameSession.Instance.RecordLifeScore(record, score);
         }
 
@@ -179,6 +175,8 @@ namespace DragonflyHunter.Networking
             if (run != null) run.RaiseFeedback(ThreatBeat.FlyCatch);
             if (!result.Eaten) return;
             if (result.Reward.Granted && GameSession.Exists) GameSession.Instance.BankEcoPoints(result.Reward.EcoPoints);
+            // Only the biter's machine logs the kill, so two machines never count it twice.
+            PlaytestProbe.RecordKill(lifeId, victim.Species, victim.IsPlayer, result.Reward.Granted ? result.Reward.EcoPoints : 0);
             if (result.Reward.Granted && hunger != null) hunger.Feed(result.Reward.HungerFraction);
         }
 

@@ -54,6 +54,7 @@ namespace DragonflyHunter.Networking
             new NetworkVariable<FixedString64Bytes>(default, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
         private string playerId = "";
         private readonly NetworkVariable<SpeciesId> sharedSpecies = new NetworkVariable<SpeciesId>(SpeciesId.Dragonfly);
+        private readonly NetworkVariable<int> sharedLineage = new NetworkVariable<int>(0);
 
         private DragonflyController controller;
         private Rigidbody body;
@@ -66,7 +67,7 @@ namespace DragonflyHunter.Networking
         /// <summary>The owner's Unity Gaming Services player id (also their voice id), or empty offline and in local tests.</summary>
         public string ServicesPlayerId => playerId;
         public bool IsPlayerControlled => true;
-        public int LineageId => PlayerLineage.Of(this);
+        public int LineageId => PlayerLineage.Resolve(sharedLineage.Value, this);
 
         /// <summary>True when flies should flee this player and birds may hunt it.</summary>
         public bool IsHuntable => CurrentState == PlayState.Playing;
@@ -106,6 +107,9 @@ namespace DragonflyHunter.Networking
 
         /// <summary>Host only, before spawning: which species this player picked.</summary>
         public void SetSpecies(SpeciesId species) => sharedSpecies.Value = species;
+
+        /// <summary>Host only, before spawning: the owner's save lineage id, sent with its spawn request.</summary>
+        public void SetLineage(int lineage) => sharedLineage.Value = lineage > 0 ? lineage : 0;
 
         public override void OnNetworkSpawn()
         {

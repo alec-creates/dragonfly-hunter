@@ -19,7 +19,7 @@ namespace DragonflyHunter.Networking
     {
         private const string SpawnMessage = "marsh-spawn";
         private const int RemoveRequest = -1;
-        private const int RequestBytes = sizeof(int) + sizeof(float) * 4;
+        private const int RequestBytes = sizeof(int) * 2 + sizeof(float) * 4;
 
         private readonly NetworkManager manager;
         private readonly GameObject dragonflyPrefab;
@@ -65,17 +65,18 @@ namespace DragonflyHunter.Networking
         /// already has. Called when the local juvenile molts, or on joining a marsh as an adult.
         /// </summary>
         public void RequestSpawn(SpeciesId species, Vector3 position, Quaternion rotation) =>
-            Send((int)species, position, rotation.eulerAngles.y);
+            Send((int)species, position, rotation.eulerAngles.y, PlayerLineage.Local);
 
         /// <summary>Asks the host to remove this machine's bug: a new life starts as a local juvenile.</summary>
-        public void RequestRemove() => Send(RemoveRequest, Vector3.zero, 0f);
+        public void RequestRemove() => Send(RemoveRequest, Vector3.zero, 0f, 0);
 
-        private void Send(int request, Vector3 position, float yaw)
+        // lineage: the sender's save lineage id (PlayerLineage.Local), stamped on the bug so every machine sees one family.
+        private void Send(int request, Vector3 position, float yaw, int lineage)
         {
             if (!manager.IsListening) return;
             if (manager.IsServer)
             {
-                Handle(manager.LocalClientId, request, position, yaw);
+                Handle(manager.LocalClientId, request, position, yaw, lineage);
                 return;
             }
 
@@ -83,6 +84,7 @@ namespace DragonflyHunter.Networking
             writer.WriteValueSafe(request);
             writer.WriteValueSafe(position);
             writer.WriteValueSafe(yaw);
+            writer.WriteValueSafe(lineage);
             manager.CustomMessagingManager.SendNamedMessage(SpawnMessage, NetworkManager.ServerClientId, writer, NetworkDelivery.Reliable);
         }
 
@@ -153,13 +155,14 @@ namespace DragonflyHunter.Networking
             reader.ReadValueSafe(out int request);
             reader.ReadValueSafe(out Vector3 position);
             reader.ReadValueSafe(out float yaw);
-            Handle(senderId, request, position, yaw);
+            reader.ReadValueSafe(out int lineage);
+            Handle(senderId, request, position, yaw, lineage);
         }
 
-        private void Handle(ulong clientId, int request, Vector3 position, float yaw)
+        private void Handle(ulong clientId, int request, Vector3 position, float yaw, int lineage)
         {
             if (request == RemoveRequest) Remove(clientId);
-            else Spawn(clientId, (SpeciesId)request, position, yaw);
+            else Spawn(clientId, (SpeciesId)request, position, yaw, lineage);
         }
 
         /// <summary>Host only: the player's shared bug goes away while their next juvenile grows.</summary>
@@ -171,7 +174,7 @@ namespace DragonflyHunter.Networking
         }
 
         /// <summary>Host only. A new adult is always a fresh body: any old one (a dead bug) is despawned first.</summary>
-        private void Spawn(ulong clientId, SpeciesId species, Vector3 position, float yaw)
+        private void Spawn(ulong clientId, SpeciesId species, Vector3 position, float yaw, int lineage)
         {
             GameObject prefab = PrefabFor(species);
             if (prefab == null || !manager.ConnectedClients.TryGetValue(clientId, out NetworkClient client)) return;
@@ -181,7 +184,12 @@ namespace DragonflyHunter.Networking
 
             float facing = float.IsNaN(yaw) || float.IsInfinity(yaw) ? 0f : yaw;
             GameObject instance = Object.Instantiate(prefab, SpawnPosition(clientId, position, prefab), Quaternion.Euler(0f, facing, 0f));
-            if (instance.TryGetComponent(out NetworkDragonfly bug)) bug.SetSpecies(species);
+            if (instance.TryGetComponent(out NetworkDragonfly bug))
+            {
+                bug.SetSpecies(species);
+                bug.SetLineage(lineage);
+            }
+            if (instance.TryGetComponent(out NetworkMoth moth)) moth.SetLineage(lineage);
             instance.GetComponent<NetworkObject>().SpawnAsPlayerObject(clientId, true);
         }
     }

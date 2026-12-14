@@ -23,6 +23,7 @@ namespace DragonflyHunter.Networking
             new NetworkVariable<bool>(true, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
         private readonly NetworkVariable<Vector3> sharedVelocity =
             new NetworkVariable<Vector3>(Vector3.zero, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+        private readonly NetworkVariable<int> sharedLineage = new NetworkVariable<int>(0);
         private readonly NetworkVariable<bool> sharedStun =
             new NetworkVariable<bool>(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
 
@@ -33,7 +34,7 @@ namespace DragonflyHunter.Networking
         public Transform Body => transform;
         public SpeciesId Species => SpeciesId.Moth;
         public bool IsPlayerControlled => true;
-        public int LineageId => PlayerLineage.Of(this);
+        public int LineageId => PlayerLineage.Resolve(sharedLineage.Value, this);
         public bool IsHuntable => IsOwner ? LocalHuntable : sharedHuntable.Value;
         public Vector3 Velocity => IsOwner ? controller.Velocity : sharedVelocity.Value;
         public bool StunsPredators => IsOwner ? LocalStun : sharedStun.Value;
@@ -50,6 +51,9 @@ namespace DragonflyHunter.Networking
         }
 
         private static bool LocalStun => RunState.Instance != null && RunState.Instance.PredatorsStunned;
+
+        /// <summary>Host only, before spawning: the owner's save lineage id, sent with its spawn request.</summary>
+        public void SetLineage(int lineage) => sharedLineage.Value = lineage > 0 ? lineage : 0;
 
         private void Awake()
         {
