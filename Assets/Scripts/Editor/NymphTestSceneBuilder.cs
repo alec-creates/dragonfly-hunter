@@ -75,8 +75,8 @@ namespace DragonflyHunter.EditorTools
         /// <summary>The fish patrols a square this far out from the pond centre.</summary>
         private const float FishRoute = 16f;
         private const float NurseryRadius = 3f;
-        /// <summary>Safe spawn patches: the middle and two far corners, clear of the fish's square and the reed beds.</summary>
-        private static readonly Vector3[] NurseryOffsets = { new(0, 0, 0), new(-20, 0, -20), new(20, 0, 20) };
+        /// <summary>Safe spawn patches inside the fish's square, clear of its route, the walls and the reed beds.</summary>
+        private static readonly Vector3[] NurseryOffsets = { new(0, 0, 0), new(-11, 0, 0), new(11, 0, 0) };
 
         /// <summary>
         /// Builds the nymph pond around <paramref name="centre"/> (the floor height): floor, edges, reed beds,
