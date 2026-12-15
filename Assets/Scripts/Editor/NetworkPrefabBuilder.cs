@@ -89,12 +89,15 @@ namespace DragonflyHunter.EditorTools
             return saved;
         }
 
-        /// <summary>A diving bird the host runs and every player sees.</summary>
-        public static BirdPredator BuildBirdPrefab(Material mat)
+        /// <summary>
+        /// A visiting bird the host runs and every player sees, with its warning: a ground shadow in
+        /// <paramref name="shadowMat"/> and the <paramref name="call"/> it gives before a dive.
+        /// </summary>
+        public static BirdPredator BuildBirdPrefab(Material mat, Material shadowMat, AudioClip call)
         {
             var root = new GameObject("Bird");
             MakeHostDriven(root);
-            root.AddComponent<BirdPredator>();
+            BirdPredator bird = root.AddComponent<BirdPredator>();
 
             GameObject body = Visual(PrimitiveType.Capsule, root.transform, mat, "Body");
             body.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
@@ -105,6 +108,22 @@ namespace DragonflyHunter.EditorTools
             GameObject beak = Visual(PrimitiveType.Cube, root.transform, mat, "Beak");
             beak.transform.localPosition = new Vector3(0f, 0f, 1.2f);
             beak.transform.localScale = new Vector3(0.15f, 0.15f, 0.5f);
+
+            GameObject shadow = Visual(PrimitiveType.Quad, root.transform, shadowMat, "WarningShadow");
+            var shadowRenderer = shadow.GetComponent<MeshRenderer>();
+            shadowRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            shadowRenderer.receiveShadows = false;
+            var voice = root.AddComponent<AudioSource>();
+            voice.playOnAwake = false;
+            voice.spatialBlend = 1f;
+            voice.rolloffMode = AudioRolloffMode.Linear;
+            voice.minDistance = 10f;
+            voice.maxDistance = 90f;
+            var cue = root.AddComponent<BirdWarningCue>();
+            SetRef(cue, "bird", bird);
+            SetRef(cue, "shadow", shadowRenderer);
+            SetRef(cue, "callSource", voice);
+            SetRef(cue, "callClip", call);
 
             GameObject saved = PrefabUtility.SaveAsPrefabAsset(root, BirdPrefabPath);
             Object.DestroyImmediate(root);

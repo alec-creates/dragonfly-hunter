@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using DragonflyHunter.Core;
 using DragonflyHunter.Networking;
 using Unity.Netcode;
@@ -6,10 +7,12 @@ using UnityEngine;
 namespace DragonflyHunter.Adult
 {
     /// <summary>
-    /// A bird that circles high above the marsh and dives at the dragonfly when it flies below.
+    /// A bird that visits the marsh: it flies in from past the edge, circles over a flying player for a while,
+    /// warns (its shadow sweeps the ground and it calls, see <see cref="BirdWarningCue"/>), then dives at them.
     /// The dive aims at where the dragonfly is going, but the bird can only turn so fast,
-    /// so a well-timed dart to the side makes it miss. After a dive it climbs back and rests.
-    /// The circle is centred on wherever the bird is placed or spawned.
+    /// so a well-timed dart to the side makes it miss. After its dives it flies off and the
+    /// <see cref="BirdSpawner"/> removes it. A bird placed in a scene by hand (no spawner) instead circles where it
+    /// stands forever and dives again after each rest, as birds used to.
     /// In a network session only the host runs the bird: it hunts the nearest in-play player, a
     /// NetworkTransform shows it to clients, and the threat and catch reach the hunted player
     /// alone, so one player's danger never shakes the other player's screen. Each player's own
@@ -18,12 +21,15 @@ namespace DragonflyHunter.Adult
     /// </summary>
     public class BirdPredator : NetworkBehaviour
     {
-        private enum State { Circle, Dive, Recover }
+        /// <summary>Where a bird is in its visit. Shared with clients so every player sees the same warning.</summary>
+        public enum Phase : byte { Arriving, Circling, Warning, Diving, Recovering, Leaving }
 
         [Header("Circling")]
         [SerializeField] private float circleRadius = 14f;
         [SerializeField] private float circleHeight = 18f;
         [SerializeField] private float circleSpeed = 9f;
+        [Tooltip("How fast the circle drifts after the player it is stalking, in metres per second.")]
+        [SerializeField] private float circleFollowSpeed = 4f;
 
         [Header("Diving")]
         [SerializeField] private float detectRange = 24f;
@@ -35,6 +41,7 @@ namespace DragonflyHunter.Adult
 
         [Header("Recovery")]
         [SerializeField] private float recoverSpeed = 8f;
+        [Tooltip("Rest between dives for a bird placed by hand. Spawned birds use their BirdPacing instead.")]
         [SerializeField] private float restSeconds = 3f;
 
         [Header("Threat")]
@@ -60,18 +67,28 @@ namespace DragonflyHunter.Adult
         private NetworkDragonfly preyNetwork;
         private GoalPond goal;
         private DragonflyCatcher clutchCatcher;
+        private BirdSpawner spawner;
+        private BirdPacing pacing;
         private Vector3 centre;
         private Vector3 velocity;
-        private State state = State.Circle;
+        private Vector3 exitPoint;
+        private Phase state = Phase.Circling;
         private float angle;
         private float timer;
+        private float patienceLeft;
+        private int divesLeft = int.MaxValue;
         private float threat;
         private bool hadSight;
+        private bool visitStarted;
 
         // What clients need to show this bird's danger to the player it is hunting.
         private readonly NetworkVariable<float> sharedThreat = new NetworkVariable<float>();
         private readonly NetworkVariable<bool> sharedDiving = new NetworkVariable<bool>();
         private readonly NetworkVariable<ulong> sharedTarget = new NetworkVariable<ulong>(ulong.MaxValue);
+        private readonly NetworkVariable<Phase> sharedPhase = new NetworkVariable<Phase>(Phase.Circling);
+
+        /// <summary>Where this bird is in its visit, on every machine.</summary>
+        public Phase CurrentPhase => IsSpawned && !IsServer ? sharedPhase.Value : state;
 
         /// <summary>Diving at this machine's player.</summary>
         public bool IsDiving
@@ -79,7 +96,7 @@ namespace DragonflyHunter.Adult
             get
             {
                 if (IsSpawned && !IsServer) return sharedDiving.Value && TargetsLocalClient;
-                return state == State.Dive && PreyIsLocal;
+                return state == Phase.Diving && PreyIsLocal;
             }
         }
 
@@ -99,9 +116,27 @@ namespace DragonflyHunter.Adult
         private bool TargetsLocalClient => sharedTarget.Value == NetworkManager.LocalClientId;
         private bool PreyIsLocal => prey != null && NetSession.IsLocallyOwned(prey);
 
+        /// <summary>
+        /// Spawner only, right after instantiating: fly in from here to circle over <paramref name="over"/>,
+        /// stalking <paramref name="target"/>.
+        /// </summary>
+        public void BeginVisit(BirdSpawner owner, DragonflyController target, Vector3 over)
+        {
+            spawner = owner;
+            pacing = owner != null ? owner.Pacing : null;
+            centre = new Vector3(over.x, 0f, over.z);
+            SetPrey(target);
+            Vector3 flat = transform.position - centre;
+            angle = Mathf.Atan2(flat.z, flat.x);
+            divesLeft = pacing != null ? pacing.MaxDivesPerVisit : int.MaxValue;
+            state = Phase.Arriving;
+            visitStarted = true;
+        }
+
         private void Start()
         {
             goal = FindAnyObjectByType<GoalPond>();
+            if (visitStarted) return;
             if (!NetSession.IsActive) SetPrey(FindAnyObjectByType<DragonflyController>(FindObjectsInactive.Include));
             centre = new Vector3(transform.position.x, 0f, transform.position.z);
             angle = Random.Range(0f, Mathf.PI * 2f);
@@ -122,14 +157,17 @@ namespace DragonflyHunter.Adult
                 return;
             }
 
-            if (NetSession.IsActive && state == State.Circle) PickNearestPlayer();
+            if (state == Phase.Circling && (spawner != null || NetSession.IsActive)) PickNearestPlayer();
 
             float dt = Time.deltaTime;
             switch (state)
             {
-                case State.Circle: Circle(dt); break;
-                case State.Dive: Dive(dt); break;
-                case State.Recover: Recover(dt); break;
+                case Phase.Arriving: Arrive(dt); break;
+                case Phase.Circling: Circle(dt); break;
+                case Phase.Warning: Warn(dt); break;
+                case Phase.Diving: Dive(dt); break;
+                case Phase.Recovering: Recover(dt); break;
+                case Phase.Leaving: Leave(dt); break;
             }
 
             if (velocity.sqrMagnitude > 0.01f) transform.rotation = Quaternion.LookRotation(velocity);
@@ -146,19 +184,36 @@ namespace DragonflyHunter.Adult
             hadSight = false;
         }
 
-        /// <summary>Host only: hunt whichever in-play player is closest, while circling. Dead or busy players are skipped.</summary>
+        /// <summary>
+        /// While circling: stalk whichever in-play player is closest. Dead or busy players are skipped, and so is a
+        /// player a bird dove at recently.
+        /// </summary>
         private void PickNearestPlayer()
         {
             // Only player bugs for now: threat feedback and catches are routed to a player's client.
-            IMarshBug nearest = MarshBugs.FindNearestHuntable(transform.position, float.MaxValue, playersOnly: true);
-            SetPrey(nearest != null ? nearest.Body.GetComponent<DragonflyController>() : null);
+            DragonflyController best = null;
+            float bestSqr = float.MaxValue;
+            IReadOnlyList<IMarshBug> all = MarshBugs.All;
+            for (int i = 0; i < all.Count; i++)
+            {
+                IMarshBug bug = all[i];
+                if (bug == null || !bug.IsPlayerControlled || !bug.IsHuntable || bug.Body == null) continue;
+                if (!bug.Body.TryGetComponent(out DragonflyController dragonfly)) continue;
+                if (spawner != null && spawner.IsCoolingDown(dragonfly)) continue;
+                float sqr = (bug.Body.position - transform.position).sqrMagnitude;
+                if (sqr >= bestSqr) continue;
+                bestSqr = sqr;
+                best = dragonfly;
+            }
+            SetPrey(best);
         }
 
         private void ShareThreat()
         {
             if (!IsSpawned) return;
             sharedThreat.Value = threat;
-            sharedDiving.Value = state == State.Dive;
+            sharedDiving.Value = state == Phase.Diving;
+            sharedPhase.Value = state;
             sharedTarget.Value = prey != null && prey.TryGetComponent(out NetworkObject target) ? target.OwnerClientId : ulong.MaxValue;
         }
 
@@ -207,29 +262,88 @@ namespace DragonflyHunter.Adult
         private Vector3 CirclePoint() =>
             centre + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * circleRadius + Vector3.up * circleHeight;
 
+        private void Arrive(float dt)
+        {
+            Vector3 target = CirclePoint();
+            MoveTowards(target, pacing != null ? pacing.TravelSpeed : circleSpeed * 1.5f, dt);
+            if ((target - transform.position).sqrMagnitude > 4f) return;
+            state = Phase.Circling;
+            timer = pacing != null ? pacing.PickHover() : restSeconds;
+            patienceLeft = pacing != null ? pacing.PatienceSeconds : float.MaxValue;
+        }
+
         private void Circle(float dt)
         {
+            FollowPrey(dt);
             angle += circleSpeed / circleRadius * dt;
             MoveTowards(CirclePoint(), circleSpeed * 1.5f, dt);
 
-            // Extra flies past the egg quota shorten this rest immediately, not only on the next cycle.
-            // A husk stun pauses the countdown so the bird cannot dive the instant the stun ends.
+            // Extra flies past the egg quota shorten this circle immediately, not only on the next one.
+            // A husk stun pauses the countdown so the bird cannot commit the instant the stun ends.
             if (!PredatorsStunned) timer -= dt * RestUrgency;
-            if (timer <= 0f && CanSeePrey())
+            if (timer > 0f) return;
+
+            if (CanSeePrey())
             {
-                state = State.Dive;
-                timer = maxDiveSeconds;
-                velocity = (prey.transform.position - transform.position).normalized * ScaledDiveSpeed;
-                // PublishThreat sees Dive and will not also emit a lock on this frame.
-                RaiseBeat(ThreatBeat.PredatorDive);
+                state = Phase.Warning;
+                timer = pacing != null ? pacing.WarningSeconds : 0f;
+                return;
             }
+            // Circled long enough and still nobody below: give up and go.
+            patienceLeft -= dt;
+            if (spawner != null && patienceLeft <= 0f) BeginLeaving();
+        }
+
+        /// <summary>Committed: the shadow and call give the player a moment before the dive.</summary>
+        private void Warn(float dt)
+        {
+            angle += circleSpeed / circleRadius * dt;
+            MoveTowards(CirclePoint(), circleSpeed, dt);
+            if (!CanSeePrey())
+            {
+                // Lost them (hid, died, or a husk stun): back to circling for a short while.
+                state = Phase.Circling;
+                timer = pacing != null ? pacing.PickShortHover() : restSeconds;
+                return;
+            }
+            timer -= dt;
+            if (timer > 0f) return;
+
+            state = Phase.Diving;
+            timer = maxDiveSeconds;
+            velocity = (prey.transform.position - transform.position).normalized * ScaledDiveSpeed;
+            divesLeft--;
+            if (spawner != null) spawner.NoteAttack(prey);
+            // PublishThreat sees the dive and will not also emit a lock on this frame.
+            RaiseBeat(ThreatBeat.PredatorDive);
+        }
+
+        /// <summary>The circle drifts after the stalked player, so a short circle still ends over them.</summary>
+        private void FollowPrey(float dt)
+        {
+            if (spawner == null || prey == null || PreyOffLimits()) return;
+            Vector3 goalCentre = spawner.ClampToArena(prey.transform.position);
+            centre = Vector3.MoveTowards(centre, goalCentre, circleFollowSpeed * dt);
+        }
+
+        private void BeginLeaving()
+        {
+            state = Phase.Leaving;
+            exitPoint = spawner != null ? spawner.OffstagePoint(transform.position) : transform.position;
+        }
+
+        private void Leave(float dt)
+        {
+            MoveTowards(exitPoint, pacing != null ? pacing.TravelSpeed : recoverSpeed, dt);
+            if ((exitPoint - transform.position).sqrMagnitude > 1f) return;
+            if (spawner != null) spawner.Release(this);
         }
 
         private void Dive(float dt)
         {
             if (prey == null || PreyOffLimits() || PredatorsStunned)
             {
-                state = State.Recover;
+                state = Phase.Recovering;
                 return;
             }
 
@@ -243,14 +357,14 @@ namespace DragonflyHunter.Adult
             if (toPrey.magnitude <= catchRadius)
             {
                 CatchPrey();
-                state = State.Recover;
+                state = Phase.Recovering;
                 return;
             }
 
             // Give up when the dive runs long, nears the water, or has clearly overshot.
             timer -= dt;
             bool overshot = Vector3.Dot(velocity, toPrey) < 0f && toPrey.magnitude > 3f;
-            if (timer <= 0f || transform.position.y < 0.8f || overshot) state = State.Recover;
+            if (timer <= 0f || transform.position.y < 0.8f || overshot) state = Phase.Recovering;
         }
 
         private void Recover(float dt)
@@ -263,11 +377,15 @@ namespace DragonflyHunter.Adult
             if (flat.sqrMagnitude > 0.01f) angle = Mathf.Atan2(flat.z, flat.x);
             Vector3 target = CirclePoint();
             MoveTowards(target, recoverSpeed, dt);
-            if ((target - transform.position).sqrMagnitude < 1f)
+            if ((target - transform.position).sqrMagnitude >= 1f) return;
+            if (spawner != null && divesLeft <= 0)
             {
-                state = State.Circle;
-                timer = restSeconds;
+                BeginLeaving();
+                return;
             }
+            state = Phase.Circling;
+            timer = pacing != null ? pacing.PickShortHover() : restSeconds;
+            patienceLeft = pacing != null ? pacing.PatienceSeconds : float.MaxValue;
         }
 
         private void MoveTowards(Vector3 target, float speed, float dt)
@@ -281,7 +399,7 @@ namespace DragonflyHunter.Adult
         {
             float clutch = ClutchThreat;
 
-            if (state == State.Dive && prey != null && !PreyOffLimits())
+            if (state == Phase.Diving && prey != null && !PreyOffLimits())
             {
                 hadSight = false;
                 float range = detectRange * DetectScale * PreyCamouflage;
@@ -292,9 +410,13 @@ namespace DragonflyHunter.Adult
                 return;
             }
 
-            if (state == State.Circle && CanSeePrey())
+            if ((state == Phase.Circling || state == Phase.Warning) && CanSeePrey())
             {
-                threat = Mathf.Clamp01(Mathf.Max(lockThreat, clutch));
+                // The warning ramps the danger from the lock level up to where the dive starts.
+                float warned = state == Phase.Warning && pacing != null && pacing.WarningSeconds > 0f
+                    ? Mathf.Lerp(lockThreat, diveThreatFloor, 1f - Mathf.Clamp01(timer / pacing.WarningSeconds))
+                    : lockThreat;
+                threat = Mathf.Clamp01(Mathf.Max(warned, clutch));
                 if (!hadSight)
                 {
                     hadSight = true;

@@ -55,6 +55,11 @@ namespace DragonflyHunter.EditorTools
             GameObject w = Visual(PrimitiveType.Cube, root.transform, wing, "Wings");
             w.transform.localPosition = new Vector3(0f, 0.06f, 0f);
             w.transform.localScale = new Vector3(0.9f, 0.01f, 0.4f);
+            // A faint glowing tail: with the marsh's bloom it shows moths up at dusk.
+            Material glow = MakeGlowMaterial("NpcMothGlow", new Color(0.9f, 0.95f, 0.7f), new Color(1.6f, 1.8f, 0.9f));
+            GameObject tail = Visual(PrimitiveType.Sphere, root.transform, glow, "GlowTail");
+            tail.transform.localPosition = new Vector3(0f, 0f, -0.2f);
+            tail.transform.localScale = Vector3.one * 0.09f;
             NpcBug bug = AddBug(root, SpeciesId.Moth, flies: true);
             // A patrolling moth is slow; a startled one bolts, so a hunting dragonfly has to work for it.
             var tuning = new SerializedObject(bug);

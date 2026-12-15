@@ -19,23 +19,27 @@ namespace DragonflyHunter.EditorTools
     /// pupates in place, and as an adult sips nectar there and lays eggs on the host plant. A placeholder habitat
     /// zone marks where mantis nymphs (reeds) will live. The scene also carries the NetworkManager and the marsh
     /// panel for online play.
+    /// The look and feel comes from the Marsh*Builder classes: painted ground and banks with invisible walls
+    /// (<see cref="MarshTerrainBuilder"/>), water (<see cref="MarshWaterBuilder"/>), reeds and grass
+    /// (<see cref="MarshFoliageBuilder"/>), landmarks (<see cref="MarshLandmarkBuilder"/>), and light, air and
+    /// sound (<see cref="MarshAtmosphereBuilder"/>). <see cref="MarshLayout"/> says where everything goes.
     /// Menu: Dragonfly Hunter > Build Marsh Run Scene. Safe to run again.
     /// </summary>
     public static class MarshRunSceneBuilder
     {
         private const string ScenePath = "Assets/Scenes/MarshRun.unity";
-        private const float HalfWidth = 40f;   // X
-        private const float HalfLength = 110f; // Z
+        private const string BirdPacingPath = "Assets/Settings/BirdPacing.asset";
+        private const float HalfWidth = MarshLayout.HalfWidth;   // X
+        private const float HalfLength = MarshLayout.HalfLength; // Z
 
         // The nymph pond sits this deep under the birth pond. The nymph's top-down camera rides about 14 m above
         // the nymph, so it stays under the marsh floor, which is one-sided and invisible from below.
         private const float PondDepth = 20f;
-        private const float BirthPondZ = -HalfLength + 15f;
-        private const float BirthPondDiameter = 34f;
+        private static readonly float BirthPondZ = MarshLayout.BirthPond.z;
 
         // The moth meadow, west of the route between the birth pond and the first birds.
-        private static readonly Vector3 MeadowCentre = new Vector3(-24f, 0f, -40f);
-        private static readonly Vector2 MeadowHalfSize = new Vector2(11f, 15f);
+        private static readonly Vector3 MeadowCentre = MarshLayout.MeadowCentre;
+        private static readonly Vector2 MeadowHalfSize = MarshLayout.MeadowHalfSize;
 
         [MenuItem("Dragonfly Hunter/Build Marsh Run Scene")]
         public static void Build()
@@ -45,11 +49,15 @@ namespace DragonflyHunter.EditorTools
             EnsureFolder("Assets/Scenes");
             EnsureFolder(PrefabFolder);
 
-            Material mud = MakeMaterial("MarshGround", new Color(0.36f, 0.42f, 0.22f));
-            Material water = MakeMaterial("PondSurface", new Color(0.20f, 0.42f, 0.45f));
-            Material betterWater = MakeMaterial("BetterPondSurface", new Color(0.18f, 0.55f, 0.62f));
+            // Generated meshes are rebuilt from scratch, so none from an older layout linger.
+            AssetDatabase.DeleteAsset(ProceduralAssets.MeshFolder);
+            MarshFx.Reset();
+
             Material lilyPad = MakeMaterial("LilyPad", new Color(0.30f, 0.62f, 0.28f));
-            Material reed = MakeMaterial("Reeds", new Color(0.35f, 0.60f, 0.25f));
+            Material lilyPadDark = MakeMaterial("LilyPadDark", new Color(0.22f, 0.50f, 0.24f));
+            Material lilyFlower = MakeMaterial("LilyFlower", new Color(0.96f, 0.86f, 0.90f));
+            Material lilyHeart = MakeMaterial("LilyHeart", new Color(0.98f, 0.82f, 0.30f));
+            Material strider = MakeMaterial("WaterStrider", new Color(0.12f, 0.11f, 0.09f));
             Material beacon = MakeMaterial("GoalBeacon", new Color(0.55f, 0.95f, 1f), unlit: true);
             Material birdMat = MakeMaterial("Bird", new Color(0.22f, 0.20f, 0.20f));
             Material dragonflyBody = MakeMaterial("DragonflyBody", new Color(0.10f, 0.55f, 0.65f));
@@ -61,13 +69,18 @@ namespace DragonflyHunter.EditorTools
 
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
-            var sun = new GameObject("Sun").AddComponent<Light>();
-            sun.type = LightType.Directional;
-            sun.intensity = 1.2f;
-            sun.transform.rotation = Quaternion.Euler(50f, -30f, 0f);
-
-            BuildMarsh(mud, water, lilyPad, reed);
-            BuildGoalPond(betterWater, lilyPad, beacon);
+            var world = new GameObject("Marsh").transform;
+            MarshAtmosphereBuilder.Build(world);
+            MarshTerrainBuilder.Build(world);
+            MarshWaterBuilder.Result water = MarshWaterBuilder.Build(world);
+            world.gameObject.AddComponent<WaterSurface>().Configure(water.Surfaces.ToArray());
+            var pads = new MeshBatchSet(1000f);
+            MarshWaterBuilder.AddLilyPads(pads, lilyPad, lilyPadDark, lilyFlower, lilyHeart);
+            pads.Emit(world, "LilyPads", castShadows: false);
+            MarshWaterBuilder.AddStriders(world, strider);
+            MarshFoliageBuilder.Build(world);
+            MarshLandmarkBuilder.Build(world);
+            BuildGoalPond(beacon);
 
             var systems = new GameObject("RunSystems");
             systems.AddComponent<RunState>();
@@ -80,10 +93,9 @@ namespace DragonflyHunter.EditorTools
             LocalCombat combat = systems.AddComponent<LocalCombat>();
             SetRef(systems.AddComponent<CombatHUD>(), "combat", combat);
 
-            // The nymph pond under the birth pond, and reeds above its reed beds to climb out on.
+            // The nymph pond under the birth pond. The foliage builder grows reeds above its reed beds to climb out on.
             Vector3 pondCentre = new Vector3(0f, -PondDepth, BirthPondZ);
             GameObject nymph = NymphTestSceneBuilder.BuildPond(null, pondCentre, 3f, out _);
-            BuildEmergenceReeds(reed, pondCentre);
 
             GameObject marker = Visual(PrimitiveType.Sphere, null, leadMat, "LeadMarker");
             marker.transform.localScale = Vector3.one * 0.35f;
@@ -124,9 +136,10 @@ namespace DragonflyHunter.EditorTools
             // One of each rare gene carrier, anywhere along the route, on top of the common flies.
             RarePreyPrefabBuilder.AddAdultRareSpawners(new Vector3(0f, 4f, -10f), new Vector3(HalfWidth - 8f, 3f, 80f));
 
-            // Two birds guard the middle of the marsh.
-            BirdPredator birdPrefab = NetworkPrefabBuilder.BuildBirdPrefab(birdMat);
-            MakeBirdSpawner(birdPrefab, new Vector3(-8f, 18f, -30f), new Vector3(10f, 18f, 35f));
+            // Birds visit now and then (BirdPacing), circle over a flying player, warn, dive and leave.
+            BirdPredator birdPrefab = NetworkPrefabBuilder.BuildBirdPrefab(birdMat,
+                MarshAtmosphereBuilder.BirdShadowMaterial(), MarshAtmosphereBuilder.BirdCall());
+            MakeBirdSpawner(birdPrefab, LoadOrCreateBirdPacing(), arena);
 
             // Local two-player: Host / Join swaps the scene dragonfly for one networked player each.
             GameObject player = NetworkPrefabBuilder.BuildPlayerPrefab(dragonflyBody, dragonflyEyes, wing, leadMat, burstMat,
@@ -206,27 +219,15 @@ namespace DragonflyHunter.EditorTools
             HabitatZone pond = MakeHabitat(root.transform, "Habitat_DragonflyNymph_Pond", SpeciesId.Dragonfly, LifeStageId.Nymph,
                 pondCentre + Vector3.up * (PondDepth * 0.5f), new Vector3(pondWidth, PondDepth, pondWidth), 0.5f, false);
 
-            Material grass = MakeMaterial("MeadowGrass", new Color(0.55f, 0.70f, 0.30f));
+            // The meadow's lighter grass is painted into the ground and tufted by the foliage builder.
             Vector3 meadow = MeadowCentre + Vector3.up;
             HabitatZone mothLarva = MakeHabitat(root.transform, "Habitat_MothLarva_Grass", SpeciesId.Moth, LifeStageId.Larva,
                 meadow, new Vector3(MeadowHalfSize.x * 2f, 2f, MeadowHalfSize.y * 2f), 0.2f, false);
-            GameObject patch = Visual(PrimitiveType.Cube, mothLarva.transform, grass, "GrassPatch");
-            patch.transform.position = new Vector3(meadow.x, 0.03f, meadow.z);
-            patch.transform.localScale = new Vector3(MeadowHalfSize.x * 2f, 0.05f, MeadowHalfSize.y * 2f);
 
-            Material reedDark = MakeMaterial("MantisReeds", new Color(0.25f, 0.45f, 0.18f));
-            Vector3 thicket = new Vector3(26f, 2f, 12f);
+            // The thicket's reeds are drawn by the foliage builder, in the same spots as before.
+            Vector3 thicket = MarshLayout.MantisThicket + Vector3.up * 2f;
             HabitatZone mantisNymph = MakeHabitat(root.transform, "Habitat_MantisNymph_Reeds (placeholder)", SpeciesId.PrayingMantis, LifeStageId.Nymph,
                 thicket, new Vector3(16f, 4f, 24f), 0.5f, true);
-            var rng = new System.Random(777);
-            for (int i = 0; i < 30; i++)
-            {
-                GameObject stalk = Visual(PrimitiveType.Cylinder, mantisNymph.transform, reedDark, "Reed");
-                float h = 2f + (float)rng.NextDouble() * 3f;
-                stalk.transform.position = new Vector3(thicket.x + ((float)rng.NextDouble() * 2f - 1f) * 7f, h,
-                                                       thicket.z + ((float)rng.NextDouble() * 2f - 1f) * 11f);
-                stalk.transform.localScale = new Vector3(0.18f, h, 0.18f);
-            }
 
             var so = new SerializedObject(live);
             SerializedProperty list = so.FindProperty("species");
@@ -301,90 +302,13 @@ namespace DragonflyHunter.EditorTools
             for (int i = 0; i < items.Length; i++) list.GetArrayElementAtIndex(i).objectReferenceValue = items[i];
         }
 
-        /// <summary>Tall reeds rising out of the birth pond above each underwater reed bed: where an adult emerges.</summary>
-        private static void BuildEmergenceReeds(Material reed, Vector3 pondCentre)
+        /// <summary>The goal: its egg-laying trigger and the beacon. The water and pads come from the water builder.</summary>
+        private static void BuildGoalPond(Material beacon)
         {
-            var root = new GameObject("EmergenceReeds").transform;
-            var rng = new System.Random(2468);
-            for (int bed = 0; bed < NymphTestSceneBuilder.ReedBedOffsets.Length; bed++)
-            {
-                Vector3 c = NymphTestSceneBuilder.ReedBedOffsets[bed];
-                float r = NymphTestSceneBuilder.ReedBedRadii[bed];
-                for (int i = 0; i < 7; i++)
-                {
-                    GameObject stalk = Visual(PrimitiveType.Cylinder, root, reed, "Reed");
-                    float h = 2.5f + (float)rng.NextDouble() * 2.5f;
-                    float x = pondCentre.x + c.x + ((float)rng.NextDouble() * 2f - 1f) * r * 0.8f;
-                    float z = pondCentre.z + c.z + ((float)rng.NextDouble() * 2f - 1f) * r * 0.8f;
-                    stalk.transform.position = new Vector3(x, h, z);
-                    stalk.transform.localScale = new Vector3(0.15f, h, 0.15f);
-                }
-            }
-        }
-
-        private static void BuildMarsh(Material mud, Material water, Material lilyPad, Material reed)
-        {
-            GameObject ground = GameObject.CreatePrimitive(PrimitiveType.Plane);
-            ground.name = "MarshGround";
-            ground.transform.localScale = new Vector3(HalfWidth * 0.2f, 1f, HalfLength * 0.2f);
-            ground.GetComponent<Renderer>().sharedMaterial = mud;
-            // The nymph pond lies under the ground: it must not sit in the ground's shadow.
-            ground.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-
-            // Birth pond at the south end, over the sunken nymph pond.
-            MakeWaterDisc("BirthPond", water, new Vector3(0f, 0.02f, BirthPondZ), BirthPondDiameter);
-
-            var rng = new System.Random(4321);
-            float Range(float min, float max) => min + (float)rng.NextDouble() * (max - min);
-
-            // Puddles with lily pads along the way.
-            var puddles = new GameObject("Puddles").transform;
-            for (int i = 0; i < 7; i++)
-            {
-                Vector3 c = new Vector3(Range(-28f, 28f), 0.02f, Range(-75f, 70f));
-                GameObject p = MakeWaterDisc("Puddle", water, c, Range(8f, 16f));
-                p.transform.SetParent(puddles, true);
-                GameObject pad = Visual(PrimitiveType.Cylinder, puddles, lilyPad, "LilyPad");
-                pad.transform.position = c + new Vector3(Range(-2f, 2f), 0.04f, Range(-2f, 2f));
-                float size = Range(2f, 4f);
-                pad.transform.localScale = new Vector3(size, 0.03f, size);
-            }
-
-            // Reed clumps: obstacles, and something to weave through when a bird dives.
-            var reeds = new GameObject("Reeds").transform;
-            for (int clump = 0; clump < 26; clump++)
-            {
-                Vector3 centre = new Vector3(Range(-36f, 36f), 0f, Range(-95f, 95f));
-                for (int i = 0; i < 8; i++)
-                {
-                    GameObject stalk = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-                    stalk.name = "Reed";
-                    stalk.transform.SetParent(reeds, false);
-                    float h = Range(3f, 10f);
-                    stalk.transform.position = centre + new Vector3(Range(-2f, 2f), h, Range(-2f, 2f));
-                    stalk.transform.localScale = new Vector3(0.25f, h, 0.25f);
-                    stalk.GetComponent<Renderer>().sharedMaterial = reed;
-                }
-            }
-        }
-
-        private static void BuildGoalPond(Material water, Material lilyPad, Material beacon)
-        {
-            Vector3 centre = new Vector3(0f, 0f, HalfLength - 18f);
+            Vector3 centre = MarshLayout.GoalPond;
 
             var root = new GameObject("BetterPond");
             root.transform.position = centre;
-
-            GameObject surface = MakeWaterDisc("Surface", water, centre + Vector3.up * 0.03f, 30f);
-            surface.transform.SetParent(root.transform, true);
-
-            for (int i = 0; i < 5; i++)
-            {
-                float a = i * Mathf.PI * 2f / 5f;
-                GameObject pad = Visual(PrimitiveType.Cylinder, root.transform, lilyPad, "LilyPad");
-                pad.transform.position = centre + new Vector3(Mathf.Cos(a) * 8f, 0.06f, Mathf.Sin(a) * 8f);
-                pad.transform.localScale = new Vector3(4f, 0.03f, 4f);
-            }
 
             // A tall light column so the goal is visible from the start of the marsh.
             GameObject column = Visual(PrimitiveType.Cylinder, root.transform, beacon, "Beacon");
@@ -396,18 +320,6 @@ namespace DragonflyHunter.EditorTools
             trigger.center = new Vector3(0f, 5f, 0f);
             trigger.size = new Vector3(28f, 10f, 28f);
             root.AddComponent<GoalPond>();
-        }
-
-        private static GameObject MakeWaterDisc(string name, Material mat, Vector3 position, float diameter)
-        {
-            GameObject disc = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            Object.DestroyImmediate(disc.GetComponent<Collider>());
-            disc.name = name;
-            disc.transform.position = position;
-            disc.transform.localScale = new Vector3(diameter, 0.01f, diameter);
-            disc.GetComponent<Renderer>().sharedMaterial = mat;
-            disc.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            return disc;
         }
 
         private static void MakeFlySpawner(FlyPrey prefab, float z)
@@ -423,15 +335,24 @@ namespace DragonflyHunter.EditorTools
             so.ApplyModifiedPropertiesWithoutUndo();
         }
 
-        private static void MakeBirdSpawner(BirdPredator prefab, params Vector3[] circleCentres)
+        private static void MakeBirdSpawner(BirdPredator prefab, BirdPacing pacing, Vector2 arena)
         {
             var spawner = new GameObject("BirdSpawner").AddComponent<BirdSpawner>();
             var so = new SerializedObject(spawner);
             so.FindProperty("birdPrefab").objectReferenceValue = prefab;
-            SerializedProperty centres = so.FindProperty("circleCentres");
-            centres.arraySize = circleCentres.Length;
-            for (int i = 0; i < circleCentres.Length; i++) centres.GetArrayElementAtIndex(i).vector3Value = circleCentres[i];
+            so.FindProperty("pacing").objectReferenceValue = pacing;
+            so.FindProperty("arenaHalfSize").vector2Value = arena;
             so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        /// <summary>The bird timings asset. Made with defaults the first time; after that, tuning in it is kept.</summary>
+        private static BirdPacing LoadOrCreateBirdPacing()
+        {
+            var pacing = AssetDatabase.LoadAssetAtPath<BirdPacing>(BirdPacingPath);
+            if (pacing != null) return pacing;
+            pacing = ScriptableObject.CreateInstance<BirdPacing>();
+            AssetDatabase.CreateAsset(pacing, BirdPacingPath);
+            return pacing;
         }
     }
 }
