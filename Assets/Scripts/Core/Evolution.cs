@@ -327,6 +327,9 @@ namespace DragonflyHunter.Core
         public static float Get(Stat stat)
         {
             if (!GameSession.Exists) return 1f;
+            // The Arena is a level field: only the match build counts, not the marsh lineage's evolution.
+            if (GameSession.Instance.InArena)
+                return GameSession.Instance.LocalBuild.StatMultiplier(stat, GameSession.Instance.BuildConditions);
             LineageData lineage = GameSession.Instance.Lineage;
             float bonus = 0f;
 
@@ -356,7 +359,7 @@ namespace DragonflyHunter.Core
 
         public static bool HasHook(MutationHook hook)
         {
-            if (hook == MutationHook.None || !GameSession.Exists) return false;
+            if (hook == MutationHook.None || !GameSession.Exists || GameSession.Instance.InArena) return false;
             LineageData lineage = GameSession.Instance.Lineage;
             for (int i = 0; i < lineage.Mutations.Count; i++)
             {
@@ -370,7 +373,7 @@ namespace DragonflyHunter.Core
         {
             get
             {
-                if (!GameSession.Exists) return 0;
+                if (!GameSession.Exists || GameSession.Instance.InArena) return 0;
                 int shields = 0;
                 foreach (string id in GameSession.Instance.Lineage.Mutations)
                     shields += EvolutionCatalog.GetMutation(id)?.Shields ?? 0;

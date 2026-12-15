@@ -29,6 +29,7 @@ namespace DragonflyHunter.UI
         private float pageOpenedAt;
         private float leavingAt = -1f;
         private MarshLaunch.Request leavingWith;
+        private bool leavingToArena;
         private bool quitting;
         private string buildLabel = "";
         private Texture2D shade;
@@ -87,6 +88,14 @@ namespace DragonflyHunter.UI
 
         public void Browse() => Leave(MarshLaunch.Request.Browse);
 
+        /// <summary>Opens the PvP arena: its own scene, with no lineage, saves or Eco-Points.</summary>
+        public void Arena()
+        {
+            if (IsLeaving || Flow.Current != MenuScreen.MainMenu) return;
+            leavingToArena = true;
+            leavingAt = Time.unscaledTime;
+        }
+
         public void Quit()
         {
             quitting = true;
@@ -97,6 +106,7 @@ namespace DragonflyHunter.UI
         {
             if (IsLeaving || Flow.Current != MenuScreen.MainMenu) return;
             leavingWith = request;
+            leavingToArena = false;
             leavingAt = Time.unscaledTime;
         }
 
@@ -110,6 +120,12 @@ namespace DragonflyHunter.UI
 #else
                 Application.Quit();
 #endif
+                return;
+            }
+            if (leavingToArena)
+            {
+                GameSession.Instance.Screens.Play(false, false);
+                SceneManager.LoadScene(GameSession.ArenaScene);
                 return;
             }
             // Decided as the menu closes: a pending recap, then Species Select, then straight into the marsh.
@@ -166,7 +182,7 @@ namespace DragonflyHunter.UI
             float width = UiTheme.S(380f);
             float itemHeight = UiTheme.S(54f);
             float gap = UiTheme.S(4f);
-            const int items = 5;
+            const int items = 6;
             float blockHeight = UiTheme.S(24f + 76f + 56f) + items * (itemHeight + gap);
             float y = Mathf.Max(UiTheme.S(60f), (Screen.height - blockHeight) * 0.5f);
 
@@ -177,6 +193,8 @@ namespace DragonflyHunter.UI
 
             var item = new Rect(x - UiTheme.S(22f), y, width, itemHeight);
             if (UiWidgets.MenuItem(nav, item, "Play")) Play();
+            item.y += itemHeight + gap;
+            if (UiWidgets.MenuItem(nav, item, "Arena")) Arena();
             item.y += itemHeight + gap;
             if (UiWidgets.MenuItem(nav, item, "Browse Marshes")) Browse();
             item.y += itemHeight + gap;

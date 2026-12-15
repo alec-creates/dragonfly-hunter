@@ -29,14 +29,17 @@ namespace DragonflyHunter.Networking
         {
             if (build != null && build.Species == species && ids == shown) return;
             shown = ids;
-            build = PartBuildSync.Validate(species, ids, out _);
+            // Arena builds skip the budget and unlocks (the host's match decided them), so they resolve without the marsh checks.
+            build = GameSession.Exists && GameSession.Instance.InArena
+                ? ArenaMatch.BuildFromIds(species, PartBuildSync.Split(ids))
+                : PartBuildSync.Validate(species, ids, out _);
             PartLooks.Ensure(body).Apply(species, PartBuildSync.Split(PartBuildSync.Write(build)));
         }
 
         /// <summary>Owner: says which of its chosen parts the host swapped back to the default, if any.</summary>
         public void TellOwnerAboutSwaps(string kept)
         {
-            if (!GameSession.Exists) return;
+            if (!GameSession.Exists || GameSession.Instance.InArena) return;
             string dropped = PartBuildSync.Dropped(PartBuildSync.Write(GameSession.Instance.LocalBuild), kept);
             if (dropped.Length == 0) return;
             LocalCombat local = Object.FindAnyObjectByType<LocalCombat>();

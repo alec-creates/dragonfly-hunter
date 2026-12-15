@@ -240,7 +240,7 @@ namespace DragonflyHunter.UI
             y += UiTheme.S(44f);
             if (online)
             {
-                GUI.Label(new Rect(x, y, panel.width - pad * 2f, UiTheme.S(24f)), "The marsh keeps running while you are online.", UiTheme.Muted16);
+                GUI.Label(new Rect(x, y, panel.width - pad * 2f, UiTheme.S(24f)), GameSession.Instance.InArena ? "The match keeps running while you are here." : "The marsh keeps running while you are online.", UiTheme.Muted16);
                 y += UiTheme.S(34f);
             }
             y += UiTheme.S(32f);
@@ -254,7 +254,8 @@ namespace DragonflyHunter.UI
             item.y += itemHeight + gap;
             if (UiWidgets.MenuItem(nav, item, "Report a bug")) ReportBug();
             item.y += itemHeight + gap;
-            if (UiWidgets.MenuItem(nav, item, "Leave Marsh")) LeaveMarsh();
+            bool arena = GameSession.Instance.InArena;
+            if (UiWidgets.MenuItem(nav, item, arena ? "Leave Arena" : "Leave Marsh")) LeaveMarsh();
             if (showReport)
             {
                 GUI.Label(new Rect(x, item.yMax + UiTheme.S(10f), panel.width - pad * 2f, UiTheme.S(24f)), reportStatus, UiTheme.Muted16);

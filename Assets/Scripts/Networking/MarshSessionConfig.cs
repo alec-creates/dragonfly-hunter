@@ -20,6 +20,9 @@ namespace DragonflyHunter.Networking
         /// <summary>Public session property holding the build version, so players only ever meet matching builds.</summary>
         public const string BuildVersionKey = "build";
 
+        /// <summary>Public session property holding the session type (marsh or arena), so Quick Play and the browser keep them apart.</summary>
+        public const string ModeKey = "mode";
+
         /// <summary>How many marshes the browser lists per refresh.</summary>
         public const int BrowseCount = 20;
 

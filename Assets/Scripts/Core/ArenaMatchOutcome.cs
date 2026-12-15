@@ -1,25 +1,25 @@
 namespace DragonflyHunter.Core
 {
     /// <summary>
-    /// Who won, once the match has ended. <see cref="WinnerId"/> is a client id only when <see cref="HasWinner"/> is set.
+    /// Who won the match, once it has ended. <see cref="WinnerId"/> is a client id only when <see cref="HasWinner"/> is set.
     /// A draw leaves <see cref="HasWinner"/> clear; id 0 is a legal player, so it is not a sentinel.
-    /// <see cref="WonByKillTarget"/> is the first-to-N finish. A clock finish leaves it clear.
+    /// <see cref="ByForfeit"/> is a match that ended because everyone else left.
     /// </summary>
     public readonly struct ArenaMatchOutcome
     {
         public readonly bool HasWinner;
         public readonly ulong WinnerId;
         public readonly bool IsDraw;
-        public readonly bool WonByKillTarget;
-        public readonly float ElapsedSeconds;
+        public readonly int RoundsPlayed;
+        public readonly bool ByForfeit;
 
-        public ArenaMatchOutcome(bool hasWinner, ulong winnerId, bool wonByKillTarget, float elapsedSeconds)
+        public ArenaMatchOutcome(bool hasWinner, ulong winnerId, int roundsPlayed, bool byForfeit)
         {
             HasWinner = hasWinner;
-            WinnerId = winnerId;
+            WinnerId = hasWinner ? winnerId : 0;
             IsDraw = !hasWinner;
-            WonByKillTarget = hasWinner && wonByKillTarget;
-            ElapsedSeconds = elapsedSeconds;
+            RoundsPlayed = roundsPlayed;
+            ByForfeit = byForfeit;
         }
     }
 }

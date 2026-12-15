@@ -21,6 +21,12 @@ namespace DragonflyHunter.Networking
         public static event Action<ICombatBug, ICombatBug, BugStrikeResult> Landed;
 
         /// <summary>
+        /// The match rules that decide who may hurt whom, when a mode has them (the Arena), or null in the marsh. Asked
+        /// before any damage, and told when a bite eats its target. Set by whoever owns the match, on the host only.
+        /// </summary>
+        public static IStrikeReferee Referee { get; set; }
+
+        /// <summary>
         /// A bite from <paramref name="attacker"/> at <paramref name="defender"/>. Both vitals are updated, the
         /// target hears about it if the swing was committed, and the attacker always hears the outcome.
         /// </summary>
@@ -39,6 +45,13 @@ namespace DragonflyHunter.Networking
                 return gone;
             }
 
+            if (Referee != null && !Referee.MayStrike(attacker, defender, out StrikeOutcome refused))
+            {
+                var blocked = new BugStrikeResult(refused, 0f, defender.Vitals.Vitality, 0f, false, false, default);
+                attacker.OnBiteResolved(blocked, defender);
+                return blocked;
+            }
+
             BugCombatant a = attacker.Vitals.State;
             BugCombatant d = defender.Vitals.State;
             float distance = Vector3.Distance(attacker.Bug.Body.position, defender.Bug.Body.position);
@@ -54,6 +67,7 @@ namespace DragonflyHunter.Networking
             // The attacker hears first, so a kill is on its record before a victim on the same machine dies.
             attacker.OnBiteResolved(result, defender);
             if (result.Committed) defender.OnStruck(result, attacker);
+            if (result.Eaten) Referee?.Eaten(attacker, defender);
             return result;
         }
 
@@ -75,6 +89,8 @@ namespace DragonflyHunter.Networking
                 || !attacker.Vitals.Hatched || !defender.Vitals.Hatched
                 || attacker.Bug?.Body == null || defender.Bug?.Body == null || !defender.Bug.IsHuntable)
                 return default;
+
+            if (Referee != null && !Referee.MayStrike(attacker, defender, out _)) return default;
 
             BugCombatant a = attacker.Vitals.State;
             BugCombatant d = defender.Vitals.State;

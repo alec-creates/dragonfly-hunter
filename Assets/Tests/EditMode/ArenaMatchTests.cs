@@ -12,422 +12,536 @@ namespace DragonflyHunter.Tests.EditMode
         private const ulong Third = 2;
 
         [Test]
-        public void FirstToTheKillTargetEndsTheMatch()
+        public void RoundOneStartsOnDefaultsAndTheLastBugStandingWinsIt()
         {
-            ArenaMatch match = Started(killTarget: 2, timeLimit: 60f, respawn: 0f, protection: 0f);
+            ArenaMatch match = Started(3);
             var order = new List<string>();
-            match.FatalityRecorded += _ => order.Add("kill");
-            match.MatchEnded += _ => order.Add("end");
+            match.Eliminated += _ => order.Add("out");
+            match.RoundEnded += _ => order.Add("round");
 
-            ArenaStrikeAuthorization open = match.TryAuthorizeStrike(Guest, Host);
-            Assert.IsTrue(open.Allowed);
-            Assert.AreEqual(ArenaDeny.None, open.Deny);
+            Assert.AreEqual(ArenaPhase.Fighting, match.Phase);
+            Assert.AreEqual(1, match.Round);
+            Assert.AreEqual(3, match.AliveCount);
+            Assert.AreEqual(90f, match.PhaseTimeRemaining);
+            var ids = new List<string>();
+            Assert.IsTrue(match.CopyBuildIds(Guest, ids));
+            for (int i = 0; i < ids.Count; i++)
+                Assert.AreEqual(PartCatalog.GetDefault(SpeciesId.Dragonfly, (PartSlot)i).Id, ids[i]);
 
+            Assert.IsTrue(match.TryAuthorizeStrike(Host, Guest).Allowed);
             ArenaKillResult first = match.TryRecordKill(Host, Guest);
             Assert.IsTrue(first.Applied);
             Assert.IsTrue(first.KillCredited);
-            Assert.AreEqual(ArenaDeathKind.Kill, first.Kind);
             Assert.AreEqual(1, first.AttackerKills);
-            Assert.AreEqual(1, first.VictimDeaths);
-            Assert.IsFalse(first.EndedMatch);
-            Assert.AreEqual(ArenaPhase.InProgress, match.Phase);
-            Assert.IsTrue(match.TryRespawn(Guest).Respawned);
+            Assert.IsFalse(first.EndedRound);
+            Assert.AreEqual(ArenaPhase.Fighting, match.Phase);
 
-            ArenaKillResult winning = match.TryRecordKill(Host, Guest);
-            Assert.IsTrue(winning.EndedMatch);
-            Assert.AreEqual(2, winning.AttackerKills);
-            Assert.AreEqual(ArenaPhase.Ended, match.Phase);
-            Assert.IsTrue(match.TryGetOutcome(out ArenaMatchOutcome outcome));
-            Assert.IsTrue(outcome.HasWinner);
-            Assert.IsFalse(outcome.IsDraw);
-            Assert.IsTrue(outcome.WonByKillTarget);
-            Assert.AreEqual(Host, outcome.WinnerId);
-            Assert.Less(outcome.ElapsedSeconds, match.TimeLimitSeconds);
-            CollectionAssert.AreEqual(new[] { "kill", "kill", "end" }, order);
+            ArenaKillResult second = match.TryRecordKill(Third, Host);
+            Assert.IsTrue(second.EndedRound);
+            Assert.AreEqual(ArenaPhase.RoundOver, match.Phase);
+            Assert.AreEqual(4f, match.PhaseTimeRemaining);
+            Assert.IsTrue(match.TryGetRoundResult(out ArenaRoundResult round));
+            Assert.AreEqual(1, round.Round);
+            Assert.IsTrue(round.HasWinner);
+            Assert.AreEqual(Third, round.WinnerId);
+            Assert.IsFalse(round.ByTimeout);
+            Assert.IsFalse(round.EndedMatch);
+            CollectionAssert.AreEqual(new[] { "out", "out", "round" }, order);
 
-            ArenaKillResult late = match.TryRecordKill(Guest, Host);
-            Assert.IsFalse(late.Applied);
-            Assert.AreEqual(ArenaDeny.MatchNotRunning, late.Deny);
+            Assert.IsTrue(match.TryGetPlayer(Third, out ArenaStanding third));
+            Assert.AreEqual(1, third.RoundWins);
+            Assert.AreEqual(1, third.Kills);
+            Assert.IsFalse(third.LostLastRound);
             Assert.IsTrue(match.TryGetPlayer(Host, out ArenaStanding host));
-            Assert.AreEqual(2, host.Kills);
-            Assert.AreEqual(0, host.Deaths);
-            Assert.AreEqual(SpeciesId.Dragonfly, host.Species);
-            Assert.IsTrue(match.TryGetPlayer(Guest, out ArenaStanding guest));
-            Assert.AreEqual(SpeciesId.Moth, guest.Species);
-            Assert.AreEqual(2, guest.Deaths);
-            Assert.AreEqual(0, guest.Kills);
-
-            match.Tick(match.TimeLimitSeconds);
-            Assert.IsTrue(match.TryGetOutcome(out ArenaMatchOutcome still));
-            Assert.IsTrue(still.WonByKillTarget);
-            Assert.AreEqual(Host, still.WinnerId);
-            Assert.AreEqual(outcome.ElapsedSeconds, still.ElapsedSeconds);
+            Assert.AreEqual(0, host.RoundWins);
+            Assert.AreEqual(1, host.Deaths);
+            Assert.IsTrue(host.LostLastRound);
         }
 
         [Test]
-        public void TimeLimitGivesTheMatchToTheHigherKillCount()
+        public void AnEliminatedBugIsOutForTheRestOfTheRound()
         {
-            ArenaMatch match = Started(killTarget: 10, timeLimit: 20f, respawn: 0f, protection: 0f);
-            Assert.IsTrue(match.TryRecordKill(Host, Guest).Applied);
-            Assert.IsTrue(match.TryRespawn(Guest).Respawned);
+            ArenaMatch match = Started(3);
             Assert.IsTrue(match.TryRecordKill(Host, Guest).Applied);
 
-            match.Tick(19f);
-            Assert.AreEqual(ArenaPhase.InProgress, match.Phase);
-            Assert.IsFalse(match.TryGetOutcome(out _));
+            ArenaStrikeAuthorization atCorpse = match.TryAuthorizeStrike(Third, Guest);
+            Assert.IsFalse(atCorpse.Allowed);
+            Assert.AreEqual(ArenaDeny.Participation, atCorpse.Deny);
+            Assert.AreEqual(StrikeOutcome.DefenderDead, atCorpse.Block);
+            Assert.IsFalse(match.TryAuthorizeStrike(Guest, Third).Allowed);
 
-            bool ended = false;
-            match.MatchEnded += result =>
-            {
-                ended = true;
-                Assert.IsTrue(result.HasWinner);
-                Assert.AreEqual(Host, result.WinnerId);
-                Assert.IsFalse(result.WonByKillTarget);
-                Assert.IsFalse(result.IsDraw);
-            };
-            match.Tick(1f);
+            ArenaKillResult twice = match.TryRecordKill(Third, Guest);
+            Assert.IsFalse(twice.Applied);
+            Assert.AreEqual(ArenaDeny.Participation, twice.Deny);
+            Assert.IsFalse(match.TryRecordEnvironmentDeath(Guest).Applied);
 
-            Assert.IsTrue(ended);
-            Assert.AreEqual(ArenaPhase.Ended, match.Phase);
-            Assert.IsTrue(match.TryGetOutcome(out ArenaMatchOutcome outcome));
-            Assert.AreEqual(Host, outcome.WinnerId);
-            Assert.GreaterOrEqual(outcome.ElapsedSeconds, 20f);
-
-            var board = new List<ArenaStanding>();
-            match.CopyStandings(board);
-            Assert.AreEqual(2, board.Count);
-            Assert.AreEqual(Host, board[0].PlayerId);
-            Assert.AreEqual(2, board[0].Kills);
-            Assert.AreEqual(Guest, board[1].PlayerId);
-            Assert.AreEqual(0, board[1].Kills);
-            Assert.AreEqual(2, board[1].Deaths);
-        }
-
-        [Test]
-        public void FewerDeathsBreaksAKillTie()
-        {
-            // A straight trade leaves both on one death. The third body gives the host a kill
-            // without wiping the death the guest then scores, so the kill counts match and the deaths do not.
-            ArenaMatch match = Started(killTarget: 10, timeLimit: 30f, respawn: 0f, protection: 0f);
-            Assert.IsTrue(match.TryJoin(Third, SpeciesId.PrayingMantis));
-            Assert.IsTrue(match.TryRecordKill(Host, Third).KillCredited);
-            ArenaKillResult answer = match.TryRecordKill(Guest, Host);
-            Assert.IsTrue(answer.KillCredited);
-            Assert.AreEqual(Guest, answer.AttackerId);
-            Assert.AreEqual(1, answer.AttackerKills);
-
-            var board = new List<ArenaStanding>();
-            match.CopyStandings(board);
-            Assert.AreEqual(3, board.Count);
-            Assert.AreEqual(Guest, board[0].PlayerId);
-            Assert.AreEqual(1, board[0].Kills);
-            Assert.AreEqual(0, board[0].Deaths);
-            Assert.AreEqual(Host, board[1].PlayerId);
-            Assert.AreEqual(1, board[1].Kills);
-            Assert.AreEqual(1, board[1].Deaths);
-            Assert.AreEqual(Third, board[2].PlayerId);
-            Assert.AreEqual(0, board[2].Kills);
-
+            // Waiting does not bring anyone back: there are no respawns in a round.
             match.Tick(30f);
-            Assert.IsTrue(match.TryGetOutcome(out ArenaMatchOutcome outcome));
-            Assert.IsTrue(outcome.HasWinner);
-            Assert.IsFalse(outcome.IsDraw);
-            Assert.IsFalse(outcome.WonByKillTarget);
-            Assert.AreEqual(Guest, outcome.WinnerId);
+            Assert.IsTrue(match.TryGetPlayer(Guest, out ArenaStanding guest));
+            Assert.IsFalse(guest.IsAlive);
+            Assert.AreEqual(2, match.AliveCount);
         }
 
         [Test]
-        public void EqualKillsAndDeathsDrawAtTheHorn()
+        public void RoundStartShieldBlocksStrikesUntilItRunsOut()
         {
-            ArenaMatch match = Started(killTarget: 10, timeLimit: 15f, respawn: 0f, protection: 0f);
-            Assert.IsTrue(match.TryJoin(Third, SpeciesId.PrayingMantis));
-            Assert.IsTrue(match.TryRecordKill(Host, Guest).Applied);
-            Assert.IsTrue(match.TryRespawn(Guest).Respawned);
-            Assert.IsTrue(match.TryRecordKill(Guest, Host).Applied);
+            ArenaMatch match = new ArenaMatch(Settings(protection: 2f), 1);
+            Join(match, Host, Guest);
+            Assert.IsTrue(match.TryStart());
 
-            match.Tick(15f);
-            Assert.IsTrue(match.TryGetOutcome(out ArenaMatchOutcome outcome));
-            Assert.IsFalse(outcome.HasWinner);
-            Assert.IsTrue(outcome.IsDraw);
-            Assert.IsFalse(outcome.WonByKillTarget);
-
-            var board = new List<ArenaStanding>();
-            match.CopyStandings(board);
-            Assert.AreEqual(3, board.Count);
-            Assert.AreEqual(Host, board[0].PlayerId);
-            Assert.AreEqual(1, board[0].Kills);
-            Assert.AreEqual(1, board[0].Deaths);
-            Assert.AreEqual(Guest, board[1].PlayerId);
-            Assert.AreEqual(1, board[1].Kills);
-            Assert.AreEqual(1, board[1].Deaths);
-            Assert.AreEqual(Third, board[2].PlayerId);
-            Assert.AreEqual(0, board[2].Kills);
-            Assert.AreEqual(0, board[2].Deaths);
-        }
-
-        [Test]
-        public void SpawnProtectionRejectsDamageAndKills()
-        {
-            ArenaMatch match = Started(killTarget: 5, timeLimit: 100f, respawn: 0f, protection: 2f);
-            Assert.IsTrue(match.IsSpawnProtected(Host));
             Assert.IsTrue(match.IsSpawnProtected(Guest));
-            Assert.AreEqual(2f, Standing(match, Host).SpawnProtectionRemaining, 0.0001f);
-
-            int recorded = 0;
-            match.FatalityRecorded += _ => recorded++;
-
-            ArenaStrikeAuthorization fromHost = match.TryAuthorizeStrike(Host, Guest);
-            Assert.IsFalse(fromHost.Allowed);
-            Assert.AreEqual(ArenaDeny.Participation, fromHost.Deny);
-            Assert.AreEqual(StrikeOutcome.AttackerProtected, fromHost.Block);
-
-            ArenaStrikeAuthorization fromGuest = match.TryAuthorizeStrike(Guest, Host);
-            Assert.AreEqual(StrikeOutcome.AttackerProtected, fromGuest.Block);
-
-            ArenaKillResult blocked = match.TryRecordKill(Host, Guest);
-            Assert.IsFalse(blocked.Applied);
-            Assert.AreEqual(StrikeOutcome.AttackerProtected, blocked.Block);
-            Assert.AreEqual(0, recorded);
-            Assert.AreEqual(0, Standing(match, Host).Kills);
-            Assert.AreEqual(0, Standing(match, Guest).Deaths);
-
-            match.Tick(2f);
-            Assert.IsFalse(match.IsSpawnProtected(Host));
-            Assert.IsFalse(match.IsSpawnProtected(Guest));
-            Assert.IsTrue(match.TryAuthorizeStrike(Host, Guest).Allowed);
-
-            Assert.IsTrue(match.TryRecordKill(Host, Guest).KillCredited);
-            Assert.AreEqual(1, recorded);
-            Assert.IsTrue(match.TryRespawn(Guest).Respawned);
-            Assert.IsTrue(match.IsSpawnProtected(Guest));
-            Assert.IsFalse(match.IsSpawnProtected(Host));
-
-            ArenaStrikeAuthorization ontoShield = match.TryAuthorizeStrike(Host, Guest);
-            Assert.AreEqual(StrikeOutcome.DefenderProtected, ontoShield.Block);
-            ArenaKillResult ontoShieldKill = match.TryRecordKill(Host, Guest);
-            Assert.IsFalse(ontoShieldKill.Applied);
-            Assert.AreEqual(StrikeOutcome.DefenderProtected, ontoShieldKill.Block);
-
-            ArenaKillResult fromShield = match.TryRecordKill(Guest, Host);
-            Assert.AreEqual(StrikeOutcome.AttackerProtected, fromShield.Block);
-            Assert.AreEqual(1, Standing(match, Host).Kills);
-            Assert.AreEqual(1, Standing(match, Guest).Deaths);
-
-            match.Tick(2f);
-            Assert.IsTrue(match.TryRecordKill(Host, Guest).Applied);
-            Assert.IsFalse(Standing(match, Guest).IsAlive);
-            ArenaKillResult corpse = match.TryRecordKill(Guest, Host);
-            Assert.AreEqual(StrikeOutcome.AttackerDead, corpse.Block);
-            ArenaKillResult onCorpse = match.TryRecordKill(Host, Guest);
-            Assert.AreEqual(StrikeOutcome.DefenderDead, onCorpse.Block);
-            Assert.AreEqual(2, Standing(match, Host).Kills);
-        }
-
-        [Test]
-        public void RespawnOpensWhenTheDelayElapses()
-        {
-            ArenaMatch match = Started(killTarget: 10, timeLimit: 120f, respawn: 3f, protection: 2f);
-            match.Tick(2f);
-            Assert.IsTrue(match.TryRecordKill(Host, Guest).Applied);
-            Assert.AreEqual(3f, match.TimeUntilRespawn(Guest), 0.0001f);
-            Assert.IsFalse(Standing(match, Guest).IsAlive);
-            Assert.AreEqual(0f, match.TimeUntilRespawn(Host), 0.0001f);
-
-            ArenaRespawnResult early = match.TryRespawn(Guest);
-            Assert.IsFalse(early.Respawned);
-            Assert.AreEqual(ArenaDeny.RespawnPending, early.Deny);
-            Assert.AreEqual(StrikeOutcome.AttackerDead, match.TryRecordKill(Guest, Host).Block);
-
-            int respawns = 0;
-            match.Respawned += result =>
-            {
-                respawns++;
-                Assert.IsTrue(result.Respawned);
-                Assert.AreEqual(Guest, result.PlayerId);
-                Assert.AreEqual(2f, result.SpawnProtectionSeconds, 0.0001f);
-            };
+            ArenaStrikeAuthorization shielded = match.TryAuthorizeStrike(Host, Guest);
+            Assert.IsFalse(shielded.Allowed);
+            Assert.AreEqual(ArenaDeny.Participation, shielded.Deny);
+            Assert.IsFalse(match.TryRecordKill(Host, Guest).Applied);
 
             match.Tick(2.5f);
-            Assert.AreEqual(0.5f, match.TimeUntilRespawn(Guest), 0.0001f);
-            Assert.AreEqual(ArenaDeny.RespawnPending, match.TryRespawn(Guest).Deny);
-
-            match.Tick(0.5f);
-            Assert.AreEqual(0f, match.TimeUntilRespawn(Guest), 0.0001f);
-            Assert.IsFalse(Standing(match, Guest).IsAlive);
-            ArenaRespawnResult ready = match.TryRespawn(Guest);
-            Assert.IsTrue(ready.Respawned);
-            Assert.AreEqual(1, respawns);
-            Assert.IsTrue(match.IsSpawnProtected(Guest));
-            Assert.AreEqual(2f, Standing(match, Guest).SpawnProtectionRemaining, 0.0001f);
-            Assert.AreEqual(ArenaDeny.StillAlive, match.TryRespawn(Guest).Deny);
-
-            match.Tick(2f);
             Assert.IsFalse(match.IsSpawnProtected(Guest));
-            Assert.IsTrue(match.TryAuthorizeStrike(Guest, Host).Allowed);
-            Assert.IsTrue(match.TryRecordKill(Guest, Host).KillCredited);
+            Assert.IsTrue(match.TryAuthorizeStrike(Host, Guest).Allowed);
         }
 
         [Test]
-        public void APlayerWhoLeavesIsOffTheBoard()
+        public void TimeoutGoesToTheHighestHealthAndAnExactTieIsADraw()
         {
-            ArenaMatch match = Started(killTarget: 10, timeLimit: 90f, respawn: 3f, protection: 0f);
-            Assert.IsTrue(match.TryJoin(Third, SpeciesId.PrayingMantis));
-            Assert.IsTrue(match.TryRecordKill(Host, Guest).Applied);
-            Assert.AreEqual(3f, match.TimeUntilRespawn(Guest), 0.0001f);
+            ArenaMatch match = Started(3);
+            match.ReportHealth(Host, 0.4f);
+            match.ReportHealth(Guest, 0.75f);
+            match.ReportHealth(Third, 0.5f);
+            match.Tick(89f);
+            Assert.AreEqual(ArenaPhase.Fighting, match.Phase);
+            match.Tick(2f);
 
-            Assert.IsTrue(match.TryLeave(Third));
-            Assert.IsFalse(match.TryLeave(Third));
-            Assert.AreEqual(2, match.PlayerCount);
-            Assert.IsFalse(match.TryGetPlayer(Third, out _));
-            Assert.AreEqual(ArenaDeny.UnknownPlayer, match.TryRecordKill(Third, Host).Deny);
-            Assert.AreEqual(ArenaDeny.UnknownPlayer, match.TryAuthorizeStrike(Host, Third).Deny);
-            Assert.AreEqual(ArenaPhase.InProgress, match.Phase);
+            Assert.AreEqual(ArenaPhase.RoundOver, match.Phase);
+            Assert.IsTrue(match.TryGetRoundResult(out ArenaRoundResult round));
+            Assert.IsTrue(round.ByTimeout);
+            Assert.AreEqual(Guest, round.WinnerId);
 
-            Assert.AreEqual(1, Standing(match, Host).Kills);
-            Assert.AreEqual(1, Standing(match, Guest).Deaths);
-            Assert.AreEqual(SpeciesId.Dragonfly, Standing(match, Host).Species);
+            ArenaMatch tie = Started(2);
+            tie.ReportHealth(Host, 0.6f);
+            tie.ReportHealth(Guest, 0.6f);
+            tie.Tick(90f);
+            Assert.IsTrue(tie.TryGetRoundResult(out ArenaRoundResult drawn));
+            Assert.IsTrue(drawn.IsDraw);
+            Assert.IsTrue(drawn.ByTimeout);
+            Assert.IsTrue(tie.TryGetPlayer(Host, out ArenaStanding host));
+            Assert.AreEqual(0, host.RoundWins);
+            Assert.IsFalse(host.LostLastRound);
 
-            Assert.IsTrue(match.TryLeave(Guest));
-            Assert.AreEqual(0f, match.TimeUntilRespawn(Guest), 0.0001f);
-            Assert.IsTrue(match.TryRecordKill(Host, Host).Applied);
-            Assert.AreEqual(1, Standing(match, Host).Kills);
-            Assert.AreEqual(1, Standing(match, Host).Deaths);
-            Assert.AreEqual(ArenaPhase.InProgress, match.Phase);
-
-            var board = new List<ArenaStanding>();
-            match.CopyStandings(board);
-            Assert.AreEqual(1, board.Count);
-            Assert.AreEqual(Host, board[0].PlayerId);
+            ArenaMatch ruled = new ArenaMatch(Settings(rule: ArenaTimeoutRule.Draw), 1);
+            Join(ruled, Host, Guest);
+            ruled.TryStart();
+            ruled.ReportHealth(Host, 1f);
+            ruled.ReportHealth(Guest, 0.1f);
+            ruled.Tick(90f);
+            Assert.IsTrue(ruled.TryGetRoundResult(out ArenaRoundResult always));
+            Assert.IsTrue(always.IsDraw);
         }
 
         [Test]
-        public void RematchClearsScoresAndReturnsToWaiting()
+        public void ReportedHealthOnlyCountsForStandingBugs()
         {
-            ArenaMatch match = Started(killTarget: 1, timeLimit: 40f, respawn: 3f, protection: 1f);
-            match.Tick(1f);
-            ArenaKillResult win = match.TryRecordKill(Host, Guest);
-            Assert.IsTrue(win.EndedMatch);
-            Assert.IsFalse(Standing(match, Guest).IsAlive);
-            Assert.AreEqual(1, Standing(match, Host).Kills);
+            ArenaMatch match = Started(3);
+            match.ReportHealth(Host, 2f);
+            match.ReportHealth(Guest, float.NaN);
+            Assert.IsTrue(match.TryRecordKill(Guest, Third).Applied);
+            match.ReportHealth(Third, 1f);
 
-            match.Rematch();
-            Assert.AreEqual(ArenaPhase.Waiting, match.Phase);
-            Assert.AreEqual(0f, match.ElapsedSeconds, 0.0001f);
-            Assert.IsFalse(match.TryGetOutcome(out _));
-            Assert.AreEqual(2, match.PlayerCount);
-            Assert.AreEqual(0, Standing(match, Host).Kills);
-            Assert.AreEqual(0, Standing(match, Host).Deaths);
-            Assert.IsTrue(Standing(match, Host).IsAlive);
-            Assert.AreEqual(0f, Standing(match, Host).SpawnProtectionRemaining, 0.0001f);
-            Assert.AreEqual(SpeciesId.Dragonfly, Standing(match, Host).Species);
-            Assert.AreEqual(0, Standing(match, Guest).Deaths);
-            Assert.IsTrue(Standing(match, Guest).IsAlive);
-            Assert.AreEqual(SpeciesId.Moth, Standing(match, Guest).Species);
-            Assert.IsTrue(match.TrySetSpecies(Guest, SpeciesId.PrayingMantis));
+            Assert.IsTrue(match.TryGetPlayer(Host, out ArenaStanding host));
+            Assert.AreEqual(1f, host.HealthFraction);
+            Assert.IsTrue(match.TryGetPlayer(Guest, out ArenaStanding guest));
+            Assert.AreEqual(1f, guest.HealthFraction);
+            Assert.IsTrue(match.TryGetPlayer(Third, out ArenaStanding third));
+            Assert.AreEqual(0f, third.HealthFraction);
+        }
 
-            Assert.IsTrue(match.TryStart());
-            Assert.AreEqual(ArenaPhase.InProgress, match.Phase);
-            Assert.AreEqual(SpeciesId.PrayingMantis, Standing(match, Guest).Species);
-            match.Tick(1f);
-            ArenaKillResult again = match.TryRecordKill(Guest, Host);
-            Assert.IsTrue(again.EndedMatch);
-            Assert.AreEqual(1, again.AttackerKills);
+        [Test]
+        public void PickPhaseOffersSpecialPartsAndCatchUpForTheLosers()
+        {
+            ArenaMatch match = Started(3);
+            int pickedForRound = 0;
+            match.PickPhaseStarted += next => pickedForRound = next;
+            WinRound(match, Host);
+            match.Tick(4f);
+
+            Assert.AreEqual(ArenaPhase.Picking, match.Phase);
+            Assert.AreEqual(2, pickedForRound);
+            Assert.AreEqual(15f, match.PhaseTimeRemaining);
+
+            var offer = new List<string>();
+            Assert.IsTrue(match.CopyOffer(Host, offer));
+            Assert.AreEqual(3, offer.Count, "the round winner gets the normal offer");
+            AssertGoodOffer(match, Host, offer);
+
+            Assert.IsTrue(match.CopyOffer(Guest, offer));
+            Assert.AreEqual(4, offer.Count, "a loser gets the catch-up offer");
+            AssertGoodOffer(match, Guest, offer);
+            Assert.IsTrue(match.CopyOffer(Third, offer));
+            Assert.AreEqual(4, offer.Count);
+        }
+
+        [Test]
+        public void PickingReplacesThePartInThatSlotAndTheBuildCarriesOver()
+        {
+            ArenaMatch match = Started(2);
+            WinRound(match, Host);
+            match.Tick(4f);
+            ArenaPickResult picked = default;
+            match.PartPicked += result => picked = result;
+
+            var offer = new List<string>();
+            match.CopyOffer(Host, offer);
+            CatalogPart part = PartCatalog.Get(offer[0]);
+            string replaced = PartCatalog.GetDefault(SpeciesId.Dragonfly, part.Slot).Id;
+
+            ArenaPickResult wrong = match.TryPick(Host, "df_clear_wings");
+            Assert.IsFalse(wrong.Applied);
+            Assert.AreEqual(ArenaDeny.NotOffered, wrong.Deny);
+
+            ArenaPickResult result = match.TryPick(Host, part.Id);
+            Assert.IsTrue(result.Applied);
+            Assert.AreEqual(part.Slot, result.Slot);
+            Assert.AreEqual(part.Id, result.PartId);
+            Assert.AreEqual(replaced, result.ReplacedPartId);
+            Assert.IsFalse(result.AutoPicked);
+            Assert.AreEqual(part.Id, picked.PartId);
+            Assert.AreEqual(ArenaDeny.AlreadyPicked, match.TryPick(Host, offer[1]).Deny);
+            Assert.AreEqual(ArenaPhase.Picking, match.Phase, "the round waits for everyone");
+
+            var ids = new List<string>();
+            match.CopyBuildIds(Host, ids);
+            Assert.AreEqual(part.Id, ids[(int)part.Slot]);
+            Assert.AreEqual(PartCatalog.SlotCount, ids.Count);
+
+            match.CopyOffer(Guest, offer);
+            match.TryPick(Guest, offer[0]);
+            Assert.AreEqual(ArenaPhase.Fighting, match.Phase, "the last pick starts the round");
+            Assert.AreEqual(2, match.Round);
+            Assert.AreEqual(2, match.AliveCount);
+            Assert.IsTrue(match.TryGetPlayer(Host, out ArenaStanding host));
+            Assert.AreEqual(1f, host.HealthFraction);
+            Assert.IsTrue(match.TryGetBuild(Host, out PartBuild build));
+            Assert.AreEqual(part.Id, build.PartAt(part.Slot).Id);
+            Assert.IsTrue(match.CopyOffer(Host, offer));
+            Assert.AreEqual(0, offer.Count, "no offer outside the pick phase");
+        }
+
+        [Test]
+        public void ThePickTimerAutoPicksForAnyoneWhoHasNotChosen()
+        {
+            ArenaMatch match = Started(2);
+            WinRound(match, Guest);
+            match.Tick(4f);
+            var offer = new List<string>();
+            match.CopyOffer(Guest, offer);
+            match.TryPick(Guest, offer[0]);
+            var hostOffer = new List<string>();
+            match.CopyOffer(Host, hostOffer);
+            var picks = new List<ArenaPickResult>();
+            match.PartPicked += picks.Add;
+
+            match.Tick(15f);
+
+            Assert.AreEqual(ArenaPhase.Fighting, match.Phase);
+            Assert.AreEqual(1, picks.Count);
+            Assert.IsTrue(picks[0].AutoPicked);
+            Assert.AreEqual(Host, picks[0].PlayerId);
+            CollectionAssert.Contains(hostOffer, picks[0].PartId);
+            var ids = new List<string>();
+            match.CopyBuildIds(Host, ids);
+            CollectionAssert.Contains(ids, picks[0].PartId);
+        }
+
+        [Test]
+        public void FirstToThreeRoundWinsTakesTheMatch()
+        {
+            ArenaMatch match = Started(2);
+            var events = new List<string>();
+            match.RoundEnded += r => events.Add("round" + r.Round);
+            match.MatchEnded += _ => events.Add("end");
+
+            ulong[] winners = { Host, Guest, Host, Host };
+            for (int i = 0; i < winners.Length; i++)
+            {
+                Assert.AreEqual(i + 1, match.Round);
+                WinRound(match, winners[i]);
+                if (i == winners.Length - 1) break;
+                Assert.AreEqual(ArenaPhase.RoundOver, match.Phase);
+                match.Tick(4f);
+                match.Tick(15f);
+            }
+
+            Assert.AreEqual(ArenaPhase.Ended, match.Phase);
+            Assert.IsTrue(match.TryGetOutcome(out ArenaMatchOutcome outcome));
+            Assert.IsTrue(outcome.HasWinner);
+            Assert.AreEqual(Host, outcome.WinnerId);
+            Assert.AreEqual(4, outcome.RoundsPlayed);
+            Assert.IsFalse(outcome.ByForfeit);
+            Assert.IsTrue(match.TryGetRoundResult(out ArenaRoundResult last));
+            Assert.IsTrue(last.EndedMatch);
+            CollectionAssert.AreEqual(new[] { "round1", "round2", "round3", "round4", "end" }, events);
+
+            match.Tick(100f);
+            Assert.AreEqual(ArenaPhase.Ended, match.Phase);
+            Assert.IsFalse(match.TryRecordKill(Guest, Host).Applied);
+            Assert.IsFalse(match.TryJoin(Third, SpeciesId.Dragonfly));
+        }
+
+        /// <summary>Plays one round to <paramref name="winner"/> by killing everyone else, starting from the round's clock.</summary>
+        private static void WinRound(ArenaMatch match, ulong winner)
+        {
+            var standings = new List<ArenaStanding>();
+            match.CopyStandings(standings);
+            match.Tick(match.SpawnProtectionSeconds + 0.01f);
+            for (int i = 0; i < standings.Count; i++)
+            {
+                if (standings[i].PlayerId == winner || !standings[i].IsAlive) continue;
+                Assert.IsTrue(match.TryRecordKill(winner, standings[i].PlayerId).Applied);
+            }
+        }
+
+        [Test]
+        public void DrawsRunToTheRoundCapAndTheLeaderTakesIt()
+        {
+            ArenaMatch match = new ArenaMatch(Settings(maxRounds: 4), 3);
+            Join(match, Host, Guest);
+            match.TryStart();
+            WinRound(match, Guest);
+            for (int round = 2; round <= 4; round++)
+            {
+                match.Tick(4f);
+                match.Tick(15f);
+                match.ReportHealth(Host, 0.5f);
+                match.ReportHealth(Guest, 0.5f);
+                match.Tick(90f);
+            }
+
+            Assert.AreEqual(ArenaPhase.Ended, match.Phase);
             Assert.IsTrue(match.TryGetOutcome(out ArenaMatchOutcome outcome));
             Assert.AreEqual(Guest, outcome.WinnerId);
-            Assert.IsTrue(outcome.WonByKillTarget);
-            Assert.AreEqual(0, Standing(match, Host).Kills);
+            Assert.AreEqual(4, outcome.RoundsPlayed);
+
+            ArenaMatch even = new ArenaMatch(Settings(roundsToWin: 1, maxRounds: 1), 3);
+            Join(even, Host, Guest);
+            even.TryStart();
+            even.Tick(90f);
+            Assert.IsTrue(even.TryGetOutcome(out ArenaMatchOutcome drawn));
+            Assert.IsTrue(drawn.IsDraw);
         }
 
         [Test]
-        public void SelfAndEnvironmentDeathsScoreNoKill()
+        public void RematchReturnsToTheLobbyWithDefaultBuilds()
         {
-            ArenaMatch match = Started(killTarget: 3, timeLimit: 80f, respawn: 3f, protection: 2f);
-            ArenaKillResult suicide = match.TryRecordKill(Host, Host);
-            Assert.IsTrue(suicide.Applied);
-            Assert.IsFalse(suicide.KillCredited);
-            Assert.AreEqual(ArenaDeathKind.Self, suicide.Kind);
-            Assert.AreEqual(1, suicide.VictimDeaths);
-            Assert.AreEqual(0, Standing(match, Host).Kills);
-            Assert.AreEqual(1, Standing(match, Host).Deaths);
-            Assert.IsFalse(Standing(match, Host).IsAlive);
-            Assert.AreEqual(StrikeOutcome.DefenderDead, match.TryRecordKill(Host, Host).Block);
+            ArenaMatch match = Started(2);
+            WinRound(match, Host);
+            match.Tick(4f);
+            var offer = new List<string>();
+            match.CopyOffer(Host, offer);
+            match.TryPick(Host, offer[0]);
 
-            Assert.IsTrue(match.IsSpawnProtected(Guest));
-            ArenaKillResult hazard = match.TryRecordEnvironmentDeath(Guest);
-            Assert.IsTrue(hazard.Applied);
-            Assert.AreEqual(ArenaDeathKind.Environment, hazard.Kind);
-            Assert.IsFalse(hazard.KillCredited);
-            Assert.AreEqual(1, hazard.VictimDeaths);
-            Assert.AreEqual(0, Standing(match, Guest).Kills);
-            Assert.AreEqual(0, Standing(match, Host).Kills);
-            Assert.AreEqual(StrikeOutcome.DefenderDead, match.TryRecordEnvironmentDeath(Guest).Block);
-            Assert.AreEqual(ArenaPhase.InProgress, match.Phase);
+            match.Rematch();
+
+            Assert.AreEqual(ArenaPhase.Waiting, match.Phase);
+            Assert.AreEqual(0, match.Round);
             Assert.IsFalse(match.TryGetOutcome(out _));
+            Assert.IsFalse(match.TryGetRoundResult(out _));
+            Assert.IsTrue(match.TryGetPlayer(Host, out ArenaStanding host));
+            Assert.AreEqual(0, host.RoundWins);
+            Assert.AreEqual(0, host.Kills);
+            var ids = new List<string>();
+            match.CopyBuildIds(Host, ids);
+            for (int i = 0; i < ids.Count; i++)
+                Assert.AreEqual(PartCatalog.GetDefault(SpeciesId.Dragonfly, (PartSlot)i).Id, ids[i]);
 
-            ArenaStrikeAuthorization selfHit = match.TryAuthorizeStrike(Guest, Guest);
-            Assert.IsFalse(selfHit.Allowed);
-            Assert.AreEqual(StrikeOutcome.Self, selfHit.Block);
+            Assert.IsTrue(match.TryStart());
+            Assert.AreEqual(1, match.Round);
         }
 
         [Test]
-        public void SettingsRejectNonsenseAndTheRosterStaysInTheLobby()
+        public void TheSameSeedDealsTheSameOffers()
         {
-            ArenaSettings defaults = new ArenaSettings();
-            Assert.AreEqual(ArenaSettings.DefaultKillTarget, defaults.KillTarget);
-            Assert.AreEqual(ArenaSettings.DefaultTimeLimitSeconds, defaults.TimeLimitSeconds);
-            Assert.AreEqual(ArenaSettings.DefaultRespawnDelaySeconds, defaults.RespawnDelaySeconds);
-            Assert.AreEqual(ArenaSettings.DefaultSpawnProtectionSeconds, defaults.SpawnProtectionSeconds);
-            Assert.AreEqual(10, defaults.KillTarget);
-            Assert.AreEqual(300f, defaults.TimeLimitSeconds);
-            Assert.AreEqual(3f, defaults.RespawnDelaySeconds);
-            Assert.AreEqual(2f, defaults.SpawnProtectionSeconds);
+            List<string> a = FirstOffer(42);
+            List<string> b = FirstOffer(42);
+            CollectionAssert.AreEqual(a, b);
 
-            Assert.Throws<ArgumentOutOfRangeException>(() => new ArenaSettings(0, 10f, 0f, 0f));
-            Assert.Throws<ArgumentOutOfRangeException>(() => new ArenaSettings(1, 0f, 0f, 0f));
-            Assert.Throws<ArgumentOutOfRangeException>(() => new ArenaSettings(1, float.NaN, 0f, 0f));
-            Assert.Throws<ArgumentOutOfRangeException>(() => new ArenaSettings(1, 10f, -1f, 0f));
-            Assert.Throws<ArgumentOutOfRangeException>(() => new ArenaSettings(1, 10f, 0f, float.PositiveInfinity));
-            Assert.Throws<ArgumentNullException>(() => new ArenaMatch(null));
+            bool anyDifferent = false;
+            for (int seed = 1; seed < 20 && !anyDifferent; seed++)
+                anyDifferent = !Same(a, FirstOffer(seed));
+            Assert.IsTrue(anyDifferent, "other seeds deal other offers");
+        }
 
-            ArenaMatch match = new ArenaMatch(new ArenaSettings());
-            Assert.IsFalse(match.TryJoin(Host, (SpeciesId)99));
-            Assert.IsFalse(match.TryStart());
+        [Test]
+        public void LeavingEndsTheRoundOrForfeitsTheMatch()
+        {
+            ArenaMatch match = Started(3);
+            Assert.IsTrue(match.TryLeave(Third));
+            Assert.AreEqual(ArenaPhase.Fighting, match.Phase);
+            Assert.IsTrue(match.TryRecordKill(Host, Guest).Applied);
+            Assert.AreEqual(ArenaPhase.RoundOver, match.Phase);
+
+            ArenaMatchOutcome ended = default;
+            match.MatchEnded += o => ended = o;
+            Assert.IsTrue(match.TryLeave(Guest));
+            Assert.AreEqual(ArenaPhase.Ended, match.Phase);
+            Assert.IsTrue(ended.ByForfeit);
+            Assert.AreEqual(Host, ended.WinnerId);
+            Assert.IsFalse(match.TryLeave(Guest));
+        }
+
+        [Test]
+        public void AMidMatchJoinerSitsOutTheRoundThenGetsCatchUpOffers()
+        {
+            ArenaMatch match = Started(2);
+            Assert.IsTrue(match.TryJoin(Third, SpeciesId.Dragonfly));
+            Assert.IsTrue(match.TryGetPlayer(Third, out ArenaStanding late));
+            Assert.IsFalse(late.IsAlive);
+            Assert.AreEqual(2, match.AliveCount);
+
+            WinRound(match, Host);
+            match.Tick(4f);
+            var offer = new List<string>();
+            match.CopyOffer(Third, offer);
+            Assert.AreEqual(4, offer.Count);
+            match.Tick(15f);
+            Assert.AreEqual(3, match.AliveCount);
+        }
+
+        [Test]
+        public void SelfAndEnvironmentDeathsEliminateWithoutCredit()
+        {
+            ArenaMatch match = new ArenaMatch(Settings(protection: 5f), 1);
+            Join(match, Host, Guest, Third);
+            match.TryStart();
+
+            ArenaKillResult self = match.TryRecordKill(Guest, Guest);
+            Assert.IsTrue(self.Applied, "a self-kill ignores the shield");
+            Assert.AreEqual(ArenaDeathKind.Self, self.Kind);
+            Assert.IsFalse(self.KillCredited);
+
+            ArenaKillResult world = match.TryRecordEnvironmentDeath(Third);
+            Assert.IsTrue(world.Applied);
+            Assert.AreEqual(ArenaDeathKind.Environment, world.Kind);
+            Assert.IsTrue(world.EndedRound);
+            Assert.IsTrue(match.TryGetRoundResult(out ArenaRoundResult round));
+            Assert.AreEqual(Host, round.WinnerId);
+            Assert.IsTrue(match.TryGetPlayer(Host, out ArenaStanding host));
+            Assert.AreEqual(0, host.Kills);
+        }
+
+        [Test]
+        public void ArenaBuildsIgnoreTheBudgetAndFillGapsWithDefaults()
+        {
+            var ids = new List<string>();
+            for (int i = 0; i < PartCatalog.All.Length; i++)
+            {
+                CatalogPart part = PartCatalog.All[i];
+                if (!part.IsDefault && !ids.Exists(id => PartCatalog.Get(id).Slot == part.Slot)) ids.Add(part.Id);
+            }
+            ids.Add("not_a_part");
+
+            PartBuild build = ArenaMatch.BuildFromIds(SpeciesId.Dragonfly, ids);
+            for (int slot = 0; slot < PartCatalog.SlotCount; slot++)
+                Assert.IsFalse(build.PartAt((PartSlot)slot).IsDefault);
+            Assert.Greater(build.TotalComplexity, PartsEvolutionRules.ComplexityBudget);
+
+            PartBuild sparse = ArenaMatch.BuildFromIds(SpeciesId.Dragonfly, new[] { "df_razor_wings", "df_speedy_wings" });
+            Assert.AreEqual("df_razor_wings", sparse.PartAt(PartSlot.Wings).Id, "the first part for a slot wins");
+            Assert.AreEqual(PartCatalog.GetDefault(SpeciesId.Dragonfly, PartSlot.Eyes).Id, sparse.PartAt(PartSlot.Eyes).Id);
+        }
+
+        [Test]
+        public void LobbyRulesStillHold()
+        {
+            var match = new ArenaMatch(Settings(), 1);
             Assert.IsTrue(match.TryJoin(Host, SpeciesId.Dragonfly));
             Assert.IsFalse(match.TryJoin(Host, SpeciesId.Moth));
-            Assert.IsFalse(match.TryStart());
-            Assert.IsTrue(match.TrySetSpecies(Host, SpeciesId.Moth));
+            Assert.IsFalse(match.TryStart(), "one player cannot start");
             Assert.IsTrue(match.TryJoin(Guest, SpeciesId.Dragonfly));
+            Assert.IsTrue(match.TrySetSpecies(Guest, SpeciesId.Moth));
+            var ids = new List<string>();
+            match.CopyBuildIds(Guest, ids);
+            Assert.AreEqual(PartCatalog.GetDefault(SpeciesId.Moth, PartSlot.Wings).Id, ids[(int)PartSlot.Wings]);
+            Assert.IsFalse(match.TryAuthorizeStrike(Host, Guest).Allowed);
+            Assert.AreEqual(ArenaDeny.MatchNotRunning, match.TryPick(Host, "df_razor_wings").Deny);
             Assert.IsTrue(match.TryStart());
-            Assert.IsFalse(match.TrySetSpecies(Host, SpeciesId.Dragonfly));
-            Assert.IsFalse(match.TryStart());
-            Assert.AreEqual(SpeciesId.Moth, Standing(match, Host).Species);
-
-            float elapsed = match.ElapsedSeconds;
-            match.Tick(float.NaN);
-            match.Tick(-1f);
-            Assert.AreEqual(elapsed, match.ElapsedSeconds);
-            Assert.IsTrue(match.IsSpawnProtected(Host));
-
-            Assert.IsTrue(match.TryJoin(Third, SpeciesId.PrayingMantis));
-            Assert.IsTrue(match.IsSpawnProtected(Third));
-            Assert.AreEqual(0, Standing(match, Third).Kills);
+            Assert.IsFalse(match.TrySetSpecies(Guest, SpeciesId.Dragonfly), "species locks when the match starts");
         }
 
-        private static ArenaMatch Started(int killTarget, float timeLimit, float respawn, float protection)
+        [Test]
+        public void BadTicksAndBadSettingsAreRefused()
         {
-            ArenaMatch match = new ArenaMatch(new ArenaSettings(killTarget, timeLimit, respawn, protection));
-            Assert.IsTrue(match.TryJoin(Host, SpeciesId.Dragonfly));
-            Assert.IsTrue(match.TryJoin(Guest, SpeciesId.Moth));
-            Assert.AreEqual(ArenaPhase.Waiting, match.Phase);
+            ArenaMatch match = Started(2);
+            match.Tick(float.NaN);
+            match.Tick(-5f);
+            match.Tick(float.PositiveInfinity);
+            Assert.AreEqual(90f, match.PhaseTimeRemaining);
+
+            Assert.Throws<ArgumentNullException>(() => new ArenaMatch(null, 1));
+            Assert.Throws<ArgumentOutOfRangeException>(() => Settings(roundsToWin: 0));
+            Assert.Throws<ArgumentOutOfRangeException>(() => Settings(offers: 4, catchUp: 3));
+            Assert.Throws<ArgumentOutOfRangeException>(() => Settings(roundsToWin: 3, maxRounds: 2));
+            Assert.Throws<ArgumentOutOfRangeException>(() =>
+                new ArenaSettings(3, 0f, 15f, 4f, 2f, 3, 4, 9, ArenaTimeoutRule.HighestHealth));
+            var defaults = new ArenaSettings();
+            Assert.AreEqual(3, defaults.RoundsToWin);
+            Assert.AreEqual(3, defaults.OfferCount);
+            Assert.AreEqual(4, defaults.CatchUpOfferCount);
+            Assert.DoesNotThrow(defaults.Validate);
+        }
+
+        // ---------- Helpers ----------
+
+        private static void AssertGoodOffer(ArenaMatch match, ulong player, List<string> offer)
+        {
+            var worn = new List<string>();
+            match.CopyBuildIds(player, worn);
+            var slots = new HashSet<PartSlot>();
+            for (int i = 0; i < offer.Count; i++)
+            {
+                CatalogPart part = PartCatalog.Get(offer[i]);
+                Assert.IsNotNull(part);
+                Assert.IsFalse(part.IsDefault, "offers are special parts");
+                CollectionAssert.DoesNotContain(worn, part.Id, "never offer a part already worn");
+                Assert.IsTrue(slots.Add(part.Slot), "no two offers share a slot while the pool allows");
+            }
+        }
+
+        private static List<string> FirstOffer(int seed)
+        {
+            var match = new ArenaMatch(Settings(), seed);
+            Join(match, Host, Guest);
+            match.TryStart();
+            WinRound(match, Host);
+            match.Tick(4f);
+            var offer = new List<string>();
+            match.CopyOffer(Guest, offer);
+            return offer;
+        }
+
+        private static bool Same(List<string> a, List<string> b)
+        {
+            if (a.Count != b.Count) return false;
+            for (int i = 0; i < a.Count; i++)
+                if (a[i] != b[i]) return false;
+            return true;
+        }
+
+        private static ArenaMatch Started(int playerCount)
+        {
+            var match = new ArenaMatch(Settings(), 7);
+            if (playerCount >= 1) match.TryJoin(Host, SpeciesId.Dragonfly);
+            if (playerCount >= 2) match.TryJoin(Guest, SpeciesId.Dragonfly);
+            if (playerCount >= 3) match.TryJoin(Third, SpeciesId.Dragonfly);
             Assert.IsTrue(match.TryStart());
-            Assert.AreEqual(ArenaPhase.InProgress, match.Phase);
             return match;
         }
 
-        private static ArenaStanding Standing(ArenaMatch match, ulong playerId)
+        private static void Join(ArenaMatch match, params ulong[] ids)
         {
-            Assert.IsTrue(match.TryGetPlayer(playerId, out ArenaStanding standing));
-            return standing;
+            for (int i = 0; i < ids.Length; i++) Assert.IsTrue(match.TryJoin(ids[i], SpeciesId.Dragonfly));
         }
+
+        private static ArenaSettings Settings(int roundsToWin = 3, float protection = 0f, int offers = 3, int catchUp = 4,
+                                              int maxRounds = 9, ArenaTimeoutRule rule = ArenaTimeoutRule.HighestHealth) =>
+            new ArenaSettings(roundsToWin, 90f, 15f, 4f, protection, offers, catchUp, maxRounds, rule);
     }
 }

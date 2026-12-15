@@ -11,11 +11,29 @@ namespace DragonflyHunter.Networking
     /// code, and leaving. Every session runs over Relay, and Multiplayer Services starts the scene's
     /// NetworkManager as host or client, so gameplay keeps asking <see cref="NetSession"/> as before.
     /// Plain C#: the connect panel owns one. Needs a signed-in <see cref="UgsSignIn"/> first.
+    /// One service serves one kind of session, marsh or arena: its type is stamped on every session it hosts as the
+    /// public mode property and filtered on by Quick Play and the browser, so the two kinds never mix.
     /// </summary>
     public sealed class SessionService
     {
         private readonly List<ISessionInfo> browse = new List<ISessionInfo>();
+        private readonly string sessionType;
+        private readonly string namePrefix;
+        private readonly int maxPlayers;
         private DateTime nextBrowseAllowed = DateTime.MinValue;
+
+        /// <summary>Marsh sessions.</summary>
+        public SessionService() : this(MarshSessionConfig.SessionType, "Marsh", MarshSessionConfig.MaxPlayers)
+        {
+        }
+
+        /// <summary>Sessions of another kind, such as the Arena.</summary>
+        public SessionService(string sessionType, string namePrefix, int maxPlayers)
+        {
+            this.sessionType = sessionType;
+            this.namePrefix = namePrefix;
+            this.maxPlayers = maxPlayers;
+        }
 
         /// <summary>The marsh this machine is in, or null.</summary>
         public ISession Current { get; private set; }
@@ -128,28 +146,31 @@ namespace DragonflyHunter.Networking
             }
         }
 
-        private static SessionOptions HostOptions(bool isPrivate)
+        private SessionOptions HostOptions(bool isPrivate)
         {
             var options = new SessionOptions
             {
-                Type = MarshSessionConfig.SessionType,
-                Name = "Marsh " + UnityEngine.Random.Range(1000, 10000),
-                MaxPlayers = MarshSessionConfig.MaxPlayers,
+                Type = sessionType,
+                Name = namePrefix + " " + UnityEngine.Random.Range(1000, 10000),
+                MaxPlayers = maxPlayers,
                 IsPrivate = isPrivate,
                 SessionProperties = new Dictionary<string, SessionProperty>
                 {
                     [MarshSessionConfig.BuildVersionKey] =
                         new SessionProperty(Application.version, VisibilityPropertyOptions.Public, PropertyIndex.String1),
+                    [MarshSessionConfig.ModeKey] =
+                        new SessionProperty(sessionType, VisibilityPropertyOptions.Public, PropertyIndex.String2),
                 },
             };
             return options.WithRelayNetwork();
         }
 
-        private static JoinSessionOptions JoinOptions() => new JoinSessionOptions { Type = MarshSessionConfig.SessionType };
+        private JoinSessionOptions JoinOptions() => new JoinSessionOptions { Type = sessionType };
 
-        private static List<FilterOption> MatchingBuildFilters() => new List<FilterOption>
+        private List<FilterOption> MatchingBuildFilters() => new List<FilterOption>
         {
             new FilterOption(FilterField.StringIndex1, Application.version, FilterOperation.Equal),
+            new FilterOption(FilterField.StringIndex2, sessionType, FilterOperation.Equal),
             new FilterOption(FilterField.AvailableSlots, "0", FilterOperation.Greater),
         };
 

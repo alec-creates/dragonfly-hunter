@@ -93,7 +93,10 @@ namespace DragonflyHunter.Networking
             {
                 RunState run = RunState.Instance;
                 if (run != null && run.IsDead) return PlayState.Down;
-                if (GameSession.Exists && (GameSession.Instance.GenerationComplete || GameSession.Instance.IsTransitioning))
+                // The marsh lineage's pending evolution screen does not apply in the Arena.
+                if (GameSession.Exists && !GameSession.Instance.InArena && GameSession.Instance.GenerationComplete)
+                    return PlayState.Down;
+                if (GameSession.Exists && GameSession.Instance.IsTransitioning)
                     return PlayState.Down;
                 return GameSession.GameplayPaused ? PlayState.Paused : PlayState.Playing;
             }

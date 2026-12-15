@@ -22,6 +22,7 @@ namespace DragonflyHunter.Core
         public const string NymphScene = "NymphTest";
         public const string AdultScene = "MarshRun";
         public const string MenuScene = "MainMenu";
+        public const string ArenaScene = "Arena";
 
         /// <summary>Genetic memory earned per generation completed when a lineage ends.</summary>
         public const int MemoryPerGeneration = 5;
@@ -82,6 +83,7 @@ namespace DragonflyHunter.Core
         {
             get
             {
+                if (InArena) return arenaBuild ??= PartsEvolutionService.DefaultBuild(SpeciesId.Dragonfly);
                 if (localBuild == null || localBuild.Species != Lineage.SpeciesId)
                     localBuild = Parts.LoadLoadout(Lineage, Lineage.SpeciesId).Build;
                 return localBuild;
@@ -99,6 +101,41 @@ namespace DragonflyHunter.Core
         /// an Arena match sets it for its duration. Builds are allowed in both.
         /// </summary>
         public EvolutionXpSource LifeSource { get; set; } = EvolutionXpSource.Marsh;
+
+        // ---------- Arena ----------
+
+        private PartBuild arenaBuild;
+
+        /// <summary>
+        /// True while this machine plays an Arena match. The Arena is its own world: the bug wears the match's build (not the
+        /// saved loadout), counts as an adult, ignores the marsh lineage's evolution, perks and pending evolution screen,
+        /// and nothing it does is saved or scored. Set by the Arena scene for as long as it is loaded.
+        /// </summary>
+        public bool InArena { get; private set; }
+
+        /// <summary>The Arena scene opened: lives played now earn no evolution XP and the lineage is left alone.</summary>
+        public void EnterArena()
+        {
+            InArena = true;
+            arenaBuild = null;
+            LifeSource = EvolutionXpSource.Arena;
+            CloseMidRunChoice();
+        }
+
+        /// <summary>The build the local bug wears in the current Arena round, as the host replicated it.</summary>
+        public void SetArenaBuild(PartBuild build)
+        {
+            if (InArena) arenaBuild = build;
+        }
+
+        /// <summary>The Arena scene is closing: back to the marsh lineage.</summary>
+        public void LeaveArena()
+        {
+            if (!InArena) return;
+            InArena = false;
+            arenaBuild = null;
+            LifeSource = EvolutionXpSource.Marsh;
+        }
 
         /// <summary>What the last scored life added to its species' evolution, for the recap card.</summary>
         public PartsEvolutionReward LastEvolution { get; private set; }
@@ -211,7 +248,7 @@ namespace DragonflyHunter.Core
         /// True while the local player is an adult: after molting in the live marsh, or anywhere in an
         /// adult-only scene. Emergence perks and the flight HUD key off this.
         /// </summary>
-        public bool InAdultStage => liveMarsh != null ? liveMarsh.IsAdult : inAdultScene;
+        public bool InAdultStage => InArena || (liveMarsh != null ? liveMarsh.IsAdult : inAdultScene);
 
         /// <summary>Species of the lineage that died last, so Species Select can offer to keep it. Null before any death.</summary>
         public SpeciesId? PreviousLineageSpecies { get; private set; }
@@ -235,6 +272,8 @@ namespace DragonflyHunter.Core
             {
                 if (RunState.Instance != null && RunState.Instance.IsDead) return true;
                 if (!Exists) return false;
+                // The marsh lineage's pending evolution and perk cards wait outside the Arena.
+                if (Instance.InArena) return Instance.IsTransitioning || Instance.Screens.HoldsGameplay;
                 return Instance.GenerationComplete || Instance.IsTransitioning || Instance.MidRunChoiceOpen || Instance.Screens.HoldsGameplay;
             }
         }
@@ -311,7 +350,9 @@ namespace DragonflyHunter.Core
             }
             if (!first) return;
             Screens.ShowMainMenu();
-            Screens.Play(save.Recap.Pending || GenerationComplete, NeedsSpecies);
+            // The Arena has its own lobby: no recap or Species Select from the marsh lineage.
+            if (sceneName == ArenaScene) Screens.Play(false, false);
+            else Screens.Play(save.Recap.Pending || GenerationComplete, NeedsSpecies);
         }
 
         private void RefreshAdultScene() => inAdultScene = SceneManager.GetActiveScene().name == AdultScene;
@@ -697,7 +738,7 @@ namespace DragonflyHunter.Core
 
         private void TryOfferEmergence()
         {
-            if (Lineage.EmergenceChosen || ChoosingEmergence || ChoosingInstar) return;
+            if (InArena || Lineage.EmergenceChosen || ChoosingEmergence || ChoosingInstar) return;
             if (IsTransitioning || GenerationComplete || !InAdultStage) return;
             if (RunState.Instance == null || RunState.Instance.IsDead) return;
             MidRunPerks.FillOffer(MidRunPerks.Slot.Emergence, midRunOffer);

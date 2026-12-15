@@ -2,35 +2,46 @@ namespace DragonflyHunter.Core
 {
     /// <summary>
     /// One row of the arena scoreboard, or the snapshot <see cref="ArenaMatch.TryGetPlayer"/> returns.
-    /// <see cref="TimeUntilRespawn"/> is zero while the player is alive.
-    /// <see cref="SpawnProtectionRemaining"/> is zero while they are dead.
+    /// <see cref="IsAlive"/> is false for a bug eliminated this round (and for a player who joined mid-round).
+    /// <see cref="HealthFraction"/> is the last value the host reported, 1 until then.
+    /// <see cref="HasPicked"/> is only meaningful during <see cref="ArenaPhase.Picking"/>.
     /// </summary>
     public readonly struct ArenaStanding
     {
         public readonly ulong PlayerId;
         public readonly SpeciesId Species;
+        public readonly int RoundWins;
         public readonly int Kills;
         public readonly int Deaths;
         public readonly bool IsAlive;
-        public readonly float TimeUntilRespawn;
+        public readonly float HealthFraction;
         public readonly float SpawnProtectionRemaining;
+        public readonly bool HasPicked;
+        /// <summary>True when this player did not win the last round, which earns catch-up offers.</summary>
+        public readonly bool LostLastRound;
 
         public ArenaStanding(
             ulong playerId,
             SpeciesId species,
+            int roundWins,
             int kills,
             int deaths,
             bool isAlive,
-            float timeUntilRespawn,
-            float spawnProtectionRemaining)
+            float healthFraction,
+            float spawnProtectionRemaining,
+            bool hasPicked,
+            bool lostLastRound)
         {
             PlayerId = playerId;
             Species = species;
+            RoundWins = roundWins;
             Kills = kills;
             Deaths = deaths;
             IsAlive = isAlive;
-            TimeUntilRespawn = timeUntilRespawn;
+            HealthFraction = healthFraction;
             SpawnProtectionRemaining = spawnProtectionRemaining;
+            HasPicked = hasPicked;
+            LostLastRound = lostLastRound;
         }
     }
 }

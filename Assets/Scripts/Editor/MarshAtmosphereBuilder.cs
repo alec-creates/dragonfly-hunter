@@ -35,14 +35,44 @@ namespace DragonflyHunter.EditorTools
             cycle.SetDefaultLooks();
             SceneBuildUtils.SetRef(cycle, "keyLight", sun);
             SceneBuildUtils.SetRef(sunGo.AddComponent<DayCycleNetClock>(), "cycle", cycle);
-            ApplyDayLookToScene(sun);
+            ApplyDayLookToScene(sun, MakeSky());
 
-            BuildPostVolume(root);
+            BuildPostVolume(root, MakePostProfile());
             BuildLightShafts(root, cycle);
             BuildGlow(root, cycle);
             BuildFireflies(root, cycle);
             BuildGnats(root);
             BuildPollen(root, cycle);
+            BuildAmbience(root, cycle);
+            return cycle;
+        }
+
+        /// <summary>
+        /// The marsh's light for a small arena: the same key light, day cycle, sky, fog, post and ambience, without
+        /// the route-wide shafts, glows and swarms. Reuses the saved sky and post profile so the marsh keeps them.
+        /// </summary>
+        public static MarshDayCycle BuildForArena(Transform parent)
+        {
+            var root = new GameObject("Atmosphere").transform;
+            root.SetParent(parent, false);
+
+            var sunGo = new GameObject("KeyLight");
+            sunGo.transform.SetParent(root, false);
+            var sun = sunGo.AddComponent<Light>();
+            sun.type = LightType.Directional;
+            sun.shadows = LightShadows.Soft;
+            sun.shadowStrength = 0.85f;
+
+            MarshDayCycle cycle = sunGo.AddComponent<MarshDayCycle>();
+            cycle.SetDefaultLooks();
+            SceneBuildUtils.SetRef(cycle, "keyLight", sun);
+            SceneBuildUtils.SetRef(sunGo.AddComponent<DayCycleNetClock>(), "cycle", cycle);
+
+            string skyPath = SceneBuildUtils.MaterialFolder + "/MarshSky.mat";
+            Material sky = AssetDatabase.LoadAssetAtPath<Material>(skyPath);
+            ApplyDayLookToScene(sun, sky != null ? sky : MakeSky());
+            var profile = AssetDatabase.LoadAssetAtPath<VolumeProfile>(PostProfilePath);
+            BuildPostVolume(root, profile != null ? profile : MakePostProfile());
             BuildAmbience(root, cycle);
             return cycle;
         }
@@ -56,20 +86,8 @@ namespace DragonflyHunter.EditorTools
             MarshFx.ParticleMaterial("BirdShadow", MarshFx.SoftDot, new Color(0.02f, 0.03f, 0.02f, 1f), additive: false);
 
         /// <summary>The scene's saved lighting matches the day look, so the Editor view is right before Play.</summary>
-        private static void ApplyDayLookToScene(Light sun)
+        private static void ApplyDayLookToScene(Light sun, Material sky)
         {
-            var sky = new Material(Shader.Find("Skybox/Procedural"));
-            string skyPath = SceneBuildUtils.MaterialFolder + "/MarshSky.mat";
-            AssetDatabase.DeleteAsset(skyPath);
-            AssetDatabase.CreateAsset(sky, skyPath);
-            sky.SetFloat("_SunDisk", 2f);
-            sky.SetFloat("_SunSize", 0.03f);
-            sky.SetFloat("_SunSizeConvergence", 6f);
-            sky.SetFloat("_AtmosphereThickness", 0.8f);
-            sky.SetColor("_SkyTint", new Color(0.52f, 0.60f, 0.66f));
-            sky.SetColor("_GroundColor", new Color(0.66f, 0.74f, 0.74f));
-            sky.SetFloat("_Exposure", 1.15f);
-
             sun.color = new Color(1f, 0.96f, 0.88f);
             sun.intensity = 1.25f;
             sun.transform.rotation = Quaternion.Euler(52f, -30f, 0f);
@@ -86,8 +104,25 @@ namespace DragonflyHunter.EditorTools
             RenderSettings.fogDensity = 0.0055f;
         }
 
+        /// <summary>The procedural marsh sky, made fresh.</summary>
+        private static Material MakeSky()
+        {
+            var sky = new Material(Shader.Find("Skybox/Procedural"));
+            string skyPath = SceneBuildUtils.MaterialFolder + "/MarshSky.mat";
+            AssetDatabase.DeleteAsset(skyPath);
+            AssetDatabase.CreateAsset(sky, skyPath);
+            sky.SetFloat("_SunDisk", 2f);
+            sky.SetFloat("_SunSize", 0.03f);
+            sky.SetFloat("_SunSizeConvergence", 6f);
+            sky.SetFloat("_AtmosphereThickness", 0.8f);
+            sky.SetColor("_SkyTint", new Color(0.52f, 0.60f, 0.66f));
+            sky.SetColor("_GroundColor", new Color(0.66f, 0.74f, 0.74f));
+            sky.SetFloat("_Exposure", 1.15f);
+            return sky;
+        }
+
         /// <summary>Gentle bloom so glows read, and a neutral tonemap. The threat volume sits above this one.</summary>
-        private static void BuildPostVolume(Transform parent)
+        private static VolumeProfile MakePostProfile()
         {
             AssetDatabase.DeleteAsset(PostProfilePath);
             var profile = ScriptableObject.CreateInstance<VolumeProfile>();
@@ -106,7 +141,11 @@ namespace DragonflyHunter.EditorTools
             }
             EditorUtility.SetDirty(profile);
             AssetDatabase.SaveAssets();
+            return profile;
+        }
 
+        private static void BuildPostVolume(Transform parent, VolumeProfile profile)
+        {
             var go = new GameObject("MarshPostVolume");
             go.transform.SetParent(parent, false);
             var volume = go.AddComponent<Volume>();
