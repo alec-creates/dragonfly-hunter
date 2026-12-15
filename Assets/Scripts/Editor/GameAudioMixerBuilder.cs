@@ -49,7 +49,6 @@ namespace DragonflyHunter.EditorTools
             {
                 object group = Call(controller, "CreateNewGroup", bus.ToString(), false);
                 Call(controller, "AddChildToParent", group, master);
-                TryCall(controller, "AddGroupToCurrentView", group);
                 Expose(controller, controllerType, groupType, pathType, exposedType, group, bus);
             }
 
@@ -104,12 +103,6 @@ namespace DragonflyHunter.EditorTools
             MethodInfo method = FindMethod(target, name, args.Length);
             if (method == null) throw new MissingMethodException(target.GetType().FullName, name);
             return method.Invoke(target, args);
-        }
-
-        private static void TryCall(object target, string name, params object[] args)
-        {
-            MethodInfo method = FindMethod(target, name, args.Length);
-            if (method != null) method.Invoke(target, args);
         }
 
         private static MethodInfo FindMethod(object target, string name, int parameters) =>

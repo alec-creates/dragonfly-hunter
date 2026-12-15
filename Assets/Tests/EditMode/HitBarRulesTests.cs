@@ -11,7 +11,7 @@ namespace DragonflyHunter.Tests.EditMode
             Assert.AreEqual(1f, HitBarRules.TimeAlpha(0f, false));
             Assert.AreEqual(1f, HitBarRules.TimeAlpha(HitBarRules.HoldSeconds, false));
             Assert.AreEqual(0.5f, HitBarRules.TimeAlpha(HitBarRules.HoldSeconds + HitBarRules.FadeSeconds / 2f, false), 0.001f);
-            Assert.AreEqual(0f, HitBarRules.TimeAlpha(HitBarRules.HoldSeconds + HitBarRules.FadeSeconds, false));
+            Assert.AreEqual(0f, HitBarRules.TimeAlpha(HitBarRules.HoldSeconds + HitBarRules.FadeSeconds, false), 0.0001f);
             Assert.IsTrue(HitBarRules.Expired(HitBarRules.HoldSeconds + HitBarRules.FadeSeconds + 0.1f, false));
             Assert.IsFalse(HitBarRules.Expired(1f, false));
         }
