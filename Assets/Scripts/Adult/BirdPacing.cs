@@ -12,7 +12,7 @@ namespace DragonflyHunter.Adult
         [Header("Visits")]
         [Tooltip("Seconds after the marsh opens before the first bird can arrive (min, max).")]
         [SerializeField] private Vector2 firstVisitDelay = new Vector2(40f, 80f);
-        [Tooltip("Seconds from one bird arriving to the next, picked at random (min, max). The clock waits while the cap is full.")]
+        [Tooltip("Seconds between visits, picked at random (min, max). The clock only runs while fewer than Max Active Birds are out, so with one bird it counts from when the last one left.")]
         [SerializeField] private Vector2 visitInterval = new Vector2(60f, 150f);
         [Tooltip("Most birds in the marsh at once.")]
         [SerializeField, Min(1)] private int maxActiveBirds = 1;
