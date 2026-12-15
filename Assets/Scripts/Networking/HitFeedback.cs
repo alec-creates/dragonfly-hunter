@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using DragonflyHunter.Adult;
 using DragonflyHunter.Core;
+using DragonflyHunter.Nymph;
 using DragonflyHunter.UI;
 using Unity.Collections;
 using Unity.Netcode;
@@ -37,6 +38,7 @@ namespace DragonflyHunter.Networking
         private float hurtStarted = -100f;
         private float markerStarted = -100f;
         private float markerScale = 1f;
+        private float markerAlpha = 1f;
         private float hitStopUntil = -1f;
         private float sweepAt;
 
@@ -63,11 +65,15 @@ namespace DragonflyHunter.Networking
 
             edgeTex = MakeEdgeTexture();
             MarshStrikes.Landed += OnLanded;
+            DragonflyCatcher.AnyCaught += OnCaught;
+            NymphStrike.AnyPreyCaught += OnCaught;
         }
 
         private void OnDestroy()
         {
             MarshStrikes.Landed -= OnLanded;
+            DragonflyCatcher.AnyCaught -= OnCaught;
+            NymphStrike.AnyPreyCaught -= OnCaught;
             Unregister();
             EndHitStop();
             if (edgeTex != null) Destroy(edgeTex);
@@ -197,8 +203,31 @@ namespace DragonflyHunter.Networking
                 Shake(dash ? settings.DashShake : settings.BiteShake);
                 markerStarted = Time.unscaledTime;
                 markerScale = dash ? settings.DashHitmarkerScale : 1f;
+                markerAlpha = 1f;
             }
             if (victimLocal) Hurt();
+        }
+
+        /// <summary>
+        /// The local player ate a fly or prey: a gentle version of a bite, for the eater only. Small flecks, a soft
+        /// pop and a faint hitmarker; no hit-stop or camera kick of its own (the catch keeps its existing feel).
+        /// </summary>
+        private void OnCaught(Transform catcher, Vector3 where)
+        {
+            if (catcher == null) return;
+            // A networked adult only counts on its owner's machine; a juvenile is local-only and always this player's.
+            if (catcher.TryGetComponent(out NetworkObject networkObject) && networkObject.IsSpawned && !networkObject.IsOwner) return;
+            float intensity = settings.Intensity * settings.CatchIntensity;
+            Vector3 direction = where - catcher.position;
+            direction = direction.sqrMagnitude > 0.0001f ? direction.normalized : catcher.forward;
+            if (intensity > 0f) pool.CatchBurst(where, direction, intensity);
+            pool.Play(Pick(settings.CatchClip, HitSounds.Pop), where, settings.CatchVolume, settings.CatchPitchJitter);
+            if (intensity > 0f && settings.CatchHitmarkerScale > 0f)
+            {
+                markerStarted = Time.unscaledTime;
+                markerScale = settings.CatchHitmarkerScale;
+                markerAlpha = Mathf.Clamp01(settings.CatchIntensity);
+            }
         }
 
         private bool InRange(Vector3 contact)
@@ -304,7 +333,7 @@ namespace DragonflyHunter.Networking
             float seconds = Mathf.Max(0.05f, settings.HitmarkerSeconds);
             float t = (Time.unscaledTime - markerStarted) / seconds;
             if (t < 0f || t >= 1f || settings.HitmarkerSize <= 0f) return;
-            float alpha = settings.HitmarkerColor.a * (1f - t * t);
+            float alpha = settings.HitmarkerColor.a * markerAlpha * (1f - t * t);
             if (alpha <= 0.004f) return;
 
             float px = Screen.height / 1080f;

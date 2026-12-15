@@ -70,6 +70,21 @@ namespace DragonflyHunter.Networking
             Color color = dash ? settings.SparkColor : settings.FleckColor;
             // Sparks carry on along the dart; flecks splash out of the wound, mostly sideways.
             float along = dash ? 1.4f : 0.5f;
+            Emit(system, count, contact, direction, along, speed, size, life, color);
+        }
+
+        /// <summary>A fly or prey caught: a few small, slow flecks out of the mouth, softer than any bite.</summary>
+        public void CatchBurst(Vector3 contact, Vector3 direction, float intensity)
+        {
+            int count = Mathf.RoundToInt(settings.CatchFlecks * intensity);
+            Emit(flecks, count, contact, direction, 0.3f, settings.FleckSpeed * 0.6f, settings.FleckSize * 0.8f,
+                settings.FleckLifetime, settings.CatchFleckColor);
+        }
+
+        private static void Emit(ParticleSystem system, int count, Vector3 contact, Vector3 direction, float along,
+            float speed, float size, float life, Color color)
+        {
+            if (system == null) return;
             var emit = new ParticleSystem.EmitParams { applyShapeToPosition = false, startColor = color };
             for (int i = 0; i < count; i++)
             {

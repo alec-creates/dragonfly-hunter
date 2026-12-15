@@ -73,6 +73,17 @@ namespace DragonflyHunter.Networking
         [Range(0f, 1f)] [SerializeField] private float hurtVolume = 0.45f;
         [SerializeField] private AudioClip hurtClip;
 
+        [Header("Fly catch (catcher's machine only)")]
+        [Tooltip("Scale for a catch's flecks and hitmarker, on top of Intensity. Catches stay softer than bites. 0 turns them off.")]
+        [Range(0f, 2f)] [SerializeField] private float catchIntensity = 0.6f;
+        [SerializeField] private int catchFlecks = 5;
+        [SerializeField] private Color catchFleckColor = new Color(0.95f, 0.9f, 0.7f, 0.85f);
+        [Range(0f, 1f)] [SerializeField] private float catchVolume = 0.35f;
+        [Range(0f, 0.5f)] [SerializeField] private float catchPitchJitter = 0.15f;
+        [Tooltip("Size of the catch hitmarker against a bite's. 0 shows none.")]
+        [SerializeField] private float catchHitmarkerScale = 0.7f;
+        [SerializeField] private AudioClip catchClip;
+
         [Header("Hitmarker (attacker's screen)")]
         [Tooltip("Length, in pixels at 1080p, of each of the four ticks around the screen centre. 0 turns the hitmarker off.")]
         [SerializeField] private float hitmarkerSize = 9f;
@@ -129,6 +140,14 @@ namespace DragonflyHunter.Networking
         public Color HurtEdgeColor => hurtEdgeColor;
         public float HurtVolume => hurtVolume;
         public AudioClip HurtClip => hurtClip;
+
+        public float CatchIntensity => Mathf.Max(0f, catchIntensity);
+        public int CatchFlecks => catchFlecks;
+        public Color CatchFleckColor => catchFleckColor;
+        public float CatchVolume => catchVolume;
+        public float CatchPitchJitter => catchPitchJitter;
+        public float CatchHitmarkerScale => catchHitmarkerScale;
+        public AudioClip CatchClip => catchClip;
 
         public float HitmarkerSize => hitmarkerSize;
         public float HitmarkerGap => hitmarkerGap;

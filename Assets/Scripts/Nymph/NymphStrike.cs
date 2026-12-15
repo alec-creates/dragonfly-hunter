@@ -1,3 +1,4 @@
+using System;
 using DragonflyHunter.Core;
 using UnityEngine;
 
@@ -20,6 +21,9 @@ namespace DragonflyHunter.Nymph
         [SerializeField] private float jawExtendedLength = 1.2f;
 
         private readonly Collider[] hits = new Collider[16];
+
+        /// <summary>Any nymph caught prey: the nymph and where the prey was. Hit feedback plays the eater's catch effect.</summary>
+        public static event Action<Transform, Vector3> AnyPreyCaught;
         private NymphController nymph;
         private float strikeTimeLeft;
         private float cooldownLeft;
@@ -67,6 +71,7 @@ namespace DragonflyHunter.Nymph
                 {
                     bool ambush = nymph != null && nymph.InAmbushWindow && Traits.HasHook(MutationHook.ReedAmbush);
                     if (RunState.Instance != null) RunState.Instance.RaiseFeedback(ThreatBeat.PreyCatch);
+                    AnyPreyCaught?.Invoke(transform, hits[i].transform.position);
                     prey.GetCaught();
                     if (ambush && RunState.Instance != null && !RunState.Instance.IsDead)
                     {

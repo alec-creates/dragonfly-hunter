@@ -5,7 +5,7 @@ namespace DragonflyHunter.Networking
     /// <summary>
     /// The default hit sounds, made in code once so they need no asset (a clip set on
     /// <see cref="HitFeedbackSettings"/> replaces each). Short and dry: a chitin crunch for a bite, a whoosh into a
-    /// sharp snap for a dash hit, and a dull thump with a falling buzz for being bitten.
+    /// sharp snap for a dash hit, a soft pop for eating a fly, and a dull thump with a falling buzz for being bitten.
     /// </summary>
     public static class HitSounds
     {
@@ -14,9 +14,11 @@ namespace DragonflyHunter.Networking
         private static AudioClip crunch;
         private static AudioClip slash;
         private static AudioClip hurt;
+        private static AudioClip pop;
 
         public static AudioClip Crunch => crunch != null ? crunch : crunch = Make("HitCrunch", 0.12f, 101, CrunchSample);
         public static AudioClip Slash => slash != null ? slash : slash = Make("HitSlash", 0.24f, 203, SlashSample);
+        public static AudioClip Pop => pop != null ? pop : pop = Make("CatchPop", 0.08f, 409, PopSample);
         public static AudioClip Hurt => hurt != null ? hurt : hurt = Make("HitHurt", 0.26f, 307, HurtSample);
 
         private delegate float Sample(float t, float noise, ref float state);
@@ -67,6 +69,16 @@ namespace DragonflyHunter.Networking
             float ring = Mathf.Sin(2f * Mathf.PI * 3100f * after) * Mathf.Exp(-after / 0.03f) * 0.35f;
             float thud = Mathf.Sin(2f * Mathf.PI * 150f * after) * Mathf.Exp(-after / 0.03f) * 0.5f;
             return whoosh + crack + ring + thud;
+        }
+
+        /// <summary>A soft, rounded pop for eating a fly: a quick downward blip with a breath of noise, no crack.</summary>
+        private static float PopSample(float t, float noise, ref float low)
+        {
+            low += 0.12f * (noise - low);
+            float pitch = Mathf.Lerp(720f, 260f, Mathf.Clamp01(t / 0.05f));
+            float blip = Mathf.Sin(2f * Mathf.PI * pitch * t) * Mathf.Exp(-t / 0.018f);
+            float puff = low * 0.35f * Mathf.Exp(-t / 0.01f);
+            return blip + puff;
         }
 
         /// <summary>A soft low thump under a short downward buzz, like wings faltering.</summary>

@@ -25,6 +25,9 @@ namespace DragonflyHunter.Adult
         /// <summary>Raised after each catch with the EP it gave. The HUD uses it for the pop-up.</summary>
         public event Action<int> CaughtFly;
 
+        /// <summary>Any catcher caught a fly: the catcher and where the fly was. Hit feedback plays the eater's catch effect.</summary>
+        public static event Action<Transform, Vector3> AnyCaught;
+
         public int CatchCount { get; private set; }
 
         private DragonflyController dragonfly;
@@ -65,6 +68,7 @@ namespace DragonflyHunter.Adult
                 PlayFeedback(where);
                 if (RunState.Instance != null) RunState.Instance.RaiseFeedback(ThreatBeat.FlyCatch);
                 CaughtFly?.Invoke(ep);
+                AnyCaught?.Invoke(transform, where);
                 return; // one per physics step keeps the feedback readable
             }
         }
