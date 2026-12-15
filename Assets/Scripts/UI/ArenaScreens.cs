@@ -251,7 +251,7 @@ namespace DragonflyHunter.UI
             if (bug != null && bug.MaxVitality > 0f) DrawHealth(bug);
             DrawOtherHealthBars();
             UiTheme.Label(new Rect(UiTheme.S(24f), Screen.height - UiTheme.S(40f), UiTheme.S(600f), UiTheme.S(20f)),
-                "Bite  LMB / F      Dart  Space      Scoreboard  Tab", UiTheme.Small, UiTheme.Faint);
+                "Bite  LMB / F      Dash  Shift      Dust Burst  Q (moth)      Scoreboard  Tab", UiTheme.Small, UiTheme.Faint);
         }
 
         /// <summary>One small pill per player: name and a dot per round win toward the target.</summary>
