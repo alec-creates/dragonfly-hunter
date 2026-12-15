@@ -32,16 +32,8 @@ namespace DragonflyHunter.Core
                 return Reject(StrikeOutcome.Invalid);
             if (distance < 0f) distance = 0f;
 
-            if (attacker.Id == defender.Id)
-                return Reject(StrikeOutcome.Self);
-            if (!attacker.IsAlive || attacker.Vitality <= 0f)
-                return Reject(StrikeOutcome.AttackerDead);
-            if (!defender.IsAlive || defender.Vitality <= 0f)
-                return Reject(StrikeOutcome.DefenderDead);
-            if (attacker.SpawnProtectionRemaining > 0f)
-                return Reject(StrikeOutcome.AttackerProtected);
-            if (defender.SpawnProtectionRemaining > 0f)
-                return Reject(StrikeOutcome.DefenderProtected);
+            if (TryGetParticipationBlock(attacker, defender, out StrikeOutcome block))
+                return Reject(block);
             if (attacker.LineageId != 0 && attacker.LineageId == defender.LineageId)
                 return Reject(StrikeOutcome.LineageImmune);
             if (!IsLegalMatchup(attacker.Species, defender.Species, config))
@@ -87,6 +79,54 @@ namespace DragonflyHunter.Core
             }
 
             return Swing(StrikeOutcome.Hit, damage, next, cooldown, true, default);
+        }
+
+        /// <summary>
+        /// Life and spawn-protection gate, before food chain, range, and damage.
+        /// Returns true when the bite must not deal damage, with <paramref name="block"/> set to
+        /// <see cref="StrikeOutcome.Self"/>, a dead bug, or spawn protection.
+        /// Returns false when both bugs are living, distinct, and out of protection; <paramref name="block"/> is then
+        /// <see cref="StrikeOutcome.Invalid"/> and the caller still has to apply the food chain.
+        /// Arena scoring uses this so a shielded or dead player is rejected the same way a marsh bite is.
+        /// Identity checks (unknown species, corrupt timers) stay in <see cref="Resolve"/>.
+        /// </summary>
+        public static bool TryGetParticipationBlock(
+            in BugCombatant attacker,
+            in BugCombatant defender,
+            out StrikeOutcome block)
+        {
+            if (attacker.Id == defender.Id)
+            {
+                block = StrikeOutcome.Self;
+                return true;
+            }
+
+            if (!attacker.IsAlive || attacker.Vitality <= 0f)
+            {
+                block = StrikeOutcome.AttackerDead;
+                return true;
+            }
+
+            if (!defender.IsAlive || defender.Vitality <= 0f)
+            {
+                block = StrikeOutcome.DefenderDead;
+                return true;
+            }
+
+            if (attacker.SpawnProtectionRemaining > 0f)
+            {
+                block = StrikeOutcome.AttackerProtected;
+                return true;
+            }
+
+            if (defender.SpawnProtectionRemaining > 0f)
+            {
+                block = StrikeOutcome.DefenderProtected;
+                return true;
+            }
+
+            block = StrikeOutcome.Invalid;
+            return false;
         }
 
         /// <summary>
