@@ -15,6 +15,8 @@ namespace DragonflyHunter.Tests.EditMode
             Assert.AreEqual(1f, settings.MasterVolume);
             Assert.AreEqual(0.8f, settings.MusicVolume);
             Assert.AreEqual(1f, settings.SfxVolume);
+            Assert.AreEqual(0.8f, settings.AmbienceVolume);
+            Assert.AreEqual(1f, settings.CreatureVolume);
             Assert.AreEqual(1f, settings.VoiceVolume);
             Assert.AreEqual(VoiceMode.PushToTalk, settings.VoiceMode);
             Assert.AreEqual("V", settings.PushToTalkBinding);

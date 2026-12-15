@@ -37,6 +37,7 @@ namespace DragonflyHunter.Networking
 
         public IMarshBug Bug => this;
         public BugVitals Vitals => vitals;
+        public bool IsDashing => controller != null && controller.IsDarting;
 
         private void Awake()
         {
@@ -126,6 +127,7 @@ namespace DragonflyHunter.Networking
         public void OnBiteResolved(in BugStrikeResult result, ICombatBug target)
         {
             if (local != null) local.HandleOwnBite(result, target.Vitals.State, hunger);
+            if (result.Landed) NpcHitMarks.Report(target, result.DefenderVitality, target.Vitals.MaxVitality, result.Eaten);
         }
     }
 }

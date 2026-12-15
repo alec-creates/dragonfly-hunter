@@ -23,6 +23,8 @@ namespace DragonflyHunter.Core
         public const float DefaultMusicVolume = 0.8f;
         public const float DefaultSfxVolume = 1f;
         public const float DefaultVoiceVolume = 1f;
+        public const float DefaultAmbienceVolume = 0.8f;
+        public const float DefaultCreatureVolume = 1f;
 
         /// <summary>1 is unity gain. 0 silences the mic input. 2 is a modest boost for a quiet headset.</summary>
         public const float MinMicInputGain = 0f;
@@ -56,6 +58,8 @@ namespace DragonflyHunter.Core
         private float masterVolume;
         private float musicVolume;
         private float sfxVolume;
+        private float ambienceVolume;
+        private float creatureVolume;
         private float voiceVolume;
         private VoiceModeKind voiceMode;
         private string pushToTalkBinding;
@@ -79,6 +83,8 @@ namespace DragonflyHunter.Core
             masterVolume = values.MasterVolume;
             musicVolume = values.MusicVolume;
             sfxVolume = values.SfxVolume;
+            ambienceVolume = values.AmbienceVolume;
+            creatureVolume = values.CreatureVolume;
             voiceVolume = values.VoiceVolume;
             voiceMode = values.VoiceMode;
             pushToTalkBinding = values.PushToTalkBinding;
@@ -122,6 +128,20 @@ namespace DragonflyHunter.Core
         {
             get => sfxVolume;
             set => Assign(ref sfxVolume, Sanitize(value, MinVolume, MaxVolume, sfxVolume));
+        }
+
+        /// <summary>The marsh's ambient bed: wind, water and the insect and dusk choruses.</summary>
+        public float AmbienceVolume
+        {
+            get => ambienceVolume;
+            set => Assign(ref ambienceVolume, Sanitize(value, MinVolume, MaxVolume, ambienceVolume));
+        }
+
+        /// <summary>Other bugs and birds: wing buzz, calls.</summary>
+        public float CreatureVolume
+        {
+            get => creatureVolume;
+            set => Assign(ref creatureVolume, Sanitize(value, MinVolume, MaxVolume, creatureVolume));
         }
 
         public float VoiceVolume
@@ -236,6 +256,8 @@ namespace DragonflyHunter.Core
                 draft.MasterVolume = DefaultMasterVolume;
                 draft.MusicVolume = DefaultMusicVolume;
                 draft.SfxVolume = DefaultSfxVolume;
+                draft.AmbienceVolume = DefaultAmbienceVolume;
+                draft.CreatureVolume = DefaultCreatureVolume;
                 draft.VoiceVolume = DefaultVoiceVolume;
                 draft.VoiceMode = VoiceModeKind.PushToTalk;
                 draft.PushToTalkBinding = DefaultPushToTalkBinding;
@@ -270,6 +292,8 @@ namespace DragonflyHunter.Core
                 draft.MasterVolume = source.masterVolume;
                 draft.MusicVolume = source.musicVolume;
                 draft.SfxVolume = source.sfxVolume;
+                draft.AmbienceVolume = source.ambienceVolume;
+                draft.CreatureVolume = source.creatureVolume;
                 draft.VoiceVolume = source.voiceVolume;
                 draft.VoiceMode = source.voiceMode;
                 draft.PushToTalkBinding = source.pushToTalkBinding;
@@ -334,6 +358,8 @@ namespace DragonflyHunter.Core
             return masterVolume == other.masterVolume
                 && musicVolume == other.musicVolume
                 && sfxVolume == other.sfxVolume
+                && ambienceVolume == other.ambienceVolume
+                && creatureVolume == other.creatureVolume
                 && voiceVolume == other.voiceVolume
                 && voiceMode == other.voiceMode
                 && pushToTalkBinding == other.pushToTalkBinding
@@ -357,6 +383,8 @@ namespace DragonflyHunter.Core
                 hash = (hash * 31) + masterVolume.GetHashCode();
                 hash = (hash * 31) + musicVolume.GetHashCode();
                 hash = (hash * 31) + sfxVolume.GetHashCode();
+                hash = (hash * 31) + ambienceVolume.GetHashCode();
+                hash = (hash * 31) + creatureVolume.GetHashCode();
                 hash = (hash * 31) + voiceVolume.GetHashCode();
                 hash = (hash * 31) + voiceMode.GetHashCode();
                 hash = (hash * 31) + (pushToTalkBinding == null ? 0 : pushToTalkBinding.GetHashCode());
@@ -400,6 +428,8 @@ namespace DragonflyHunter.Core
             public float MasterVolume;
             public float MusicVolume;
             public float SfxVolume;
+            public float AmbienceVolume;
+            public float CreatureVolume;
             public float VoiceVolume;
             public VoiceModeKind VoiceMode;
             public string PushToTalkBinding;
@@ -421,6 +451,8 @@ namespace DragonflyHunter.Core
                     MasterVolume = DefaultMasterVolume,
                     MusicVolume = DefaultMusicVolume,
                     SfxVolume = DefaultSfxVolume,
+                    AmbienceVolume = DefaultAmbienceVolume,
+                    CreatureVolume = DefaultCreatureVolume,
                     VoiceVolume = DefaultVoiceVolume,
                     VoiceMode = VoiceModeKind.PushToTalk,
                     PushToTalkBinding = DefaultPushToTalkBinding,
@@ -497,6 +529,8 @@ namespace DragonflyHunter.Core
             masterVolume = source.masterVolume;
             musicVolume = source.musicVolume;
             sfxVolume = source.sfxVolume;
+            ambienceVolume = source.ambienceVolume;
+            creatureVolume = source.creatureVolume;
             voiceVolume = source.voiceVolume;
             voiceMode = source.voiceMode;
             pushToTalkBinding = source.pushToTalkBinding;

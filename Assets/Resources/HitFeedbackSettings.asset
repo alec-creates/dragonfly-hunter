@@ -1,0 +1,52 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a082a935c82285845947f58211ed4d02, type: 3}
+  m_Name: HitFeedbackSettings
+  m_EditorClassIdentifier: Assembly-CSharp::DragonflyHunter.Networking.HitFeedbackSettings
+  intensity: 1
+  effectRange: 40
+  hitStopTimeScale: 0.05
+  sfxGroup: {fileID: 0}
+  biteFlecks: 6
+  fleckSpeed: 2.4
+  fleckSize: 0.07
+  fleckLifetime: 0.28
+  fleckColor: {r: 0.86, g: 0.92, b: 0.62, a: 0.9}
+  biteHitStop: 0.045
+  biteShake: 0.05
+  biteVolume: 0.5
+  bitePitchJitter: 0.12
+  biteClip: {fileID: 0}
+  dashSparks: 9
+  sparkSpeed: 6.5
+  sparkSize: 0.05
+  sparkLifetime: 0.18
+  sparkColor: {r: 0.85, g: 0.95, b: 1, a: 1}
+  streakLength: 2.6
+  streakWidth: 0.07
+  streakSeconds: 0.22
+  streakColor: {r: 0.8, g: 0.92, b: 1, a: 0.55}
+  dashKnockback: 4
+  dashHitStop: 0.055
+  dashShake: 0.08
+  dashVolume: 0.55
+  dashPitchJitter: 0.08
+  dashClip: {fileID: 0}
+  flashSeconds: 0.08
+  flashStrength: 0.75
+  hurtEdgeAlpha: 0.32
+  hurtEdgeSeconds: 0.4
+  hurtEdgeColor: {r: 0.85, g: 0.08, b: 0.06, a: 1}
+  hurtVolume: 0.45
+  hurtClip: {fileID: 0}
+  fleckMaterial: {fileID: 2100000, guid: 8e34e6bdacce0a144846f29ebeae2cf0, type: 2}
+  sparkMaterial: {fileID: 2100000, guid: 6ea183601f0acb04598ecbbde3d86b59, type: 2}

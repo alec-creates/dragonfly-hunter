@@ -6,8 +6,9 @@ using UnityEngine.SceneManagement;
 namespace DragonflyHunter.UI
 {
     /// <summary>
-    /// Applies <see cref="GameSettings"/> live in every scene: sound effects through the listener volume (every game
-    /// sound is an effect for now; Vivox voice plays outside Unity audio and is set by the marsh menu), mouse and
+    /// Applies <see cref="GameSettings"/> live in every scene: the master, ambience, creature and effects sliders as
+    /// the mixer's group faders (<see cref="GameAudio"/>; Vivox voice plays outside Unity audio and is set by the
+    /// marsh menu), mouse and
     /// gamepad look sensitivity, and the chase camera's base field of view. Created once at start-up and kept across scenes.
     /// </summary>
     public sealed class SettingsApplier : MonoBehaviour
@@ -49,7 +50,7 @@ namespace DragonflyHunter.UI
         private void Apply()
         {
             PlayerSettings settings = repository.Current;
-            AudioListener.volume = settings.EffectiveSfxVolume;
+            GameAudio.ApplyVolumes(settings);
             FlightInput.MouseSensitivity = settings.MouseSensitivity;
             FlightInput.StickSensitivity = settings.GamepadSensitivity;
             for (int i = 0; i < chaseCameras.Length; i++)

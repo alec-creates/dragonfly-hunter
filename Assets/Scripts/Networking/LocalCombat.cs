@@ -170,10 +170,8 @@ namespace DragonflyHunter.Networking
         {
             if (result.Landed) life.ObserveOutgoing(result, victim);
             Say(MarshStrikes.DescribeOwnBite(result, victim.Species), result.Landed);
-            if (!result.Landed) return;
-
-            if (run != null) run.RaiseFeedback(ThreatBeat.FlyCatch);
-            if (!result.Eaten) return;
+            // The landed bite's look and feel (burst, hit-stop, camera kick) is HitFeedback's, on every machine.
+            if (!result.Landed || !result.Eaten) return;
             if (result.Reward.Granted && GameSession.Exists) GameSession.Instance.BankEcoPoints(result.Reward.EcoPoints);
             // Only the biter's machine logs the kill, so two machines never count it twice.
             PlaytestProbe.RecordKill(lifeId, victim.Species, victim.IsPlayer, result.Reward.Granted ? result.Reward.EcoPoints : 0);
@@ -190,11 +188,9 @@ namespace DragonflyHunter.Networking
             Say(MarshStrikes.DescribeBiteTaken(outcome, damage, attacker), good);
             if (run == null) return;
 
+            // A landed bite's red edge and hurt sound are HitFeedback's.
             switch (outcome)
             {
-                case StrikeOutcome.Hit:
-                    run.RaiseFeedback(ThreatBeat.JawStrike);
-                    break;
                 case StrikeOutcome.Absorbed:
                     // A shield or the grace window took it: spend the shield the way a predator hit does.
                     // Only while one is really up: a stale flag must not turn a blocked bite into a death.

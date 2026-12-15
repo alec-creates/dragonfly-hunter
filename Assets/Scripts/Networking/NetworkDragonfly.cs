@@ -103,6 +103,7 @@ namespace DragonflyHunter.Networking
             body = GetComponent<Rigidbody>();
             colliders = GetComponentsInChildren<Collider>(true);
             renderers = GetComponentsInChildren<Renderer>(true);
+            WingBuzz.Ensure(gameObject);
         }
 
         /// <summary>Host only, before spawning: which species this player picked.</summary>

@@ -28,6 +28,8 @@ namespace DragonflyHunter.Core
             WriteFloat(builder, "masterVolume", settings.MasterVolume);
             WriteFloat(builder, "musicVolume", settings.MusicVolume);
             WriteFloat(builder, "sfxVolume", settings.SfxVolume);
+            WriteFloat(builder, "ambienceVolume", settings.AmbienceVolume);
+            WriteFloat(builder, "creatureVolume", settings.CreatureVolume);
             WriteFloat(builder, "voiceVolume", settings.VoiceVolume);
             WriteString(builder, "voiceMode", settings.VoiceMode.ToString());
             WriteString(builder, "pushToTalkBinding", settings.PushToTalkBinding);
@@ -101,6 +103,12 @@ namespace DragonflyHunter.Core
                     return true;
                 case "sfxVolume":
                     values.SfxVolume = ReadUnit(member.Value, PlayerSettings.DefaultSfxVolume);
+                    return true;
+                case "ambienceVolume":
+                    values.AmbienceVolume = ReadUnit(member.Value, PlayerSettings.DefaultAmbienceVolume);
+                    return true;
+                case "creatureVolume":
+                    values.CreatureVolume = ReadUnit(member.Value, PlayerSettings.DefaultCreatureVolume);
                     return true;
                 case "voiceVolume":
                     values.VoiceVolume = ReadUnit(member.Value, PlayerSettings.DefaultVoiceVolume);
