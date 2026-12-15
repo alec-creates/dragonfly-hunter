@@ -1,0 +1,34 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1fe05527a6af1504786f53116874b75e, type: 3}
+  m_Name: DragonflyCombatProfile
+  m_EditorClassIdentifier: Assembly-CSharp::DragonflyHunter.Adult.SpeciesCombatProfile
+  species: 0
+  adultVitality: 100
+  biteDamage: 28
+  biteRange: 3
+  biteCooldown: 0.7
+  dashCharges: 2
+  dashRechargeSeconds: 3
+  dashDistance: 7
+  dashSpeed: 26
+  dashAcceleration: 120
+  dashCarry: 0.35
+  hasDustBurst: 0
+  dustCooldown: 8
+  dustRadius: 3.5
+  dustLifetime: 2.5
+  dustSlow: 0.55
+  dustLinger: 1.2
+  dustDim: 0.55
+  dustParticles: 36
+  dustColor: {r: 0.86, g: 0.8, b: 0.66, a: 0.55}

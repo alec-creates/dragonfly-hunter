@@ -7,8 +7,9 @@ namespace DragonflyHunter.Adult
     /// Reads adult dragonfly controls from keyboard, mouse and gamepad (Input System package).
     ///
     /// Keyboard/mouse: mouse to look, WASD to fly forward/back and strafe, Space to climb, Ctrl or C to drop,
-    /// Shift to dart, Esc to free the cursor.
-    /// Gamepad: right stick to look, left stick to fly, RB climb, LB drop, A/Cross or RT to dart.
+    /// Shift to dash, right click to flutter (moth), Q for Dust Burst (moth), Esc to free the cursor.
+    /// Gamepad: right stick to look, left stick to fly, RB climb, LB drop, A/Cross or RT to dash, B/Circle to flutter,
+    /// LT for Dust Burst.
     /// Interact (lay eggs) and restart live in <see cref="DragonflyHunter.Core.CommonInput"/>.
     /// </summary>
     public static class FlightInput
@@ -88,6 +89,15 @@ namespace DragonflyHunter.Adult
             (Keyboard.current != null && Keyboard.current.leftShiftKey.wasPressedThisFrame) ||
             (Gamepad.current != null && (Gamepad.current.buttonSouth.wasPressedThisFrame || Gamepad.current.rightTrigger.wasPressedThisFrame)));
 
+        /// <summary>The moth's evasive flutter: right click while flying (cursor locked), or B/Circle.</summary>
+        public static bool FlutterPressed => !Suppressed && (
+            (Mouse.current != null && Cursor.lockState == CursorLockMode.Locked && Mouse.current.rightButton.wasPressedThisFrame) ||
+            (Gamepad.current != null && Gamepad.current.buttonEast.wasPressedThisFrame));
+
+        /// <summary>The species' signature ability (the moth's Dust Burst): Q, or the left trigger.</summary>
+        public static bool AbilityPressed => !Suppressed && (
+            (Keyboard.current != null && Keyboard.current.qKey.wasPressedThisFrame) ||
+            (Gamepad.current != null && Gamepad.current.leftTrigger.wasPressedThisFrame));
 
         /// <summary>Bite another bug: left click while flying (cursor locked), F, or the gamepad's west button.</summary>
         public static bool BitePressed => !Suppressed && (

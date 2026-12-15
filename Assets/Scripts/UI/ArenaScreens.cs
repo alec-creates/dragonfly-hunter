@@ -199,7 +199,9 @@ namespace DragonflyHunter.UI
             }
             y += UiTheme.S(60f);
             UiTheme.Label(new Rect(x, y, inner, UiTheme.S(22f)),
-                me == null ? "Pick a species to join the match." : "Moth and mantis bodies cannot fight here yet.",
+                me == null ? "Pick a species to join the match."
+                    : me.Species == SpeciesId.Moth ? "Moth: weak bite, one floaty dash, flutter (right click), Dust Burst (Q)."
+                    : "Dragonfly: strong bite, Double Dash. The mantis cannot fight here yet.",
                 UiTheme.Small, UiTheme.Muted);
 
             float buttonHeight = UiTheme.S(50f);

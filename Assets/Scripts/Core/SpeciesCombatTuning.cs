@@ -8,6 +8,9 @@ namespace DragonflyHunter.Core
     /// (a hunter eats a strictly smaller rank), and a same-rank bite would make mantises prey
     /// and would retarget every NPC that asks <see cref="FoodChain.CanPreyOn"/>.
     /// Dragonflies are the cannibals. Moths and mantises are not.
+    /// <see cref="BitesBack"/> is the other exception to the chain: a species that hunts nothing may still bite a bug
+    /// that hunts it, in self-defence (a moth nipping a dragonfly). It is off in <see cref="CreateDefault"/>; a marsh
+    /// that wants it builds the row itself.
     /// </summary>
     public sealed class SpeciesCombatTuning
     {
@@ -41,6 +44,16 @@ namespace DragonflyHunter.Core
             bool allowsCannibalism,
             StageCombatTuning[] stages,
             PreyCounterplayTuning counterplay)
+            : this(species, allowsCannibalism, stages, counterplay, false)
+        {
+        }
+
+        public SpeciesCombatTuning(
+            SpeciesId species,
+            bool allowsCannibalism,
+            StageCombatTuning[] stages,
+            PreyCounterplayTuning counterplay,
+            bool bitesBack)
         {
             SpeciesDefinition definition = SpeciesCatalog.Get(species);
             if (definition == null)
@@ -74,6 +87,7 @@ namespace DragonflyHunter.Core
 
             Species = species;
             AllowsCannibalism = allowsCannibalism;
+            BitesBack = bitesBack;
             Counterplay = counterplay;
             this.stages = copy;
         }
@@ -81,6 +95,8 @@ namespace DragonflyHunter.Core
         public SpeciesId Species { get; }
         /// <summary>Same-species strikes are legal. Cross-species bites still come from <see cref="FoodChain"/>.</summary>
         public bool AllowsCannibalism { get; }
+        /// <summary>May bite a bug whose species preys on this one, even though the chain gives it no prey.</summary>
+        public bool BitesBack { get; }
         public PreyCounterplayTuning Counterplay { get; }
 
         public bool TryGetStage(LifeStageId stage, out StageCombatTuning tuning)

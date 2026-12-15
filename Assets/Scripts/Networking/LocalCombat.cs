@@ -194,10 +194,11 @@ namespace DragonflyHunter.Networking
         }
 
         /// <summary>The local player's bite was resolved. <paramref name="victim"/> is the target as it was bitten.</summary>
-        public void HandleOwnBite(in BugStrikeResult result, in BugCombatant victim, DragonflyHunger hunger)
+        public void HandleOwnBite(in BugStrikeResult result, in BugCombatant victim, DragonflyHunger hunger,
+            SpeciesId biter = SpeciesId.Dragonfly)
         {
             if (result.Landed) life.ObserveOutgoing(result, victim);
-            Say(MarshStrikes.DescribeOwnBite(result, victim.Species), result.Landed);
+            Say(MarshStrikes.DescribeOwnBite(result, victim.Species, biter), result.Landed);
             // The landed bite's look and feel (burst, hit-stop, camera kick) is HitFeedback's, on every machine.
             if (!result.Landed || !result.Eaten) return;
             if (result.Reward.Granted && GameSession.Exists) GameSession.Instance.BankEcoPoints(result.Reward.EcoPoints);

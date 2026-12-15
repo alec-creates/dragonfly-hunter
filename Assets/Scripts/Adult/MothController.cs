@@ -5,12 +5,15 @@ namespace DragonflyHunter.Adult
 {
     /// <summary>
     /// The adult moth's flight: the dragonfly's controls (mouse to aim, WASD to fly, Space/Ctrl up and down,
-    /// Shift to flutter) on a slower, floatier body. It eases into speed, drifts down when you stop climbing, bobs
+    /// Shift to dash) on a slower, floatier body. It eases into speed, drifts down when you stop climbing, bobs
     /// with each wingbeat, and turns tightly, so it can weave through reeds and grass where a dragonfly would
     /// overshoot. A small body slips between stems. Same arena walls as the dragonfly.
+    /// Its fighting kit (numbers in the moth's <see cref="SpeciesCombatProfile"/>): one short, floaty dash on a long
+    /// recharge; the evasive flutter (right click), a quick sideways jink on a short cooldown that opens a dodge; and
+    /// Dust Burst (Q).
     /// </summary>
     [RequireComponent(typeof(Rigidbody))]
-    public class MothController : MonoBehaviour, IChaseTarget
+    public class MothController : MonoBehaviour, IChaseTarget, IAbilityFlyer
     {
         [Header("Flight")]
         [SerializeField] private float cruiseSpeed = 5f;
@@ -24,7 +27,8 @@ namespace DragonflyHunter.Adult
         [SerializeField] private float bobAmplitude = 0.35f;
         [SerializeField] private float bobFrequency = 2.2f;
 
-        [Header("Flutter (Shift)")]
+        [Header("Flutter (right click)")]
+        [Tooltip("Speed of the evasive jink, sideways (or where you steer), not forward like the dash.")]
         [SerializeField] private float flutterSpeed = 9f;
         [SerializeField] private float flutterDuration = 0.35f;
         [SerializeField] private float flutterCooldown = 1.2f;
@@ -54,10 +58,18 @@ namespace DragonflyHunter.Adult
         private float flutterTimeLeft;
         private float flutterCooldownLeft;
         private float bobPhase;
+        private Vector3 flutterDirection;
+        private float nextFlutterSide = 1f;
+        private FlightAbilities abilities;
+        private bool wasDashing;
 
         public Quaternion LookRotation => Quaternion.Euler(pitch, yaw, 0f);
         public Vector3 Velocity => body != null ? body.linearVelocity : Vector3.zero;
-        public bool IsDarting => flutterTimeLeft > 0f;
+        /// <summary>A flutter or a dash is running: either one opens the dodge window when it starts.</summary>
+        public bool IsDarting => flutterTimeLeft > 0f || Abilities.IsDashing;
+        public bool IsFluttering => flutterTimeLeft > 0f;
+        public FlightAbilities Abilities => abilities ??= new FlightAbilities(SpeciesId.Moth);
+        public bool IsFlownHere => isActiveAndEnabled;
         public float Bank => bank;
         public float FlutterReadiness => 1f - Mathf.Clamp01(flutterCooldownLeft / flutterCooldown);
 
@@ -102,6 +114,8 @@ namespace DragonflyHunter.Adult
             bank = 0f;
             flutterTimeLeft = 0f;
             flutterCooldownLeft = 0f;
+            Abilities.Reset();
+            wasDashing = false;
         }
 
         private void Update()
@@ -110,6 +124,7 @@ namespace DragonflyHunter.Adult
             {
                 if (Cursor.lockState == CursorLockMode.Locked) LockCursor(false);
                 flutterTimeLeft = 0f;
+                Abilities.Halt();
                 UpdateModel();
                 return;
             }
@@ -125,11 +140,10 @@ namespace DragonflyHunter.Adult
 
             flutterTimeLeft = Mathf.Max(0f, flutterTimeLeft - Time.deltaTime);
             flutterCooldownLeft = Mathf.Max(0f, flutterCooldownLeft - Time.deltaTime);
-            if (flutterCooldownLeft <= 0f && FlightInput.DartPressed)
-            {
-                flutterTimeLeft = flutterDuration;
-                flutterCooldownLeft = flutterCooldown;
-            }
+            Abilities.Tick(Time.deltaTime, Traits.Get(Stat.DartCooldown));
+            if (FlightInput.DartPressed && flutterTimeLeft <= 0f) Abilities.TryDash(LookRotation * Vector3.forward);
+            if (flutterCooldownLeft <= 0f && !Abilities.IsDashing && FlightInput.FlutterPressed) StartFlutter();
+            if (FlightInput.AbilityPressed) Abilities.TryBurst();
             UpdateModel();
         }
 
@@ -145,18 +159,24 @@ namespace DragonflyHunter.Adult
             body.MoveRotation(Quaternion.Euler(0f, yaw, 0f));
             float dt = Time.fixedDeltaTime;
 
-            if (IsDarting)
+            bool dashing = Abilities.IsDashing;
+            if (dashing)
             {
-                Vector3 burst = look * Vector3.forward * flutterSpeed * SpeedScale;
-                body.linearVelocity = Vector3.MoveTowards(body.linearVelocity, burst, acceleration * 3f * dt);
+                body.linearVelocity = Abilities.DashVelocity(body.linearVelocity, SpeedScale, dt);
+            }
+            else if (IsFluttering)
+            {
+                Vector3 jink = flutterDirection * flutterSpeed * SpeedScale * Abilities.SpeedScale;
+                body.linearVelocity = Vector3.MoveTowards(body.linearVelocity, jink, acceleration * 3f * dt);
             }
             else
             {
+                if (wasDashing) body.linearVelocity = Abilities.EndDash(body.linearVelocity);
                 Vector2 move = FlightInput.Move;
                 float vertical = FlightInput.Vertical;
                 // Flat steering: pitch aims the flutter, but cruising keeps the moth level so it can thread stems.
                 Quaternion heading = Quaternion.Euler(pitch * 0.35f, yaw, 0f);
-                Vector3 target = (heading * new Vector3(move.x * strafeSpeed, 0f, move.y * cruiseSpeed)) * SpeedScale;
+                Vector3 target = (heading * new Vector3(move.x * strafeSpeed, 0f, move.y * cruiseSpeed)) * SpeedScale * Abilities.SpeedScale;
                 target += Vector3.up * (Mathf.Abs(vertical) > 0.01f ? vertical * verticalSpeed : -sinkSpeed);
                 bobPhase += dt * bobFrequency * 6.2831853f;
                 target.y += Mathf.Sin(bobPhase) * bobAmplitude * bobFrequency;
@@ -164,7 +184,26 @@ namespace DragonflyHunter.Adult
                 bool hasInput = move.sqrMagnitude > 0.01f || Mathf.Abs(vertical) > 0.01f;
                 body.linearVelocity = Vector3.MoveTowards(body.linearVelocity, target, (hasInput ? acceleration * Traits.Get(Stat.TurnSpeed) : hoverBrake) * dt);
             }
+            wasDashing = dashing;
             KeepInsideArena();
+        }
+
+        /// <summary>
+        /// A jink where the player steers (strafe, climb, drop, back off), or to alternating sides with no input:
+        /// out of a biter's line, not toward it.
+        /// </summary>
+        private void StartFlutter()
+        {
+            Vector2 move = FlightInput.Move;
+            Vector3 local = new Vector3(move.x, FlightInput.Vertical, Mathf.Min(0f, move.y));
+            if (local.sqrMagnitude < 0.01f)
+            {
+                local = new Vector3(nextFlutterSide, 0.25f, 0f);
+                nextFlutterSide = -nextFlutterSide;
+            }
+            flutterDirection = (Quaternion.Euler(0f, yaw, 0f) * local).normalized;
+            flutterTimeLeft = flutterDuration;
+            flutterCooldownLeft = flutterCooldown;
         }
 
         private void KeepInsideArena()

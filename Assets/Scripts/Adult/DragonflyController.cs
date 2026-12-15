@@ -6,10 +6,11 @@ namespace DragonflyHunter.Adult
     /// <summary>
     /// Arcade flight for the adult dragonfly. The player aims with the mouse or right stick and
     /// moves relative to where they look: forward, back, strafe, climb and drop. With no input the
-    /// dragonfly brakes to a hover, like the real thing. Dart gives a short burst of speed.
+    /// dragonfly brakes to a hover, like the real thing. Double Dash: two quick dashes along the aim line that come
+    /// back one at a time, so it can dash in and dash out (numbers in the dragonfly's <see cref="SpeciesCombatProfile"/>).
     /// </summary>
     [RequireComponent(typeof(Rigidbody))]
-    public class DragonflyController : MonoBehaviour, IChaseTarget
+    public class DragonflyController : MonoBehaviour, IChaseTarget, IAbilityFlyer
     {
         [Header("Speed")]
         [SerializeField] private float cruiseSpeed = 9f;
@@ -19,15 +20,10 @@ namespace DragonflyHunter.Adult
         [Tooltip("How fast the dragonfly brakes to a hover when there is no input.")]
         [SerializeField] private float hoverBrake = 18f;
 
-        [Header("Dart")]
-        [SerializeField] private float dartSpeed = 24f;
-        [SerializeField] private float dartDuration = 0.25f;
-        [SerializeField] private float dartCooldown = 0.8f;
-
         [Header("Thermal glide")]
         [Tooltip("At or below this speed, Thermal Glide treats the dragonfly as hovering or gliding.")]
         [SerializeField] private float glideSpeed = 3.5f;
-        [Tooltip("How much faster the dart cooldown falls while Thermal Glide is gliding.")]
+        [Tooltip("How much faster dash charges come back while Thermal Glide is gliding.")]
         [SerializeField] private float glideDartRechargeScale = 2.2f;
 
         [Header("Molt husk")]
@@ -59,15 +55,16 @@ namespace DragonflyHunter.Adult
         private float yaw;
         private float pitch;
         private float yawRate;
-        private float dartTimeLeft;
-        private float dartCooldownLeft;
         private float bank;
+        private FlightAbilities abilities;
+        private bool wasDashing;
 
         /// <summary>Where the player is aiming. The camera and aim assist use this.</summary>
         public Quaternion LookRotation => Quaternion.Euler(pitch, yaw, 0f);
         public Vector3 Velocity => body.linearVelocity;
-        public bool IsDarting => dartTimeLeft > 0f;
-        public float DartReadiness => 1f - Mathf.Clamp01(dartCooldownLeft / DartCooldown);
+        public bool IsDarting => Abilities.IsDashing;
+        public FlightAbilities Abilities => abilities ??= new FlightAbilities(SpeciesId.Dragonfly);
+        public bool IsFlownHere => isActiveAndEnabled;
         /// <summary>Hovering or moving slowly enough for Thermal Glide. Not true during a dart.</summary>
         public bool IsGliding => !IsDarting && body != null && body.linearVelocity.sqrMagnitude <= glideSpeed * glideSpeed;
         /// <summary>The speed used to work out intercept points for the lead indicator.</summary>
@@ -86,7 +83,6 @@ namespace DragonflyHunter.Adult
         }
 
         private static float SpeedScale => Traits.Get(Stat.FlySpeed);
-        private float DartCooldown => dartCooldown * Traits.Get(Stat.DartCooldown);
 
         /// <summary>No flying while dead, between generations, during a fade, or while a mid-run perk card is open.</summary>
         private static bool InputBlocked => GameSession.GameplayPaused || FlightInput.Suppressed;
@@ -100,7 +96,7 @@ namespace DragonflyHunter.Adult
             {
                 // Free the mouse for the evolution and end screens.
                 if (Cursor.lockState == CursorLockMode.Locked) LockCursor(false);
-                dartTimeLeft = 0f;
+                Abilities.Halt();
                 UpdateBank();
                 return;
             }
@@ -119,15 +115,10 @@ namespace DragonflyHunter.Adult
             pitch = Mathf.Clamp(pitch, minPitch, maxPitch);
             yawRate = Time.deltaTime > 0f ? Mathf.DeltaAngle(previousYaw, yaw) / Time.deltaTime : 0f;
 
-            dartTimeLeft = Mathf.Max(0f, dartTimeLeft - Time.deltaTime);
-            float cooldownStep = Time.deltaTime;
-            if (IsGliding && Traits.HasHook(MutationHook.ThermalGlide)) cooldownStep *= glideDartRechargeScale;
-            dartCooldownLeft = Mathf.Max(0f, dartCooldownLeft - cooldownStep);
-            if (dartCooldownLeft <= 0f && FlightInput.DartPressed)
-            {
-                dartTimeLeft = dartDuration;
-                dartCooldownLeft = DartCooldown;
-            }
+            float rechargeRate = IsGliding && Traits.HasHook(MutationHook.ThermalGlide) ? glideDartRechargeScale : 1f;
+            Abilities.Tick(Time.deltaTime, Traits.Get(Stat.DartCooldown), rechargeRate);
+            // Dash straight along the aim line: this is the "strike" that closes the gap on prey.
+            if (FlightInput.DartPressed) Abilities.TryDash(LookRotation * Vector3.forward);
 
             UpdateBank();
         }
@@ -146,24 +137,25 @@ namespace DragonflyHunter.Adult
             if (ApplyHuskBurst()) return;
 
             Vector3 target;
-            if (IsDarting)
+            bool dashing = Abilities.IsDashing;
+            if (dashing)
             {
-                // Dart straight along the aim line: this is the "strike" that closes the gap on prey.
-                target = look * Vector3.forward * dartSpeed * SpeedScale;
-                body.linearVelocity = Vector3.MoveTowards(body.linearVelocity, target, acceleration * 4f * Time.fixedDeltaTime);
+                body.linearVelocity = Abilities.DashVelocity(body.linearVelocity, SpeedScale, Time.fixedDeltaTime);
             }
             else
             {
+                if (wasDashing) body.linearVelocity = Abilities.EndDash(body.linearVelocity);
                 Vector2 move = InputBlocked ? Vector2.zero : FlightInput.Move;
                 float vertical = InputBlocked ? 0f : FlightInput.Vertical;
                 target = (look * new Vector3(move.x * strafeSpeed, 0f, move.y * cruiseSpeed)
-                          + Vector3.up * vertical * verticalSpeed) * SpeedScale;
+                          + Vector3.up * vertical * verticalSpeed) * SpeedScale * Abilities.SpeedScale;
 
                 bool hasInput = move.sqrMagnitude > 0.01f || Mathf.Abs(vertical) > 0.01f;
                 // TurnSpeed (parts) is how quickly the velocity swings to a new heading: wide turns with Speedy Wings.
                 float rate = hasInput ? acceleration * Traits.Get(Stat.TurnSpeed) : hoverBrake;
                 body.linearVelocity = Vector3.MoveTowards(body.linearVelocity, target, rate * Time.fixedDeltaTime);
             }
+            wasDashing = dashing;
 
             KeepInsideArena();
         }
@@ -179,7 +171,7 @@ namespace DragonflyHunter.Adult
             return true;
         }
 
-        /// <summary>A respawn in the shared marsh: stop dead at the new pose, facing its direction, with the dart ready.</summary>
+        /// <summary>A respawn in the shared marsh: stop dead at the new pose, facing its direction, with both dashes ready.</summary>
         public void ResetForNewLife(Vector3 position, Quaternion rotation)
         {
             body.position = position;
@@ -189,8 +181,8 @@ namespace DragonflyHunter.Adult
             pitch = 0f;
             yawRate = 0f;
             bank = 0f;
-            dartTimeLeft = 0f;
-            dartCooldownLeft = 0f;
+            Abilities.Reset();
+            wasDashing = false;
         }
 
         /// <summary>Small steering nudge, in degrees, used by aim assist.</summary>

@@ -51,7 +51,7 @@ Habitat zones (`HabitatZone`, under **LiveMarsh**) say where each species' juven
 
 Pick **Moth** in Species Select. You start as a caterpillar in the meadow grass west of the route (W/S crawl, A/D turn, Shift scurries). Crawl over leaves to eat and grow; the first leaf is the *Larva fed* milestone. Once grown, press **E** (or **Y**) to spin a cocoon and emerge in place as the adult moth.
 
-The adult flies with the dragonfly's controls but is slower and floatier: it eases into speed, drifts down when you stop climbing, and turns tightly, so it can weave between the meadow's grass stems. Shift is a short flutter instead of a dart. Hover inside a yellow flower to sip nectar (it closes and refills after a while); four sips fill the nectar bar. The glowing purple **rare bloom** is a milestone of its own, and getting clear of a dragonfly that came close counts as *Evaded a predator*. With full nectar, fly to the dark green **host plant** in the meadow's north-west corner and hold **E** to lay your eggs and finish the generation. The moth HUD tracks nectar and the four milestones, which the account banks through `MothLifeTracker`.
+The adult flies with the dragonfly's controls but is slower and floatier: it eases into speed, drifts down when you stop climbing, and turns tightly, so it can weave between the meadow's grass stems. Shift is a single short, floaty dash (one charge, about 6 s to come back), right click is the evasive flutter (a quick sideways jink that opens a dodge), and Q releases **Dust Burst**: a small cloud of scale dust that slows and dims the view of enemies inside it (about 8 s cooldown). Hover inside a yellow flower to sip nectar (it closes and refills after a while); four sips fill the nectar bar. The glowing purple **rare bloom** is a milestone of its own, and getting clear of a dragonfly that came close counts as *Evaded a predator*. With full nectar, fly to the dark green **host plant** in the meadow's north-west corner and hold **E** to lay your eggs and finish the generation. The moth HUD tracks nectar and the four milestones, which the account banks through `MothLifeTracker`.
 
 You are prey: NPC dragonflies hunt you, and online a dragonfly player can catch you in their basket like a fly. Birds leave moths alone for now.
 
@@ -123,7 +123,10 @@ Catch tadpoles to earn evolution points and grow. Hide in the reeds when the fis
 | Aim | Mouse | Right stick |
 | Fly forward/back, strafe | WASD | Left stick |
 | Climb / drop | Space / Ctrl or C | RB / LB |
-| Dart | Left Shift | A / Cross or RT |
+| Dash (Double Dash: 2 charges, back one at a time) | Left Shift | A / Cross or RT |
+| Bite | Left click / F | X / Square |
+| Flutter (moth) | Right click | B / Circle |
+| Dust Burst (moth) | Q | LT |
 | Lay eggs (in the better pond) | Hold E | Hold Y / Triangle |
 | Next generation / restart | R | Start |
 
@@ -175,3 +178,5 @@ Colors, pulse speed, rumble, fov kicks, and the hunger threshold are serialized 
 ## Tuning
 
 Every gameplay number is a serialized field. Select the Nymph, Fish, Bird, or `ThreatFeedback` and adjust in the Inspector while playing to find the feel, then copy good values back into the defaults.
+
+Adult fighting numbers live in two assets, `Assets/Resources/Combat/DragonflyCombatProfile` and `MothCombatProfile` (menu **Dragonfly Hunter > Build Species Combat Profiles** makes them if missing): adult vitality, bite damage, range and cooldown, dash charges, recharge, distance, speed, ease and carry, and the moth's Dust Burst cooldown, radius, lifetime, slow, linger and dim. Dash and dust edits apply live; bite and vitality edits apply from the next Play.

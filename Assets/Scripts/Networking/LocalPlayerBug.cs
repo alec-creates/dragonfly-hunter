@@ -11,7 +11,8 @@ namespace DragonflyHunter.Networking
     /// unpaused, and no session is running.
     /// Offline this machine decides the world, so it also keeps its own combat vitals: NPC bites resolve against
     /// them, and its own bite input resolves here with <see cref="MarshStrikes"/>, the same as on a host.
-    /// It wears the lineage's parts build; Razor Wings cut whatever it darts through.
+    /// It wears the lineage's parts build; Razor Wings cut whatever it dashes through. A moth's Dust Burst is released
+    /// here too, and slows and blinds the NPCs inside the cloud.
     /// </summary>
     public class LocalPlayerBug : MonoBehaviour, IMarshBug, ICombatBug, IPartBuildCarrier
     {
@@ -22,6 +23,8 @@ namespace DragonflyHunter.Networking
 
         private readonly BugVitals vitals = new BugVitals();
         private IChaseTarget controller;
+        private IAbilityFlyer flyer;
+        private readonly DustField dust = new DustField();
         private DragonflyHunger hunger;
         private LocalCombat local;
         private bool wasDarting;
@@ -39,20 +42,33 @@ namespace DragonflyHunter.Networking
 
         public IMarshBug Bug => this;
         public BugVitals Vitals => vitals;
-        public bool IsDashing => controller != null && controller.IsDarting;
+        public bool IsDashing => flyer != null && flyer.Abilities.IsDashing;
         public PartBuild Build => GameSession.Instance.LocalBuild;
 
         private void Awake()
         {
             controller = GetComponent<IChaseTarget>();
+            flyer = GetComponent<IAbilityFlyer>();
             hunger = GetComponent<DragonflyHunger>();
         }
 
-        private void OnEnable() => MarshBugs.Register(this);
+        private void OnEnable()
+        {
+            MarshBugs.Register(this);
+            if (flyer == null) return;
+            flyer.Abilities.DashStarted += OnDash;
+            flyer.Abilities.BurstUsed += OnBurst;
+        }
 
         private void OnDisable()
         {
             MarshBugs.Unregister(this);
+            if (flyer != null)
+            {
+                flyer.Abilities.DashStarted -= OnDash;
+                flyer.Abilities.BurstUsed -= OnBurst;
+            }
+            dust.Clear();
             // The adult body goes off when the next life starts: its vitals end with it.
             vitals.Clear();
         }
@@ -84,9 +100,10 @@ namespace DragonflyHunter.Networking
             bool darting = controller != null && controller.IsDarting;
             if (darting && !wasDarting && inPlay) vitals.TryDodge();
             wasDarting = darting;
-            if (inPlay && Build.HasAbility(PartAbility.DashDamage)) CutWhileDarting(darting);
+            if (inPlay && Build.HasAbility(PartAbility.DashDamage)) CutWhileDarting(IsDashing);
+            if (dust.HasClouds) dust.Tick(Time.deltaTime, this, SpeciesCombatProfile.For(Species));
 
-            bool canBite = MarshStrikes.AdultBites(Species);
+            bool canBite = MarshStrikes.AdultBites(Species) && !Build.HasDrawback(PartDrawback.NoBite);
             if (local != null)
                 local.ReportVitals(vitals.Vitality, vitals.MaxVitality, vitals.State.SpawnProtectionRemaining, canBite);
 
@@ -94,6 +111,17 @@ namespace DragonflyHunter.Networking
             ICombatBug target = PickTarget();
             if (target != null) MarshStrikes.Strike(this, target);
             else if (local != null) local.Say("Nothing in reach to bite", false);
+        }
+
+        private void OnDash() => cuts.NewPass();
+
+        /// <summary>Offline this machine decides the world: the burst is released here at once.</summary>
+        private void OnBurst()
+        {
+            if (NetSession.IsActive || !IsHuntable) return;
+            SpeciesCombatProfile profile = SpeciesCombatProfile.For(Species);
+            if (vitals.Hatched) dust.Release(transform.position, this, profile);
+            DustCloudFx.Play(transform.position, profile);
         }
 
         private void CutWhileDarting(bool darting)
@@ -147,7 +175,7 @@ namespace DragonflyHunter.Networking
 
         public void OnBiteResolved(in BugStrikeResult result, ICombatBug target)
         {
-            if (local != null) local.HandleOwnBite(result, target.Vitals.State, hunger);
+            if (local != null) local.HandleOwnBite(result, target.Vitals.State, hunger, Species);
             if (result.Landed) NpcHitMarks.Report(target, result.DefenderVitality, target.Vitals.MaxVitality, result.Eaten);
         }
     }

@@ -1,0 +1,34 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1fe05527a6af1504786f53116874b75e, type: 3}
+  m_Name: MothCombatProfile
+  m_EditorClassIdentifier: Assembly-CSharp::DragonflyHunter.Adult.SpeciesCombatProfile
+  species: 1
+  adultVitality: 64
+  biteDamage: 20
+  biteRange: 1.8
+  biteCooldown: 0.55
+  dashCharges: 1
+  dashRechargeSeconds: 6
+  dashDistance: 5
+  dashSpeed: 13
+  dashAcceleration: 38
+  dashCarry: 0.7
+  hasDustBurst: 1
+  dustCooldown: 8
+  dustRadius: 3.5
+  dustLifetime: 2.5
+  dustSlow: 0.55
+  dustLinger: 1.2
+  dustDim: 0.55
+  dustParticles: 36
+  dustColor: {r: 0.86, g: 0.8, b: 0.66, a: 0.55}

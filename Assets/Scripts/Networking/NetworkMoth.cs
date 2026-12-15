@@ -11,7 +11,8 @@ namespace DragonflyHunter.Networking
     /// owner flies it (its <see cref="MothController"/> starts disabled and is switched on for the owner only, and
     /// takes the chase camera); every other copy is a puppet moved by the owner-authoritative NetworkTransform.
     /// Hunting it is combat: a dragonfly bites it through <see cref="PlayerCombat"/> on the host, where the moth's
-    /// flee and flutter dodge count, and the moth's owner dies only when the host says it was eaten.
+    /// flee and flutter dodge count, and the moth's owner dies only when the host says it was eaten. The moth fights
+    /// back the same way: a weak, short bite, one dash, and Dust Burst, in the marsh and in the Arena.
     /// On the host it is listed in <see cref="MarshBugs"/>, so NPC dragonflies hunt it like any player.
     /// Like the dragonfly, it wears the owner's parts build that the host checked and replicated.
     /// </summary>
@@ -49,7 +50,9 @@ namespace DragonflyHunter.Networking
             {
                 RunState run = RunState.Instance;
                 if (run != null && run.IsDead) return false;
-                if (GameSession.Exists && (GameSession.Instance.GenerationComplete || GameSession.Instance.IsTransitioning)) return false;
+                // The Arena has no lineage: a finished marsh life left behind does not take the moth out of a match.
+                if (GameSession.Exists && !GameSession.Instance.InArena && GameSession.Instance.GenerationComplete) return false;
+                if (GameSession.Exists && GameSession.Instance.IsTransitioning) return false;
                 return !GameSession.GameplayPaused;
             }
         }

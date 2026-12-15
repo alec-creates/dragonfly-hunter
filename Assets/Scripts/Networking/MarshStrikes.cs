@@ -1,4 +1,5 @@
 using System;
+using DragonflyHunter.Adult;
 using DragonflyHunter.Core;
 using UnityEngine;
 
@@ -7,12 +8,48 @@ namespace DragonflyHunter.Networking
     /// <summary>
     /// Resolves one bite between two bugs where the world is decided (offline, or on the host), with the Core
     /// <see cref="PvpStrikeRules"/> and a roll drawn here, never by a client. Players and NPCs use the same call.
-    /// The configs are the marsh's single, read-only tuning: the rule defaults from Core.
+    /// The configs are the marsh's single, read-only tuning: the rule defaults from Core, with each adult's bite and
+    /// vitality from its <see cref="SpeciesCombatProfile"/> (the moth bites back at what hunts it, weakly and up close).
     /// </summary>
     public static class MarshStrikes
     {
-        public static readonly PvpCombatConfig Combat = PvpCombatConfig.CreateDefault();
+        private static PvpCombatConfig combat;
+
+        /// <summary>Built on first use each play session, so a profile tuned between sessions takes effect.</summary>
+        public static PvpCombatConfig Combat => combat ??= BuildCombat();
         public static readonly LifeScoreConfig Score = LifeScoreConfig.CreateDefault();
+
+        // Domain reload is off in this project, so statics outlive a play session.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics()
+        {
+            combat = null;
+            Referee = null;
+        }
+
+        private static PvpCombatConfig BuildCombat()
+        {
+            PvpCombatConfig config = PvpCombatConfig.CreateDefault();
+            config = config.WithTuning(WithAdultProfile(config.TuningFor(SpeciesId.Dragonfly), SpeciesCombatProfile.For(SpeciesId.Dragonfly), false));
+            config = config.WithTuning(WithAdultProfile(config.TuningFor(SpeciesId.Moth), SpeciesCombatProfile.For(SpeciesId.Moth), true));
+            return config;
+        }
+
+        /// <summary>The species' default rows with the adult row's vitality and bite taken from its profile.</summary>
+        private static SpeciesCombatTuning WithAdultProfile(SpeciesCombatTuning defaults, SpeciesCombatProfile profile, bool bitesBack)
+        {
+            LifeStageId[] path = SpeciesCatalog.Get(defaults.Species).LifeStages;
+            var stages = new StageCombatTuning[path.Length];
+            for (int i = 0; i < path.Length; i++)
+            {
+                defaults.TryGetStage(path[i], out StageCombatTuning row);
+                stages[i] = path[i] != LifeStageId.Adult
+                    ? row
+                    : new StageCombatTuning(LifeStageId.Adult, profile.AdultVitality, profile.BiteDamage,
+                        profile.BiteCooldown, profile.BiteRange, row.SizePower);
+            }
+            return new SpeciesCombatTuning(defaults.Species, defaults.AllowsCannibalism, stages, defaults.Counterplay, bitesBack);
+        }
 
         /// <summary>
         /// A bite landed (hit or eaten), raised where it was decided with both bugs still in place, before either
@@ -114,12 +151,14 @@ namespace DragonflyHunter.Networking
             && stage.AttackDamage > 0f;
 
         /// <summary>A short line for the HUD about a bite this player made.</summary>
-        public static string DescribeOwnBite(in BugStrikeResult result, SpeciesId target)
+        public static string DescribeOwnBite(in BugStrikeResult result, SpeciesId target, SpeciesId biter = SpeciesId.Dragonfly)
         {
             string name = Name(target);
             switch (result.Outcome)
             {
                 case StrikeOutcome.Hit: return $"You bit the {name}  -{Mathf.RoundToInt(result.Damage)}";
+                case StrikeOutcome.Eaten when biter != target && !FoodChain.CanPreyOn(biter, target):
+                    return $"You brought down the {name}!  +{result.Reward.EcoPoints} Eco-Points";
                 case StrikeOutcome.Eaten: return $"You ate the {name}!  +{result.Reward.EcoPoints} Eco-Points";
                 case StrikeOutcome.Evaded: return $"The {name} dodged";
                 case StrikeOutcome.Escaped: return $"The {name} slipped away";

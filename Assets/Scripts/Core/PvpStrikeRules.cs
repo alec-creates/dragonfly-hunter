@@ -131,7 +131,8 @@ namespace DragonflyHunter.Core
 
         /// <summary>
         /// Species relation only. Spawn protection, lineage, range, and ambush are per strike.
-        /// A dragonfly may bite another dragonfly. A moth may bite nobody. A mantis may bite what the chain allows.
+        /// A dragonfly may bite another dragonfly. A mantis may bite what the chain allows. A moth may bite nobody,
+        /// unless its tuning <see cref="SpeciesCombatTuning.BitesBack"/>: then it may bite what hunts it.
         /// </summary>
         public static bool IsLegalMatchup(SpeciesId attacker, SpeciesId defender, PvpCombatConfig config)
         {
@@ -139,7 +140,8 @@ namespace DragonflyHunter.Core
             if (!config.TryGetTuning(attacker, out SpeciesCombatTuning tuning)) return false;
             if (SpeciesCatalog.Get(defender) == null) return false;
             if (attacker == defender) return tuning.AllowsCannibalism;
-            return FoodChain.CanPreyOn(attacker, defender);
+            if (FoodChain.CanPreyOn(attacker, defender)) return true;
+            return tuning.BitesBack && FoodChain.CanPreyOn(defender, attacker);
         }
 
         public static bool TryGetMaxVitality(

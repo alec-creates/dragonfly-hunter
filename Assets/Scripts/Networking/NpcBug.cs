@@ -20,7 +20,7 @@ namespace DragonflyHunter.Networking
     /// run none of this and only show the host's synced transform. Prey a player may eat (a moth, for a dragonfly) also carries a
     /// <see cref="FlyPrey"/> with custom movement, so the dragonfly's catch basket eats it like any fly.
     /// </summary>
-    public class NpcBug : NetworkBehaviour, IMarshBug, ICombatBug
+    public class NpcBug : NetworkBehaviour, IMarshBug, ICombatBug, IDustable
     {
         private const int MaxNearby = 24;
         private const float SenseRadius = 16f;
@@ -58,6 +58,10 @@ namespace DragonflyHunter.Networking
         private ICombatBug rival;
         private float rivalUntil;
         private SeededNpcRandom rivalRandom;
+        private readonly DustExposure dusted = new DustExposure();
+
+        /// <summary>Deep in a moth's dust: it has lost sight of its target and does not strike.</summary>
+        private bool Blinded => dusted.Strength > 0.5f;
 
         /// <summary>Raised on the deciding machine when this NPC is caught or removed.</summary>
         public event Action<NpcBug> Removed;
@@ -157,6 +161,7 @@ namespace DragonflyHunter.Networking
             if (IsRemoteCopy || brain == null || dead) return;
 
             float dt = Time.deltaTime;
+            dusted.Tick(dt);
             if (!NetSession.IsActive && GameSession.GameplayPaused)
             {
                 SetVelocity(Vector3.zero);
@@ -195,6 +200,7 @@ namespace DragonflyHunter.Networking
             vitals.Tick(dt, decision.Intent == NpcIntent.Flee, false);
             if (FollowGrudge(ref direction)) speed = profile.PatrolSpeed * chaseSpeedScale;
 
+            speed *= DustExposure.SpeedScale(dusted.Strength, SpeciesCombatProfile.For(SpeciesId.Moth).DustSlow);
             Vector3 desired = direction.sqrMagnitude > 0.0001f ? direction.normalized * speed : Vector3.zero;
             desired = KeepInArea(desired);
             Vector3 velocity = Vector3.Lerp(Velocity, desired, 1f - Mathf.Exp(-steering * dt));
@@ -245,9 +251,12 @@ namespace DragonflyHunter.Networking
             return count;
         }
 
+        /// <summary>Inside a moth's Dust Burst this frame (host or offline).</summary>
+        public void Dust(float lingerSeconds) => dusted.Expose(lingerSeconds);
+
         private void TryStrike(in NpcDecision decision, int count)
         {
-            if (!decision.HasTarget) return;
+            if (!decision.HasTarget || Blinded) return;
             IMarshBug target = null;
             float distance = 0f;
             for (int i = 0; i < count; i++)
@@ -291,7 +300,7 @@ namespace DragonflyHunter.Networking
 
             Vector3 toRival = rival.Bug.Body.position - transform.position;
             direction = toRival;
-            if (toRival.magnitude <= grudgeBiteRange && Time.time >= strikeReady)
+            if (toRival.magnitude <= grudgeBiteRange && Time.time >= strikeReady && !Blinded)
             {
                 strikeReady = Time.time + strikeCooldown;
                 MarshStrikes.Strike(this, rival);

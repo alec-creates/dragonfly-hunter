@@ -43,7 +43,7 @@ namespace DragonflyHunter.UI
             GUI.Label(new Rect(x, y - 26f, width, 24f),
                 $"Vitality {Mathf.CeilToInt(combat.Vitality)} / {Mathf.RoundToInt(combat.MaxVitality)}", centre);
 
-            string keys = combat.CanBite ? "Bite: Left click / F     Flee: hold Shift" : "Flee: hold Shift     Dodge: tap Shift";
+            string keys = combat.CanBite ? "Bite: Left click / F     Dash: Shift     Flee: hold Shift" : "Dash: Shift     Flee: hold Shift";
             GUI.Label(new Rect(x - 80f, y + 22f, width + 160f, 24f), keys, centre);
             if (combat.ProtectionRemaining > 0f)
                 GUI.Label(new Rect(x - 80f, y - 52f, width + 160f, 24f),

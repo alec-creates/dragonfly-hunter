@@ -13,10 +13,16 @@ namespace DragonflyHunter.Networking
     /// everyone; the outcome goes to the two owners by RPC, where <see cref="LocalCombat"/> shows it, pays the kill
     /// and ends the run when eaten. The vitals hatch (full vitality, spawn protection) the first time the bug is in
     /// play, so the emergence fade and perk card do not use up the protection.
-    /// Razor Wings: while the owner darts, every bug it passes through is named to the host once per dart; the host
-    /// cuts it with <see cref="MarshStrikes.DashCut"/> at the strength of the build it replicated for this bug.
+    /// Dashes and Dust Burst are host-authoritative too: the owner's <see cref="FlightAbilities"/> spends a charge at once
+    /// so the dash feels instant, and asks the host, which keeps its own <see cref="DashCharges"/>; a refused dash is
+    /// stopped and the owner takes the host's charges. Only the host releases the dust: it keeps the clouds
+    /// (<see cref="DustField"/>), dusts the bugs inside, and shows the cloud on every machine. A dusted player's slow
+    /// and dimmed view follow the strength the host syncs here.
+    /// Razor Wings: while the owner dashes, every bug it passes through is named to the host once per dash; the host
+    /// cuts it with <see cref="MarshStrikes.DashCut"/> at the strength of the build it replicated for this bug, but only
+    /// inside a dash it confirmed.
     /// </summary>
-    public class PlayerCombat : NetworkBehaviour, ICombatBug
+    public class PlayerCombat : NetworkBehaviour, ICombatBug, IDustable
     {
         [Tooltip("How far, in metres, the owner looks for something to bite. The host still checks the species' strike range.")]
         [SerializeField] private float biteReach = 3.5f;
@@ -30,17 +36,36 @@ namespace DragonflyHunter.Networking
             new NetworkVariable<bool>(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
         private readonly NetworkVariable<bool> sharedAbsorbs =
             new NetworkVariable<bool>(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+        // The owner's dash recharge multiplier from its stats (parts, perks, glide), which the host mirrors within limits.
+        private readonly NetworkVariable<float> sharedRechargeScale =
+            new NetworkVariable<float>(1f, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+        // How dusted this bug is, 0-255, decided by the host.
+        private readonly NetworkVariable<byte> sharedDust = new NetworkVariable<byte>(0);
+
+        /// <summary>The host trusts the owner's recharge multiplier only inside this range.</summary>
+        private const float MinRechargeScale = 0.15f;
+        private const float MaxRechargeScale = 5f;
+        /// <summary>Seconds past the end of a confirmed dash that a Razor Wings cut still counts (the owner's report is late).</summary>
+        private const float CutGraceSeconds = 0.4f;
 
         private readonly BugVitals vitals = new BugVitals();
         private IMarshBug bug;
         private IPartBuildCarrier wearer;
         private IChaseTarget mover;
+        private IAbilityFlyer flyer;
         private DragonflyHunger hunger;
         private LocalCombat local;
         private bool canBite;
         private bool wasDarting;
         private bool biteDashing;
         private readonly DashCuts cuts = new DashCuts();
+
+        // Host only.
+        private DashCharges hostDash;
+        private DashCharges hostBurst;
+        private float hostDashUntil = -1f;
+        private readonly DustField dust = new DustField();
+        private readonly DustExposure dusted = new DustExposure();
 
         public IMarshBug Bug => bug;
         public BugVitals Vitals => vitals;
@@ -54,11 +79,18 @@ namespace DragonflyHunter.Networking
         /// <summary>Host: the owner said the bite being resolved was made mid-dart. Cosmetic only: it picks the hit effect.</summary>
         public bool IsDashing => biteDashing;
 
+        /// <summary>0 to 1, how dusted this bug is, on every machine.</summary>
+        public float DustStrength => sharedDust.Value / 255f;
+
+        private FlightAbilities Abilities => flyer != null ? flyer.Abilities : null;
+        private SpeciesCombatProfile Profile => SpeciesCombatProfile.For(bug != null ? bug.Species : SpeciesId.Dragonfly);
+
         private void Awake()
         {
             bug = GetComponent<IMarshBug>();
             wearer = GetComponent<IPartBuildCarrier>();
             mover = GetComponent<IChaseTarget>();
+            flyer = GetComponent<IAbilityFlyer>();
             hunger = GetComponent<DragonflyHunger>();
         }
 
@@ -67,12 +99,32 @@ namespace DragonflyHunter.Networking
             local = FindAnyObjectByType<LocalCombat>();
             if (local != null) local.AddPlayer(this);
             canBite = bug != null && MarshStrikes.AdultBites(bug.Species);
+            if (IsServer)
+            {
+                SpeciesCombatProfile profile = Profile;
+                hostDash = new DashCharges(profile.DashCharges, profile.DashRechargeSeconds);
+                hostBurst = profile.HasDustBurst ? new DashCharges(1, profile.DustCooldown) : null;
+            }
+            if (IsOwner && Abilities != null)
+            {
+                Abilities.Reset();
+                Abilities.DashStarted += OnOwnerDash;
+                Abilities.BurstUsed += OnOwnerBurst;
+            }
         }
 
         public override void OnNetworkDespawn()
         {
             if (local != null) local.RemovePlayer(this);
+            if (Abilities != null)
+            {
+                Abilities.DashStarted -= OnOwnerDash;
+                Abilities.BurstUsed -= OnOwnerBurst;
+                Abilities.DustStrength = 0f;
+            }
             vitals.Clear();
+            dust.Clear();
+            dusted.Clear();
         }
 
         private void Update()
@@ -91,9 +143,32 @@ namespace DragonflyHunter.Networking
                 if (!bug.IsHuntable) return;
                 vitals.Hatch(MarshStrikes.IdOf(transform), bug.LineageId, bug.Species, LifeStageId.Adult, true);
             }
-            vitals.Tick(Time.deltaTime, sharedFleeing.Value, sharedAbsorbs.Value);
+            float dt = Time.deltaTime;
+            vitals.Tick(dt, sharedFleeing.Value, sharedAbsorbs.Value);
+            TickHostAbilities(dt);
             Publish();
         }
+
+        private void TickHostAbilities(float dt)
+        {
+            SpeciesCombatProfile profile = Profile;
+            float scale = Mathf.Clamp(sharedRechargeScale.Value, MinRechargeScale, MaxRechargeScale);
+            hostDash.Configure(profile.DashCharges, profile.DashRechargeSeconds * scale);
+            hostDash.Tick(dt);
+            if (hostBurst != null)
+            {
+                hostBurst.Configure(1, profile.DustCooldown);
+                hostBurst.Tick(dt);
+            }
+            if (dust.HasClouds) dust.Tick(dt, this, profile);
+            dusted.Tick(dt);
+            byte level = (byte)Mathf.RoundToInt(dusted.Strength * 20f);
+            level = (byte)(level * 255 / 20);
+            if (sharedDust.Value != level) sharedDust.Value = level;
+        }
+
+        /// <summary>Host: inside another moth's cloud this frame.</summary>
+        public void Dust(float lingerSeconds) => dusted.Expose(lingerSeconds);
 
         private void Publish()
         {
@@ -114,6 +189,7 @@ namespace DragonflyHunter.Networking
             if (!NetworkManager.SpawnManager.SpawnedObjects.TryGetValue(targetId, out NetworkObject target)) return;
             ICombatBug defender = target.GetComponent<ICombatBug>();
             if (defender == null) return;
+            if (wearer != null && wearer.Build.HasDrawback(PartDrawback.NoBite)) return;
             biteDashing = dashing;
             MarshStrikes.Strike(this, defender);
             biteDashing = false;
@@ -124,6 +200,7 @@ namespace DragonflyHunter.Networking
         private void DashCutRpc(ulong targetId, RpcParams rpcParams = default)
         {
             if (rpcParams.Receive.SenderClientId != OwnerClientId || wearer == null) return;
+            if (Time.time > hostDashUntil + CutGraceSeconds) return;
             if (!NetworkManager.SpawnManager.SpawnedObjects.TryGetValue(targetId, out NetworkObject target)) return;
             ICombatBug defender = target.GetComponent<ICombatBug>();
             if (defender == null) return;
@@ -132,6 +209,39 @@ namespace DragonflyHunter.Networking
             biteDashing = false;
             Publish();
         }
+
+        [Rpc(SendTo.Server)]
+        private void DashRpc(RpcParams rpcParams = default)
+        {
+            if (rpcParams.Receive.SenderClientId != OwnerClientId || hostDash == null) return;
+            if (hostDash.TryUse(FlightAbilities.HostGraceSeconds))
+            {
+                hostDashUntil = Time.time + Profile.DashSeconds;
+                return;
+            }
+            RefusedRpc(true, hostDash.Charges, hostDash.Progress);
+        }
+
+        [Rpc(SendTo.Server)]
+        private void BurstRpc(RpcParams rpcParams = default)
+        {
+            if (rpcParams.Receive.SenderClientId != OwnerClientId) return;
+            if (hostBurst == null || !bug.IsHuntable || !hostBurst.TryUse(FlightAbilities.HostGraceSeconds))
+            {
+                RefusedRpc(false, hostBurst != null ? hostBurst.Charges : 0, hostBurst != null ? hostBurst.Progress : 0f);
+                return;
+            }
+            SpeciesCombatProfile profile = Profile;
+            Vector3 centre = transform.position;
+            if (vitals.Hatched) dust.Release(centre, this, profile);
+            ShowDustRpc(centre);
+        }
+
+        [Rpc(SendTo.Owner)]
+        private void RefusedRpc(bool dash, int charges, float progress) => Abilities?.Refused(dash, charges, progress);
+
+        [Rpc(SendTo.Everyone)]
+        private void ShowDustRpc(Vector3 centre) => DustCloudFx.Play(centre, Profile);
 
         [Rpc(SendTo.Server)]
         private void DodgeRpc(RpcParams rpcParams = default)
@@ -167,21 +277,39 @@ namespace DragonflyHunter.Networking
             bool absorbs = LocalCombat.LocalAbsorbs;
             if (sharedAbsorbs.Value != absorbs) sharedAbsorbs.Value = absorbs;
 
-            // The dart or flutter starting is the dodge: the host opens the window if stamina allows.
+            FlightAbilities abilities = Abilities;
+            if (abilities != null)
+            {
+                float scale = abilities.RechargeScale;
+                if (Mathf.Abs(sharedRechargeScale.Value - scale) > 0.02f) sharedRechargeScale.Value = scale;
+                abilities.DustStrength = DustStrength;
+            }
+
+            // A dash or flutter starting is the dodge: the host opens the window if stamina allows.
             bool darting = mover != null && mover.IsDarting;
             if (darting && !wasDarting && inPlay) DodgeRpc();
             wasDarting = darting;
-            if (inPlay && wearer != null && wearer.Build.HasAbility(PartAbility.DashDamage)) CutWhileDarting(darting);
+            bool dashing = abilities != null && abilities.IsDashing;
+            if (inPlay && wearer != null && wearer.Build.HasAbility(PartAbility.DashDamage)) CutWhileDarting(dashing);
 
+            bool bites = canBite && (wearer == null || !wearer.Build.HasDrawback(PartDrawback.NoBite));
             if (local != null && sharedMaxVitality.Value > 0f)
-                local.ReportVitals(sharedVitality.Value, sharedMaxVitality.Value, sharedProtection.Value, canBite);
+                local.ReportVitals(sharedVitality.Value, sharedMaxVitality.Value, sharedProtection.Value, bites);
 
-            if (!canBite || !inPlay || !FlightInput.BitePressed) return;
+            if (!bites || !inPlay || !FlightInput.BitePressed) return;
             if (TryPickTarget(out ulong targetId)) BiteRpc(targetId, darting);
             else if (local != null) local.Say("Nothing in reach to bite", false);
         }
 
-        /// <summary>Names each bug the dart passes through to the host, once per dart. The host re-checks everything.</summary>
+        private void OnOwnerDash()
+        {
+            cuts.NewPass();
+            DashRpc();
+        }
+
+        private void OnOwnerBurst() => BurstRpc();
+
+        /// <summary>Names each bug the dash passes through to the host, once per dash. The host re-checks everything.</summary>
         private void CutWhileDarting(bool darting)
         {
             if (!cuts.Track(darting)) return;
@@ -241,7 +369,7 @@ namespace DragonflyHunter.Networking
             var result = new BugStrikeResult(outcome, damage, targetVitality, 0f, false, landed, reward);
             var victim = new BugCombatant(victimId, victimLineage, victimSpecies, LifeStageId.Adult, 0, targetVitality,
                 victimIsPlayer, outcome != StrikeOutcome.Eaten, false, false, false, 0f, 0f, 0f, 0f, 0f);
-            local.HandleOwnBite(result, victim, hunger);
+            local.HandleOwnBite(result, victim, hunger, bug != null ? bug.Species : SpeciesId.Dragonfly);
         }
 
         [Rpc(SendTo.Owner)]

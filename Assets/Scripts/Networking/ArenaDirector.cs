@@ -68,6 +68,7 @@ namespace DragonflyHunter.Networking
 
         private NetworkManager manager;
         private GameObject dragonflyPrefab;
+        private GameObject mothPrefab;
         private string version;
         private bool handlersRegistered;
         private bool wasActive;
@@ -120,6 +121,7 @@ namespace DragonflyHunter.Networking
             if (manager != null)
             {
                 dragonflyPrefab = manager.NetworkConfig.PlayerPrefab;
+                mothPrefab = FindPrefab<NetworkMoth>(manager);
                 manager.NetworkConfig.ConnectionApproval = true;
                 manager.NetworkConfig.ConnectionData = Encoding.UTF8.GetBytes(version);
                 manager.ConnectionApprovalCallback = Approve;
@@ -338,8 +340,23 @@ namespace DragonflyHunter.Networking
             stateDirty = true;
         }
 
-        /// <summary>Species that can fight here: a networked adult body with a bite. Today that is the dragonfly.</summary>
-        public static bool IsArenaSpecies(SpeciesId species) => species == SpeciesId.Dragonfly && MarshStrikes.AdultBites(species);
+        /// <summary>Species that can fight here: a networked adult body with a bite. The dragonfly and the moth.</summary>
+        public static bool IsArenaSpecies(SpeciesId species) =>
+            (species == SpeciesId.Dragonfly || species == SpeciesId.Moth) && MarshStrikes.AdultBites(species);
+
+        /// <summary>The registered network prefab carrying <typeparamref name="T"/>: the moth body is not the player prefab.</summary>
+        private static GameObject FindPrefab<T>(NetworkManager networkManager) where T : Component
+        {
+            var prefabs = networkManager.NetworkConfig.Prefabs.Prefabs;
+            for (int i = 0; i < prefabs.Count; i++)
+            {
+                GameObject prefab = prefabs[i].Prefab;
+                if (prefab != null && prefab.GetComponent<T>() != null) return prefab;
+            }
+            return null;
+        }
+
+        private GameObject PrefabFor(SpeciesId species) => species == SpeciesId.Moth && mothPrefab != null ? mothPrefab : dragonflyPrefab;
 
         // ---------- Host ----------
 
@@ -475,15 +492,22 @@ namespace DragonflyHunter.Networking
                 if (connected.PlayerObject != null && connected.PlayerObject.IsSpawned) connected.PlayerObject.Despawn(true);
 
                 Transform point = spawnPoints.Length > 0 ? spawnPoints[i % spawnPoints.Length] : transform;
-                GameObject instance = Instantiate(dragonflyPrefab, point.position, Quaternion.Euler(0f, point.eulerAngles.y, 0f));
+                SpeciesId species = standings[i].Species;
+                GameObject instance = Instantiate(PrefabFor(species), point.position, Quaternion.Euler(0f, point.eulerAngles.y, 0f));
                 match.CopyBuildIds(client, scratch);
+                string build = string.Join(PartBuildSync.Separator.ToString(), scratch);
+                // Free for all: no family immunity, so each bug is its own family (its connection), even two
+                // copies of one save on the same PC.
                 if (instance.TryGetComponent(out NetworkDragonfly bug))
                 {
-                    bug.SetSpecies(standings[i].Species);
-                    // Free for all: no family immunity, so each bug is its own family (its connection), even two
-                    // copies of one save on the same PC.
+                    bug.SetSpecies(species);
                     bug.SetLineage(0);
-                    bug.SetBuild(string.Join(PartBuildSync.Separator.ToString(), scratch));
+                    bug.SetBuild(build);
+                }
+                else if (instance.TryGetComponent(out NetworkMoth moth))
+                {
+                    moth.SetLineage(0);
+                    moth.SetBuild(build);
                 }
                 instance.GetComponent<NetworkObject>().SpawnAsPlayerObject(client, true);
                 SendSpawnPose(client, point.position, point.eulerAngles.y);
@@ -639,11 +663,15 @@ namespace DragonflyHunter.Networking
 
         private void PlaceLocalBug()
         {
-            if (!spawnPosePending || localBody == null || !localBody.TryGetComponent(out DragonflyController controller)) return;
+            if (!spawnPosePending || localBody == null) return;
+            bool dragonfly = localBody.TryGetComponent(out DragonflyController controller);
+            bool moth = localBody.TryGetComponent(out MothController mothController);
+            if (!dragonfly && !moth) return;
             spawnPosePending = false;
             Quaternion facing = Quaternion.Euler(0f, spawnYaw, 0f);
             localBody.transform.SetPositionAndRotation(spawnPosition, facing);
-            controller.ResetForNewLife(spawnPosition, facing);
+            if (dragonfly) controller.ResetForNewLife(spawnPosition, facing);
+            else mothController.ResetForNewLife(spawnPosition, facing);
         }
 
         private void FindBugs()

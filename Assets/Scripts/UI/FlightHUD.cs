@@ -111,7 +111,6 @@ namespace DragonflyHunter.UI
                 GUI.Label(new Rect(248, y - 5, 120, 26), "Food");
                 y += 24;
             }
-            if (dragonfly != null) DrawBar(new Rect(20, y, 220, 8), dragonfly.DartReadiness, new Color(0.3f, 0.6f, 1f));
 
             DrawGoal();
             DrawBirdWarning();
