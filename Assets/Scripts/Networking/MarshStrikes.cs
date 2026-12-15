@@ -1,3 +1,4 @@
+using System;
 using DragonflyHunter.Core;
 using UnityEngine;
 
@@ -12,6 +13,12 @@ namespace DragonflyHunter.Networking
     {
         public static readonly PvpCombatConfig Combat = PvpCombatConfig.CreateDefault();
         public static readonly LifeScoreConfig Score = LifeScoreConfig.CreateDefault();
+
+        /// <summary>
+        /// A bite landed (hit or eaten), raised where it was decided with both bugs still in place, before either
+        /// hears the outcome: the hook for hit feedback (<see cref="HitFeedback"/>). Arguments: attacker, defender, result.
+        /// </summary>
+        public static event Action<ICombatBug, ICombatBug, BugStrikeResult> Landed;
 
         /// <summary>
         /// A bite from <paramref name="attacker"/> at <paramref name="defender"/>. Both vitals are updated, the
@@ -35,11 +42,14 @@ namespace DragonflyHunter.Networking
             BugCombatant a = attacker.Vitals.State;
             BugCombatant d = defender.Vitals.State;
             float distance = Vector3.Distance(attacker.Bug.Body.position, defender.Bug.Body.position);
-            float roll = Random.value;
+            float roll = UnityEngine.Random.value;
             BugStrikeResult result = PvpStrikeRules.Resolve(a, d, distance, roll, Combat);
 
             attacker.Vitals.Set(a.ApplyAttacker(result));
             defender.Vitals.Set(d.ApplyDefender(result));
+
+            // Before the outcome goes out: an eaten NPC removes itself when it hears it.
+            if (result.Landed) Landed?.Invoke(attacker, defender, result);
 
             // The attacker hears first, so a kill is on its record before a victim on the same machine dies.
             attacker.OnBiteResolved(result, defender);

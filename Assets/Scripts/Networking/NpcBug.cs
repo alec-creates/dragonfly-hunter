@@ -68,6 +68,7 @@ namespace DragonflyHunter.Networking
         public int LineageId => 0;
         public bool IsHuntable => !dead && isActiveAndEnabled;
         public Vector3 Velocity { get; private set; }
+        public bool IsDashing => false;
         public bool StunsPredators => false;
         public IMarshBug Bug => this;
         public BugVitals Vitals => vitals;
@@ -351,6 +352,13 @@ namespace DragonflyHunter.Networking
             Vector3 flat = new Vector3(velocity.x, 0f, velocity.z);
             if (flat.sqrMagnitude > 0.04f) transform.rotation = Quaternion.LookRotation(flat);
             SetVelocity(velocity);
+        }
+
+        /// <summary>Deciding machine only: a shove (a dash hit's knockback). Steering eases it back out over a moment.</summary>
+        public void Knock(Vector3 push)
+        {
+            if (dead) return;
+            SetVelocity(Velocity + push);
         }
 
         private void SetVelocity(Vector3 velocity)

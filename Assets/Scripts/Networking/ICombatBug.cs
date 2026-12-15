@@ -15,6 +15,9 @@ namespace DragonflyHunter.Networking
         /// <summary>The combat state. Only meaningful where the world is decided.</summary>
         BugVitals Vitals { get; }
 
+        /// <summary>True when this bug's bite being resolved now comes out of a dart (a dash hit). Read where the world is decided.</summary>
+        bool IsDashing { get; }
+
         /// <summary>This bug was the target of a resolved bite. Its vitals are already updated.</summary>
         void OnStruck(in BugStrikeResult result, ICombatBug attacker);
 

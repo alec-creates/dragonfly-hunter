@@ -1,0 +1,134 @@
+using UnityEngine;
+using UnityEngine.Audio;
+
+namespace DragonflyHunter.Networking
+{
+    /// <summary>
+    /// Tuning for what a landed bite looks, sounds and feels like (see <see cref="HitFeedback"/>). Data only: the
+    /// asset lives at Resources/HitFeedbackSettings so every scene and build finds it; without it the defaults below
+    /// play. <see cref="Intensity"/> scales every visual at once (particles, flash, shake, red edge); volumes are
+    /// separate, and the dragonfly wing buzz is not touched by any of this.
+    /// </summary>
+    [CreateAssetMenu(fileName = "HitFeedbackSettings", menuName = "Dragonfly Hunter/Hit Feedback Settings")]
+    public sealed class HitFeedbackSettings : ScriptableObject
+    {
+        public const string ResourcePath = "HitFeedbackSettings";
+
+        [Header("Overall")]
+        [Tooltip("Master scale for every visual: particle count, flash, shake and the red edge. 0 turns them off.")]
+        [Range(0f, 2f)] [SerializeField] private float intensity = 1f;
+        [Tooltip("Hits further than this from the camera, in metres, show and sound nothing on this machine.")]
+        [SerializeField] private float effectRange = 40f;
+        [Tooltip("Time scale during a hit-stop. Near zero is a freeze.")]
+        [Range(0f, 1f)] [SerializeField] private float hitStopTimeScale = 0.05f;
+        [Tooltip("Optional mixer group for the hit sounds. Empty plays them straight to the listener (the effects volume).")]
+        [SerializeField] private AudioMixerGroup sfxGroup;
+
+        [Header("Bite")]
+        [Tooltip("Flecks thrown from the contact point on a bite (before intensity).")]
+        [SerializeField] private int biteFlecks = 6;
+        [SerializeField] private float fleckSpeed = 2.4f;
+        [SerializeField] private float fleckSize = 0.07f;
+        [SerializeField] private float fleckLifetime = 0.28f;
+        [SerializeField] private Color fleckColor = new Color(0.86f, 0.92f, 0.62f, 0.9f);
+        [Tooltip("Attacker-only pause on a bite, in seconds.")]
+        [SerializeField] private float biteHitStop = 0.045f;
+        [Tooltip("Attacker-only camera kick on a bite, in metres.")]
+        [SerializeField] private float biteShake = 0.05f;
+        [Range(0f, 1f)] [SerializeField] private float biteVolume = 0.5f;
+        [Tooltip("Random pitch spread either side of 1, so repeated bites do not sound identical.")]
+        [Range(0f, 0.5f)] [SerializeField] private float bitePitchJitter = 0.12f;
+        [SerializeField] private AudioClip biteClip;
+
+        [Header("Dash hit")]
+        [Tooltip("Sparks thrown along the dart on a dash hit (before intensity).")]
+        [SerializeField] private int dashSparks = 9;
+        [SerializeField] private float sparkSpeed = 6.5f;
+        [SerializeField] private float sparkSize = 0.05f;
+        [SerializeField] private float sparkLifetime = 0.18f;
+        [SerializeField] private Color sparkColor = new Color(0.85f, 0.95f, 1f, 1f);
+        [Tooltip("Length, in metres, of the swoosh streak drawn behind the contact point along the dart.")]
+        [SerializeField] private float streakLength = 2.6f;
+        [SerializeField] private float streakWidth = 0.07f;
+        [SerializeField] private float streakSeconds = 0.22f;
+        [SerializeField] private Color streakColor = new Color(0.8f, 0.92f, 1f, 0.55f);
+        [Tooltip("Speed, in m/s, added to the victim away from the attacker on a dash hit.")]
+        [SerializeField] private float dashKnockback = 4f;
+        [SerializeField] private float dashHitStop = 0.055f;
+        [SerializeField] private float dashShake = 0.08f;
+        [Range(0f, 1f)] [SerializeField] private float dashVolume = 0.55f;
+        [Range(0f, 0.5f)] [SerializeField] private float dashPitchJitter = 0.08f;
+        [SerializeField] private AudioClip dashClip;
+
+        [Header("Victim flash")]
+        [SerializeField] private float flashSeconds = 0.08f;
+        [Tooltip("How far the victim's colour goes to white at the start of the flash (before intensity).")]
+        [Range(0f, 1f)] [SerializeField] private float flashStrength = 0.75f;
+
+        [Header("Getting hit (victim's screen)")]
+        [Tooltip("Peak opacity of the red screen edge on the bitten player's screen (before intensity).")]
+        [Range(0f, 1f)] [SerializeField] private float hurtEdgeAlpha = 0.32f;
+        [SerializeField] private float hurtEdgeSeconds = 0.4f;
+        [SerializeField] private Color hurtEdgeColor = new Color(0.85f, 0.08f, 0.06f, 1f);
+        [Range(0f, 1f)] [SerializeField] private float hurtVolume = 0.45f;
+        [SerializeField] private AudioClip hurtClip;
+
+        [Header("Particle materials (built by Dragonfly Hunter > Build Hit Feedback Settings)")]
+        [SerializeField] private Material fleckMaterial;
+        [SerializeField] private Material sparkMaterial;
+
+        public float Intensity => Mathf.Max(0f, intensity);
+        public float EffectRange => effectRange;
+        public float HitStopTimeScale => hitStopTimeScale;
+        public AudioMixerGroup SfxGroup => sfxGroup;
+
+        public int BiteFlecks => biteFlecks;
+        public float FleckSpeed => fleckSpeed;
+        public float FleckSize => fleckSize;
+        public float FleckLifetime => fleckLifetime;
+        public Color FleckColor => fleckColor;
+        public float BiteHitStop => biteHitStop;
+        public float BiteShake => biteShake;
+        public float BiteVolume => biteVolume;
+        public float BitePitchJitter => bitePitchJitter;
+        public AudioClip BiteClip => biteClip;
+
+        public int DashSparks => dashSparks;
+        public float SparkSpeed => sparkSpeed;
+        public float SparkSize => sparkSize;
+        public float SparkLifetime => sparkLifetime;
+        public Color SparkColor => sparkColor;
+        public float StreakLength => streakLength;
+        public float StreakWidth => streakWidth;
+        public float StreakSeconds => streakSeconds;
+        public Color StreakColor => streakColor;
+        public float DashKnockback => dashKnockback;
+        public float DashHitStop => dashHitStop;
+        public float DashShake => dashShake;
+        public float DashVolume => dashVolume;
+        public float DashPitchJitter => dashPitchJitter;
+        public AudioClip DashClip => dashClip;
+
+        public float FlashSeconds => flashSeconds;
+        public float FlashStrength => flashStrength;
+
+        public float HurtEdgeAlpha => hurtEdgeAlpha;
+        public float HurtEdgeSeconds => hurtEdgeSeconds;
+        public Color HurtEdgeColor => hurtEdgeColor;
+        public float HurtVolume => hurtVolume;
+        public AudioClip HurtClip => hurtClip;
+
+        public Material FleckMaterial => fleckMaterial;
+        public Material SparkMaterial => sparkMaterial;
+
+        /// <summary>The project's asset, or the defaults above if it is missing.</summary>
+        public static HitFeedbackSettings Load()
+        {
+            HitFeedbackSettings settings = Resources.Load<HitFeedbackSettings>(ResourcePath);
+            if (settings != null) return settings;
+            settings = CreateInstance<HitFeedbackSettings>();
+            settings.hideFlags = HideFlags.DontSave;
+            return settings;
+        }
+    }
+}

@@ -36,6 +36,7 @@ namespace DragonflyHunter.Networking
         private LocalCombat local;
         private bool canBite;
         private bool wasDarting;
+        private bool biteDashing;
 
         public IMarshBug Bug => bug;
         public BugVitals Vitals => vitals;
@@ -45,6 +46,9 @@ namespace DragonflyHunter.Networking
         public float MaxVitality => sharedMaxVitality.Value;
         public float ProtectionRemaining => sharedProtection.Value;
         public bool InPlay => bug != null && bug.IsHuntable;
+
+        /// <summary>Host: the owner said the bite being resolved was made mid-dart. Cosmetic only: it picks the hit effect.</summary>
+        public bool IsDashing => biteDashing;
 
         private void Awake()
         {
@@ -99,13 +103,15 @@ namespace DragonflyHunter.Networking
         }
 
         [Rpc(SendTo.Server)]
-        private void BiteRpc(ulong targetId, RpcParams rpcParams = default)
+        private void BiteRpc(ulong targetId, bool dashing, RpcParams rpcParams = default)
         {
             if (rpcParams.Receive.SenderClientId != OwnerClientId) return;
             if (!NetworkManager.SpawnManager.SpawnedObjects.TryGetValue(targetId, out NetworkObject target)) return;
             ICombatBug defender = target.GetComponent<ICombatBug>();
             if (defender == null) return;
+            biteDashing = dashing;
             MarshStrikes.Strike(this, defender);
+            biteDashing = false;
             Publish();
         }
 
@@ -150,7 +156,7 @@ namespace DragonflyHunter.Networking
                 local.ReportVitals(sharedVitality.Value, sharedMaxVitality.Value, sharedProtection.Value, canBite);
 
             if (!canBite || !inPlay || !FlightInput.BitePressed) return;
-            if (TryPickTarget(out ulong targetId)) BiteRpc(targetId);
+            if (TryPickTarget(out ulong targetId)) BiteRpc(targetId, darting);
             else if (local != null) local.Say("Nothing in reach to bite", false);
         }
 

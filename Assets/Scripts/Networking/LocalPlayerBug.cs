@@ -37,6 +37,7 @@ namespace DragonflyHunter.Networking
 
         public IMarshBug Bug => this;
         public BugVitals Vitals => vitals;
+        public bool IsDashing => controller != null && controller.IsDarting;
 
         private void Awake()
         {

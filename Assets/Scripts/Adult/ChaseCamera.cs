@@ -37,6 +37,7 @@ namespace DragonflyHunter.Adult
         private float rumbleAmplitude;
         private float rumbleFrequency = 1.5f;
         private float rumblePhase;
+        private float holdUntil = -1f;
 
         public void SetTarget(DragonflyController newTarget)
         {
@@ -82,6 +83,12 @@ namespace DragonflyHunter.Adult
                 impulse *= maxPunch / impulse.magnitude;
         }
 
+        /// <summary>Freezes the view where it is for a moment (a hit-stop that leaves the world running).</summary>
+        public void Hold(float seconds)
+        {
+            if (seconds > 0f) holdUntil = Mathf.Max(holdUntil, Time.unscaledTime + seconds);
+        }
+
         /// <summary>Widens fov and pitches the camera. The larger request wins until it decays.</summary>
         public void KickFov(float degrees, float pitchDegrees)
         {
@@ -99,6 +106,7 @@ namespace DragonflyHunter.Adult
 
         private void LateUpdate()
         {
+            if (Time.unscaledTime < holdUntil) return;
             IChaseTarget followed = Followed;
             if (followed == null || (followed as Object) == null)
             {
