@@ -59,7 +59,7 @@ namespace DragonflyHunter.Networking
             hurtSource = gameObject.AddComponent<AudioSource>();
             hurtSource.playOnAwake = false;
             hurtSource.spatialBlend = 0f;
-            hurtSource.outputAudioMixerGroup = settings.SfxGroup;
+            RouteToEffects(hurtSource, settings);
 
             edgeTex = MakeEdgeTexture();
             MarshStrikes.Landed += OnLanded;
@@ -207,6 +207,13 @@ namespace DragonflyHunter.Networking
             if (cam == null) return false;
             float range = settings.EffectRange;
             return (cam.transform.position - contact).sqrMagnitude <= range * range;
+        }
+
+        /// <summary>The settings' own group if set, otherwise the game mixer's Effects bus (the effects volume slider).</summary>
+        public static void RouteToEffects(AudioSource source, HitFeedbackSettings tuning)
+        {
+            if (tuning.SfxGroup != null) source.outputAudioMixerGroup = tuning.SfxGroup;
+            else GameAudio.Route(source, AudioBus.Effects);
         }
 
         private static AudioClip Pick(AudioClip chosen, AudioClip fallback) => chosen != null ? chosen : fallback;

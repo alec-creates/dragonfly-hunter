@@ -21,7 +21,7 @@ namespace DragonflyHunter.Networking
         [SerializeField] private float effectRange = 40f;
         [Tooltip("Time scale during a hit-stop. Near zero is a freeze.")]
         [Range(0f, 1f)] [SerializeField] private float hitStopTimeScale = 0.05f;
-        [Tooltip("Optional mixer group for the hit sounds. Empty plays them straight to the listener (the effects volume).")]
+        [Tooltip("Optional mixer group for the hit sounds. Empty uses the game mixer's Effects bus.")]
         [SerializeField] private AudioMixerGroup sfxGroup;
 
         [Header("Bite")]

@@ -322,7 +322,7 @@ namespace DragonflyHunter.Networking
             source.minDistance = 3f;
             source.maxDistance = Mathf.Max(4f, settings.EffectRange);
             source.dopplerLevel = 0f;
-            source.outputAudioMixerGroup = settings.SfxGroup;
+            HitFeedback.RouteToEffects(source, settings);
             return source;
         }
     }
