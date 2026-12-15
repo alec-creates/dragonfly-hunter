@@ -7,6 +7,22 @@ namespace DragonflyHunter.Tests.EditMode
 {
     public class SessionLogTests
     {
+        // The log keeps its file open for writing, so on Windows a plain File.ReadAllText (FileShare.Read) is refused.
+        private static string ReadShared(string path)
+        {
+            using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            using (var reader = new StreamReader(stream))
+                return reader.ReadToEnd();
+        }
+
+        private static string[] ReadSharedLines(string path)
+        {
+            var lines = new System.Collections.Generic.List<string>();
+            using (var reader = new StringReader(ReadShared(path)))
+                for (string line = reader.ReadLine(); line != null; line = reader.ReadLine()) lines.Add(line);
+            return lines.ToArray();
+        }
+
         [Test]
         public void SessionStart_RecordsRole_AndPrefersPlayerVersionFromBuildInfo()
         {
@@ -19,7 +35,7 @@ namespace DragonflyHunter.Tests.EditMode
 
                 using (SessionLog log = Open(fx, SessionRole.Host, fx.Streaming))
                 {
-                    string text = File.ReadAllText(log.FilePath);
+                    string text = ReadShared(log.FilePath);
                     StringAssert.Contains("\"kind\":\"" + SessionEventKind.SessionStart + "\"", text);
                     StringAssert.Contains("\"role\":\"Host\"", text);
                     StringAssert.Contains("\"buildFound\":true", text);
@@ -38,7 +54,7 @@ namespace DragonflyHunter.Tests.EditMode
             {
                 using (SessionLog missing = Open(fx, SessionRole.Solo, fx.Streaming))
                 {
-                    string text = File.ReadAllText(missing.FilePath);
+                    string text = ReadShared(missing.FilePath);
                     StringAssert.Contains("\"role\":\"Solo\"", text);
                     StringAssert.Contains("\"buildFound\":false", text);
                     StringAssert.Contains("\"buildVersion\":\"\"", text);
@@ -49,7 +65,7 @@ namespace DragonflyHunter.Tests.EditMode
                 File.WriteAllText(Path.Combine(fx.Streaming, DiagnosticsLayout.BuildInfoFileName), "{");
                 using (SessionLog corrupt = Open(fx, SessionRole.Client, fx.Streaming))
                 {
-                    string text = File.ReadAllText(corrupt.FilePath);
+                    string text = ReadShared(corrupt.FilePath);
                     StringAssert.Contains("\"role\":\"Client\"", text);
                     StringAssert.Contains("\"buildFound\":false", text);
                 }
@@ -62,14 +78,14 @@ namespace DragonflyHunter.Tests.EditMode
             using (var fx = new DiagnosticsTestSupport())
             using (SessionLog log = Open(fx, SessionRole.Solo))
             {
-                string afterStart = File.ReadAllText(log.FilePath);
+                string afterStart = ReadShared(log.FilePath);
                 Assert.IsTrue(log.RecordSpecies(SpeciesId.Dragonfly));
-                string afterSpecies = File.ReadAllText(log.FilePath);
+                string afterSpecies = ReadShared(log.FilePath);
                 Assert.IsTrue(afterSpecies.StartsWith(afterStart, StringComparison.Ordinal));
                 Assert.Greater(afterSpecies.Length, afterStart.Length);
 
                 Assert.IsTrue(log.RecordDisconnect("lost \"relay\"\r\nmid join"));
-                string[] lines = File.ReadAllLines(log.FilePath);
+                string[] lines = ReadSharedLines(log.FilePath);
                 Assert.AreEqual(3, lines.Length);
                 StringAssert.Contains("lost \\\"relay\\\"", lines[2]);
                 StringAssert.DoesNotContain("\n", lines[2]);
@@ -110,7 +126,7 @@ namespace DragonflyHunter.Tests.EditMode
                 Assert.IsTrue(log.EndLife(life, config));
                 Assert.IsFalse(log.EndLife(life, config));
 
-                string text = File.ReadAllText(log.FilePath);
+                string text = ReadShared(log.FilePath);
                 StringAssert.Contains("\"recapTotal\":" + score.RecapTotal.ToString(), text);
                 StringAssert.Contains("\"bankAtDeath\":" + score.BankAtDeath.ToString(), text);
                 StringAssert.Contains("\"alreadyBanked\":" + score.AlreadyBanked.ToString(), text);
@@ -128,7 +144,7 @@ namespace DragonflyHunter.Tests.EditMode
                     KillerSpecies = SpeciesId.Dragonfly,
                 };
                 Assert.IsTrue(log.EndLife(starved, config));
-                string starvedLine = File.ReadAllLines(log.FilePath)[4];
+                string starvedLine = ReadSharedLines(log.FilePath)[4];
                 StringAssert.Contains("\"hasKiller\":false", starvedLine);
                 StringAssert.DoesNotContain("killerSpecies", starvedLine);
             }
@@ -143,7 +159,7 @@ namespace DragonflyHunter.Tests.EditMode
                 Assert.IsTrue(log.RecordSaveLoad(SaveLoadStatus.Upgraded, 0, "Kept the \"account\"\r\nnew lineage"));
                 Assert.IsFalse(log.RecordSaveLoad((SaveLoadStatus)99, 0, ""));
 
-                string[] lines = File.ReadAllLines(log.FilePath);
+                string[] lines = ReadSharedLines(log.FilePath);
                 Assert.AreEqual(2, lines.Length);
                 StringAssert.Contains("\"kind\":\"" + SessionEventKind.SaveLoad + "\"", lines[1]);
                 StringAssert.Contains("\"saveStatus\":\"Upgraded\"", lines[1]);
@@ -164,7 +180,7 @@ namespace DragonflyHunter.Tests.EditMode
                 Assert.IsFalse(log.RecordFps(30f, 0));
                 Assert.IsTrue(log.RecordFps(59.5f, 120));
                 Assert.IsTrue(log.RecordRejoin());
-                string[] lines = File.ReadAllLines(log.FilePath);
+                string[] lines = ReadSharedLines(log.FilePath);
                 Assert.AreEqual(3, lines.Length);
                 StringAssert.Contains("\"kind\":\"" + SessionEventKind.Fps + "\"", lines[1]);
                 StringAssert.Contains("\"kind\":\"" + SessionEventKind.Rejoin + "\"", lines[2]);
@@ -185,7 +201,7 @@ namespace DragonflyHunter.Tests.EditMode
                 Assert.Throws<ArgumentNullException>(() => log.EndLife(new LifeRecord(), null));
                 log.Dispose();
                 Assert.IsFalse(log.RecordRejoin());
-                string text = File.ReadAllText(log.FilePath);
+                string text = ReadShared(log.FilePath);
                 StringAssert.Contains(SessionEventKind.SessionEnd, text);
                 log.Dispose();
             }
@@ -231,7 +247,7 @@ namespace DragonflyHunter.Tests.EditMode
                 Assert.Greater(rejected, 0);
                 var info = new FileInfo(log.FilePath);
                 Assert.LessOrEqual(info.Length, 700);
-                string[] lines = File.ReadAllLines(log.FilePath);
+                string[] lines = ReadSharedLines(log.FilePath);
                 for (int i = 0; i < lines.Length; i++)
                 {
                     StringAssert.StartsWith("{", lines[i]);

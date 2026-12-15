@@ -22,13 +22,13 @@ namespace DragonflyHunter.EditorTools
             foreach (Material m in new[] { bark, deadwood, moss, rock }) m.SetFloat("_Smoothness", 0.1f);
 
             var batches = new MeshBatchSet(1000f);
-            FallenLog(root, batches, bark, moss);
-            BigRock(root, batches, rock, moss);
-            DeadTree(root, batches, deadwood);
+            BuildFallenLog(root, batches, bark, moss);
+            BuildBigRock(root, batches, rock, moss);
+            BuildDeadTree(root, batches, deadwood);
             batches.Emit(root, "Landmarks", castShadows: true);
         }
 
-        private static void FallenLog(Transform root, MeshBatchSet batches, Material bark, Material moss)
+        private static void BuildFallenLog(Transform root, MeshBatchSet batches, Material bark, Material moss)
         {
             Transform log = Landmark(root, "Landmark_FallenLog", FallenLog);
             const float length = 15f;
@@ -53,7 +53,7 @@ namespace DragonflyHunter.EditorTools
             AddCapsule(log, centre, lying, radius, length);
         }
 
-        private static void BigRock(Transform root, MeshBatchSet batches, Material rock, Material moss)
+        private static void BuildBigRock(Transform root, MeshBatchSet batches, Material rock, Material moss)
         {
             Transform landmark = Landmark(root, "Landmark_BigRock", BigRock);
             Mesh lump = RockMesh();
@@ -75,14 +75,14 @@ namespace DragonflyHunter.EditorTools
                 go.transform.SetPositionAndRotation(at, Quaternion.Euler(0f, yaw, 0f));
                 go.transform.localScale = size;
                 var collider = go.AddComponent<MeshCollider>();
+                // Static, so no need for convex: the lump is over PhysX's 256-triangle convex limit and would only get a partial hull.
                 collider.sharedMesh = lump;
-                collider.convex = true;
             }
             Vector3 top = BigRock + new Vector3(-0.6f, 4.6f, 0.4f);
             batches.Get(moss, top).AddMesh(PrimitiveMesh(PrimitiveType.Sphere), Matrix4x4.TRS(top, Quaternion.Euler(0f, 20f, 0f), new Vector3(3.2f, 0.5f, 2.4f)));
         }
 
-        private static void DeadTree(Transform root, MeshBatchSet batches, Material wood)
+        private static void BuildDeadTree(Transform root, MeshBatchSet batches, Material wood)
         {
             Transform tree = Landmark(root, "Landmark_DeadTree", DeadTree);
             const float height = 15f;

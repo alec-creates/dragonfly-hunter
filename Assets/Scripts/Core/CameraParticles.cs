@@ -25,9 +25,9 @@ namespace DragonflyHunter.Core
         {
             if (cameraTransform == null)
             {
-                Camera main = Camera.main;
-                if (main == null) return;
-                cameraTransform = main.transform;
+                Camera mainCamera = Camera.main;
+                if (mainCamera == null) return;
+                cameraTransform = mainCamera.transform;
             }
             transform.position = cameraTransform.position;
 
