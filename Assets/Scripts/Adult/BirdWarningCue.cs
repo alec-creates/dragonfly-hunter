@@ -1,3 +1,4 @@
+using DragonflyHunter.Core;
 using UnityEngine;
 
 namespace DragonflyHunter.Adult
@@ -33,6 +34,7 @@ namespace DragonflyHunter.Adult
         private void Awake()
         {
             block = new MaterialPropertyBlock();
+            GameAudio.Route(callSource, AudioBus.Creatures);
             if (shadow != null)
             {
                 if (shadow.sharedMaterial != null && shadow.sharedMaterial.HasProperty(BaseColorId))

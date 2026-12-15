@@ -281,5 +281,24 @@ namespace DragonflyHunter.Tests.EditMode
             Assert.IsTrue(PlayerSettings.TryFromJson(settings.ToJson(), out PlayerSettings loaded));
             Assert.AreEqual("A\\B\"C", loaded.PushToTalkBinding);
         }
+
+        [Test]
+        public void AmbienceAndCreatureVolumes_RoundTripAndDefaultWhenMissing()
+        {
+            PlayerSettings settings = PlayerSettings.CreateDefault();
+            settings.Edit(draft =>
+            {
+                draft.AmbienceVolume = 0.25f;
+                draft.CreatureVolume = 0.5f;
+            });
+            Assert.IsTrue(PlayerSettings.TryFromJson(settings.ToJson(), out PlayerSettings loaded));
+            Assert.AreEqual(0.25f, loaded.AmbienceVolume, 0.0001f);
+            Assert.AreEqual(0.5f, loaded.CreatureVolume, 0.0001f);
+
+            // A settings file from before these sliders existed keeps the defaults.
+            Assert.IsTrue(PlayerSettings.TryFromJson("{ \"schemaVersion\": 1, \"sfxVolume\": 0.3 }", out PlayerSettings old));
+            Assert.AreEqual(PlayerSettings.DefaultAmbienceVolume, old.AmbienceVolume, 0.0001f);
+            Assert.AreEqual(PlayerSettings.DefaultCreatureVolume, old.CreatureVolume, 0.0001f);
+        }
     }
 }

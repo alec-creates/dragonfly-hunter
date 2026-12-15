@@ -98,7 +98,12 @@ namespace DragonflyHunter.Networking
             vitals.Hatch(MarshStrikes.IdOf(transform), 0, species, LifeStageId.Adult, false);
         }
 
-        private void Awake() => asPrey = GetComponent<FlyPrey>();
+        private void Awake()
+        {
+            asPrey = GetComponent<FlyPrey>();
+            // NPC dragonflies whirr like the players' (moths and mantises are near silent).
+            if (species == SpeciesId.Dragonfly) WingBuzz.Ensure(gameObject);
+        }
 
         private void Start()
         {

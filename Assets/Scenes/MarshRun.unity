@@ -35687,7 +35687,7 @@ AudioSource:
   m_audioClip: {fileID: 0}
   m_Resource: {fileID: 8300000, guid: 58b69e2b268ea7c4780e8aa1443da726, type: 3}
   m_PlayOnAwake: 1
-  m_Volume: 0.18
+  m_Volume: 0.05
   m_Pitch: 1
   Loop: 1
   Mute: 0
@@ -60149,7 +60149,7 @@ AudioSource:
   m_audioClip: {fileID: 0}
   m_Resource: {fileID: 8300000, guid: 9b58e478734876347b5a10abd5c71b15, type: 3}
   m_PlayOnAwake: 1
-  m_Volume: 0.22
+  m_Volume: 0.1
   m_Pitch: 1
   Loop: 1
   Mute: 0
@@ -89667,7 +89667,7 @@ AudioSource:
   m_audioClip: {fileID: 0}
   m_Resource: {fileID: 8300000, guid: 0a6cd1dd0b2aeb84c8259c81ba470060, type: 3}
   m_PlayOnAwake: 1
-  m_Volume: 0.32
+  m_Volume: 0.12
   m_Pitch: 1
   Loop: 1
   Mute: 0
@@ -91028,7 +91028,7 @@ AudioSource:
   m_audioClip: {fileID: 0}
   m_Resource: {fileID: 8300000, guid: 6a28fde9a0d1b5c4b9dc3c0a25718e0a, type: 3}
   m_PlayOnAwake: 1
-  m_Volume: 0.03
+  m_Volume: 0.02
   m_Pitch: 1
   Loop: 1
   Mute: 0
@@ -116056,17 +116056,21 @@ MonoBehaviour:
   cycle: {fileID: 1265213879}
   layers:
   - source: {fileID: 1570974410}
-    dayVolume: 0.32
-    duskVolume: 0.22
+    dayVolume: 0.12
+    duskVolume: 0.1
+    cutoff: 1200
   - source: {fileID: 967366848}
-    dayVolume: 0.22
-    duskVolume: 0.24
+    dayVolume: 0.1
+    duskVolume: 0.11
+    cutoff: 1800
   - source: {fileID: 618866530}
-    dayVolume: 0.18
-    duskVolume: 0.03
+    dayVolume: 0.05
+    duskVolume: 0.015
+    cutoff: 7000
   - source: {fileID: 1630098828}
-    dayVolume: 0.03
-    duskVolume: 0.36
+    dayVolume: 0.02
+    duskVolume: 0.22
+    cutoff: 9000
   underwaterBelow: -2
   underwaterCutoff: 650
   underwaterVolume: 0.55

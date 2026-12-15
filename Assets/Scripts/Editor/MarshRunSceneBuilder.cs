@@ -48,6 +48,7 @@ namespace DragonflyHunter.EditorTools
 
             EnsureFolder("Assets/Scenes");
             EnsureFolder(PrefabFolder);
+            GameAudioMixerBuilder.Build();
 
             // Generated meshes are rebuilt from scratch, so none from an older layout linger.
             AssetDatabase.DeleteAsset(ProceduralAssets.MeshFolder);

@@ -43,6 +43,7 @@ namespace DragonflyHunter.Adult
         {
             dragonfly = GetComponent<DragonflyController>();
             audioSource = GetComponent<AudioSource>();
+            GameAudio.Route(audioSource, AudioBus.Effects);
         }
 
         private void Start() => goal = FindAnyObjectByType<GoalPond>();

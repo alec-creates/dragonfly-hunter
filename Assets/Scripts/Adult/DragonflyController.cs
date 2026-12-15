@@ -82,6 +82,7 @@ namespace DragonflyHunter.Adult
             body.interpolation = RigidbodyInterpolation.Interpolate;
             body.constraints = RigidbodyConstraints.FreezeRotation;
             yaw = transform.eulerAngles.y;
+            WingBuzz.Ensure(gameObject);
         }
 
         private static float SpeedScale => Traits.Get(Stat.FlySpeed);
