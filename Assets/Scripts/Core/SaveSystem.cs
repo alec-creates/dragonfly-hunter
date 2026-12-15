@@ -101,7 +101,13 @@ namespace DragonflyHunter.Core
     public static class SaveSystem
     {
         /// <summary>Bump when the save layout changes in a way an older file cannot be read into.</summary>
-        public const int CurrentVersion = 2;
+        public const int CurrentVersion = 3;
+
+        /// <summary>
+        /// Oldest version whose lineage still loads. Version 3 only added parts evolution to the account, which
+        /// <see cref="AccountProgressionData.Normalize"/> fills with defaults, so a version 2 lineage carries on.
+        /// </summary>
+        public const int OldestKeptLineageVersion = 2;
 
         private static string FilePath => Path.Combine(Application.persistentDataPath, "lineage.json");
 
@@ -162,7 +168,7 @@ namespace DragonflyHunter.Core
                 return Reject(SaveLoadStatus.Unsupported, found, $"The save was written by a newer version ({found}, this build reads {CurrentVersion}).");
 
             NormalizeAccount(data);
-            if (found < CurrentVersion)
+            if (found < OldestKeptLineageVersion)
             {
                 // The lineage layout and recap flow changed: keep what outlives a lineage and start a new one.
                 data.Lineage = new LineageData { EvolutionPoints = Math.Min(data.GeneticMemory, GameSession.MaxStartingBonus) };
@@ -176,6 +182,11 @@ namespace DragonflyHunter.Core
             if (data.Recap == null) data.Recap = new LifeRecap();
             if (data.Recap.Cause == null) data.Recap.Cause = "";
             LineageIdentity.Ensure(data.Lineage);
+            if (found < CurrentVersion)
+            {
+                data.Version = CurrentVersion;
+                return new SaveLoadResult(data, SaveLoadStatus.Upgraded, found, "Kept the lineage and added parts evolution to the account.");
+            }
             return new SaveLoadResult(data, SaveLoadStatus.Loaded, found, "");
         }
 
