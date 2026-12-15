@@ -460,8 +460,8 @@ namespace DragonflyHunter.Adult
             }
         }
 
-        /// <summary>The hunted player's own bird-detection multiplier (camouflage mutations), not the host's.</summary>
-        private float PreyCamouflage => PreyIsNetworked ? preyNetwork.BirdDetectScale : Traits.Get(Stat.BirdDetect);
+        /// <summary>The hunted player's own spotting range (camouflage mutations and part visibility), not the host's.</summary>
+        private float PreyCamouflage => PreyIsNetworked ? preyNetwork.BirdDetectScale : Traits.BirdSpotScale;
 
         /// <summary>A puppet's kinematic body reports no velocity, so networked players use the owner's shared one.</summary>
         private Vector3 PreyVelocity => PreyIsNetworked ? preyNetwork.Velocity : prey.Velocity;

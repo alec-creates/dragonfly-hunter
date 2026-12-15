@@ -5,11 +5,9 @@ namespace DragonflyHunter.Networking
 {
     /// <summary>
     /// A build on the wire: part ids in slot order, comma separated (a few dozen bytes; every machine looks the parts
-    /// up in its own <see cref="PartCatalog"/>). The host checks a client's request with Core's
-    /// <see cref="PartsEvolutionService.Resolve"/> before replicating it, so an invalid part falls back to the species
-    /// default. Unlocks live on each player's own machine (like Eco-Points), so the host trusts the claim that a
-    /// part is unlocked and checks everything else: the part exists, fits the body, one per slot, the complexity budget
-    /// and the foreign-part cap. Acceptable for a friends playtest, as the design says.
+    /// up in its own <see cref="PartCatalog"/>). The host checks a spawn request with Core's <see cref="LoadoutCheck"/>
+    /// (see <see cref="MarshPlayerSpawner"/>), including unlocks against the player's <see cref="UnlockClaim"/>.
+    /// <see cref="Validate"/> re-resolves ids the host already checked, for display, without the unlock check.
     /// </summary>
     public static class PartBuildSync
     {
@@ -25,7 +23,7 @@ namespace DragonflyHunter.Networking
         }
 
         /// <summary>
-        /// Host: turns a client's requested ids into a legal build for <paramref name="species"/>. <paramref name="rejected"/>
+        /// Turns ids into a legal build for <paramref name="species"/>, trusting that every part is unlocked. <paramref name="rejected"/>
         /// names every part swapped back to the default, and why, or is empty when the request was taken as asked.
         /// </summary>
         public static PartBuild Validate(SpeciesId species, string requested, out string rejected)

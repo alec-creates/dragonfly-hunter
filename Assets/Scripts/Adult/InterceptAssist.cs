@@ -135,7 +135,9 @@ namespace DragonflyHunter.Adult
             float pitchError = Mathf.DeltaAngle(current.x, wanted.x);
             if (Mathf.Abs(yawError) > assistConeDegrees || Mathf.Abs(pitchError) > assistConeDegrees) return;
 
-            float t = Mathf.Clamp01(assistStrength * Traits.Get(Stat.AimAssist) * Time.deltaTime);
+            // Hawk Eyes trades a little assist on ordinary prey for spotting rare prey.
+            PartCondition prey = CurrentTarget.IsRare ? PartCondition.None : PartCondition.CommonPrey;
+            float t = Mathf.Clamp01(assistStrength * Traits.Get(Stat.AimAssist, prey) * Time.deltaTime);
             dragonfly.NudgeLook(yawError * t, pitchError * t);
         }
 
