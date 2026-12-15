@@ -5,7 +5,7 @@ namespace DragonflyHunter.Core
 {
     /// <summary>
     /// Parts evolution for one account: per-species XP and levels, the permanent unlocked part list, build validation
-    /// and saved loadouts. Construct with <c>new</c> over the same <see cref="AccountProgressionData"/> that
+    /// and per-lineage loadouts. Rules follow docs/design/parts-evolution.md. Construct with <c>new</c> over the same <see cref="AccountProgressionData"/> that
     /// <see cref="AccountProgressionService"/> uses; there is no singleton. Not thread-safe.
     /// </summary>
     public sealed class PartsEvolutionService
@@ -30,12 +30,19 @@ namespace DragonflyHunter.Core
         /// <summary>
         /// Banks one finished life's Eco-Points as evolution XP for <paramref name="species"/> and adds every part of that
         /// species at or under the new level to the account. Defaults unlock on the first call, which is what lets other
-        /// species borrow them. Call once per life; a second call pays again.
+        /// species borrow them. Arena lives earn nothing. Call once per life; a second call pays again.
         /// </summary>
-        public PartsEvolutionReward RecordFinishedLife(SpeciesId species, int ecoPointsEarned, List<string> newlyUnlocked = null)
+        public PartsEvolutionReward RecordFinishedLife(SpeciesId species, int ecoPointsEarned, EvolutionXpSource source,
+            List<string> newlyUnlocked = null)
         {
             newlyUnlocked?.Clear();
             if (SpeciesCatalog.Get(species) == null) return new PartsEvolutionReward(species, 0, 0, 1, 1, 0);
+            if (source != EvolutionXpSource.Marsh)
+            {
+                int xp = XpFor(species);
+                int current = PartsEvolutionRules.LevelForXp(xp);
+                return new PartsEvolutionReward(species, 0, xp, current, current, 0);
+            }
 
             int gained = ecoPointsEarned < 0 ? 0 : ecoPointsEarned;
             SpeciesEvolutionRecord record = FindEvolution(species);
@@ -64,8 +71,9 @@ namespace DragonflyHunter.Core
         }
 
         /// <summary>Same as the Eco-Point overload, reading what <see cref="AccountProgressionService.RecordLifeCompleted"/> banked.</summary>
-        public PartsEvolutionReward RecordFinishedLife(SpeciesId species, in LifeReward reward, List<string> newlyUnlocked = null) =>
-            RecordFinishedLife(species, reward.EcoPointsAwarded, newlyUnlocked);
+        public PartsEvolutionReward RecordFinishedLife(SpeciesId species, in LifeReward reward, EvolutionXpSource source,
+            List<string> newlyUnlocked = null) =>
+            RecordFinishedLife(species, reward.EcoPointsAwarded, source, newlyUnlocked);
 
         /// <summary>True when the part is on the account's permanent list.</summary>
         public bool IsPartUnlocked(string partId)
@@ -115,14 +123,15 @@ namespace DragonflyHunter.Core
                 string id = requestedPartIds[i];
                 CatalogPart part = PartCatalog.Get(id);
                 PartBuildIssueKind? problem = null;
-                bool isForeign = part != null && part.SourceSpecies != species;
+                bool isForeign = part != null && part.IsForeignOn(species);
+                int cost = part == null ? 0 : part.ComplexityOn(species);
 
                 if (part == null) problem = PartBuildIssueKind.UnknownPart;
                 else if (chosen[(int)part.Slot] != null) problem = PartBuildIssueKind.SlotTaken;
                 else if (!part.FitsSpecies(species)) problem = PartBuildIssueKind.DoesNotFit;
                 else if (!CanUse(species, part)) problem = PartBuildIssueKind.Locked;
                 else if (isForeign && foreign >= PartsEvolutionRules.MaxForeignParts) problem = PartBuildIssueKind.TooManyForeign;
-                else if (complexity + part.Complexity > PartsEvolutionRules.ComplexityBudget) problem = PartBuildIssueKind.OverComplexity;
+                else if (complexity + cost > PartsEvolutionRules.ComplexityBudget) problem = PartBuildIssueKind.OverComplexity;
 
                 if (problem.HasValue)
                 {
@@ -131,7 +140,7 @@ namespace DragonflyHunter.Core
                 }
 
                 chosen[(int)part.Slot] = part;
-                complexity += part.Complexity;
+                complexity += cost;
                 if (isForeign) foreign++;
             }
 
@@ -141,23 +150,28 @@ namespace DragonflyHunter.Core
             return new PartBuildResult(new PartBuild(species, chosen), issues);
         }
 
-        /// <summary>Remembers <paramref name="build"/> as the species' loadout on the account.</summary>
-        public void SaveLoadout(PartBuild build)
+        /// <summary>Remembers <paramref name="build"/> as the lineage's last build for its species.</summary>
+        public static void SaveLoadout(LineageData lineage, PartBuild build)
         {
+            if (lineage == null) throw new ArgumentNullException(nameof(lineage));
             if (build == null) throw new ArgumentNullException(nameof(build));
-            SpeciesLoadoutRecord record = FindLoadout(build.Species);
+            if (lineage.PartLoadouts == null) lineage.PartLoadouts = new List<SpeciesLoadoutRecord>();
+            SpeciesLoadoutRecord record = FindLoadout(lineage, build.Species);
             if (record == null)
             {
                 record = new SpeciesLoadoutRecord { Species = (int)build.Species };
-                data.Loadouts.Add(record);
+                lineage.PartLoadouts.Add(record);
             }
             build.CopyPartIds(record.PartIds);
         }
 
-        /// <summary>The saved loadout re-checked against today's catalog and unlocks. No saved loadout gives the defaults.</summary>
-        public PartBuildResult LoadLoadout(SpeciesId species)
+        /// <summary>
+        /// The lineage's last build for <paramref name="species"/>, re-checked against today's catalog and this account's
+        /// unlocks. No saved build (an old save or a new lineage) gives the defaults.
+        /// </summary>
+        public PartBuildResult LoadLoadout(LineageData lineage, SpeciesId species)
         {
-            SpeciesLoadoutRecord record = FindLoadout(species);
+            SpeciesLoadoutRecord record = lineage == null ? null : FindLoadout(lineage, species);
             return Resolve(species, record?.PartIds);
         }
 
@@ -169,11 +183,12 @@ namespace DragonflyHunter.Core
             return null;
         }
 
-        private SpeciesLoadoutRecord FindLoadout(SpeciesId species)
+        private static SpeciesLoadoutRecord FindLoadout(LineageData lineage, SpeciesId species)
         {
-            List<SpeciesLoadoutRecord> records = data.Loadouts;
+            List<SpeciesLoadoutRecord> records = lineage.PartLoadouts;
+            if (records == null) return null;
             for (int i = 0; i < records.Count; i++)
-                if (records[i].Species == (int)species) return records[i];
+                if (records[i] != null && records[i].Species == (int)species) return records[i];
             return null;
         }
     }

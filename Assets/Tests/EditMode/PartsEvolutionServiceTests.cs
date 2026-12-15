@@ -17,7 +17,8 @@ namespace DragonflyHunter.Tests.EditMode
             parts = new PartsEvolutionService(account);
         }
 
-        private void MaxOut(SpeciesId species) => parts.RecordFinishedLife(species, PartsEvolutionRules.XpToReach(PartsEvolutionRules.MaxLevel));
+        private void MaxOut(SpeciesId species) =>
+            parts.RecordFinishedLife(species, PartsEvolutionRules.XpToReach(PartsEvolutionRules.MaxLevel), EvolutionXpSource.Marsh);
 
         [Test]
         public void ANewAccount_IsLevelOneWithNothingUnlocked()
@@ -33,18 +34,17 @@ namespace DragonflyHunter.Tests.EditMode
         public void AFinishedLife_BanksEcoPointsAsXp_AndUnlocksPartsUpToTheLevel()
         {
             var unlocked = new List<string>();
-            PartsEvolutionReward reward = parts.RecordFinishedLife(SpeciesId.Dragonfly, PartsEvolutionRules.XpToReach(2), unlocked);
+            PartsEvolutionReward reward = parts.RecordFinishedLife(SpeciesId.Dragonfly, 60, EvolutionXpSource.Marsh, unlocked);
 
-            Assert.AreEqual(PartsEvolutionRules.XpToReach(2), reward.XpGained);
+            Assert.AreEqual(60, reward.XpGained);
             Assert.AreEqual(1, reward.PreviousLevel);
             Assert.AreEqual(2, reward.Level);
             Assert.IsTrue(reward.LeveledUp);
-            Assert.AreEqual(2, parts.LevelFor(SpeciesId.Dragonfly));
-            CollectionAssert.Contains(unlocked, "df_night_ocelli");
-            CollectionAssert.Contains(unlocked, "df_net_legs");
-            CollectionAssert.Contains(unlocked, "df_glass_wings");
-            CollectionAssert.DoesNotContain(unlocked, "df_hawker_wings");
-            CollectionAssert.DoesNotContain(unlocked, "mo_dusk_eyes");
+            CollectionAssert.Contains(unlocked, "df_speedy_wings");
+            CollectionAssert.Contains(unlocked, "df_hawk_eyes");
+            CollectionAssert.Contains(unlocked, "df_clear_wings");
+            CollectionAssert.DoesNotContain(unlocked, "df_razor_wings");
+            CollectionAssert.DoesNotContain(unlocked, "mo_soft_eyes");
             Assert.AreEqual(unlocked.Count, reward.PartsUnlocked);
             CollectionAssert.AreEquivalent(unlocked, account.UnlockedPartIds);
             Assert.AreEqual(1, parts.LevelFor(SpeciesId.Moth));
@@ -53,27 +53,47 @@ namespace DragonflyHunter.Tests.EditMode
         [Test]
         public void XpAccumulates_AndUnlocksAreNotRepeated()
         {
-            parts.RecordFinishedLife(SpeciesId.Moth, 15);
+            parts.RecordFinishedLife(SpeciesId.Moth, 50, EvolutionXpSource.Marsh);
             int afterFirst = account.UnlockedPartIds.Count;
-            PartsEvolutionReward second = parts.RecordFinishedLife(SpeciesId.Moth, 4);
-            PartsEvolutionReward third = parts.RecordFinishedLife(SpeciesId.Moth, 1);
+            PartsEvolutionReward second = parts.RecordFinishedLife(SpeciesId.Moth, 9, EvolutionXpSource.Marsh);
+            PartsEvolutionReward third = parts.RecordFinishedLife(SpeciesId.Moth, 1, EvolutionXpSource.Marsh);
 
+            Assert.AreEqual(PartCatalog.SlotCount, afterFirst);
             Assert.AreEqual(0, second.PartsUnlocked);
-            Assert.AreEqual(afterFirst, account.UnlockedPartIds.Count - third.PartsUnlocked);
-            Assert.AreEqual(20, parts.XpFor(SpeciesId.Moth));
+            Assert.AreEqual(60, parts.XpFor(SpeciesId.Moth));
             Assert.AreEqual(2, third.Level);
-            Assert.Greater(third.PartsUnlocked, 0);
+            Assert.AreEqual(2, third.PartsUnlocked);
+            Assert.IsTrue(parts.IsPartUnlocked("mo_night_vision_eyes"));
+            Assert.IsTrue(parts.IsPartUnlocked("mo_silent_wings"));
             CollectionAssert.AllItemsAreUnique(account.UnlockedPartIds);
+        }
+
+        [Test]
+        public void ArenaLives_GrantNoXpOrUnlocks()
+        {
+            parts.RecordFinishedLife(SpeciesId.Dragonfly, 30, EvolutionXpSource.Marsh);
+            int unlockedBefore = account.UnlockedPartIds.Count;
+
+            PartsEvolutionReward reward = parts.RecordFinishedLife(SpeciesId.Dragonfly, 500, EvolutionXpSource.Arena);
+
+            Assert.AreEqual(0, reward.XpGained);
+            Assert.AreEqual(30, reward.XpTotal);
+            Assert.AreEqual(1, reward.Level);
+            Assert.IsFalse(reward.LeveledUp);
+            Assert.AreEqual(30, parts.XpFor(SpeciesId.Dragonfly));
+            Assert.AreEqual(unlockedBefore, account.UnlockedPartIds.Count);
+            Assert.AreEqual(0, parts.RecordFinishedLife(SpeciesId.Moth, 500, EvolutionXpSource.Arena).XpGained);
+            Assert.IsFalse(parts.IsPartUnlocked("mo_scaled_wings"));
         }
 
         [Test]
         public void NegativeOrHugeXp_IsClamped()
         {
-            Assert.AreEqual(0, parts.RecordFinishedLife(SpeciesId.Dragonfly, -40).XpGained);
+            Assert.AreEqual(0, parts.RecordFinishedLife(SpeciesId.Dragonfly, -40, EvolutionXpSource.Marsh).XpGained);
             Assert.AreEqual(0, parts.XpFor(SpeciesId.Dragonfly));
 
-            parts.RecordFinishedLife(SpeciesId.Dragonfly, int.MaxValue);
-            parts.RecordFinishedLife(SpeciesId.Dragonfly, int.MaxValue);
+            parts.RecordFinishedLife(SpeciesId.Dragonfly, int.MaxValue, EvolutionXpSource.Marsh);
+            parts.RecordFinishedLife(SpeciesId.Dragonfly, int.MaxValue, EvolutionXpSource.Marsh);
             Assert.AreEqual(int.MaxValue, parts.XpFor(SpeciesId.Dragonfly));
             Assert.AreEqual(PartsEvolutionRules.MaxLevel, parts.LevelFor(SpeciesId.Dragonfly));
         }
@@ -83,7 +103,7 @@ namespace DragonflyHunter.Tests.EditMode
         {
             var reward = new LifeReward(8, 30, 38, 120, true);
 
-            PartsEvolutionReward evolution = parts.RecordFinishedLife(SpeciesId.PrayingMantis, reward);
+            PartsEvolutionReward evolution = parts.RecordFinishedLife(SpeciesId.PrayingMantis, reward, EvolutionXpSource.Marsh);
 
             Assert.AreEqual(38, evolution.XpGained);
             Assert.AreEqual(38, parts.XpFor(SpeciesId.PrayingMantis));
@@ -92,7 +112,7 @@ namespace DragonflyHunter.Tests.EditMode
         [Test]
         public void AnUnknownSpecies_EarnsNothing()
         {
-            PartsEvolutionReward reward = parts.RecordFinishedLife((SpeciesId)99, 50);
+            PartsEvolutionReward reward = parts.RecordFinishedLife((SpeciesId)99, 50, EvolutionXpSource.Marsh);
 
             Assert.AreEqual(0, reward.XpGained);
             Assert.IsEmpty(account.SpeciesEvolution);
@@ -116,44 +136,33 @@ namespace DragonflyHunter.Tests.EditMode
         {
             MaxOut(SpeciesId.Dragonfly);
 
-            PartBuildResult result = parts.Resolve(SpeciesId.Dragonfly, new[] { "df_hawker_wings", "df_glass_wings" });
+            PartBuildResult result = parts.Resolve(SpeciesId.Dragonfly, new[] { "df_speedy_wings", "df_razor_wings" });
 
-            Assert.IsFalse(result.IsValid);
-            Assert.IsTrue(result.HasIssue(PartBuildIssueKind.SlotTaken));
-            Assert.AreEqual("df_hawker_wings", result.Build.PartAt(PartSlot.Wings).Id);
-        }
-
-        [Test]
-        public void APartThatDoesNotFit_FallsBackToTheDefault()
-        {
-            MaxOut(SpeciesId.Moth);
-
-            PartBuildResult result = parts.Resolve(SpeciesId.Dragonfly, new[] { "mo_proboscis" });
-
-            Assert.AreEqual(PartBuildIssueKind.DoesNotFit, result.Issues[0].Kind);
-            Assert.AreEqual("mo_proboscis", result.Issues[0].PartId);
-            Assert.AreEqual("df_hinged_labium", result.Build.PartAt(PartSlot.Mouthparts).Id);
+            Assert.AreEqual(1, result.Issues.Count);
+            Assert.AreEqual(PartBuildIssueKind.SlotTaken, result.Issues[0].Kind);
+            Assert.AreEqual("df_razor_wings", result.Issues[0].PartId);
+            Assert.AreEqual("df_speedy_wings", result.Build.PartAt(PartSlot.Wings).Id);
         }
 
         [Test]
         public void ALockedOrUnknownPart_FallsBackToTheDefault()
         {
-            PartBuildResult result = parts.Resolve(SpeciesId.Dragonfly, new[] { "df_hawker_wings", "removed_part" });
+            PartBuildResult result = parts.Resolve(SpeciesId.Dragonfly, new[] { "df_speedy_wings", "removed_part" });
 
             Assert.AreEqual(2, result.Issues.Count);
             Assert.AreEqual(PartBuildIssueKind.Locked, result.Issues[0].Kind);
             Assert.AreEqual(PartBuildIssueKind.UnknownPart, result.Issues[1].Kind);
-            Assert.AreEqual("df_glass_wings", result.Build.PartAt(PartSlot.Wings).Id);
+            Assert.AreEqual("df_clear_wings", result.Build.PartAt(PartSlot.Wings).Id);
         }
 
         [Test]
         public void UnlockLevel_GatesTheSpeciesOwnParts()
         {
-            parts.RecordFinishedLife(SpeciesId.Dragonfly, PartsEvolutionRules.XpToReach(3) - 1);
-            Assert.IsTrue(parts.Resolve(SpeciesId.Dragonfly, new[] { "df_hawker_wings" }).HasIssue(PartBuildIssueKind.Locked));
+            parts.RecordFinishedLife(SpeciesId.Dragonfly, 159, EvolutionXpSource.Marsh);
+            Assert.IsTrue(parts.Resolve(SpeciesId.Dragonfly, new[] { "df_razor_wings" }).HasIssue(PartBuildIssueKind.Locked));
 
-            parts.RecordFinishedLife(SpeciesId.Dragonfly, 1);
-            Assert.IsTrue(parts.Resolve(SpeciesId.Dragonfly, new[] { "df_hawker_wings" }).IsValid);
+            parts.RecordFinishedLife(SpeciesId.Dragonfly, 1, EvolutionXpSource.Marsh);
+            Assert.IsTrue(parts.Resolve(SpeciesId.Dragonfly, new[] { "df_razor_wings" }).IsValid);
         }
 
         [Test]
@@ -161,7 +170,7 @@ namespace DragonflyHunter.Tests.EditMode
         {
             Assert.IsTrue(parts.Resolve(SpeciesId.Dragonfly, new[] { "mo_scaled_wings" }).HasIssue(PartBuildIssueKind.Locked));
 
-            parts.RecordFinishedLife(SpeciesId.Moth, 0);
+            parts.RecordFinishedLife(SpeciesId.Moth, 0, EvolutionXpSource.Marsh);
             PartBuildResult result = parts.Resolve(SpeciesId.Dragonfly, new[] { "mo_scaled_wings" });
 
             Assert.IsTrue(result.IsValid);
@@ -174,13 +183,14 @@ namespace DragonflyHunter.Tests.EditMode
             MaxOut(SpeciesId.Moth);
             MaxOut(SpeciesId.PrayingMantis);
 
-            PartBuildResult result = parts.Resolve(SpeciesId.Dragonfly, new[] { "mo_luna_eyes", "mo_comb_antennae", "ma_spiked_forelegs" });
+            PartBuildResult result = parts.Resolve(SpeciesId.Dragonfly,
+                new[] { "mo_night_vision_eyes", "mo_silent_wings", "ma_lichen_shell" });
 
             Assert.AreEqual(1, result.Issues.Count);
             Assert.AreEqual(PartBuildIssueKind.TooManyForeign, result.Issues[0].Kind);
-            Assert.AreEqual("ma_spiked_forelegs", result.Issues[0].PartId);
+            Assert.AreEqual("ma_lichen_shell", result.Issues[0].PartId);
             Assert.AreEqual(PartsEvolutionRules.MaxForeignParts, result.Build.ForeignCount);
-            Assert.AreEqual("df_basket_legs", result.Build.PartAt(PartSlot.Legs).Id);
+            Assert.AreEqual("df_blue_sheen", result.Build.PartAt(PartSlot.Coloration).Id);
         }
 
         [Test]
@@ -189,29 +199,60 @@ namespace DragonflyHunter.Tests.EditMode
             MaxOut(SpeciesId.Dragonfly);
 
             PartBuildResult result = parts.Resolve(SpeciesId.Dragonfly,
-                new[] { "df_lance_labium", "df_hawker_wings", "df_night_ocelli", "df_net_legs" });
+                new[] { "df_razor_wings", "df_gripping_legs", "df_snapping_jaws", "df_hawk_eyes" });
 
             Assert.AreEqual(1, result.Issues.Count);
             Assert.AreEqual(PartBuildIssueKind.OverComplexity, result.Issues[0].Kind);
-            Assert.AreEqual("df_night_ocelli", result.Issues[0].PartId);
+            Assert.AreEqual("df_snapping_jaws", result.Issues[0].PartId);
             Assert.AreEqual(PartsEvolutionRules.ComplexityBudget, result.Build.TotalComplexity);
-            Assert.AreEqual("df_net_legs", result.Build.PartAt(PartSlot.Legs).Id);
-            Assert.AreEqual("df_compound_eyes", result.Build.PartAt(PartSlot.Eyes).Id);
+            Assert.AreEqual("df_hawk_eyes", result.Build.PartAt(PartSlot.Eyes).Id);
+            Assert.AreEqual("df_hunter_jaws", result.Build.PartAt(PartSlot.Mouth).Id);
+        }
+
+        [Test]
+        public void HeavyForeignParts_UseTheirSurchargeAgainstTheBudget()
+        {
+            MaxOut(SpeciesId.Dragonfly);
+            MaxOut(SpeciesId.PrayingMantis);
+
+            PartBuildResult dragonfly = parts.Resolve(SpeciesId.Dragonfly, new[] { "ma_raptorial_forelegs", "df_razor_wings" });
+            PartBuildResult mantis = parts.Resolve(SpeciesId.PrayingMantis, new[] { "ma_raptorial_forelegs", "df_razor_wings" });
+
+            Assert.IsTrue(dragonfly.HasIssue(PartBuildIssueKind.OverComplexity));
+            Assert.AreEqual(4, dragonfly.Build.TotalComplexity);
+            Assert.IsTrue(mantis.IsValid);
+            Assert.AreEqual(6, mantis.Build.TotalComplexity);
+        }
+
+        [Test]
+        public void ForeignSignatureAbilities_WorkAtReducedStrength()
+        {
+            MaxOut(SpeciesId.PrayingMantis);
+
+            PartBuild hybrid = parts.Resolve(SpeciesId.Dragonfly, new[] { "ma_raptorial_forelegs" }).Build;
+            PartBuild mantis = PartsEvolutionService.DefaultBuild(SpeciesId.PrayingMantis);
+
+            Assert.AreEqual(PartsEvolutionRules.ForeignAbilityStrength, hybrid.AbilityStrength(PartAbility.Grab), 1e-6f);
+            Assert.AreEqual(0.75f, hybrid.AbilitySeconds(PartAbility.Grab), 1e-6f);
+            Assert.AreEqual(1f, mantis.AbilityStrength(PartAbility.Grab), 1e-6f);
+            Assert.AreEqual(0.5f, mantis.AbilitySeconds(PartAbility.Grab), 1e-6f);
+            Assert.AreEqual(0f, hybrid.AbilityStrength(PartAbility.ScaleDust), 1e-6f);
         }
 
         [Test]
         public void Stats_StackOnTheSpeciesBase()
         {
             MaxOut(SpeciesId.Dragonfly);
-            SpeciesDefinition dragonfly = SpeciesCatalog.Get(SpeciesId.Dragonfly);
+            float speciesFly = SpeciesCatalog.Get(SpeciesId.Dragonfly).BonusFor(Stat.FlySpeed);
 
             PartBuild defaults = PartsEvolutionService.DefaultBuild(SpeciesId.Dragonfly);
-            PartBuild hawker = parts.Resolve(SpeciesId.Dragonfly, new[] { "df_hawker_wings", "df_net_legs" }).Build;
+            PartBuild speedy = parts.Resolve(SpeciesId.Dragonfly, new[] { "df_speedy_wings" }).Build;
 
-            Assert.AreEqual(1f + dragonfly.BonusFor(Stat.FlySpeed) + 0.04f, defaults.StatMultiplier(Stat.FlySpeed), 1e-5f);
-            Assert.AreEqual(1f + dragonfly.BonusFor(Stat.FlySpeed) + 0.12f - 0.04f, hawker.StatMultiplier(Stat.FlySpeed), 1e-5f);
-            Assert.AreEqual(1f + 0.10f + 0.02f, hawker.StatMultiplier(Stat.HungerDrain), 1e-5f);
-            Assert.AreEqual(0.12f - 0.04f, hawker.PartBonusFor(Stat.FlySpeed), 1e-5f);
+            Assert.AreEqual(1f + speciesFly + 0.06f - 0.02f, defaults.StatMultiplier(Stat.FlySpeed), 1e-5f);
+            Assert.AreEqual(1f + speciesFly + 0.18f - 0.02f, speedy.StatMultiplier(Stat.FlySpeed), 1e-5f);
+            Assert.AreEqual(1f + 0.20f + 0.05f, speedy.StatMultiplier(Stat.HungerDrain), 1e-5f);
+            Assert.AreEqual(1f, defaults.StatMultiplier(Stat.FishSight), 1e-5f);
+            Assert.AreEqual(0.90f, defaults.StatMultiplier(Stat.FishSight, PartCondition.OverWater), 1e-5f);
         }
 
         [Test]
@@ -224,39 +265,46 @@ namespace DragonflyHunter.Tests.EditMode
         }
 
         [Test]
-        public void Abilities_ComeFromTheEquippedParts()
+        public void AbilitiesDrawbacksAndEggs_ComeFromTheEquippedParts()
         {
-            MaxOut(SpeciesId.Dragonfly);
             MaxOut(SpeciesId.Moth);
 
-            PartBuild build = parts.Resolve(SpeciesId.Dragonfly, new[] { "df_night_ocelli", "mo_comb_antennae" }).Build;
+            PartBuild defaults = PartsEvolutionService.DefaultBuild(SpeciesId.Dragonfly);
+            PartBuild nightHunter = parts.Resolve(SpeciesId.Dragonfly, new[] { "mo_night_vision_eyes", "mo_pollen_abdomen" }).Build;
 
-            Assert.IsTrue(build.HasAbility(PartAbility.NightVision));
-            Assert.IsTrue(build.HasAbility(PartAbility.RarePreyIndicator));
-            Assert.IsFalse(build.HasAbility(PartAbility.DashDamage));
-            Assert.IsFalse(build.HasAbility(PartAbility.None));
-            Assert.AreEqual(PartAbility.None, PartsEvolutionService.DefaultBuild(SpeciesId.Dragonfly).Abilities);
+            Assert.IsTrue(defaults.HasDrawback(PartDrawback.NoDarkVision));
+            Assert.IsFalse(defaults.HasAbility(PartAbility.NightVision));
+            Assert.IsFalse(nightHunter.HasDrawback(PartDrawback.NoDarkVision));
+            Assert.IsTrue(nightHunter.HasAbility(PartAbility.NightVision));
+            Assert.IsTrue(nightHunter.HasAbility(PartAbility.Hover));
+            Assert.IsFalse(nightHunter.HasAbility(PartAbility.None));
+            Assert.AreEqual(1, nightHunter.ExtraEggs);
+            Assert.AreEqual(1, PartsEvolutionService.DefaultBuild(SpeciesId.PrayingMantis).ExtraEggs);
+            Assert.AreEqual(0, defaults.ExtraEggs);
         }
 
         [Test]
-        public void Loadouts_RoundTripAndRecheckOnLoad()
+        public void Loadouts_LiveOnTheLineageAndRecheckOnLoad()
         {
-            Assert.IsTrue(parts.LoadLoadout(SpeciesId.PrayingMantis).IsValid);
+            var lineage = new LineageData();
+            Assert.IsTrue(parts.LoadLoadout(lineage, SpeciesId.PrayingMantis).IsValid);
 
             MaxOut(SpeciesId.PrayingMantis);
-            PartBuild build = parts.Resolve(SpeciesId.PrayingMantis, new[] { "ma_leaf_wings", "ma_stalk_eyes" }).Build;
-            parts.SaveLoadout(build);
+            PartBuild build = parts.Resolve(SpeciesId.PrayingMantis, new[] { "ma_gliding_wings", "ma_swivel_head" }).Build;
+            PartsEvolutionService.SaveLoadout(lineage, build);
 
-            PartBuildResult loaded = new PartsEvolutionService(account).LoadLoadout(SpeciesId.PrayingMantis);
+            PartBuildResult loaded = new PartsEvolutionService(account).LoadLoadout(lineage, SpeciesId.PrayingMantis);
             Assert.IsTrue(loaded.IsValid);
-            Assert.AreEqual("ma_leaf_wings", loaded.Build.PartAt(PartSlot.Wings).Id);
-            Assert.AreEqual("ma_stalk_eyes", loaded.Build.PartAt(PartSlot.Eyes).Id);
+            Assert.AreEqual("ma_gliding_wings", loaded.Build.PartAt(PartSlot.Wings).Id);
+            Assert.AreEqual("ma_swivel_head", loaded.Build.PartAt(PartSlot.Eyes).Id);
+            Assert.AreEqual(PartCatalog.SlotCount, lineage.PartLoadouts[0].PartIds.Count);
 
-            account.Loadouts[0].PartIds[(int)PartSlot.Wings] = "retired_wings";
-            PartBuildResult stale = parts.LoadLoadout(SpeciesId.PrayingMantis);
+            lineage.PartLoadouts[0].PartIds[(int)PartSlot.Wings] = "retired_wings";
+            PartBuildResult stale = parts.LoadLoadout(lineage, SpeciesId.PrayingMantis);
             Assert.IsTrue(stale.HasIssue(PartBuildIssueKind.UnknownPart));
             Assert.AreEqual("ma_folded_wings", stale.Build.PartAt(PartSlot.Wings).Id);
-            Assert.AreEqual("ma_stalk_eyes", stale.Build.PartAt(PartSlot.Eyes).Id);
+            Assert.AreEqual("ma_swivel_head", stale.Build.PartAt(PartSlot.Eyes).Id);
+            Assert.IsTrue(parts.LoadLoadout(new LineageData(), SpeciesId.PrayingMantis).IsValid);
         }
     }
 }

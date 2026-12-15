@@ -1,15 +1,17 @@
 namespace DragonflyHunter.Core
 {
     /// <summary>
-    /// Where an evolved part mounts on a bug. Every species has one default part in every slot, so a build is always
-    /// complete. Values index <see cref="PartBuild"/> arrays: append new slots, never renumber.
+    /// Where a part mounts on a bug, in the order of the design doc (docs/design/parts-evolution.md). Every species has
+    /// one default part in every slot, so a build is always complete. Values index <see cref="PartBuild"/> slots and the
+    /// saved loadout lists: append new slots, never renumber.
     /// </summary>
     public enum PartSlot
     {
-        Eyes = 0,
-        Antennae = 1,
-        Mouthparts = 2,
-        Legs = 3,
-        Wings = 4,
+        Wings = 0,
+        Mouth = 1,
+        Forelegs = 2,
+        Eyes = 3,
+        Abdomen = 4,
+        Coloration = 5,
     }
 }

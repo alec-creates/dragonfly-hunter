@@ -119,12 +119,13 @@ namespace DragonflyHunter.Tests.EditMode
             CollectionAssert.AreEqual(new[] { "mo_bloom_sense" }, data.Account.UnlockedNodeIds);
             Assert.IsNotNull(data.Account.SpeciesEvolution);
             Assert.IsNotNull(data.Account.UnlockedPartIds);
-            Assert.IsNotNull(data.Account.Loadouts);
+            Assert.IsNotNull(data.Lineage.PartLoadouts);
+            Assert.IsEmpty(data.Lineage.PartLoadouts);
             Assert.IsEmpty(data.Account.UnlockedPartIds);
 
             var parts = new PartsEvolutionService(data.Account);
             Assert.AreEqual(1, parts.LevelFor(SpeciesId.Moth));
-            Assert.IsTrue(parts.LoadLoadout(SpeciesId.Moth).IsValid);
+            Assert.IsTrue(parts.LoadLoadout(data.Lineage, SpeciesId.Moth).IsValid);
         }
 
         [Test]
@@ -132,34 +133,34 @@ namespace DragonflyHunter.Tests.EditMode
         {
             var written = new SaveData { Version = SaveSystem.CurrentVersion };
             var parts = new PartsEvolutionService(written.Account);
-            parts.RecordFinishedLife(SpeciesId.Dragonfly, PartsEvolutionRules.XpToReach(3));
-            parts.SaveLoadout(parts.Resolve(SpeciesId.Dragonfly, new[] { "df_hawker_wings" }).Build);
+            parts.RecordFinishedLife(SpeciesId.Dragonfly, PartsEvolutionRules.XpToReach(3), EvolutionXpSource.Marsh);
+            PartsEvolutionService.SaveLoadout(written.Lineage, parts.Resolve(SpeciesId.Dragonfly, new[] { "df_razor_wings" }).Build);
 
             SaveLoadResult result = SaveSystem.Parse(JsonUtility.ToJson(written));
 
             Assert.AreEqual(SaveLoadStatus.Loaded, result.Status);
             var loaded = new PartsEvolutionService(result.Data.Account);
             Assert.AreEqual(3, loaded.LevelFor(SpeciesId.Dragonfly));
-            Assert.IsTrue(loaded.IsPartUnlocked("df_hawker_wings"));
-            PartBuildResult build = loaded.LoadLoadout(SpeciesId.Dragonfly);
+            Assert.IsTrue(loaded.IsPartUnlocked("df_razor_wings"));
+            PartBuildResult build = loaded.LoadLoadout(result.Data.Lineage, SpeciesId.Dragonfly);
             Assert.IsTrue(build.IsValid);
-            Assert.AreEqual("df_hawker_wings", build.Build.PartAt(PartSlot.Wings).Id);
+            Assert.AreEqual("df_razor_wings", build.Build.PartAt(PartSlot.Wings).Id);
         }
 
         [Test]
         public void BrokenPartsEvolutionRecords_AreCleanedOnLoad()
         {
             const string json =
-                "{\"Version\":3,\"Lineage\":{\"PartTiers\":[0,0,0,0]},"
-                + "\"Account\":{\"SpeciesEvolution\":[{\"Species\":0,\"Xp\":-12}],\"Loadouts\":[{\"Species\":2}]}}";
+                "{\"Version\":3,\"Lineage\":{\"PartTiers\":[0,0,0,0],\"PartLoadouts\":[{\"Species\":2}]},"
+                + "\"Account\":{\"SpeciesEvolution\":[{\"Species\":0,\"Xp\":-12}]}}";
 
             SaveLoadResult result = SaveSystem.Parse(json);
 
             Assert.AreEqual(SaveLoadStatus.Loaded, result.Status);
             Assert.AreEqual(0, result.Data.Account.SpeciesEvolution[0].Xp);
-            Assert.IsNotNull(result.Data.Account.Loadouts[0].PartIds);
+            Assert.IsNotNull(result.Data.Lineage.PartLoadouts[0].PartIds);
             Assert.IsNotNull(result.Data.Account.UnlockedPartIds);
-            Assert.IsTrue(new PartsEvolutionService(result.Data.Account).LoadLoadout(SpeciesId.PrayingMantis).IsValid);
+            Assert.IsTrue(new PartsEvolutionService(result.Data.Account).LoadLoadout(result.Data.Lineage, SpeciesId.PrayingMantis).IsValid);
         }
 
         [Test]

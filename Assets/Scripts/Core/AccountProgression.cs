@@ -457,8 +457,6 @@ namespace DragonflyHunter.Core
         public List<SpeciesEvolutionRecord> SpeciesEvolution = new List<SpeciesEvolutionRecord>();
         /// <summary>Permanent <see cref="CatalogPart"/> ids (save version 3). Own-species defaults are usable without being listed.</summary>
         public List<string> UnlockedPartIds = new List<string>();
-        /// <summary>Last equipped parts per species (save version 3). Empty means default parts.</summary>
-        public List<SpeciesLoadoutRecord> Loadouts = new List<SpeciesLoadoutRecord>();
 
         /// <summary>JsonUtility leaves missing lists null. Call this after any load before reading them.</summary>
         public static void Normalize(AccountProgressionData data)
@@ -468,14 +466,10 @@ namespace DragonflyHunter.Core
             if (data.UnlockedNodeIds == null) data.UnlockedNodeIds = new List<string>();
             if (data.SpeciesEvolution == null) data.SpeciesEvolution = new List<SpeciesEvolutionRecord>();
             if (data.UnlockedPartIds == null) data.UnlockedPartIds = new List<string>();
-            if (data.Loadouts == null) data.Loadouts = new List<SpeciesLoadoutRecord>();
 
             data.SpeciesEvolution.RemoveAll(record => record == null);
             for (int i = 0; i < data.SpeciesEvolution.Count; i++)
                 if (data.SpeciesEvolution[i].Xp < 0) data.SpeciesEvolution[i].Xp = 0;
-            data.Loadouts.RemoveAll(record => record == null);
-            for (int i = 0; i < data.Loadouts.Count; i++)
-                if (data.Loadouts[i].PartIds == null) data.Loadouts[i].PartIds = new List<string>();
         }
     }
 

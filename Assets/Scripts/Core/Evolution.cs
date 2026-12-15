@@ -22,6 +22,19 @@ namespace DragonflyHunter.Core
         HungerDrain,
         NymphDashSpeed,
         NymphDashDuration,
+        // Added for parts evolution. Appended so existing values keep their numbers.
+        /// <summary>How far away other players and NPCs can hear you.</summary>
+        Noise,
+        /// <summary>How far away other players and NPCs can spot you.</summary>
+        Visibility,
+        BiteDamage,
+        /// <summary>Carried weight. Gameplay turns it into slower acceleration and flight.</summary>
+        Weight,
+        TurnSpeed,
+        /// <summary>How wide an arc around you threats are noticed in.</summary>
+        SideAwareness,
+        /// <summary>Adult strike and grab reach, separate from the nymph labium.</summary>
+        StrikeReach,
     }
 
     /// <summary>Mechanical mutations that gameplay scripts ask about by name. Stat bumps stay on <see cref="StatModifier"/>.</summary>

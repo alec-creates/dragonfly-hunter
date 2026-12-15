@@ -56,6 +56,11 @@ namespace DragonflyHunter.Core
         /// A new lineage replaces it.
         /// </summary>
         public int LineageId;
+        /// <summary>
+        /// Last chosen parts build per species (save version 3), one part id per slot. Older saves load this empty, which
+        /// means default parts; ids that no longer resolve fall back to the slot's default.
+        /// </summary>
+        public List<SpeciesLoadoutRecord> PartLoadouts = new List<SpeciesLoadoutRecord>();
 
         public SpeciesId SpeciesId => (SpeciesId)Species;
 
@@ -185,7 +190,7 @@ namespace DragonflyHunter.Core
             if (found < CurrentVersion)
             {
                 data.Version = CurrentVersion;
-                return new SaveLoadResult(data, SaveLoadStatus.Upgraded, found, "Kept the lineage and added parts evolution to the account.");
+                return new SaveLoadResult(data, SaveLoadStatus.Upgraded, found, "Kept the lineage; parts evolution starts at level 1 with default parts.");
             }
             return new SaveLoadResult(data, SaveLoadStatus.Loaded, found, "");
         }
@@ -238,6 +243,10 @@ namespace DragonflyHunter.Core
             if (lineage.History == null) lineage.History = new List<GenerationRecord>();
             if (lineage.PendingOffer == null) lineage.PendingOffer = new List<string>();
             if (lineage.PartsBoughtThisGeneration == null) lineage.PartsBoughtThisGeneration = "";
+            if (lineage.PartLoadouts == null) lineage.PartLoadouts = new List<SpeciesLoadoutRecord>();
+            lineage.PartLoadouts.RemoveAll(record => record == null);
+            for (int i = 0; i < lineage.PartLoadouts.Count; i++)
+                if (lineage.PartLoadouts[i].PartIds == null) lineage.PartLoadouts[i].PartIds = new List<string>();
         }
 
         private static void BackUpBadFile()
