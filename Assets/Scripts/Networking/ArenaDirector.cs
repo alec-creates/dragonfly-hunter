@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Text;
 using System.Threading.Tasks;
+using DragonflyHunter.Adult;
 using DragonflyHunter.Core;
 using Unity.Collections;
 using Unity.Netcode;
@@ -27,6 +28,7 @@ namespace DragonflyHunter.Networking
         private const string StateMessage = "arena-state";
         private const string CommandMessage = "arena-cmd";
         private const string FeedMessage = "arena-feed";
+        private const string SpawnMessage = "arena-spawn";
         private const int FeedLines = 5;
         private const float FeedSeconds = 6f;
 
@@ -46,12 +48,14 @@ namespace DragonflyHunter.Networking
         private readonly List<ArenaFeedLine> feed = new List<ArenaFeedLine>(FeedLines);
         private readonly List<PlayerCombat> bugs = new List<PlayerCombat>(8);
         private NetworkObject localBody;
+        private bool spawnPosePending;
+        private Vector3 spawnPosition;
+        private float spawnYaw;
         private PlayerCombat localBug;
 
         // Host only.
         private ArenaMatch match;
         private readonly Dictionary<ulong, string> names = new Dictionary<ulong, string>();
-        private readonly Dictionary<ulong, int> lineages = new Dictionary<ulong, int>();
         private readonly HashSet<ulong> rematchVotes = new HashSet<ulong>();
         private readonly HashSet<ulong> shieldsSynced = new HashSet<ulong>();
         private readonly List<ArenaStanding> standings = new List<ArenaStanding>(8);
@@ -300,7 +304,6 @@ namespace DragonflyHunter.Networking
             using var writer = new FastBufferWriter(64 + text.Length * 2, Allocator.Temp, 1024);
             writer.WriteValueSafe((byte)command);
             writer.WriteValueSafe(number);
-            writer.WriteValueSafe(PlayerLineage.Local);
             writer.WriteValueSafe(text);
             manager.CustomMessagingManager.SendNamedMessage(CommandMessage, NetworkManager.ServerClientId, writer, NetworkDelivery.Reliable);
         }
@@ -309,9 +312,7 @@ namespace DragonflyHunter.Networking
         {
             reader.ReadValueSafe(out byte command);
             reader.ReadValueSafe(out int number);
-            reader.ReadValueSafe(out int lineage);
             reader.ReadValueSafe(out string text);
-            lineages[sender] = lineage;
             HandleCommand(sender, (Command)command, number, text);
         }
 
@@ -319,7 +320,6 @@ namespace DragonflyHunter.Networking
         private void HandleCommand(ulong client, Command command, int number, string text)
         {
             if (match == null) return;
-            if (client == manager.LocalClientId) lineages[client] = PlayerLineage.Local;
             switch (command)
             {
                 case Command.Join:
@@ -352,7 +352,6 @@ namespace DragonflyHunter.Networking
             match.PickPhaseStarted += OnPickPhaseStarted;
             match.MatchEnded += OnMatchEnded;
             names.Clear();
-            lineages.Clear();
             rematchVotes.Clear();
             nextPlayerNumber = 1;
             MarshStrikes.Referee = this;
@@ -481,10 +480,13 @@ namespace DragonflyHunter.Networking
                 if (instance.TryGetComponent(out NetworkDragonfly bug))
                 {
                     bug.SetSpecies(standings[i].Species);
-                    bug.SetLineage(lineages.TryGetValue(client, out int lineage) ? lineage : 0);
+                    // Free for all: no family immunity, so each bug is its own family (its connection), even two
+                    // copies of one save on the same PC.
+                    bug.SetLineage(0);
                     bug.SetBuild(string.Join(PartBuildSync.Separator.ToString(), scratch));
                 }
                 instance.GetComponent<NetworkObject>().SpawnAsPlayerObject(client, true);
+                SendSpawnPose(client, point.position, point.eulerAngles.y);
             }
         }
 
@@ -586,6 +588,7 @@ namespace DragonflyHunter.Networking
             messages.RegisterNamedMessageHandler(StateMessage, OnState);
             messages.RegisterNamedMessageHandler(FeedMessage, OnFeed);
             messages.RegisterNamedMessageHandler(CommandMessage, OnCommand);
+            messages.RegisterNamedMessageHandler(SpawnMessage, OnSpawnPose);
             handlersRegistered = true;
         }
 
@@ -598,8 +601,49 @@ namespace DragonflyHunter.Networking
                 messages.UnregisterNamedMessageHandler(StateMessage);
                 messages.UnregisterNamedMessageHandler(FeedMessage);
                 messages.UnregisterNamedMessageHandler(CommandMessage);
+                messages.UnregisterNamedMessageHandler(SpawnMessage);
             }
             handlersRegistered = false;
+        }
+
+        /// <summary>
+        /// The owner flies its own bug, and its physics body starts where the prefab was saved, not where the host
+        /// spawned it. So the host tells each owner its spawn point, and the owner puts its bug there.
+        /// </summary>
+        private void SendSpawnPose(ulong client, Vector3 position, float yaw)
+        {
+            if (client == manager.LocalClientId)
+            {
+                OnSpawnPose(position, yaw);
+                return;
+            }
+            using var writer = new FastBufferWriter(32, Allocator.Temp);
+            writer.WriteValueSafe(position);
+            writer.WriteValueSafe(yaw);
+            manager.CustomMessagingManager.SendNamedMessage(SpawnMessage, client, writer, NetworkDelivery.ReliableSequenced);
+        }
+
+        private void OnSpawnPose(ulong sender, FastBufferReader reader)
+        {
+            reader.ReadValueSafe(out Vector3 position);
+            reader.ReadValueSafe(out float yaw);
+            OnSpawnPose(position, yaw);
+        }
+
+        private void OnSpawnPose(Vector3 position, float yaw)
+        {
+            spawnPosition = position;
+            spawnYaw = yaw;
+            spawnPosePending = true;
+        }
+
+        private void PlaceLocalBug()
+        {
+            if (!spawnPosePending || localBody == null || !localBody.TryGetComponent(out DragonflyController controller)) return;
+            spawnPosePending = false;
+            Quaternion facing = Quaternion.Euler(0f, spawnYaw, 0f);
+            localBody.transform.SetPositionAndRotation(spawnPosition, facing);
+            controller.ResetForNewLife(spawnPosition, facing);
         }
 
         private void FindBugs()
@@ -611,6 +655,7 @@ namespace DragonflyHunter.Networking
                 localBody = body;
                 localBug = body != null ? body.GetComponent<PlayerCombat>() : null;
             }
+            PlaceLocalBug();
             if (!IsConnected || manager.SpawnManager == null) return;
             foreach (NetworkObject spawned in manager.SpawnManager.SpawnedObjectsList)
                 if (spawned != null && spawned.TryGetComponent(out PlayerCombat bug)) bugs.Add(bug);

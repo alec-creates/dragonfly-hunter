@@ -120,6 +120,9 @@ namespace DragonflyHunter.Core
             arenaBuild = null;
             LifeSource = EvolutionXpSource.Arena;
             CloseMidRunChoice();
+            // The arena draws its own lobby and cards: no marsh recap or Species Select holds play here.
+            Screens.ShowMainMenu();
+            Screens.Play(false, false);
         }
 
         /// <summary>The build the local bug wears in the current Arena round, as the host replicated it.</summary>
