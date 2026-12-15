@@ -13,7 +13,7 @@ namespace DragonflyHunter.Networking
     /// decided (offline, or on the host, by <see cref="MarshStrikes"/>); that machine plays the hit and sends it to
     /// every client in one small named message, and each client plays it from there, culled by distance.
     /// Everyone nearby sees the burst (flecks for a bite; sparks and a swoosh streak for a dash hit), the victim's
-    /// white flash, and hears the hit. Only the attacker gets the hit-stop and camera kick; only the victim gets
+    /// white flash, and hears the hit. Only the attacker gets the hit-stop, camera kick and hitmarker; only the victim gets
     /// the red screen edge and the hurt sound; the victim's owner applies a dash hit's knockback.
     /// Tuning is <see cref="HitFeedbackSettings"/>. Created once at start-up and kept across scenes.
     /// </summary>
@@ -35,6 +35,8 @@ namespace DragonflyHunter.Networking
         private CustomMessagingManager registeredWith;
         private ChaseCamera chase;
         private float hurtStarted = -100f;
+        private float markerStarted = -100f;
+        private float markerScale = 1f;
         private float hitStopUntil = -1f;
         private float sweepAt;
 
@@ -193,6 +195,8 @@ namespace DragonflyHunter.Networking
             {
                 HitStop(dash ? settings.DashHitStop : settings.BiteHitStop);
                 Shake(dash ? settings.DashShake : settings.BiteShake);
+                markerStarted = Time.unscaledTime;
+                markerScale = dash ? settings.DashHitmarkerScale : 1f;
             }
             if (victimLocal) Hurt();
         }
@@ -278,11 +282,49 @@ namespace DragonflyHunter.Networking
             if (settings.HurtVolume > 0f) hurtSource.PlayOneShot(clip, settings.HurtVolume);
         }
 
-        // ---------- Red edge on the victim's screen ----------
+        // ---------- Attacker's hitmarker and the victim's red edge ----------
 
         private void OnGUI()
         {
-            if (edgeTex == null || Event.current.type != EventType.Repaint) return;
+            if (Event.current.type != EventType.Repaint) return;
+            DrawHitmarker();
+            DrawHurtEdge();
+        }
+
+        /// <summary>Four short diagonal ticks around the screen centre (where the bite aims), fading out.</summary>
+        private void DrawHitmarker()
+        {
+            float seconds = Mathf.Max(0.05f, settings.HitmarkerSeconds);
+            float t = (Time.unscaledTime - markerStarted) / seconds;
+            if (t < 0f || t >= 1f || settings.HitmarkerSize <= 0f) return;
+            float alpha = settings.HitmarkerColor.a * (1f - t * t);
+            if (alpha <= 0.004f) return;
+
+            float px = Screen.height / 1080f;
+            // A small pop outward as it fades.
+            float scale = markerScale * px * (1f + 0.15f * t);
+            float length = settings.HitmarkerSize * scale;
+            float gap = settings.HitmarkerGap * scale;
+            float thickness = Mathf.Max(1f, settings.HitmarkerThickness * px);
+            var centre = new Vector2(Screen.width * 0.5f, Screen.height * 0.5f);
+
+            Color previousColor = GUI.color;
+            Matrix4x4 previousMatrix = GUI.matrix;
+            Color tint = settings.HitmarkerColor;
+            GUI.color = new Color(tint.r, tint.g, tint.b, alpha);
+            for (int i = 0; i < 4; i++)
+            {
+                GUI.matrix = previousMatrix;
+                GUIUtility.RotateAroundPivot(45f + 90f * i, centre);
+                GUI.DrawTexture(new Rect(centre.x + gap, centre.y - thickness * 0.5f, length, thickness), Texture2D.whiteTexture);
+            }
+            GUI.matrix = previousMatrix;
+            GUI.color = previousColor;
+        }
+
+        private void DrawHurtEdge()
+        {
+            if (edgeTex == null) return;
             float seconds = Mathf.Max(0.05f, settings.HurtEdgeSeconds);
             float t = (Time.unscaledTime - hurtStarted) / seconds;
             if (t < 0f || t >= 1f) return;

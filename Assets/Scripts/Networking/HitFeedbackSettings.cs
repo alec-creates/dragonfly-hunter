@@ -73,6 +73,18 @@ namespace DragonflyHunter.Networking
         [Range(0f, 1f)] [SerializeField] private float hurtVolume = 0.45f;
         [SerializeField] private AudioClip hurtClip;
 
+        [Header("Hitmarker (attacker's screen)")]
+        [Tooltip("Length, in pixels at 1080p, of each of the four ticks around the screen centre. 0 turns the hitmarker off.")]
+        [SerializeField] private float hitmarkerSize = 9f;
+        [Tooltip("Gap, in pixels at 1080p, between the screen centre and where each tick starts.")]
+        [SerializeField] private float hitmarkerGap = 6f;
+        [SerializeField] private float hitmarkerThickness = 2f;
+        [Tooltip("How long the hitmarker takes to fade out, in seconds.")]
+        [SerializeField] private float hitmarkerSeconds = 0.22f;
+        [SerializeField] private Color hitmarkerColor = new Color(1f, 1f, 1f, 0.9f);
+        [Tooltip("Size multiplier for a dash hit's hitmarker.")]
+        [SerializeField] private float dashHitmarkerScale = 1.25f;
+
         [Header("Particle materials (built by Dragonfly Hunter > Build Hit Feedback Settings)")]
         [SerializeField] private Material fleckMaterial;
         [SerializeField] private Material sparkMaterial;
@@ -117,6 +129,13 @@ namespace DragonflyHunter.Networking
         public Color HurtEdgeColor => hurtEdgeColor;
         public float HurtVolume => hurtVolume;
         public AudioClip HurtClip => hurtClip;
+
+        public float HitmarkerSize => hitmarkerSize;
+        public float HitmarkerGap => hitmarkerGap;
+        public float HitmarkerThickness => hitmarkerThickness;
+        public float HitmarkerSeconds => hitmarkerSeconds;
+        public Color HitmarkerColor => hitmarkerColor;
+        public float DashHitmarkerScale => dashHitmarkerScale;
 
         public Material FleckMaterial => fleckMaterial;
         public Material SparkMaterial => sparkMaterial;
