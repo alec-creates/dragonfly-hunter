@@ -50,5 +50,16 @@ namespace DragonflyHunter.Core
             float multiplier = 1f + bonus;
             return multiplier < AccountProgressionService.MinStatMultiplier ? AccountProgressionService.MinStatMultiplier : multiplier;
         }
+
+        /// <summary>
+        /// Range at which a predator spots a bug, as a multiple of its base range: the lineage's detection multiplier
+        /// times the build's <see cref="Stat.Visibility"/> multiplier, with the same 20% floor so the two layers together
+        /// never make a bug all but invisible.
+        /// </summary>
+        public static float SpotRange(float detectMultiplier, float visibilityMultiplier)
+        {
+            float range = detectMultiplier * visibilityMultiplier;
+            return range < AccountProgressionService.MinStatMultiplier ? AccountProgressionService.MinStatMultiplier : range;
+        }
     }
 }

@@ -46,6 +46,8 @@ namespace DragonflyHunter.Adult
         public Vector3 AreaHalfSize => areaHalfSize;
         /// <summary>True on a client: the host moves this fly and custom movement must not run here.</summary>
         public bool IsRemoteCopy => IsSpawned && !NetSession.HasWorldAuthority;
+        /// <summary>True for rare prey (it carries a <see cref="RarePreyGene"/>); everything else counts as common prey.</summary>
+        public bool IsRare => rareGene != null;
 
         private DragonflyController hunter;
         private Vector3 heading;

@@ -324,12 +324,17 @@ namespace DragonflyHunter.Core
     /// </summary>
     public static class Traits
     {
-        public static float Get(Stat stat)
+        /// <param name="situation">
+        /// Conditions only the caller knows, such as <see cref="PartCondition.CommonPrey"/> for the current target. They are
+        /// added to <see cref="GameSession.BuildConditions"/>, the world state every caller shares.
+        /// </param>
+        public static float Get(Stat stat, PartCondition situation = PartCondition.None)
         {
             if (!GameSession.Exists) return 1f;
+            PartCondition state = GameSession.Instance.BuildConditions | situation;
             // The Arena is a level field: only the match build counts, not the marsh lineage's evolution.
             if (GameSession.Instance.InArena)
-                return GameSession.Instance.LocalBuild.StatMultiplier(stat, GameSession.Instance.BuildConditions);
+                return GameSession.Instance.LocalBuild.StatMultiplier(stat, state);
             LineageData lineage = GameSession.Instance.Lineage;
             float bonus = 0f;
 
@@ -353,9 +358,14 @@ namespace DragonflyHunter.Core
 
             // Never let stacked penalties reach zero or flip sign. The parts build is its own floored layer on top,
             // like the species base stats it includes.
-            GameSession session = GameSession.Instance;
-            return Mathf.Max(0.2f, 1f + bonus) * session.LocalBuild.StatMultiplier(stat, session.BuildConditions);
+            return Mathf.Max(0.2f, 1f + bonus) * GameSession.Instance.LocalBuild.StatMultiplier(stat, state);
         }
+
+        /// <summary>
+        /// How far birds can spot this player: lineage camouflage (<see cref="Stat.BirdDetect"/>) times how visible the
+        /// parts build makes the bug (<see cref="Stat.Visibility"/>), combined by <see cref="PartsEvolutionRules.SpotRange"/>.
+        /// </summary>
+        public static float BirdSpotScale => PartsEvolutionRules.SpotRange(Get(Stat.BirdDetect), Get(Stat.Visibility));
 
         public static bool HasHook(MutationHook hook)
         {

@@ -15,5 +15,9 @@ namespace DragonflyHunter.Core
         TooManyForeign = 4,
         /// <summary>The build went over <see cref="PartsEvolutionRules.ComplexityBudget"/>.</summary>
         OverComplexity = 5,
+        /// <summary>The same part was asked for twice. Only <see cref="LoadoutCheck"/> reports this; the first copy is kept.</summary>
+        Duplicate = 6,
+        /// <summary>More part ids than there are slots, so the whole loadout was refused. Only <see cref="LoadoutCheck"/> reports this.</summary>
+        TooManyParts = 7,
     }
 }
