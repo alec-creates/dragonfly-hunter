@@ -1,10 +1,11 @@
+using DragonflyHunter.Core;
 using UnityEngine;
 
 namespace DragonflyHunter.UI
 {
     /// <summary>
-    /// A short, soft click for menu presses, made in code so it needs no asset. It plays through Unity audio, so the
-    /// effects volume setting (the listener volume) covers it. One hidden source is kept across scenes.
+    /// A short, soft click for menu presses, made in code so it needs no asset. It plays through the mixer's UI
+    /// group, which the effects volume setting drives. One hidden source is kept across scenes.
     /// </summary>
     public static class UiSound
     {
@@ -26,6 +27,7 @@ namespace DragonflyHunter.UI
                 source.playOnAwake = false;
                 source.spatialBlend = 0f;
                 source.ignoreListenerPause = true;
+                GameAudio.Route(source, AudioBus.UI);
             }
             if (click == null) click = MakeClick();
             source.PlayOneShot(click, Volume);

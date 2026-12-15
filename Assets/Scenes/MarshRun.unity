@@ -35687,7 +35687,7 @@ AudioSource:
   m_audioClip: {fileID: 0}
   m_Resource: {fileID: 8300000, guid: 58b69e2b268ea7c4780e8aa1443da726, type: 3}
   m_PlayOnAwake: 1
-  m_Volume: 0.18
+  m_Volume: 0.07
   m_Pitch: 1
   Loop: 1
   Mute: 0
@@ -89667,7 +89667,7 @@ AudioSource:
   m_audioClip: {fileID: 0}
   m_Resource: {fileID: 8300000, guid: 0a6cd1dd0b2aeb84c8259c81ba470060, type: 3}
   m_PlayOnAwake: 1
-  m_Volume: 0.32
+  m_Volume: 0.26
   m_Pitch: 1
   Loop: 1
   Mute: 0
@@ -116056,14 +116056,14 @@ MonoBehaviour:
   cycle: {fileID: 1265213879}
   layers:
   - source: {fileID: 1570974410}
-    dayVolume: 0.32
-    duskVolume: 0.22
+    dayVolume: 0.26
+    duskVolume: 0.2
   - source: {fileID: 967366848}
     dayVolume: 0.22
     duskVolume: 0.24
   - source: {fileID: 618866530}
-    dayVolume: 0.18
-    duskVolume: 0.03
+    dayVolume: 0.07
+    duskVolume: 0.02
   - source: {fileID: 1630098828}
     dayVolume: 0.03
     duskVolume: 0.36

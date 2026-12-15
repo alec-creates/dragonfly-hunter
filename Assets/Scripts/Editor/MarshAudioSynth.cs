@@ -79,7 +79,8 @@ namespace DragonflyHunter.EditorTools
                 float t = (float)i / n;
                 float seconds = (float)i / rate;
                 float swell = 0.5f + 0.35f * Mathf.Sin(t * Mathf.PI * 2f * 2f) + 0.15f * Mathf.Sin(t * Mathf.PI * 2f * 5f + 0.7f);
-                float pulse = 0.6f + 0.4f * Mathf.Sin(2f * Mathf.PI * 28f * seconds);
+                // A gentle flutter only: a deep 28 Hz beat on a constant bed read as a helicopter overhead.
+                float pulse = 0.85f + 0.15f * Mathf.Sin(2f * Mathf.PI * 28f * seconds);
                 output[i] = (high[i] - mid[i]) * swell * pulse;
             }
             return Normalize(output, 0.45f);

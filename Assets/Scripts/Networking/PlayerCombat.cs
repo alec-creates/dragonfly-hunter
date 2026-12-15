@@ -127,8 +127,10 @@ namespace DragonflyHunter.Networking
         {
             BugCombatant v = target.Vitals.State;
             KillReward reward = result.Reward;
+            // Names the NPC bitten, so the biter's machine can put a health bar over it.
+            ulong npcId = target is NpcBug npc && npc.IsSpawned ? npc.NetworkObjectId : 0;
             OwnBiteRpc(result.Outcome, result.Damage, result.DefenderVitality, reward.Granted, reward.HungerFraction,
-                reward.EcoPoints, v.Id, v.LineageId, v.Species, v.IsPlayer);
+                reward.EcoPoints, v.Id, v.LineageId, v.Species, v.IsPlayer, npcId, target.Vitals.MaxVitality);
         }
 
         // ---------- Owner ----------
@@ -183,11 +185,19 @@ namespace DragonflyHunter.Networking
 
         [Rpc(SendTo.Owner)]
         private void OwnBiteRpc(StrikeOutcome outcome, float damage, float targetVitality, bool rewardGranted,
-            float hungerFraction, int ecoPoints, int victimId, int victimLineage, SpeciesId victimSpecies, bool victimIsPlayer)
+            float hungerFraction, int ecoPoints, int victimId, int victimLineage, SpeciesId victimSpecies, bool victimIsPlayer,
+            ulong npcId, float targetMaxVitality)
         {
+            bool landed = outcome == StrikeOutcome.Hit || outcome == StrikeOutcome.Eaten;
+            if (landed && npcId != 0)
+            {
+                NpcBug npc = NetworkManager.SpawnManager.SpawnedObjects.TryGetValue(npcId, out NetworkObject found)
+                    ? found.GetComponent<NpcBug>()
+                    : null;
+                NpcHitMarks.ReportNetwork(npcId, npc, targetVitality, targetMaxVitality, outcome == StrikeOutcome.Eaten);
+            }
             if (local == null) return;
             var reward = new KillReward(rewardGranted, hungerFraction, ecoPoints, victimIsPlayer);
-            bool landed = outcome == StrikeOutcome.Hit || outcome == StrikeOutcome.Eaten;
             var result = new BugStrikeResult(outcome, damage, targetVitality, 0f, false, landed, reward);
             var victim = new BugCombatant(victimId, victimLineage, victimSpecies, LifeStageId.Adult, 0, targetVitality,
                 victimIsPlayer, outcome != StrikeOutcome.Eaten, false, false, false, 0f, 0f, 0f, 0f, 0f);

@@ -353,16 +353,19 @@ namespace DragonflyHunter.EditorTools
             ps.gameObject.AddComponent<CameraParticles>().Configure(cycle);
         }
 
-        /// <summary>Four looping layers, each fading between its day and dusk level.</summary>
+        /// <summary>
+        /// Four looping layers, each fading between its day and dusk level, routed at runtime to the mixer's Ambience
+        /// group. The insect bed stays low: nearby bugs' own wings (WingBuzz) carry the buzz now.
+        /// </summary>
         private static void BuildAmbience(Transform parent, MarshDayCycle cycle)
         {
             var root = new GameObject("MarshAmbience");
             root.transform.SetParent(parent, false);
             var layers = new[]
             {
-                Layer(root.transform, "Wind", MarshAudioSynth.Wind, 0.32f, 0.22f),
+                Layer(root.transform, "Wind", MarshAudioSynth.Wind, 0.26f, 0.2f),
                 Layer(root.transform, "Water", MarshAudioSynth.Water, 0.22f, 0.24f),
-                Layer(root.transform, "DayInsects", MarshAudioSynth.Insects, 0.18f, 0.03f),
+                Layer(root.transform, "DayInsects", MarshAudioSynth.Insects, 0.07f, 0.02f),
                 Layer(root.transform, "DuskChorus", MarshAudioSynth.Chorus, 0.03f, 0.36f),
             };
             root.AddComponent<MarshAmbience>().Configure(cycle, layers);

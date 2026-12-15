@@ -27,7 +27,7 @@ namespace DragonflyHunter.UI
         }
 
         /// <summary>Height the panel needs, in screen pixels.</summary>
-        public static float PanelHeight => UiTheme.S(660f);
+        public static float PanelHeight => UiTheme.S(780f);
 
         /// <summary>Draws the panel's contents inside <paramref name="panel"/>. Returns true when Back is pressed.</summary>
         public bool Draw(UiNav nav, Rect panel)
@@ -52,6 +52,10 @@ namespace DragonflyHunter.UI
             {
                 case 0:
                     settings.MasterVolume = UiWidgets.Slider(nav, row, "Master volume", settings.MasterVolume, 0f, 1f, VolumeStep, Percent(settings.MasterVolume));
+                    row.y += rowHeight + rowGap;
+                    settings.AmbienceVolume = UiWidgets.Slider(nav, row, "Ambience volume", settings.AmbienceVolume, 0f, 1f, VolumeStep, Percent(settings.AmbienceVolume));
+                    row.y += rowHeight + rowGap;
+                    settings.CreatureVolume = UiWidgets.Slider(nav, row, "Creatures volume", settings.CreatureVolume, 0f, 1f, VolumeStep, Percent(settings.CreatureVolume));
                     row.y += rowHeight + rowGap;
                     settings.SfxVolume = UiWidgets.Slider(nav, row, "Effects volume", settings.SfxVolume, 0f, 1f, VolumeStep, Percent(settings.SfxVolume));
                     row.y += rowHeight + rowGap;
@@ -106,6 +110,8 @@ namespace DragonflyHunter.UI
                 {
                     case 0:
                         draft.MasterVolume = PlayerSettings.DefaultMasterVolume;
+                        draft.AmbienceVolume = PlayerSettings.DefaultAmbienceVolume;
+                        draft.CreatureVolume = PlayerSettings.DefaultCreatureVolume;
                         draft.SfxVolume = PlayerSettings.DefaultSfxVolume;
                         draft.VoiceVolume = PlayerSettings.DefaultVoiceVolume;
                         draft.VoiceMode = VoiceMode.PushToTalk;

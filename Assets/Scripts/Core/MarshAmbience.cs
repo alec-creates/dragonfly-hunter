@@ -6,7 +6,8 @@ namespace DragonflyHunter.Core
     /// <summary>
     /// The marsh's layered ambient sound (wind, water, daytime insects, the dusk chorus of crickets and frogs): each
     /// looping layer fades between its day and dusk volume with <see cref="MarshDayCycle.Dusk"/>. Under the water
-    /// (the nymph's camera is below the marsh floor) everything is muffled and quieter.
+    /// (the nymph's camera is below the marsh floor) everything is muffled and quieter. Every layer plays through
+    /// the mixer's Ambience group, so the Ambience volume slider covers it.
     /// </summary>
     public class MarshAmbience : MonoBehaviour
     {
@@ -41,7 +42,9 @@ namespace DragonflyHunter.Core
         {
             for (int i = 0; i < layers.Length; i++)
             {
-                if (layers[i].source != null) layers[i].muffle = layers[i].source.GetComponent<AudioLowPassFilter>();
+                if (layers[i].source == null) continue;
+                layers[i].muffle = layers[i].source.GetComponent<AudioLowPassFilter>();
+                GameAudio.Route(layers[i].source, AudioBus.Ambience);
             }
         }
 
