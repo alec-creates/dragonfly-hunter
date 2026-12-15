@@ -18,5 +18,7 @@ namespace DragonflyHunter.Core
         public int SecondsAlive;
         public int Hunts;
         public string Cause = "";
+        /// <summary>One line of parts evolution, such as "Moth Lv 2: Night Vision Eyes unlocked". Empty on old saves.</summary>
+        public string Progress = "";
     }
 }

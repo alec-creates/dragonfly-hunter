@@ -160,7 +160,8 @@ namespace DragonflyHunter.Adult
                           + Vector3.up * vertical * verticalSpeed) * SpeedScale;
 
                 bool hasInput = move.sqrMagnitude > 0.01f || Mathf.Abs(vertical) > 0.01f;
-                float rate = hasInput ? acceleration : hoverBrake;
+                // TurnSpeed (parts) is how quickly the velocity swings to a new heading: wide turns with Speedy Wings.
+                float rate = hasInput ? acceleration * Traits.Get(Stat.TurnSpeed) : hoverBrake;
                 body.linearVelocity = Vector3.MoveTowards(body.linearVelocity, target, rate * Time.fixedDeltaTime);
             }
 

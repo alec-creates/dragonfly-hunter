@@ -11,8 +11,9 @@ namespace DragonflyHunter.Networking
     /// unpaused, and no session is running.
     /// Offline this machine decides the world, so it also keeps its own combat vitals: NPC bites resolve against
     /// them, and its own bite input resolves here with <see cref="MarshStrikes"/>, the same as on a host.
+    /// It wears the lineage's parts build; Razor Wings cut whatever it darts through.
     /// </summary>
-    public class LocalPlayerBug : MonoBehaviour, IMarshBug, ICombatBug
+    public class LocalPlayerBug : MonoBehaviour, IMarshBug, ICombatBug, IPartBuildCarrier
     {
         [Tooltip("How far, in metres, a bite looks for a target. The rules still check the species' strike range.")]
         [SerializeField] private float biteReach = 3.5f;
@@ -24,6 +25,7 @@ namespace DragonflyHunter.Networking
         private DragonflyHunger hunger;
         private LocalCombat local;
         private bool wasDarting;
+        private readonly DashCuts cuts = new DashCuts();
 
         public Transform Body => transform;
         public SpeciesId Species => GameSession.Exists ? GameSession.Instance.Lineage.SpeciesId : SpeciesId.Dragonfly;
@@ -38,6 +40,7 @@ namespace DragonflyHunter.Networking
         public IMarshBug Bug => this;
         public BugVitals Vitals => vitals;
         public bool IsDashing => controller != null && controller.IsDarting;
+        public PartBuild Build => GameSession.Instance.LocalBuild;
 
         private void Awake()
         {
@@ -81,6 +84,7 @@ namespace DragonflyHunter.Networking
             bool darting = controller != null && controller.IsDarting;
             if (darting && !wasDarting && inPlay) vitals.TryDodge();
             wasDarting = darting;
+            if (inPlay && Build.HasAbility(PartAbility.DashDamage)) CutWhileDarting(darting);
 
             bool canBite = MarshStrikes.AdultBites(Species);
             if (local != null)
@@ -90,6 +94,23 @@ namespace DragonflyHunter.Networking
             ICombatBug target = PickTarget();
             if (target != null) MarshStrikes.Strike(this, target);
             else if (local != null) local.Say("Nothing in reach to bite", false);
+        }
+
+        private void CutWhileDarting(bool darting)
+        {
+            if (!cuts.Track(darting)) return;
+            Vector3 here = transform.position;
+            float strength = Build.AbilityStrength(PartAbility.DashDamage);
+            var bugs = MarshBugs.All;
+            for (int i = bugs.Count - 1; i >= 0; i--)
+            {
+                IMarshBug other = bugs[i];
+                if (ReferenceEquals(other, this) || other == null || other.Body == null || !other.IsHuntable) continue;
+                if ((other.Body.position - here).sqrMagnitude > MarshStrikes.DashCutReach * MarshStrikes.DashCutReach) continue;
+                ICombatBug combat = other as ICombatBug ?? other.Body.GetComponent<ICombatBug>();
+                if (combat == null || !cuts.TryAdd((ulong)MarshStrikes.IdOf(other.Body))) continue;
+                MarshStrikes.DashCut(this, combat, strength);
+            }
         }
 
         private ICombatBug PickTarget()

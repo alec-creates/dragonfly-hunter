@@ -457,6 +457,11 @@ namespace DragonflyHunter.Core
         public List<SpeciesEvolutionRecord> SpeciesEvolution = new List<SpeciesEvolutionRecord>();
         /// <summary>Permanent <see cref="CatalogPart"/> ids (save version 3). Own-species defaults are usable without being listed.</summary>
         public List<string> UnlockedPartIds = new List<string>();
+        /// <summary>
+        /// Species milestone ids (<see cref="SpeciesDefinition.SurvivalMilestones"/>) already met once on this account, so
+        /// each pays <see cref="PartsEvolutionRules.MilestoneXpBonus"/> only the first time. Older saves load this empty.
+        /// </summary>
+        public List<string> ReachedMilestoneIds = new List<string>();
 
         /// <summary>JsonUtility leaves missing lists null. Call this after any load before reading them.</summary>
         public static void Normalize(AccountProgressionData data)
@@ -466,6 +471,7 @@ namespace DragonflyHunter.Core
             if (data.UnlockedNodeIds == null) data.UnlockedNodeIds = new List<string>();
             if (data.SpeciesEvolution == null) data.SpeciesEvolution = new List<SpeciesEvolutionRecord>();
             if (data.UnlockedPartIds == null) data.UnlockedPartIds = new List<string>();
+            if (data.ReachedMilestoneIds == null) data.ReachedMilestoneIds = new List<string>();
 
             data.SpeciesEvolution.RemoveAll(record => record == null);
             for (int i = 0; i < data.SpeciesEvolution.Count; i++)

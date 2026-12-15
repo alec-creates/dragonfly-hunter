@@ -13,6 +13,8 @@ namespace DragonflyHunter.Networking
     /// everyone; the outcome goes to the two owners by RPC, where <see cref="LocalCombat"/> shows it, pays the kill
     /// and ends the run when eaten. The vitals hatch (full vitality, spawn protection) the first time the bug is in
     /// play, so the emergence fade and perk card do not use up the protection.
+    /// Razor Wings: while the owner darts, every bug it passes through is named to the host once per dart; the host
+    /// cuts it with <see cref="MarshStrikes.DashCut"/> at the strength of the build it replicated for this bug.
     /// </summary>
     public class PlayerCombat : NetworkBehaviour, ICombatBug
     {
@@ -31,12 +33,14 @@ namespace DragonflyHunter.Networking
 
         private readonly BugVitals vitals = new BugVitals();
         private IMarshBug bug;
+        private IPartBuildCarrier wearer;
         private IChaseTarget mover;
         private DragonflyHunger hunger;
         private LocalCombat local;
         private bool canBite;
         private bool wasDarting;
         private bool biteDashing;
+        private readonly DashCuts cuts = new DashCuts();
 
         public IMarshBug Bug => bug;
         public BugVitals Vitals => vitals;
@@ -53,6 +57,7 @@ namespace DragonflyHunter.Networking
         private void Awake()
         {
             bug = GetComponent<IMarshBug>();
+            wearer = GetComponent<IPartBuildCarrier>();
             mover = GetComponent<IChaseTarget>();
             hunger = GetComponent<DragonflyHunger>();
         }
@@ -116,6 +121,19 @@ namespace DragonflyHunter.Networking
         }
 
         [Rpc(SendTo.Server)]
+        private void DashCutRpc(ulong targetId, RpcParams rpcParams = default)
+        {
+            if (rpcParams.Receive.SenderClientId != OwnerClientId || wearer == null) return;
+            if (!NetworkManager.SpawnManager.SpawnedObjects.TryGetValue(targetId, out NetworkObject target)) return;
+            ICombatBug defender = target.GetComponent<ICombatBug>();
+            if (defender == null) return;
+            biteDashing = true;
+            MarshStrikes.DashCut(this, defender, wearer.Build.AbilityStrength(PartAbility.DashDamage));
+            biteDashing = false;
+            Publish();
+        }
+
+        [Rpc(SendTo.Server)]
         private void DodgeRpc(RpcParams rpcParams = default)
         {
             if (rpcParams.Receive.SenderClientId != OwnerClientId) return;
@@ -153,6 +171,7 @@ namespace DragonflyHunter.Networking
             bool darting = mover != null && mover.IsDarting;
             if (darting && !wasDarting && inPlay) DodgeRpc();
             wasDarting = darting;
+            if (inPlay && wearer != null && wearer.Build.HasAbility(PartAbility.DashDamage)) CutWhileDarting(darting);
 
             if (local != null && sharedMaxVitality.Value > 0f)
                 local.ReportVitals(sharedVitality.Value, sharedMaxVitality.Value, sharedProtection.Value, canBite);
@@ -160,6 +179,21 @@ namespace DragonflyHunter.Networking
             if (!canBite || !inPlay || !FlightInput.BitePressed) return;
             if (TryPickTarget(out ulong targetId)) BiteRpc(targetId, darting);
             else if (local != null) local.Say("Nothing in reach to bite", false);
+        }
+
+        /// <summary>Names each bug the dart passes through to the host, once per dart. The host re-checks everything.</summary>
+        private void CutWhileDarting(bool darting)
+        {
+            if (!cuts.Track(darting)) return;
+            Vector3 here = transform.position;
+            foreach (NetworkObject candidate in NetworkManager.SpawnManager.SpawnedObjectsList)
+            {
+                if (candidate == null || candidate == NetworkObject) continue;
+                if ((candidate.transform.position - here).sqrMagnitude > MarshStrikes.DashCutReach * MarshStrikes.DashCutReach) continue;
+                ICombatBug other = candidate.GetComponent<ICombatBug>();
+                if (other == null || other.Bug == null || !other.Bug.IsHuntable) continue;
+                if (cuts.TryAdd(candidate.NetworkObjectId)) DashCutRpc(candidate.NetworkObjectId);
+            }
         }
 
         /// <summary>The nearest bug in reach and roughly ahead. The host re-measures; this only names it.</summary>

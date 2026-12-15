@@ -348,8 +348,10 @@ namespace DragonflyHunter.Core
 
             bonus += MidRunPerks.StatBonus(lineage, stat);
 
-            // Never let stacked penalties reach zero or flip sign.
-            return Mathf.Max(0.2f, 1f + bonus);
+            // Never let stacked penalties reach zero or flip sign. The parts build is its own floored layer on top,
+            // like the species base stats it includes.
+            GameSession session = GameSession.Instance;
+            return Mathf.Max(0.2f, 1f + bonus) * session.LocalBuild.StatMultiplier(stat, session.BuildConditions);
         }
 
         public static bool HasHook(MutationHook hook)

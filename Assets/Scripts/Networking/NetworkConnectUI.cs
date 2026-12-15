@@ -332,7 +332,8 @@ namespace DragonflyHunter.Networking
                 if (adultRequested || spawner.HasLocalBug) return;
                 SpeciesId species = GameSession.Instance.Lineage.SpeciesId;
                 if (!spawner.IsPlayable(species)) return;
-                spawner.RequestSpawn(species, liveMarsh.AdultPosition, liveMarsh.AdultRotation);
+                spawner.RequestSpawn(species, liveMarsh.AdultPosition, liveMarsh.AdultRotation,
+                    PartBuildSync.Write(GameSession.Instance.LocalBuild));
                 adultRequested = true;
                 return;
             }

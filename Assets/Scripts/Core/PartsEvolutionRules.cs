@@ -16,6 +16,11 @@ namespace DragonflyHunter.Core
         /// </summary>
         public const int HeavyPartExtraComplexity = 1;
         public const float ScaleDustCooldownSeconds = 20f;
+        /// <summary>
+        /// XP a species earns the first time the account meets one of its milestones. The doc asks for "a small XP
+        /// bonus"; 10 (a sixth of level 2) is a starting guess.
+        /// </summary>
+        public const int MilestoneXpBonus = 10;
 
         /// <summary>Total XP needed to reach each level, indexed by level. One XP per Eco-Point a finished life scores.</summary>
         private static readonly int[] XpForLevel = { 0, 0, 60, 160, 320, 540 };

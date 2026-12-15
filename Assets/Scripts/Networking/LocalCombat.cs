@@ -13,7 +13,8 @@ namespace DragonflyHunter.Networking
     /// (Eco-Points banked now, hunger refilled), and death when eaten.
     /// It keeps one <see cref="LifeStatsAccumulator"/> for the whole life, juvenile included (juveniles are local
     /// to each player), and when the life ends, by death or by laying eggs, scores it with
-    /// <see cref="LifeScoreRules"/> for the recap and banks <see cref="LifeScoreBreakdown.BankAtDeath"/>.
+    /// <see cref="LifeScoreRules"/> for the recap and banks <see cref="LifeScoreBreakdown.BankAtDeath"/>. The same score,
+    /// plus the species milestones the life met, becomes that species' parts-evolution XP.
     /// </summary>
     public class LocalCombat : MonoBehaviour
     {
@@ -21,6 +22,7 @@ namespace DragonflyHunter.Networking
 
         private readonly LifeStatsAccumulator life = new LifeStatsAccumulator();
         private readonly List<PlayerCombat> players = new List<PlayerCombat>();
+        private readonly List<string> milestones = new List<string>(4);
 
         private RunState run;
         private bool listening;
@@ -142,7 +144,33 @@ namespace DragonflyHunter.Networking
             if (record == null || !GameSession.Exists) return;
             LifeScoreBreakdown score = LifeScoreRules.Score(record, MarshStrikes.Score);
             PlaytestProbe.EndLife(record);
-            GameSession.Instance.RecordLifeScore(record, score);
+            GameSession.Instance.RecordLifeScore(record, score, MilestonesMet(record));
+        }
+
+        /// <summary>
+        /// The species milestones this life met, from its record (dragonfly) or the moth's own tracker. The account pays a
+        /// small XP bonus the first time each one is met.
+        /// </summary>
+        private List<string> MilestonesMet(LifeRecord record)
+        {
+            milestones.Clear();
+            if (record.Species == SpeciesId.Dragonfly)
+            {
+                if (record.HasStage && record.HighestStage == LifeStageId.Adult) milestones.Add(SpeciesCatalog.DragonflyNymphGrown);
+                if (record.NpcPreyEaten + record.PlayerPreyEaten + record.PvpKills > 0) milestones.Add(SpeciesCatalog.DragonflyFirstHunt);
+                if (record.EggsLaid > 0) milestones.Add(SpeciesCatalog.DragonflyReachedPond);
+            }
+            else if (record.Species == SpeciesId.Moth)
+            {
+                MothLife moth = FindAnyObjectByType<MothLife>();
+                MothLifeTracker tracker = moth != null ? moth.Tracker : null;
+                if (tracker == null) return milestones;
+                if (tracker.HasFedLarva) milestones.Add(SpeciesCatalog.MothLarvaFed);
+                if (tracker.HasRareBloom) milestones.Add(SpeciesCatalog.MothFoundRareBloom);
+                if (tracker.HasEvadedPredator) milestones.Add(SpeciesCatalog.MothEvadedPredator);
+                if (tracker.HasHostPlant) milestones.Add(SpeciesCatalog.MothHostPlant);
+            }
+            return milestones;
         }
 
         // ---------- From the local player's combat body ----------

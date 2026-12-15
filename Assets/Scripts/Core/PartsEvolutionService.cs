@@ -30,10 +30,12 @@ namespace DragonflyHunter.Core
         /// <summary>
         /// Banks one finished life's Eco-Points as evolution XP for <paramref name="species"/> and adds every part of that
         /// species at or under the new level to the account. Defaults unlock on the first call, which is what lets other
-        /// species borrow them. Arena lives earn nothing. Call once per life; a second call pays again.
+        /// species borrow them. Each id in <paramref name="milestonesMet"/> that is one of the species' milestones and new
+        /// to the account adds <see cref="PartsEvolutionRules.MilestoneXpBonus"/> and is remembered, so it pays only once.
+        /// Arena lives earn nothing and mark no milestones. Call once per life; a second call pays the Eco-Points again.
         /// </summary>
         public PartsEvolutionReward RecordFinishedLife(SpeciesId species, int ecoPointsEarned, EvolutionXpSource source,
-            List<string> newlyUnlocked = null)
+            List<string> newlyUnlocked = null, IReadOnlyList<string> milestonesMet = null)
         {
             newlyUnlocked?.Clear();
             if (SpeciesCatalog.Get(species) == null) return new PartsEvolutionReward(species, 0, 0, 1, 1, 0);
@@ -44,7 +46,18 @@ namespace DragonflyHunter.Core
                 return new PartsEvolutionReward(species, 0, xp, current, current, 0);
             }
 
-            int gained = ecoPointsEarned < 0 ? 0 : ecoPointsEarned;
+            int milestoneXp = 0;
+            int milestoneCount = milestonesMet == null ? 0 : milestonesMet.Count;
+            for (int i = 0; i < milestoneCount; i++)
+            {
+                string id = milestonesMet[i];
+                if (!SpeciesCatalog.HasMilestone(species, id) || IsMilestoneReached(id)) continue;
+                data.ReachedMilestoneIds.Add(id);
+                milestoneXp += PartsEvolutionRules.MilestoneXpBonus;
+            }
+
+            long earned = (long)(ecoPointsEarned < 0 ? 0 : ecoPointsEarned) + milestoneXp;
+            int gained = earned > int.MaxValue ? int.MaxValue : (int)earned;
             SpeciesEvolutionRecord record = FindEvolution(species);
             if (record == null)
             {
@@ -67,13 +80,23 @@ namespace DragonflyHunter.Core
                 unlocked++;
             }
 
-            return new PartsEvolutionReward(species, gained, record.Xp, previousLevel, level, unlocked);
+            return new PartsEvolutionReward(species, gained, record.Xp, previousLevel, level, unlocked, milestoneXp);
         }
 
         /// <summary>Same as the Eco-Point overload, reading what <see cref="AccountProgressionService.RecordLifeCompleted"/> banked.</summary>
         public PartsEvolutionReward RecordFinishedLife(SpeciesId species, in LifeReward reward, EvolutionXpSource source,
             List<string> newlyUnlocked = null) =>
             RecordFinishedLife(species, reward.EcoPointsAwarded, source, newlyUnlocked);
+
+        /// <summary>True once the account has met this milestone in a marsh life and been paid its bonus.</summary>
+        public bool IsMilestoneReached(string milestoneId)
+        {
+            if (string.IsNullOrEmpty(milestoneId)) return false;
+            List<string> reached = data.ReachedMilestoneIds;
+            for (int i = 0; i < reached.Count; i++)
+                if (reached[i] == milestoneId) return true;
+            return false;
+        }
 
         /// <summary>True when the part is on the account's permanent list.</summary>
         public bool IsPartUnlocked(string partId)

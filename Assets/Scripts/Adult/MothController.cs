@@ -162,7 +162,7 @@ namespace DragonflyHunter.Adult
                 target.y += Mathf.Sin(bobPhase) * bobAmplitude * bobFrequency;
 
                 bool hasInput = move.sqrMagnitude > 0.01f || Mathf.Abs(vertical) > 0.01f;
-                body.linearVelocity = Vector3.MoveTowards(body.linearVelocity, target, (hasInput ? acceleration : hoverBrake) * dt);
+                body.linearVelocity = Vector3.MoveTowards(body.linearVelocity, target, (hasInput ? acceleration * Traits.Get(Stat.TurnSpeed) : hoverBrake) * dt);
             }
             KeepInsideArena();
         }

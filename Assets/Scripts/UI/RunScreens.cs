@@ -122,7 +122,7 @@ namespace DragonflyHunter.UI
 
         /// <summary>
         /// The recap card after a life ends: which generation, how it ended, the Eco-Points it earned counting up, two
-        /// stats, and the button (or R) that continues. What happens next is <see cref="GameSession.ContinueFromRecap"/>'s call.
+        /// stats, one parts-evolution line (a level, an unlock, or XP toward the next level), and the button (or R) that continues. What happens next is <see cref="GameSession.ContinueFromRecap"/>'s call.
         /// </summary>
         private void DrawRecap(GameSession session)
         {
@@ -130,11 +130,13 @@ namespace DragonflyHunter.UI
             LifeRecap recap = session.PendingRecap;
             float shownAt = recapShownAt >= 0f ? recapShownAt : Time.unscaledTime;
             bool hasCause = recap.LineageEnded && !string.IsNullOrEmpty(recap.Cause);
+            bool hasProgress = !string.IsNullOrEmpty(recap.Progress);
 
             float pad = UiTheme.S(40f);
             float buttonHeight = UiTheme.S(50f);
             float width = Mathf.Min(UiTheme.S(520f), Screen.width - UiTheme.S(80f));
-            float height = pad * 2f + UiTheme.S(22f + 44f + 28f + 26f + 70f + 10f + 34f + 20f) + (hasCause ? UiTheme.S(30f) : 0f) + buttonHeight;
+            float height = pad * 2f + UiTheme.S(22f + 44f + 28f + 26f + 70f + 10f + 34f + 20f) + (hasCause ? UiTheme.S(30f) : 0f)
+                           + (hasProgress ? UiTheme.S(30f) : 0f) + buttonHeight;
             var card = new Rect((Screen.width - width) * 0.5f, (Screen.height - height) * 0.5f, width, height);
 
             Color old = GUI.color;
@@ -166,6 +168,12 @@ namespace DragonflyHunter.UI
             int minutes = recap.SecondsAlive / 60;
             int seconds = recap.SecondsAlive % 60;
             GUI.Label(new Rect(x, y, w, UiTheme.S(24f)), $"Time alive {minutes}:{seconds:00}   \u00b7   Hunts {recap.Hunts}", UiTheme.Muted16);
+            if (hasProgress)
+            {
+                y += UiTheme.S(30f);
+                bool unlocked = recap.Progress.EndsWith(" unlocked");
+                UiTheme.Label(new Rect(x, y, w, UiTheme.S(24f)), recap.Progress, UiTheme.Muted16, unlocked ? UiTheme.Accent : UiTheme.Muted);
+            }
 
             var continueRect = new Rect(x, card.yMax - pad - buttonHeight, w, buttonHeight);
             recapNav.BeginPass();

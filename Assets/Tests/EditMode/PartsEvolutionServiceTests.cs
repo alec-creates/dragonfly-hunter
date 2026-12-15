@@ -306,5 +306,55 @@ namespace DragonflyHunter.Tests.EditMode
             Assert.AreEqual("ma_swivel_head", stale.Build.PartAt(PartSlot.Eyes).Id);
             Assert.IsTrue(parts.LoadLoadout(new LineageData(), SpeciesId.PrayingMantis).IsValid);
         }
+
+        [Test]
+        public void FirstTimeMilestones_AddABonusOnce()
+        {
+            var met = new[] { SpeciesCatalog.MothLarvaFed, SpeciesCatalog.MothFoundRareBloom };
+            PartsEvolutionReward first = parts.RecordFinishedLife(SpeciesId.Moth, 20, EvolutionXpSource.Marsh, null, met);
+
+            Assert.AreEqual(2 * PartsEvolutionRules.MilestoneXpBonus, first.MilestoneXp);
+            Assert.AreEqual(20 + first.MilestoneXp, first.XpGained);
+            Assert.AreEqual(first.XpGained, parts.XpFor(SpeciesId.Moth));
+            Assert.IsTrue(parts.IsMilestoneReached(SpeciesCatalog.MothFoundRareBloom));
+
+            PartsEvolutionReward again = parts.RecordFinishedLife(SpeciesId.Moth, 20, EvolutionXpSource.Marsh, null,
+                new[] { SpeciesCatalog.MothFoundRareBloom, SpeciesCatalog.MothHostPlant });
+            Assert.AreEqual(PartsEvolutionRules.MilestoneXpBonus, again.MilestoneXp);
+            Assert.AreEqual(3, account.ReachedMilestoneIds.Count);
+        }
+
+        [Test]
+        public void MilestoneBonus_CanTipALevel_AndUnlockItsParts()
+        {
+            var unlocked = new List<string>();
+            PartsEvolutionReward reward = parts.RecordFinishedLife(SpeciesId.Moth, 55, EvolutionXpSource.Marsh, unlocked,
+                new[] { SpeciesCatalog.MothEvadedPredator });
+
+            Assert.AreEqual(2, reward.Level);
+            CollectionAssert.Contains(unlocked, "mo_night_vision_eyes");
+        }
+
+        [Test]
+        public void Milestones_MustBelongToTheSpecies_AndArenaMarksNone()
+        {
+            PartsEvolutionReward wrong = parts.RecordFinishedLife(SpeciesId.Dragonfly, 0, EvolutionXpSource.Marsh, null,
+                new[] { SpeciesCatalog.MothLarvaFed, "not_a_milestone", null });
+            Assert.AreEqual(0, wrong.MilestoneXp);
+
+            PartsEvolutionReward arena = parts.RecordFinishedLife(SpeciesId.Dragonfly, 30, EvolutionXpSource.Arena, null,
+                new[] { SpeciesCatalog.DragonflyFirstHunt });
+            Assert.AreEqual(0, arena.XpGained);
+            Assert.IsFalse(parts.IsMilestoneReached(SpeciesCatalog.DragonflyFirstHunt));
+        }
+
+        [Test]
+        public void OldSavesWithoutMilestones_LoadAnEmptyList()
+        {
+            var old = new AccountProgressionData { ReachedMilestoneIds = null };
+            var service = new PartsEvolutionService(old);
+            Assert.IsNotNull(old.ReachedMilestoneIds);
+            Assert.IsFalse(service.IsMilestoneReached(SpeciesCatalog.DragonflyFirstHunt));
+        }
     }
 }

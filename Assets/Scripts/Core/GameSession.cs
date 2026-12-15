@@ -49,6 +49,8 @@ namespace DragonflyHunter.Core
 
         private SaveData save;
         private AccountProgressionService account;
+        private PartsEvolutionService parts;
+        private PartBuild localBuild;
         private LiveMarsh liveMarsh;
         private bool arriveAsAdult;
 
@@ -66,6 +68,53 @@ namespace DragonflyHunter.Core
 
         /// <summary>Writes the save after an account or lineage change, such as unlocking or picking a species.</summary>
         public void SaveAccount() => Persist();
+
+        // ---------- Parts evolution ----------
+
+        /// <summary>Per-species evolution XP and levels, unlocked parts and build checks, over the same saved account.</summary>
+        public PartsEvolutionService Parts => parts ??= new PartsEvolutionService(save.Account);
+
+        /// <summary>
+        /// The parts the local player's lineage wears on its species: the last build chosen for that species,
+        /// re-checked against today's unlocks, or the species defaults. Gameplay reads stats and abilities from it.
+        /// </summary>
+        public PartBuild LocalBuild
+        {
+            get
+            {
+                if (localBuild == null || localBuild.Species != Lineage.SpeciesId)
+                    localBuild = Parts.LoadLoadout(Lineage, Lineage.SpeciesId).Build;
+                return localBuild;
+            }
+        }
+
+        /// <summary>
+        /// Situations that hold for the local player right now (dusk, darting, ...), set by gameplay every frame and read by
+        /// <see cref="Traits.Get"/> for the build's situational modifiers.
+        /// </summary>
+        public PartCondition BuildConditions { get; set; }
+
+        /// <summary>
+        /// Where lives are played now. Lives scored while this is <see cref="EvolutionXpSource.Arena"/> earn no evolution XP;
+        /// an Arena match sets it for its duration. Builds are allowed in both.
+        /// </summary>
+        public EvolutionXpSource LifeSource { get; set; } = EvolutionXpSource.Marsh;
+
+        /// <summary>What the last scored life added to its species' evolution, for the recap card.</summary>
+        public PartsEvolutionReward LastEvolution { get; private set; }
+
+        /// <summary>
+        /// The slot screen's Spawn: <paramref name="partIds"/> becomes the lineage's build for its species, checked by
+        /// <see cref="PartsEvolutionService.Resolve"/>, and is remembered for that species. Returns what was kept.
+        /// </summary>
+        public PartBuildResult ChooseBuild(IReadOnlyList<string> partIds)
+        {
+            PartBuildResult result = Parts.Resolve(Lineage.SpeciesId, partIds);
+            PartsEvolutionService.SaveLoadout(Lineage, result.Build);
+            localBuild = result.Build;
+            Persist();
+            return result;
+        }
 
         /// <summary>The scored recap of the most recent life that ended (death or clutch), for the run screens.</summary>
         public LifeScoreBreakdown LastLifeScore { get; private set; }
@@ -87,13 +136,53 @@ namespace DragonflyHunter.Core
         /// A life ended and was scored by <see cref="LifeScoreRules"/>: keep it for the recap and bank only
         /// <see cref="LifeScoreBreakdown.BankAtDeath"/> (its kill lines were banked when the bites landed).
         /// </summary>
-        public void RecordLifeScore(LifeRecord record, in LifeScoreBreakdown score)
+        public void RecordLifeScore(LifeRecord record, in LifeScoreBreakdown score) =>
+            RecordLifeScore(record, score, null);
+
+        /// <summary>
+        /// Same, and banks the life's Eco-Points (plus first-time <paramref name="milestonesMet"/>) as evolution XP for the
+        /// species it was played as, unless <see cref="LifeSource"/> is the Arena. The recap card gets one progress line.
+        /// </summary>
+        public void RecordLifeScore(LifeRecord record, in LifeScoreBreakdown score, IReadOnlyList<string> milestonesMet)
         {
             LastLifeRecord = record;
             LastLifeScore = score;
+            if (record != null) RecordEvolution(record.Species, score.RecapTotal, milestonesMet);
             if (recapAwaitsScore) FillRecap(record, score);
             if (score.BankAtDeath > 0) BankEcoPoints(score.BankAtDeath);
             else Persist();
+        }
+
+        private readonly List<string> newlyUnlocked = new List<string>();
+
+        private void RecordEvolution(SpeciesId species, int ecoPoints, IReadOnlyList<string> milestonesMet)
+        {
+            LastEvolution = Parts.RecordFinishedLife(species, ecoPoints, LifeSource, newlyUnlocked, milestonesMet);
+            evolutionLine = EvolutionLine(LastEvolution, LifeSource, newlyUnlocked);
+            // A level-up can unlock parts the saved build asked for: look again next time.
+            if (LastEvolution.PartsUnlocked > 0) localBuild = null;
+        }
+
+        private string evolutionLine = "";
+
+        /// <summary>"Moth Lv 2: Night Vision Eyes unlocked", or progress toward the next level.</summary>
+        private static string EvolutionLine(in PartsEvolutionReward reward, EvolutionXpSource source, List<string> unlocked)
+        {
+            SpeciesDefinition species = SpeciesCatalog.Get(reward.Species);
+            string name = species != null ? species.Name : reward.Species.ToString();
+            if (source != EvolutionXpSource.Marsh) return "Arena: no evolution XP";
+            string head = name + " Lv " + reward.Level;
+            var names = new List<string>();
+            for (int i = 0; i < unlocked.Count; i++)
+            {
+                CatalogPart part = PartCatalog.Get(unlocked[i]);
+                // Defaults unlock on a species' first life too; the line names the parts that are new to choose.
+                if (part != null && !part.IsDefault) names.Add(part.Name);
+            }
+            if (names.Count > 0) return head + ": " + string.Join(", ", names) + " unlocked";
+            string gain = "+" + reward.XpGained + " XP" + (reward.MilestoneXp > 0 ? " (" + reward.MilestoneXp + " from first milestones)" : "");
+            if (reward.Level >= PartsEvolutionRules.MaxLevel) return head + " (max): " + gain;
+            return head + ": " + gain + ", " + reward.XpTotal + "/" + PartsEvolutionRules.XpToReach(reward.Level + 1) + " to Lv " + (reward.Level + 1);
         }
 
         public LineageData Lineage => save.Lineage;
@@ -327,7 +416,9 @@ namespace DragonflyHunter.Core
             PreviousLineageSpecies = Lineage.SpeciesId;
             MemoryEarned = (Lineage.Generation - 1) * MemoryPerGeneration + Lineage.EvolutionPoints / 10;
             save.GeneticMemory += MemoryEarned;
-            save.Lineage = new LineageData { EvolutionPoints = StartingBonus };
+            // Builds are remembered per species across lineages, so the next one starts from the last build.
+            save.Lineage = new LineageData { EvolutionPoints = StartingBonus, PartLoadouts = FallenLineage.PartLoadouts };
+            localBuild = null;
             CloseMidRunChoice();
             Persist();
         }
@@ -362,6 +453,7 @@ namespace DragonflyHunter.Core
             recap.EcoPoints = score.RecapTotal;
             recap.SecondsAlive = Mathf.FloorToInt(record.SecondsAlive);
             recap.Hunts = record.NpcPreyEaten + record.PlayerPreyEaten + record.PvpKills;
+            recap.Progress = evolutionLine;
         }
 
         /// <summary>
@@ -650,6 +742,8 @@ namespace DragonflyHunter.Core
         {
             save = new SaveData();
             account = null;
+            parts = null;
+            localBuild = null;
             FallenLineage = null;
             LastLifeRecord = null;
             CloseMidRunChoice();

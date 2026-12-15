@@ -57,6 +57,40 @@ namespace DragonflyHunter.Networking
             return result;
         }
 
+        /// <summary>Vitality one Razor Wings pass takes from a bug it dashes through, on the part's own species.</summary>
+        public const float DashCutDamage = 10f;
+
+        /// <summary>How close, in metres, a dashing bug must pass for its wings to cut.</summary>
+        public const float DashCutReach = 1.6f;
+
+        /// <summary>
+        /// Razor Wings: <paramref name="attacker"/> dashed through <paramref name="defender"/>. A cut wounds but never kills
+        /// (eating stays the bite's job) and skips a bug out of play, still under spawn protection, or of the attacker's own
+        /// lineage. <paramref name="strength"/> is the part's <see cref="PartBuild.AbilityStrength"/> (less on a foreign body).
+        /// Raises <see cref="Landed"/>, so it gets the dash hit feedback, and tells both bugs like a landed bite.
+        /// </summary>
+        public static BugStrikeResult DashCut(ICombatBug attacker, ICombatBug defender, float strength)
+        {
+            if (strength <= 0f || attacker == null || defender == null || ReferenceEquals(attacker, defender)
+                || !attacker.Vitals.Hatched || !defender.Vitals.Hatched
+                || attacker.Bug?.Body == null || defender.Bug?.Body == null || !defender.Bug.IsHuntable)
+                return default;
+
+            BugCombatant a = attacker.Vitals.State;
+            BugCombatant d = defender.Vitals.State;
+            if (!d.IsAlive || d.Vitality <= 1f || d.SpawnProtectionRemaining > 0f) return default;
+            if (a.LineageId > 0 && a.LineageId == d.LineageId) return default;
+            if (Vector3.Distance(attacker.Bug.Body.position, defender.Bug.Body.position) > DashCutReach + 0.5f) return default;
+
+            float vitality = Mathf.Max(1f, d.Vitality - DashCutDamage * strength);
+            var result = new BugStrikeResult(StrikeOutcome.Hit, d.Vitality - vitality, vitality, 0f, true, true, default);
+            defender.Vitals.Set(d.ApplyDefender(result));
+            Landed?.Invoke(attacker, defender, result);
+            attacker.OnBiteResolved(result, defender);
+            defender.OnStruck(result, attacker);
+            return result;
+        }
+
         /// <summary>True if an adult of this species has a bite at all (a moth does not).</summary>
         public static bool AdultBites(SpeciesId species) =>
             Combat.TryGetTuning(species, out SpeciesCombatTuning tuning)
