@@ -18,15 +18,17 @@ namespace DragonflyHunter.EditorTools
             var rng = new System.Random(11);
             int n = Length(rate);
             float[] noise = WhiteNoise(rng, n);
-            float[] low = LowPass(noise, rate, 280f);
+            // A soft breeze: mostly an airy 160-650 Hz band, with only a trace of low rumble (a heavy rumble read as engine noise).
+            float[] air = LowPass(noise, rate, 650f);
+            float[] floor = LowPass(noise, rate, 160f);
             float[] rumble = LowPass(noise, rate, 90f);
             var output = new float[n];
             for (int i = 0; i < n; i++)
             {
                 float t = (float)i / n;
                 // Gusts: two slow swells that both repeat a whole number of times per loop.
-                float gust = 0.55f + 0.3f * Mathf.Sin(t * Mathf.PI * 2f * 3f) + 0.15f * Mathf.Sin(t * Mathf.PI * 2f * 7f + 1.3f);
-                output[i] = (low[i] * 0.7f + rumble[i] * 0.6f) * gust;
+                float gust = 0.7f + 0.2f * Mathf.Sin(t * Mathf.PI * 2f * 3f) + 0.1f * Mathf.Sin(t * Mathf.PI * 2f * 7f + 1.3f);
+                output[i] = ((air[i] - floor[i]) * 0.9f + rumble[i] * 0.15f) * gust;
             }
             return Normalize(output, 0.5f);
         }

@@ -38,7 +38,7 @@ namespace DragonflyHunter.Core
         {
             switch (bus)
             {
-                case AudioBus.Ambience: return -3f;
+                case AudioBus.Ambience: return -5f;
                 case AudioBus.Creatures: return 0f;
                 case AudioBus.Effects: return 0f;
                 case AudioBus.UI: return -4f;

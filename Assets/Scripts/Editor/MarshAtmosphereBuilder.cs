@@ -363,15 +363,16 @@ namespace DragonflyHunter.EditorTools
             root.transform.SetParent(parent, false);
             var layers = new[]
             {
-                Layer(root.transform, "Wind", MarshAudioSynth.Wind, 0.26f, 0.2f),
-                Layer(root.transform, "Water", MarshAudioSynth.Water, 0.22f, 0.24f),
-                Layer(root.transform, "DayInsects", MarshAudioSynth.Insects, 0.07f, 0.02f),
-                Layer(root.transform, "DuskChorus", MarshAudioSynth.Chorus, 0.03f, 0.36f),
+                // A calm bed: everything low, the water and wind darkened so neither hisses.
+                Layer(root.transform, "Wind", MarshAudioSynth.Wind, 0.12f, 0.1f, 1200f),
+                Layer(root.transform, "Water", MarshAudioSynth.Water, 0.1f, 0.11f, 1800f),
+                Layer(root.transform, "DayInsects", MarshAudioSynth.Insects, 0.05f, 0.015f, 7000f),
+                Layer(root.transform, "DuskChorus", MarshAudioSynth.Chorus, 0.02f, 0.22f, 9000f),
             };
             root.AddComponent<MarshAmbience>().Configure(cycle, layers);
         }
 
-        private static MarshAmbience.Layer Layer(Transform parent, string name, System.Func<int, float[]> synth, float day, float dusk)
+        private static MarshAmbience.Layer Layer(Transform parent, string name, System.Func<int, float[]> synth, float day, float dusk, float cutoff)
         {
             AudioClip clip = ProceduralAssets.SaveWavIfMissing("Ambience" + name, MarshAudioSynth.SampleRate, synth);
             var go = new GameObject(name);
@@ -383,8 +384,8 @@ namespace DragonflyHunter.EditorTools
             source.spatialBlend = 0f;
             source.priority = 200;
             source.volume = day;
-            go.AddComponent<AudioLowPassFilter>().cutoffFrequency = 22000f;
-            return new MarshAmbience.Layer { source = source, dayVolume = day, duskVolume = dusk };
+            go.AddComponent<AudioLowPassFilter>().cutoffFrequency = cutoff;
+            return new MarshAmbience.Layer { source = source, dayVolume = day, duskVolume = dusk, cutoff = cutoff };
         }
     }
 }

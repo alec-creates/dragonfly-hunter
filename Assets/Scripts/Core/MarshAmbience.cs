@@ -17,6 +17,8 @@ namespace DragonflyHunter.Core
             public AudioSource source;
             [Range(0f, 1f)] public float dayVolume = 0.5f;
             [Range(0f, 1f)] public float duskVolume = 0.5f;
+            [Tooltip("Gentle low pass above water, in Hz: takes the hiss off noisy layers. 22000 leaves the layer as recorded.")]
+            public float cutoff = 22000f;
             [NonSerialized] public AudioLowPassFilter muffle;
         }
 
@@ -60,14 +62,14 @@ namespace DragonflyHunter.Core
             underwater = Mathf.MoveTowards(underwater, below ? 1f : 0f, step);
 
             float dusk = cycle != null ? cycle.Dusk : 0f;
-            float cutoff = Mathf.Lerp(22000f, underwaterCutoff, underwater);
             float gain = Mathf.Lerp(1f, underwaterVolume, underwater);
             for (int i = 0; i < layers.Length; i++)
             {
                 Layer layer = layers[i];
                 if (layer.source == null) continue;
                 layer.source.volume = Mathf.Lerp(layer.dayVolume, layer.duskVolume, dusk) * gain;
-                if (layer.muffle != null) layer.muffle.cutoffFrequency = cutoff;
+                if (layer.muffle != null)
+                    layer.muffle.cutoffFrequency = Mathf.Lerp(Mathf.Clamp(layer.cutoff, 10f, 22000f), Mathf.Min(underwaterCutoff, layer.cutoff), underwater);
             }
         }
     }
