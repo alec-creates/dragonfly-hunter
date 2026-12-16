@@ -568,8 +568,9 @@ namespace DragonflyHunter.Networking
         }
 
         /// <summary>
-        /// After a rebuild, a moth larva already crawling starts again in its new grass (it keeps to a box round where it
-        /// began). The very first build happens before the live marsh starts its first life, which places it anyway.
+        /// After a rebuild, a juvenile already out in the marsh (a moth larva in its grass, a mantis nymph in its reeds)
+        /// starts again in its moved habitat. The dragonfly nymph's pond does not move. The very first build happens
+        /// before the live marsh starts its first life, which places it anyway.
         /// </summary>
         private void RestartLarva()
         {
@@ -578,11 +579,12 @@ namespace DragonflyHunter.Networking
                 juvenileStarted = true;
                 return;
             }
-            if (live.IsAdult || live.CurrentSpecies != SpeciesId.Moth) return;
+            SpeciesId species = live.CurrentSpecies;
+            if (live.IsAdult || species == SpeciesId.Dragonfly || !SpeciesCatalog.TryGetFirstStage(species, out LifeStageId stage)) return;
             GameObject body = live.ActiveJuvenileBody;
-            HabitatZone zone = live.FindHabitat(SpeciesId.Moth, LifeStageId.Larva);
-            if (body == null || zone == null || !body.TryGetComponent(out MothLarvaController larva)) return;
-            larva.BeginLife(zone.RandomStartPoint(ZoneMargin), body.transform.rotation);
+            HabitatZone zone = live.FindHabitat(species, stage);
+            if (body == null || zone == null || !body.TryGetComponent(out ILifeBody juvenile)) return;
+            juvenile.BeginLife(zone.RandomStartPoint(ZoneMargin), body.transform.rotation);
         }
 
         // ---------- Helpers ----------

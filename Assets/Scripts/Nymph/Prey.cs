@@ -34,6 +34,9 @@ namespace DragonflyHunter.Nymph
 
         public bool UsesCustomMovement => useCustomMovement;
 
+        /// <summary>For prey made at run time: another component moves it. Call before its first frame.</summary>
+        public void UseCustomMovement() => useCustomMovement = true;
+
         /// <summary>Centre of the pond this prey keeps to. Set by its spawner; the origin for prey placed by hand.</summary>
         public Vector3 ArenaCentre { get; set; }
 

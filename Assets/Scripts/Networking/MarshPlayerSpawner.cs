@@ -11,8 +11,9 @@ namespace DragonflyHunter.Networking
     /// Connection approval admits up to <see cref="MarshSessionConfig.MaxPlayers"/> players on the host's game
     /// version (sent as the connection payload) and never creates a player object. In the live marsh a new life
     /// starts as a local juvenile, so a client asks for its adult when it molts (at its emergence point) and asks
-    /// for it to be removed when its next life starts. Both go through one named message to the host, which owns
-    /// every spawn; <see cref="PrefabFor"/> is where juvenile and NPC bodies will plug in. A spawn request carries the
+    /// for it to be removed when its next life starts. A juvenile others can see (<see cref="JuvenileCatalog"/>: the
+    /// mantis nymph) is asked for too, as the player object until the molt replaces it. All of these go through one
+    /// named message to the host, which owns every spawn; <see cref="PrefabFor"/> picks the body. A spawn request carries the
     /// player's parts build as ids and the species levels it claims (<see cref="UnlockClaim"/>); the host checks both
     /// with Core's <see cref="LoadoutCheck"/>, logs anything it strips, and stamps the checked build on the bug, which
     /// replicates it to everyone. Rejoining sends the saved build again, so it is kept.
@@ -22,12 +23,14 @@ namespace DragonflyHunter.Networking
     {
         private const string SpawnMessage = "marsh-spawn";
         private const int RemoveRequest = -1;
-        private const int RequestBytes = sizeof(int) * 2 + sizeof(float) * 4;
+        private const int RequestBytes = sizeof(int) * 3 + sizeof(float) * 4;
         private const int MaxRequestBytes = 2048;
 
         private readonly NetworkManager manager;
         private readonly GameObject dragonflyPrefab;
         private readonly GameObject mothPrefab;
+        private GameObject mantisPrefab;
+        private GameObject mantisNymphPrefab;
         private readonly string version;
         private bool handlerRegistered;
 
@@ -47,11 +50,26 @@ namespace DragonflyHunter.Networking
             manager.OnServerStopped += UnregisterHandler;
         }
 
-        /// <summary>True for species that have a marsh body: the Dragonfly and the Moth. The Praying Mantis arrives later.</summary>
-        public bool IsPlayable(SpeciesId species) => PrefabFor(species) != null;
+        /// <summary>True for species whose adult has a shared marsh body: the Dragonfly, the Moth and the Praying Mantis.</summary>
+        public bool IsPlayable(SpeciesId species) => PrefabFor(species, LifeStageId.Adult) != null;
+
+        /// <summary>True when other players see this species' juvenile, so it gets a shared body too (the mantis nymph).</summary>
+        public bool HasSharedJuvenile(SpeciesId species) =>
+            JuvenileCatalog.IsSharedOnline(species) && PrefabFor(species, JuvenileCatalog.Get(species).Stage) != null;
 
         /// <summary>True once this machine's player bug is in the marsh.</summary>
         public bool HasLocalBug => LocalBugId != ulong.MaxValue;
+
+        /// <summary>True while this machine's player bug is a shared juvenile rather than an adult.</summary>
+        public bool LocalBugIsJuvenile
+        {
+            get
+            {
+                if (!manager.IsListening || manager.SpawnManager == null) return false;
+                NetworkObject player = manager.SpawnManager.GetLocalPlayerObject();
+                return player != null && player.GetComponent<NetworkMantisNymph>() != null;
+            }
+        }
 
         /// <summary>Network id of this machine's player bug, or ulong.MaxValue when it has none.</summary>
         public ulong LocalBugId
@@ -70,26 +88,35 @@ namespace DragonflyHunter.Networking
         /// <paramref name="buildIds"/> is the player's parts build (<see cref="PartBuildSync.Write"/>).
         /// </summary>
         public void RequestSpawn(SpeciesId species, Vector3 position, Quaternion rotation, string buildIds) =>
-            Send((int)species, position, rotation.eulerAngles.y, PlayerLineage.Local, buildIds ?? "", LocalClaim());
+            Send((int)species, LifeStageId.Adult, position, rotation.eulerAngles.y, PlayerLineage.Local, buildIds ?? "", LocalClaim());
+
+        /// <summary>Asks the host for the shared copy of this machine's juvenile (<see cref="HasSharedJuvenile"/>) at this pose.</summary>
+        public void RequestJuvenile(SpeciesId species, Vector3 position, Quaternion rotation)
+        {
+            JuvenileDefinition juvenile = JuvenileCatalog.Get(species);
+            if (juvenile == null) return;
+            Send((int)species, juvenile.Stage, position, rotation.eulerAngles.y, PlayerLineage.Local, "", "");
+        }
 
         /// <summary>Asks the host to remove this machine's bug: a new life starts as a local juvenile.</summary>
-        public void RequestRemove() => Send(RemoveRequest, Vector3.zero, 0f, 0, "", "");
+        public void RequestRemove() => Send(RemoveRequest, LifeStageId.Adult, Vector3.zero, 0f, 0, "", "");
 
         private static string LocalClaim() => GameSession.Exists ? UnlockClaim.From(GameSession.Instance.Parts).Write() : "";
 
         // lineage: the sender's save lineage id (PlayerLineage.Local), stamped on the bug so every machine sees one family.
-        private void Send(int request, Vector3 position, float yaw, int lineage, string buildIds, string claim)
+        private void Send(int request, LifeStageId stage, Vector3 position, float yaw, int lineage, string buildIds, string claim)
         {
             if (!manager.IsListening) return;
             if (manager.IsServer)
             {
-                Handle(manager.LocalClientId, request, position, yaw, lineage, buildIds, claim);
+                Handle(manager.LocalClientId, request, stage, position, yaw, lineage, buildIds, claim);
                 return;
             }
 
             int textBytes = (buildIds.Length + claim.Length) * 2 + sizeof(int) * 2;
             using var writer = new FastBufferWriter(RequestBytes + textBytes, Allocator.Temp, MaxRequestBytes);
             writer.WriteValueSafe(request);
+            writer.WriteValueSafe((int)stage);
             writer.WriteValueSafe(position);
             writer.WriteValueSafe(yaw);
             writer.WriteValueSafe(lineage);
@@ -107,13 +134,25 @@ namespace DragonflyHunter.Networking
             if (manager.ConnectionApprovalCallback == Approve) manager.ConnectionApprovalCallback = null;
         }
 
-        /// <summary>The shared body for a species' adult; juveniles are local to each player.</summary>
-        private GameObject PrefabFor(SpeciesId species)
+        /// <summary>
+        /// The shared body for a species at a stage: every adult, and the juveniles others can see. Other juveniles are
+        /// local to each player. The mantis bodies are found among the registered network prefabs.
+        /// </summary>
+        private GameObject PrefabFor(SpeciesId species, LifeStageId stage)
         {
+            if (stage != LifeStageId.Adult)
+            {
+                if (species != SpeciesId.PrayingMantis || !JuvenileCatalog.IsSharedOnline(species)) return null;
+                if (mantisNymphPrefab == null) mantisNymphPrefab = NetworkPrefabLookup.Find<NetworkMantisNymph>(manager);
+                return mantisNymphPrefab;
+            }
             switch (species)
             {
                 case SpeciesId.Dragonfly: return dragonflyPrefab;
                 case SpeciesId.Moth: return mothPrefab;
+                case SpeciesId.PrayingMantis:
+                    if (mantisPrefab == null) mantisPrefab = NetworkPrefabLookup.Find<NetworkMantis>(manager);
+                    return mantisPrefab;
                 default: return null;
             }
         }
@@ -166,18 +205,20 @@ namespace DragonflyHunter.Networking
         private void OnSpawnRequest(ulong senderId, FastBufferReader reader)
         {
             reader.ReadValueSafe(out int request);
+            reader.ReadValueSafe(out int stage);
             reader.ReadValueSafe(out Vector3 position);
             reader.ReadValueSafe(out float yaw);
             reader.ReadValueSafe(out int lineage);
             reader.ReadValueSafe(out string buildIds);
             reader.ReadValueSafe(out string claim);
-            Handle(senderId, request, position, yaw, lineage, buildIds, claim);
+            Handle(senderId, request, (LifeStageId)stage, position, yaw, lineage, buildIds, claim);
         }
 
-        private void Handle(ulong clientId, int request, Vector3 position, float yaw, int lineage, string buildIds, string claim)
+        private void Handle(ulong clientId, int request, LifeStageId stage, Vector3 position, float yaw, int lineage, string buildIds, string claim)
         {
             if (request == RemoveRequest) Remove(clientId);
-            else Spawn(clientId, (SpeciesId)request, position, yaw, lineage, buildIds, claim);
+            else if (stage == LifeStageId.Adult) Spawn(clientId, (SpeciesId)request, position, yaw, lineage, buildIds, claim);
+            else SpawnJuvenile(clientId, (SpeciesId)request, stage, position, yaw);
         }
 
         /// <summary>Host only: the player's shared bug goes away while their next juvenile grows.</summary>
@@ -191,7 +232,7 @@ namespace DragonflyHunter.Networking
         /// <summary>Host only. A new adult is always a fresh body: any old one (a dead bug) is despawned first.</summary>
         private void Spawn(ulong clientId, SpeciesId species, Vector3 position, float yaw, int lineage, string buildIds, string claim)
         {
-            GameObject prefab = PrefabFor(species);
+            GameObject prefab = PrefabFor(species, LifeStageId.Adult);
             if (prefab == null || !manager.ConnectedClients.TryGetValue(clientId, out NetworkClient client)) return;
 
             LoadoutVerdict verdict = LoadoutCheck.Check(species, PartBuildSync.Split(buildIds), UnlockClaim.Parse(claim));
@@ -214,6 +255,26 @@ namespace DragonflyHunter.Networking
                 moth.SetLineage(lineage);
                 moth.SetBuild(checkedIds);
             }
+            if (instance.TryGetComponent(out NetworkMantis mantis))
+            {
+                mantis.SetLineage(lineage);
+                mantis.SetBuild(checkedIds);
+                // The host walks every mantis, so it keeps each one inside the marsh's glass.
+                MarshSpawner marsh = Object.FindAnyObjectByType<MarshSpawner>();
+                if (marsh != null && marsh.Layout != null) mantis.Controller.SetArenaHalfSize(marsh.Layout.PlayableBounds.size * 0.5f);
+            }
+            instance.GetComponent<NetworkObject>().SpawnAsPlayerObject(clientId, true);
+        }
+
+        /// <summary>Host only: the shared copy of a juvenile others can see, as the player object until its molt.</summary>
+        private void SpawnJuvenile(ulong clientId, SpeciesId species, LifeStageId stage, Vector3 position, float yaw)
+        {
+            GameObject prefab = PrefabFor(species, stage);
+            if (prefab == null || !manager.ConnectedClients.TryGetValue(clientId, out NetworkClient client)) return;
+            NetworkObject current = client.PlayerObject;
+            if (current != null) current.Despawn(true);
+            float facing = float.IsNaN(yaw) || float.IsInfinity(yaw) ? 0f : yaw;
+            GameObject instance = Object.Instantiate(prefab, SpawnPosition(clientId, position, prefab), Quaternion.Euler(0f, facing, 0f));
             instance.GetComponent<NetworkObject>().SpawnAsPlayerObject(clientId, true);
         }
     }

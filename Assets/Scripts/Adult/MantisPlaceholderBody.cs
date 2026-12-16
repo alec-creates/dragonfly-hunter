@@ -9,7 +9,8 @@ namespace DragonflyHunter.Adult
     /// mantis is playable before it has a real model. It builds nothing when the body already has a "Model" child, so
     /// dropping a real model in (named Model, with Head, Thorax, Abdomen and WingPivotL/R for the part sockets) replaces it.
     /// The primitives carry no colliders: the body's own collider is the only one. Runs before the network glue so the
-    /// worn parts find their sockets.
+    /// worn parts find their sockets. With <c>nymph</c> set it builds the wingless mantis nymph instead
+    /// (<see cref="MantisPlaceholderShape.NymphParts"/>).
     /// </summary>
     [DefaultExecutionOrder(-50)]
     public class MantisPlaceholderBody : MonoBehaviour
@@ -21,24 +22,33 @@ namespace DragonflyHunter.Adult
         [SerializeField] private Material bodyMaterial;
         [Tooltip("Optional. Without one, a plain lit material is made in pale green.")]
         [SerializeField] private Material wingMaterial;
+        [Tooltip("Build the wingless nymph instead of the adult.")]
+        [SerializeField] private bool nymph;
 
         private void Awake()
         {
             if (transform.Find(MantisPlaceholderShape.ModelName) != null) return;
             Build(transform, bodyMaterial != null ? bodyMaterial : MakeMaterial(BodyGreen),
-                wingMaterial != null ? wingMaterial : MakeMaterial(WingGreen));
+                wingMaterial != null ? wingMaterial : MakeMaterial(WingGreen), nymph);
+        }
+
+        /// <summary>Builds the nymph model under <paramref name="root"/> in the default greens, for a body made at run time.</summary>
+        public static Transform BuildNymph(Transform root)
+        {
+            Material body = MakeMaterial(BodyGreen);
+            return Build(root, body, body, true); // the nymph has no wings
         }
 
         /// <summary>Builds the model under <paramref name="root"/> and returns it.</summary>
-        public static Transform Build(Transform root, Material body, Material wing)
+        public static Transform Build(Transform root, Material body, Material wing, bool nymph = false)
         {
             var model = new GameObject(MantisPlaceholderShape.ModelName).transform;
             model.SetParent(root, false);
-            model.localPosition = new Vector3(0f, MantisPlaceholderShape.ModelHeight, 0f);
-            model.localRotation = Quaternion.Euler(-MantisPlaceholderShape.StancePitch, 0f, 0f);
-            model.localScale = Vector3.one * MantisPlaceholderShape.Size;
+            model.localPosition = new Vector3(0f, nymph ? MantisPlaceholderShape.NymphModelHeight : MantisPlaceholderShape.ModelHeight, 0f);
+            model.localRotation = Quaternion.Euler(-(nymph ? MantisPlaceholderShape.NymphStancePitch : MantisPlaceholderShape.StancePitch), 0f, 0f);
+            model.localScale = Vector3.one * (nymph ? MantisPlaceholderShape.NymphSize : MantisPlaceholderShape.Size);
 
-            IReadOnlyList<MantisShapePart> parts = MantisPlaceholderShape.Parts;
+            IReadOnlyList<MantisShapePart> parts = nymph ? MantisPlaceholderShape.NymphParts : MantisPlaceholderShape.Parts;
             var built = new Dictionary<string, Transform>(parts.Count);
             for (int i = 0; i < parts.Count; i++)
             {

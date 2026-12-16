@@ -120,6 +120,7 @@ namespace DragonflyHunter.Networking
             var half = new Vector2(bounds.width * 0.5f - BoxInset, bounds.height * 0.5f - BoxInset);
             if (body.TryGetComponent(out DragonflyController dragonfly)) dragonfly.SetArenaHalfSize(half);
             if (body.TryGetComponent(out MothController moth)) moth.SetArenaHalfSize(half);
+            if (body.TryGetComponent(out MantisController mantis)) mantis.SetArenaHalfSize(half);
         }
     }
 }
