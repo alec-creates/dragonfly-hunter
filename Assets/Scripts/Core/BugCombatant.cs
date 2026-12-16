@@ -5,7 +5,7 @@ namespace DragonflyHunter.Core
     /// <summary>
     /// One bug at the moment the server resolves a strike or advances a tick.
     /// A readonly copy: <see cref="Tick"/>, <see cref="TryDodge"/>, and the apply methods return the next value.
-    /// Id 0 is a legal id, matching <see cref="NearbyBugSnapshot"/>, but two live bugs must not share an id
+    /// Id 0 is a legal id, matching <see cref="NpcAiContact"/>, but two live bugs must not share an id
     /// or a strike reads as hitting yourself. Lineage 0 is unaffiliated. A shared non-zero lineage is family.
     /// Build wild states with the constructor (bad packets are rejected by <see cref="PvpStrikeRules"/>).
     /// <see cref="Hatch"/> is the clean spawn.

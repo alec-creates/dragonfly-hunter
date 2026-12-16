@@ -8,8 +8,11 @@ namespace DragonflyHunter.Core
     /// </summary>
     public static class PartConditions
     {
-        /// <summary>Below this speed, in metres per second, a bug counts as still (and slow).</summary>
-        public const float StillSpeed = 0.35f;
+        /// <summary>
+        /// At or below this speed, in metres per second, a bug counts as still (and slow). It is the shared
+        /// <see cref="StillnessTuning.DefaultStillSpeed"/>, so part effects agree with mantis camouflage and NPC ambushes.
+        /// </summary>
+        public const float StillSpeed = StillnessTuning.DefaultStillSpeed;
         /// <summary>Below this speed a bug counts as moving slowly: hovering, drifting, creeping.</summary>
         public const float SlowSpeed = 2.5f;
         /// <summary>At or above this speed a bug counts as flying fast: a dragonfly's cruise or a moth's flutter.</summary>
@@ -37,10 +40,21 @@ namespace DragonflyHunter.Core
             if (inReeds) flags |= PartCondition.InReeds;
             if (darting) return flags | PartCondition.Darting | PartCondition.FlyingFast;
             if (float.IsNaN(speed) || speed < 0f) return flags;
-            if (speed < StillSpeed) flags |= PartCondition.Still;
+            if (StillnessTuning.Default.IsStillSpeed(speed)) flags |= PartCondition.Still;
             if (speed < SlowSpeed) flags |= PartCondition.Slow;
             if (speed >= FastSpeed) flags |= PartCondition.FlyingFast;
             return flags;
+        }
+
+        /// <summary>
+        /// Motion flags with <see cref="PartCondition.Still"/> taken from a <see cref="StillnessTracker"/> the caller ticks
+        /// with the same speed, so the flag drops the moment cover breaks (an attack) as well as when the bug moves.
+        /// </summary>
+        public static PartCondition FromMotion(StillnessTracker stillness, float speed, bool darting, bool inReeds)
+        {
+            PartCondition flags = FromMotion(speed, darting, inReeds);
+            if (stillness == null || darting) return flags;
+            return stillness.IsStill ? flags | PartCondition.Still : flags & ~PartCondition.Still;
         }
     }
 }

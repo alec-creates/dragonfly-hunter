@@ -182,18 +182,42 @@ namespace DragonflyHunter.Tests.EditMode
         }
 
         [Test]
-        public void MantisAmbushesPreyInsideTheAmbushRadiusAndHoldsStill()
+        public void MantisStalksPreyThenHoldsStillInsideTheAmbushRadius()
         {
             NpcAiBrain brain = NpcAiFixtures.Brain(NpcBugKind.PrayingMantis, new NpcPlanePoint(0f, 0f), 1);
             NpcAiSelf self = NpcAiFixtures.Self(NpcBugKind.PrayingMantis, hunger: 1f);
 
-            // Default ambush radius 2.5: a moth at 4 m is ignored, one at 2 m is engaged.
-            Assert.AreEqual(NpcAiState.Idle, NpcAiFixtures.Tick(brain, self, 0.1f, NpcAiFixtures.Contact(2, NpcBugKind.Moth, 4f, 0f)).State);
+            // Starving: hunt (stalk) radius 8, ambush radius 2.5. A moth at 9 m is ignored.
+            Assert.AreEqual(NpcAiState.Idle, NpcAiFixtures.Tick(brain, self, 0.1f, NpcAiFixtures.Contact(2, NpcBugKind.Moth, 9f, 0f)).State);
 
-            NpcAiDecision decision = NpcAiFixtures.Tick(brain, self, 0.1f, NpcAiFixtures.Contact(2, NpcBugKind.Moth, 2f, 0f));
+            // At 5 m it creeps toward the moth at the starving hunt urgency, and does not strike.
+            NpcAiDecision stalk = NpcAiFixtures.Tick(brain, self, 0.1f, NpcAiFixtures.Contact(2, NpcBugKind.Moth, 5f, 0f));
+            Assert.AreEqual(NpcAiState.Hunt, stalk.State);
+            Assert.AreEqual(NpcAiTargetReason.Prey, stalk.TargetReason);
+            Assert.AreEqual(1f, stalk.Direction.X, 1e-5f);
+            Assert.AreEqual(NpcAiTuning.CreateDefault(NpcBugKind.PrayingMantis).HuntUrgencyStarving, stalk.Urgency, 1e-5f);
+            Assert.IsFalse(stalk.WantsStrike);
+
+            // Inside 2.5 m it freezes and lets the prey come.
+            NpcAiDecision freeze = NpcAiFixtures.Tick(brain, self, 0.1f, NpcAiFixtures.Contact(2, NpcBugKind.Moth, 2f, 0f));
+            Assert.AreEqual(NpcAiState.Hunt, freeze.State);
+            Assert.AreEqual(0f, freeze.Direction.SqrMagnitude);
+            Assert.AreEqual(0f, freeze.Urgency);
+        }
+
+        [Test]
+        public void AnAmbusherWhoseHuntRadiusIsInsideTheAmbushRadiusNeverStalks()
+        {
+            NpcAiTuning tuning = NpcAiFixtures.Tuning(
+                kind: NpcBugKind.PrayingMantis, isTerritorial: false, isAmbusher: true, patrolPointCount: 0,
+                huntRadiusSated: 2f, huntRadiusStarving: 2f, giveUpDistanceSated: 3f, giveUpDistanceStarving: 3f,
+                ambushRadius: 2.5f, strikeRadius: 1.5f, fleeRadius: 0f, fleeSafeRadius: 0f);
+            NpcAiBrain brain = NpcAiFixtures.Brain(tuning);
+            NpcAiSelf self = NpcAiFixtures.Self(NpcBugKind.PrayingMantis, hunger: 1f);
+
+            Assert.AreEqual(NpcAiState.Idle, NpcAiFixtures.Tick(brain, self, 0.1f, NpcAiFixtures.Contact(2, NpcBugKind.Moth, 3f, 0f)).State);
+            NpcAiDecision decision = NpcAiFixtures.Tick(brain, self, 0.1f, NpcAiFixtures.Contact(2, NpcBugKind.Moth, 2.4f, 0f));
             Assert.AreEqual(NpcAiState.Hunt, decision.State);
-            Assert.AreEqual(NpcAiTargetReason.Prey, decision.TargetReason);
-            Assert.AreEqual(0f, decision.Direction.SqrMagnitude);
             Assert.AreEqual(0f, decision.Urgency);
         }
 

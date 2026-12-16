@@ -13,7 +13,8 @@ namespace DragonflyHunter.Networking
     /// and the next plan refills it, the same way the fly spawners do.
     /// In a generated marsh (<see cref="UseSpawnZones"/>) NPCs appear in the layout's spawn zones instead: each picks a
     /// zone, starts at its habitat's height above the ground there, and roams a box of its habitat's size centred on
-    /// that zone and kept inside the glass (<see cref="MarshLayoutQueries.NpcArea"/>).
+    /// that zone and kept inside the glass (<see cref="MarshLayoutQueries.NpcArea"/>). The box's centre is the home its
+    /// <see cref="NpcAiDriver"/> hands the <see cref="NpcAiBrain"/>, so each NPC patrols and holds territory in its zone.
     /// </summary>
     public class MarshNpcSpawner : MonoBehaviour, INpcSpawner
     {
@@ -26,6 +27,8 @@ namespace DragonflyHunter.Networking
             public HabitatZone zone;
             [Tooltip("Half the size of the area the NPCs keep to, around the zone's position.")]
             public Vector3 areaHalfSize;
+            [Tooltip("Optional NPC AI tuning for this species. Empty uses the prefab driver's profile, or the code defaults.")]
+            public NpcAiProfile aiProfile;
         }
 
         [SerializeField] private EcosystemDirector director;
@@ -38,7 +41,6 @@ namespace DragonflyHunter.Networking
         private const int MaxPendingDeaths = 16;
         private readonly float[,] deathClocks = new float[SpeciesCatalog.Count, MaxPendingDeaths];
         private readonly int[] pendingDeaths = new int[SpeciesCatalog.Count];
-        private readonly NpcDecisionConfig decisions = NpcDecisionConfig.CreateDefault();
         private Action<NpcBug> onRemoved;
         private MarshLayout layout;
         private WorldRole role;
@@ -157,7 +159,7 @@ namespace DragonflyHunter.Networking
             // Networked objects must sit at the root; offline NPCs stay tidy under the spawner.
             Transform parent = role == WorldRole.Offline ? transform : null;
             NpcBug bug = Instantiate(habitat.prefab, position, Quaternion.Euler(0f, UnityEngine.Random.Range(0f, 360f), 0f), parent);
-            bug.Begin(decisions, unchecked(spawned++ * 7919 + (int)habitat.species), centre, half);
+            bug.Begin(habitat.aiProfile, unchecked(spawned++ * 7919 + (int)habitat.species), centre, half);
             bug.Removed += onRemoved;
             live[(int)habitat.species].Add(bug);
             NetSession.SpawnIfAuthority(bug.gameObject);

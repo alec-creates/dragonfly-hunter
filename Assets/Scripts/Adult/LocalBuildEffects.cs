@@ -8,7 +8,8 @@ namespace DragonflyHunter.Adult
     /// What the local player's parts build does on this machine, apart from stats (which <see cref="Traits.Get"/> folds in):
     /// shows the build on the offline adult body (online, the networked bug shows the build the host replicated), tells
     /// <see cref="GameSession.BuildConditions"/> the light (day or dusk) and what the local flyer is doing (still, slow,
-    /// fast, darting, in the mantis reeds; see <see cref="PartConditions"/>), and runs Night Vision Eyes. Night vision is
+    /// fast, darting, in the mantis reeds; see <see cref="PartConditions"/>, with "still" from the shared
+    /// <see cref="StillnessTracker"/> so part effects agree with mantis camouflage), and runs Night Vision Eyes. Night vision is
     /// a view for this player only: after <see cref="MarshDayCycle"/> sets the light each frame, it lifts the fog and the
     /// darkness at dusk, more the deeper the dusk, at <see cref="PartBuild.AbilityStrength"/> on a foreign body.
     /// Created automatically and kept across scene loads.
@@ -23,6 +24,7 @@ namespace DragonflyHunter.Adult
         private static readonly Color NightTint = new Color(0.10f, 0.22f, 0.10f);
 
         private readonly List<string> ids = new List<string>(6);
+        private readonly StillnessTracker stillness = new StillnessTracker();
         private LiveMarsh liveMarsh;
         private MarshDayCycle dayCycle;
         private ChaseCamera chase;
@@ -85,7 +87,9 @@ namespace DragonflyHunter.Adult
             if (flyer == null) return light;
             Vector3 position = flyer.transform.position;
             bool inReeds = reeds != null && reeds.Contains(position);
-            return light | PartConditions.FromMotion(flyer.Velocity.magnitude, flyer.IsDarting, inReeds);
+            float speed = flyer.Velocity.magnitude;
+            stillness.Tick(Time.deltaTime, speed, flyer.IsDarting);
+            return light | PartConditions.FromMotion(stillness, speed, flyer.IsDarting, inReeds);
         }
 
         /// <summary>The offline adult (the scene's own body) wears the lineage's build; re-dressed when either changes.</summary>
