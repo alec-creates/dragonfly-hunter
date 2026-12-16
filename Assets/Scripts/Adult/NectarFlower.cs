@@ -1,3 +1,4 @@
+using System;
 using DragonflyHunter.Core;
 using UnityEngine;
 
@@ -20,6 +21,9 @@ namespace DragonflyHunter.Adult
         [SerializeField] private GameObject petals;
 
         private float sipTimer;
+
+        /// <summary>The local moth took a sip: the moth and the bloom. Hit feedback plays the eater's catch effect.</summary>
+        public static event Action<Transform, Vector3> AnySipped;
         private float refillAt;
 
         public bool HasNectar => Time.time >= refillAt;
@@ -46,6 +50,7 @@ namespace DragonflyHunter.Adult
             if (sipTimer < sipSeconds) return;
             sipTimer = 0f;
             refillAt = Time.time + refillSeconds;
+            AnySipped?.Invoke(moth, transform.position);
             if (rareBloom && !life.Tracker.HasRareBloom) life.DiscoverRareBloom();
             else life.AddNectar(MothRules.NectarPerFlower);
         }
