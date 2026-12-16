@@ -69,7 +69,7 @@ namespace DragonflyHunter.Core
             {
                 ripple.startSize *= 0.55f;
                 ripple.startLifetime *= 0.8f;
-                ripple.position += new Vector3(0f, 0.002f, 0f);
+                ripple.position += new Vector3(0f, 0.01f, 0f);
                 rings.Emit(ripple, 1);
             }
         }

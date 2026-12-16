@@ -303,6 +303,8 @@ namespace DragonflyHunter.Core
             {
                 var mesh = new Mesh { name = name, indexFormat = vertices.Count > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16 };
                 mesh.SetVertices(vertices);
+                // Flat-coloured materials; zero UVs keep any texture they carry at one steady texel.
+                mesh.SetUVs(0, new List<Vector2>(new Vector2[vertices.Count]));
                 mesh.SetTriangles(triangles, 0);
                 mesh.RecalculateNormals();
                 mesh.RecalculateBounds();
