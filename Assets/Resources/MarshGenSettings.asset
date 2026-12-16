@@ -1,0 +1,49 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5aa254499a41441fb538da3fd89a0c99, type: 3}
+  m_Name: MarshGenSettings
+  m_EditorClassIdentifier: DragonflyHunter.Core::DragonflyHunter.Core.MarshGenSettings
+  mapSize: {x: 80, y: 220}
+  edgeMargin: 6
+  terrainSampleSpacing: 2
+  terrainAmplitude: 1.2
+  terrainNoiseScale: 24
+  pondDepth: 1.5
+  pondCountMin: 3
+  pondCountMax: 5
+  pondRadiusMin: 4
+  pondRadiusMax: 9
+  pondIrregularity: 0.25
+  pondShapePoints: 16
+  pondGap: 6
+  reedBedDensity: 0.8
+  reedBedRadiusMin: 1.5
+  reedBedRadiusMax: 3.5
+  obstacleDensity: 0.6
+  logShare: 0.4
+  flowerPatchDensity: 1.2
+  leafPatchDensity: 1
+  foodPatchRadius: 2.5
+  foodPerPatchMin: 3
+  foodPerPatchMax: 6
+  hazardFrequency: 1
+  thornbushWeight: 1
+  sundewWeight: 1
+  snapTrapWeight: 0.6
+  broadFernWeight: 1
+  hazardSpacing: 6
+  playerSpawnCount: 12
+  spawnSafetyRadius: 12
+  npcSpawnZoneCount: 6
+  npcSpawnZoneRadius: 6
+  glassFadeInDistance: 5
+  glassBounceStrength: 6

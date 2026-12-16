@@ -119,12 +119,15 @@ namespace DragonflyHunter.Networking
         }
 
         /// <summary>
-        /// A spawn point the host trusts: the requested one when it is a real position, otherwise the prefab's marsh
-        /// spawn spread sideways per player (client ids count up and are never reused, so they wrap).
+        /// A spawn point the host trusts: the requested one when it is a real position, otherwise one of the generated
+        /// marsh's player starts (or, without one, the prefab's marsh spawn spread sideways per player). Client ids
+        /// count up and are never reused, so they wrap.
         /// </summary>
         private static Vector3 SpawnPosition(ulong clientId, Vector3 requested, GameObject prefab)
         {
             if (IsFinite(requested) && requested.sqrMagnitude > 0.0001f) return requested;
+            MarshSpawner marsh = Object.FindAnyObjectByType<MarshSpawner>();
+            if (marsh != null && marsh.Layout != null) return MarshLayoutQueries.PlayerStart(marsh.Layout, clientId, MarshSpawner.AdultStartHeight);
             ulong slot = clientId % (ulong)MarshSessionConfig.MaxPlayers;
             return prefab.transform.position + Vector3.right * (MarshSessionConfig.SpawnSpacing * slot);
         }

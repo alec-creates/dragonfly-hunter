@@ -18,7 +18,10 @@ namespace DragonflyHunter.Nymph
         [SerializeField] private float scurryCooldown = 2f;
         [Tooltip("The larva keeps to this box around its habitat zone's centre, on the ground.")]
         [SerializeField] private Vector3 areaHalfSize = new Vector3(10f, 0f, 14f);
+        [Tooltip("Height above the ground the larva crawls at. It follows the ground's rises and dips.")]
         [SerializeField] private float groundHeight = 0.15f;
+
+        private readonly RaycastHit[] groundHits = new RaycastHit[8];
 
         private Vector3 areaCentre;
         private float scurryLeft;
@@ -35,7 +38,8 @@ namespace DragonflyHunter.Nymph
             HabitatZone zone = FindZone();
             if (zone != null) areaCentre = zone.transform.position;
             hasArea = true;
-            transform.SetPositionAndRotation(new Vector3(position.x, groundHeight, position.z), Quaternion.Euler(0f, rotation.eulerAngles.y, 0f));
+            transform.SetPositionAndRotation(new Vector3(position.x, GroundUnder(position) + groundHeight, position.z),
+                                             Quaternion.Euler(0f, rotation.eulerAngles.y, 0f));
             Velocity = Vector3.zero;
             scurryLeft = 0f;
             scurryCooldownLeft = 0f;
@@ -78,8 +82,23 @@ namespace DragonflyHunter.Nymph
                 p.x = Mathf.Clamp(p.x, areaCentre.x - areaHalfSize.x, areaCentre.x + areaHalfSize.x);
                 p.z = Mathf.Clamp(p.z, areaCentre.z - areaHalfSize.z, areaCentre.z + areaHalfSize.z);
             }
-            p.y = groundHeight;
+            p.y = GroundUnder(p) + groundHeight;
             transform.position = p;
+        }
+
+        /// <summary>The ground's height under <paramref name="point"/>: the first solid surface below, skipping this larva.</summary>
+        private float GroundUnder(Vector3 point)
+        {
+            var origin = new Vector3(point.x, point.y + 2f, point.z);
+            int count = Physics.RaycastNonAlloc(origin, Vector3.down, groundHits, 6f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            float best = float.NegativeInfinity;
+            for (int i = 0; i < count; i++)
+            {
+                Transform hit = groundHits[i].transform;
+                if (hit == transform || hit.IsChildOf(transform)) continue;
+                if (groundHits[i].point.y > best) best = groundHits[i].point.y;
+            }
+            return float.IsNegativeInfinity(best) ? 0f : best;
         }
     }
 }

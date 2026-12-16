@@ -206,6 +206,9 @@ namespace DragonflyHunter.Adult
             flutterCooldownLeft = flutterCooldown;
         }
 
+        /// <summary>Moves the flight box's walls, such as to a generated marsh's terrarium glass.</summary>
+        public void SetArenaHalfSize(Vector2 halfSize) => arenaHalfSize = halfSize;
+
         private void KeepInsideArena()
         {
             Vector3 p = body.position;
