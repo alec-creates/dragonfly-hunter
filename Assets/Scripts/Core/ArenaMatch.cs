@@ -18,6 +18,14 @@ namespace DragonflyHunter.Core
     /// goes back to the lobby with builds back on the defaults.
     /// </para>
     /// <para>
+    /// That is <see cref="ArenaBuildMode.Draft"/>. Matches start in <see cref="ArenaSettings.BuildMode"/>, which defaults to
+    /// <see cref="ArenaBuildMode.Presets"/> (each player picks a fixed build with <see cref="TryChoosePreset"/>); the host
+    /// can switch between the Draft, Presets and <see cref="ArenaBuildMode.Normalized"/>
+    /// (each player builds freely with <see cref="TrySetLoadout"/>, under the marsh's complexity budget and foreign-part
+    /// cap) while in the lobby. Those modes skip the pick phase: the round results card leads straight to the next round,
+    /// and the chosen build carries through the match and into a rematch.
+    /// </para>
+    /// <para>
     /// Advance the clocks with <see cref="Tick"/> after resolving this frame's strikes, passing seconds elapsed.
     /// Call <see cref="TryAuthorizeStrike"/> before applying damage, <see cref="TryRecordKill"/> when a bite kills,
     /// and <see cref="TryRecordEnvironmentDeath"/> for a hazard. Hitting yourself is not damage: record it with
@@ -42,6 +50,7 @@ namespace DragonflyHunter.Core
         private readonly int catchUpOfferCount;
         private readonly int maxRounds;
         private readonly ArenaTimeoutRule timeoutRule;
+        private ArenaBuildMode buildMode;
         private readonly Random random;
         private readonly List<Player> players = new List<Player>(8);
         private readonly List<CatalogPart> pool = new List<CatalogPart>(32);
@@ -64,6 +73,7 @@ namespace DragonflyHunter.Core
             catchUpOfferCount = settings.CatchUpOfferCount;
             maxRounds = settings.MaxRounds;
             timeoutRule = settings.TimeoutRule;
+            buildMode = settings.BuildMode;
             random = new Random(seed);
         }
 
@@ -79,6 +89,7 @@ namespace DragonflyHunter.Core
         public float RoundResultSeconds => roundResultSeconds;
         public float SpawnProtectionSeconds => spawnProtectionSeconds;
         public int MaxRounds => maxRounds;
+        public ArenaBuildMode BuildMode => buildMode;
 
         /// <summary>Bugs still standing this round. Zero outside a round.</summary>
         public int AliveCount
@@ -123,7 +134,7 @@ namespace DragonflyHunter.Core
             if (SpeciesCatalog.Get(species) == null) return false;
             if (Find(playerId) != null) return false;
 
-            var player = new Player(playerId, species);
+            var player = new Player(playerId, species, buildMode);
             bool inMatch = Phase != ArenaPhase.Waiting;
             player.IsAlive = !inMatch;
             player.Health = inMatch ? 0f : 1f;
@@ -162,9 +173,76 @@ namespace DragonflyHunter.Core
             Player player = Find(playerId);
             if (player == null) return false;
             player.Species = species;
+            player.ResetLoadout(buildMode);
             player.ResetBuild();
             return true;
         }
+
+        // ---------- Build mode and lobby builds ----------
+
+        /// <summary>
+        /// Host: switches how players get their parts. Only in the lobby or after a match (before the rematch). Every
+        /// player's build goes back to the new mode's start: defaults, or the first preset.
+        /// </summary>
+        public ArenaDeny TrySetBuildMode(ArenaBuildMode mode)
+        {
+            if (!Enum.IsDefined(typeof(ArenaBuildMode), mode)) return ArenaDeny.WrongBuildMode;
+            if (!InLobby) return ArenaDeny.MatchInProgress;
+            if (mode == buildMode) return ArenaDeny.None;
+            buildMode = mode;
+            for (int i = 0; i < players.Count; i++)
+            {
+                players[i].ResetLoadout(mode);
+                players[i].ResetBuild();
+            }
+            return ArenaDeny.None;
+        }
+
+        /// <summary>Presets mode: puts preset <paramref name="index"/> of the player's species on their bug, in the lobby.</summary>
+        public ArenaDeny TryChoosePreset(ulong playerId, int index)
+        {
+            if (buildMode != ArenaBuildMode.Presets) return ArenaDeny.WrongBuildMode;
+            if (!InLobby) return ArenaDeny.MatchInProgress;
+            Player player = Find(playerId);
+            if (player == null) return ArenaDeny.UnknownPlayer;
+            ArenaPreset preset = ArenaPresets.Get(player.Species, index);
+            if (preset == null) return ArenaDeny.UnknownPreset;
+            player.SetLoadout(ArenaPresets.Resolve(player.Species, preset).Build);
+            player.ResetBuild();
+            return ArenaDeny.None;
+        }
+
+        /// <summary>
+        /// Normalized mode: the player's own build, in the lobby. Every part is available, but the marsh rules apply (one
+        /// part per slot, fit, the complexity budget and the foreign-part cap); a part that breaks them goes back to the
+        /// default and is listed on <paramref name="result"/>. Null result when the call was refused.
+        /// </summary>
+        public ArenaDeny TrySetLoadout(ulong playerId, IReadOnlyList<string> partIds, out PartBuildResult result)
+        {
+            result = null;
+            if (buildMode != ArenaBuildMode.Normalized) return ArenaDeny.WrongBuildMode;
+            if (!InLobby) return ArenaDeny.MatchInProgress;
+            Player player = Find(playerId);
+            if (player == null) return ArenaDeny.UnknownPlayer;
+            result = NormalizedBuild(player.Species, partIds);
+            player.SetLoadout(result.Build);
+            player.ResetBuild();
+            return ArenaDeny.None;
+        }
+
+        /// <summary>
+        /// A build under the marsh rules with every part unlocked: what Normalized mode and the presets use. Any machine
+        /// can call it, so a client's build screen shows the same result the host will apply.
+        /// </summary>
+        public static PartBuildResult NormalizedBuild(SpeciesId species, IReadOnlyList<string> partIds)
+        {
+            var everything = new AccountProgressionData();
+            for (int i = 0; i < PartCatalog.All.Length; i++) everything.UnlockedPartIds.Add(PartCatalog.All[i].Id);
+            return new PartsEvolutionService(everything).Resolve(species, partIds);
+        }
+
+        /// <summary>Builds can change: the lobby, or a finished match waiting for its rematch.</summary>
+        private bool InLobby => Phase == ArenaPhase.Waiting || Phase == ArenaPhase.Ended;
 
         /// <summary>Starts round 1 from the lobby with at least <see cref="MinPlayers"/> players.</summary>
         public bool TryStart()
@@ -188,7 +266,10 @@ namespace DragonflyHunter.Core
             return true;
         }
 
-        /// <summary>Back to the lobby. Roster and species stay; round wins, kills, builds, and the last outcome do not.</summary>
+        /// <summary>
+        /// Back to the lobby. Roster and species stay; round wins, kills and the last outcome do not. Draft builds go
+        /// back to the defaults; a chosen preset or normalized build stays.
+        /// </summary>
         public void Rematch()
         {
             Phase = ArenaPhase.Waiting;
@@ -236,7 +317,10 @@ namespace DragonflyHunter.Core
                     break;
                 case ArenaPhase.RoundOver:
                     PhaseTimeRemaining = Decay(PhaseTimeRemaining, deltaTime);
-                    if (PhaseTimeRemaining <= 0f) StartPickPhase();
+                    if (PhaseTimeRemaining > 0f) break;
+                    // Only the draft picks between rounds; presets and normalized builds are fixed for the match.
+                    if (buildMode == ArenaBuildMode.Draft) StartPickPhase();
+                    else StartRound();
                     break;
                 case ArenaPhase.Picking:
                     PhaseTimeRemaining = Decay(PhaseTimeRemaining, deltaTime);
@@ -808,6 +892,8 @@ namespace DragonflyHunter.Core
         {
             public readonly ulong Id;
             public readonly CatalogPart[] Build = new CatalogPart[PartCatalog.SlotCount];
+            /// <summary>The build each round starts the match from: defaults, a preset, or a normalized build.</summary>
+            public readonly CatalogPart[] Loadout = new CatalogPart[PartCatalog.SlotCount];
             public readonly List<CatalogPart> Offer = new List<CatalogPart>(4);
             public SpeciesId Species;
             public int RoundWins;
@@ -819,18 +905,38 @@ namespace DragonflyHunter.Core
             public bool HasPicked;
             public bool LostLastRound;
 
-            public Player(ulong id, SpeciesId species)
+            public Player(ulong id, SpeciesId species, ArenaBuildMode mode)
             {
                 Id = id;
                 Species = species;
                 IsAlive = true;
+                ResetLoadout(mode);
                 ResetBuild();
+            }
+
+            /// <summary>The mode's starting build: the first preset in Presets mode, the species defaults otherwise.</summary>
+            public void ResetLoadout(ArenaBuildMode mode)
+            {
+                ArenaPreset first = mode == ArenaBuildMode.Presets ? ArenaPresets.Get(Species, 0) : null;
+                if (first != null)
+                {
+                    SetLoadout(ArenaPresets.Resolve(Species, first).Build);
+                    return;
+                }
+                for (int i = 0; i < Loadout.Length; i++)
+                    Loadout[i] = PartCatalog.GetDefault(Species, (PartSlot)i);
+            }
+
+            public void SetLoadout(PartBuild build)
+            {
+                for (int i = 0; i < Loadout.Length; i++)
+                    Loadout[i] = build.PartAt((PartSlot)i);
             }
 
             public void ResetBuild()
             {
                 for (int i = 0; i < Build.Length; i++)
-                    Build[i] = PartCatalog.GetDefault(Species, (PartSlot)i);
+                    Build[i] = Loadout[i];
             }
         }
     }

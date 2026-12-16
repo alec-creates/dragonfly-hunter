@@ -22,6 +22,28 @@ namespace DragonflyHunter.Core
         /// </summary>
         public const int MilestoneXpBonus = 10;
 
+        /// <summary>
+        /// Flight speed lost per unit of extra <see cref="Stat.Weight"/>: half, so +10% weight is -5% flight speed. The doc
+        /// says weight slows a bug without a number; this is a starting guess.
+        /// </summary>
+        public const float WeightToSpeed = 0.5f;
+
+        /// <summary>How much farther a bloom can be sipped from with Hover Feeding (Long Proboscis), at full strength.</summary>
+        public const float HoverFeedingReach = 0.6f;
+
+        /// <summary>
+        /// Seconds after a dart ends that a bite still counts as "the first bite after a dart" (Snapping Jaws). The doc
+        /// gives no number; 1 s is a starting guess.
+        /// </summary>
+        public const float AfterDartWindowSeconds = 1f;
+
+        /// <summary>
+        /// False when the build's mouth cannot feed on nectar (Hunter Jaws on a Moth) and nothing else in it can.
+        /// A null build drinks as before.
+        /// </summary>
+        public static bool CanDrinkNectar(PartBuild build) =>
+            build == null || !build.HasDrawback(PartDrawback.NoNectarFeeding) || build.HasAbility(PartAbility.NectarFeeding);
+
         /// <summary>Total XP needed to reach each level, indexed by level. One XP per Eco-Point a finished life scores.</summary>
         private static readonly int[] XpForLevel = { 0, 0, 60, 160, 320, 540 };
 
@@ -49,6 +71,27 @@ namespace DragonflyHunter.Core
         {
             float multiplier = 1f + bonus;
             return multiplier < AccountProgressionService.MinStatMultiplier ? AccountProgressionService.MinStatMultiplier : multiplier;
+        }
+
+        /// <summary>
+        /// The flight speed multiplier a build's <see cref="Stat.Weight"/> multiplier costs: 1 when weightless or lighter,
+        /// less as weight is added, floored like every stat.
+        /// </summary>
+        public static float WeightSpeedScale(float weightMultiplier)
+        {
+            if (float.IsNaN(weightMultiplier) || weightMultiplier <= 1f) return 1f;
+            return Multiplier(-(weightMultiplier - 1f) * WeightToSpeed);
+        }
+
+        /// <summary>
+        /// A finished life with the build's extra eggs (Pollen Abdomen, Leaf Abdomen) added to the clutch it laid. A life
+        /// that laid nothing gets none: the parts add to a clutch, they do not make one.
+        /// </summary>
+        public static LifeCompletion WithExtraEggs(in LifeCompletion completion, PartBuild build)
+        {
+            if (build == null || build.ExtraEggs <= 0 || completion.EggsLaid <= 0) return completion;
+            return new LifeCompletion(completion.Species, completion.Ascended, completion.EggsLaid + build.ExtraEggs,
+                completion.SurvivalMilestones);
         }
 
         /// <summary>

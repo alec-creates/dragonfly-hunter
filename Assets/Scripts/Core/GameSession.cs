@@ -431,8 +431,8 @@ namespace DragonflyHunter.Core
             Lineage.PartsBoughtThisGeneration = "";
             Lineage.PendingOffer = RollMutationOffer();
             if (Generation > save.BestGeneration) save.BestGeneration = Generation;
-            // Laying eggs completes this life's goal, credited to the lineage's species.
-            LastLifeReward = Account.RecordLifeCompleted(completion, null);
+            // Laying eggs completes this life's goal, credited to the lineage's species. Abdomen parts add eggs to the clutch.
+            LastLifeReward = Account.RecordLifeCompleted(PartsEvolutionRules.WithExtraEggs(completion, LocalBuild), null);
             Persist();
         }
 

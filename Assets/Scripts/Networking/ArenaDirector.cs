@@ -32,7 +32,7 @@ namespace DragonflyHunter.Networking
         private const int FeedLines = 5;
         private const float FeedSeconds = 6f;
 
-        private enum Command : byte { Join = 1, Pick = 2, RematchVote = 3 }
+        private enum Command : byte { Join = 1, Pick = 2, RematchVote = 3, Preset = 4, Loadout = 5 }
 
         [SerializeField] private ArenaSettings settings = new ArenaSettings();
         [Tooltip("Where bugs start each round, spread round the arena. Players take them in scoreboard order.")]
@@ -280,7 +280,25 @@ namespace DragonflyHunter.Networking
 
         public void Pick(string partId) => SendCommand(Command.Pick, 0, partId ?? "");
 
-        /// <summary>A client asks for a rematch; the host starts it (builds back on defaults) for everyone still here.</summary>
+        /// <summary>Host: how players get their parts (draft, presets or normalized builds). Lobby and match end only.</summary>
+        public bool SetBuildMode(ArenaBuildMode mode)
+        {
+            if (match == null || match.TrySetBuildMode(mode) != ArenaDeny.None) return false;
+            stateDirty = true;
+            return true;
+        }
+
+        /// <summary>Presets mode: wear preset <paramref name="index"/> of this player's species.</summary>
+        public void ChoosePreset(int index) => SendCommand(Command.Preset, index, "");
+
+        /// <summary>Normalized mode: ask for this build; the host applies the marsh rules and sends back what it kept.</summary>
+        public void SetLoadout(IReadOnlyList<string> partIds) =>
+            SendCommand(Command.Loadout, 0, partIds == null ? "" : string.Join(PartBuildSync.Separator.ToString(), partIds));
+
+        /// <summary>
+        /// A client asks for a rematch; the host starts it for everyone still here. Draft builds go back to the defaults;
+        /// a preset or normalized build stays (and can be changed on the results card first).
+        /// </summary>
         public void Rematch()
         {
             if (!IsHost)
@@ -336,8 +354,23 @@ namespace DragonflyHunter.Networking
                 case Command.RematchVote:
                     if (match.Phase == ArenaPhase.Ended) rematchVotes.Add(client);
                     break;
+                case Command.Preset:
+                    match.TryChoosePreset(client, number);
+                    break;
+                case Command.Loadout:
+                    if (match.TrySetLoadout(client, PartBuildSync.Split(text), out PartBuildResult result) == ArenaDeny.None && !result.IsValid)
+                        Debug.Log("Arena: " + NameFor(client) + "'s build broke the marsh rules; kept the defaults for " + Issues(result));
+                    break;
             }
             stateDirty = true;
+        }
+
+        private static string Issues(PartBuildResult result)
+        {
+            var text = new StringBuilder();
+            for (int i = 0; i < result.Issues.Count; i++)
+                text.Append(i > 0 ? ", " : "").Append(result.Issues[i].PartId).Append(" (").Append(result.Issues[i].Kind).Append(')');
+            return text.ToString();
         }
 
         /// <summary>Species that can fight here: a networked adult body with a bite. The dragonfly and the moth.</summary>

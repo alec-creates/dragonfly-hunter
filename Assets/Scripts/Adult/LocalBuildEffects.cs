@@ -7,7 +7,8 @@ namespace DragonflyHunter.Adult
     /// <summary>
     /// What the local player's parts build does on this machine, apart from stats (which <see cref="Traits.Get"/> folds in):
     /// shows the build on the offline adult body (online, the networked bug shows the build the host replicated), tells
-    /// <see cref="GameSession.BuildConditions"/> whether it is day or dusk, and runs Night Vision Eyes. Night vision is
+    /// <see cref="GameSession.BuildConditions"/> the light (day or dusk) and what the local flyer is doing (still, slow,
+    /// fast, darting, in the mantis reeds; see <see cref="PartConditions"/>), and runs Night Vision Eyes. Night vision is
     /// a view for this player only: after <see cref="MarshDayCycle"/> sets the light each frame, it lifts the fog and the
     /// darkness at dusk, more the deeper the dusk, at <see cref="PartBuild.AbilityStrength"/> on a foreign body.
     /// Created automatically and kept across scene loads.
@@ -24,6 +25,8 @@ namespace DragonflyHunter.Adult
         private readonly List<string> ids = new List<string>(6);
         private LiveMarsh liveMarsh;
         private MarshDayCycle dayCycle;
+        private ChaseCamera chase;
+        private HabitatZone reeds;
         private float nextSearch;
         private GameObject dressedBody;
         private PartBuild dressedBuild;
@@ -66,18 +69,23 @@ namespace DragonflyHunter.Adult
 
         private void FindScene()
         {
-            if (liveMarsh != null && dayCycle != null) return;
+            if (liveMarsh != null && dayCycle != null && chase != null) return;
             if (Time.unscaledTime < nextSearch) return;
             nextSearch = Time.unscaledTime + 1f;
             if (liveMarsh == null) liveMarsh = FindAnyObjectByType<LiveMarsh>();
             if (dayCycle == null) dayCycle = FindAnyObjectByType<MarshDayCycle>();
+            if (chase == null) chase = FindAnyObjectByType<ChaseCamera>();
+            if (reeds == null && liveMarsh != null) reeds = liveMarsh.FindHabitat(SpeciesId.PrayingMantis, LifeStageId.Adult);
         }
 
         private PartCondition Conditions()
         {
-            if (dayCycle == null) return PartCondition.Daylight | PartCondition.Sunlight;
-            if (dayCycle.Dusk >= 0.5f) return PartCondition.Dusk;
-            return dayCycle.Dusk < 0.25f ? PartCondition.Daylight | PartCondition.Sunlight : PartCondition.Daylight;
+            PartCondition light = PartConditions.FromLight(dayCycle != null ? dayCycle.Dusk : 0f);
+            IChaseTarget flyer = chase != null ? chase.Following : null;
+            if (flyer == null) return light;
+            Vector3 position = flyer.transform.position;
+            bool inReeds = reeds != null && reeds.Contains(position);
+            return light | PartConditions.FromMotion(flyer.Velocity.magnitude, flyer.IsDarting, inReeds);
         }
 
         /// <summary>The offline adult (the scene's own body) wears the lineage's build; re-dressed when either changes.</summary>

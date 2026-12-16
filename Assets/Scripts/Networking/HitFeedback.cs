@@ -67,6 +67,8 @@ namespace DragonflyHunter.Networking
             MarshStrikes.Landed += OnLanded;
             DragonflyCatcher.AnyCaught += OnCaught;
             NymphStrike.AnyPreyCaught += OnCaught;
+            LeafFood.AnyEaten += OnCaught;
+            NectarFlower.AnySipped += OnCaught;
         }
 
         private void OnDestroy()
@@ -74,6 +76,8 @@ namespace DragonflyHunter.Networking
             MarshStrikes.Landed -= OnLanded;
             DragonflyCatcher.AnyCaught -= OnCaught;
             NymphStrike.AnyPreyCaught -= OnCaught;
+            LeafFood.AnyEaten -= OnCaught;
+            NectarFlower.AnySipped -= OnCaught;
             Unregister();
             EndHitStop();
             if (edgeTex != null) Destroy(edgeTex);

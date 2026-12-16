@@ -334,7 +334,7 @@ namespace DragonflyHunter.Core
             PartCondition state = GameSession.Instance.BuildConditions | situation;
             // The Arena is a level field: only the match build counts, not the marsh lineage's evolution.
             if (GameSession.Instance.InArena)
-                return GameSession.Instance.LocalBuild.StatMultiplier(stat, state);
+                return GameSession.Instance.LocalBuild.StatMultiplier(stat, state) * WeightScale(stat, state);
             LineageData lineage = GameSession.Instance.Lineage;
             float bonus = 0f;
 
@@ -358,8 +358,14 @@ namespace DragonflyHunter.Core
 
             // Never let stacked penalties reach zero or flip sign. The parts build is its own floored layer on top,
             // like the species base stats it includes.
-            return Mathf.Max(0.2f, 1f + bonus) * GameSession.Instance.LocalBuild.StatMultiplier(stat, state);
+            return Mathf.Max(0.2f, 1f + bonus) * GameSession.Instance.LocalBuild.StatMultiplier(stat, state) * WeightScale(stat, state);
         }
+
+        /// <summary>Heavy parts (<see cref="Stat.Weight"/>) slow flight; nothing else reads weight directly.</summary>
+        private static float WeightScale(Stat stat, PartCondition state) =>
+            stat == Stat.FlySpeed
+                ? PartsEvolutionRules.WeightSpeedScale(GameSession.Instance.LocalBuild.StatMultiplier(Stat.Weight, state))
+                : 1f;
 
         /// <summary>
         /// How far birds can spot this player: lineage camouflage (<see cref="Stat.BirdDetect"/>) times how visible the
@@ -387,6 +393,8 @@ namespace DragonflyHunter.Core
                 int shields = 0;
                 foreach (string id in GameSession.Instance.Lineage.Mutations)
                     shields += EvolutionCatalog.GetMutation(id)?.Shields ?? 0;
+                // Reed Abdomen: survive the first predator hit each stage, through the same shield a mutation gives.
+                if (GameSession.Instance.LocalBuild.HasAbility(PartAbility.PredatorShield)) shields++;
                 return shields;
             }
         }

@@ -21,6 +21,9 @@ namespace DragonflyHunter.Networking
     /// Razor Wings: while the owner dashes, every bug it passes through is named to the host once per dash; the host
     /// cuts it with <see cref="MarshStrikes.DashCut"/> at the strength of the build it replicated for this bug, but only
     /// inside a dash it confirmed.
+    /// Parts in combat, all decided by the host from the build it replicated: the mouth and forelegs scale the bite's
+    /// damage and reach (<see cref="PartStrikeScale"/>), Snapping Jaws hit harder on the first bite after a confirmed dash,
+    /// and Scale Dust Legs dust the attacker when this bug is hit (<see cref="ScaleDustTrigger"/>).
     /// </summary>
     public class PlayerCombat : NetworkBehaviour, ICombatBug, IDustable
     {
@@ -66,6 +69,8 @@ namespace DragonflyHunter.Networking
         private float hostDashUntil = -1f;
         private readonly DustField dust = new DustField();
         private readonly DustExposure dusted = new DustExposure();
+        private readonly AfterDartBite hostAfterDart = new AfterDartBite();
+        private readonly ScaleDustTrigger scaleDust = new ScaleDustTrigger();
 
         public IMarshBug Bug => bug;
         public BugVitals Vitals => vitals;
@@ -125,6 +130,8 @@ namespace DragonflyHunter.Networking
             vitals.Clear();
             dust.Clear();
             dusted.Clear();
+            hostAfterDart.Reset();
+            scaleDust.Reset();
         }
 
         private void Update()
@@ -155,6 +162,8 @@ namespace DragonflyHunter.Networking
             float scale = Mathf.Clamp(sharedRechargeScale.Value, MinRechargeScale, MaxRechargeScale);
             hostDash.Configure(profile.DashCharges, profile.DashRechargeSeconds * scale);
             hostDash.Tick(dt);
+            hostAfterDart.Tick(dt, Time.time < hostDashUntil);
+            scaleDust.Tick(dt);
             if (hostBurst != null)
             {
                 hostBurst.Configure(1, profile.DustCooldown);
@@ -191,7 +200,9 @@ namespace DragonflyHunter.Networking
             if (defender == null) return;
             if (wearer != null && wearer.Build.HasDrawback(PartDrawback.NoBite)) return;
             biteDashing = dashing;
-            MarshStrikes.Strike(this, defender);
+            // Snapping Jaws: only a dash the host confirmed counts, and a committed swing spends it.
+            BugStrikeResult result = MarshStrikes.Strike(this, defender, hostAfterDart.Ready);
+            if (result.Committed) hostAfterDart.Consume();
             biteDashing = false;
             Publish();
         }
@@ -243,6 +254,18 @@ namespace DragonflyHunter.Networking
         [Rpc(SendTo.Everyone)]
         private void ShowDustRpc(Vector3 centre) => DustCloudFx.Play(centre, Profile);
 
+        /// <summary>Host: Scale Dust Legs. The attacker is dusted (slowed, its view dimmed) for the part's seconds.</summary>
+        private void DropScaleDust(ICombatBug attacker, float seconds)
+        {
+            IDustable target = attacker as IDustable ?? (attacker as Component)?.GetComponent<IDustable>();
+            target?.Dust(seconds);
+            ShowScaleDustRpc(transform.position);
+        }
+
+        /// <summary>Scale dust is moth dust, whatever body wears the legs.</summary>
+        [Rpc(SendTo.Everyone)]
+        private void ShowScaleDustRpc(Vector3 centre) => DustCloudFx.Play(centre, SpeciesCombatProfile.For(SpeciesId.Moth));
+
         [Rpc(SendTo.Server)]
         private void DodgeRpc(RpcParams rpcParams = default)
         {
@@ -252,6 +275,9 @@ namespace DragonflyHunter.Networking
 
         public void OnStruck(in BugStrikeResult result, ICombatBug attacker)
         {
+            if (IsServer && result.Outcome == StrikeOutcome.Hit && wearer != null && attacker != null
+                && scaleDust.TryTrigger(wearer.Build, out float seconds))
+                DropScaleDust(attacker, seconds);
             Publish();
             BugCombatant a = attacker.Vitals.State;
             BittenRpc(result.Outcome, result.Damage, a.Species, a.IsPlayer, a.LineageId, attacker.Bug.Body.position);
@@ -332,6 +358,7 @@ namespace DragonflyHunter.Networking
             Vector3 forward = mover != null ? mover.LookRotation * Vector3.forward : transform.forward;
             float best = float.MaxValue;
             bool found = false;
+            float reach = MarshStrikes.BiteReachFor(this, biteReach);
             foreach (NetworkObject candidate in NetworkManager.SpawnManager.SpawnedObjectsList)
             {
                 if (candidate == null || candidate == NetworkObject) continue;
@@ -339,7 +366,7 @@ namespace DragonflyHunter.Networking
                 if (other == null || other.Bug == null || !other.Bug.IsHuntable) continue;
                 Vector3 to = candidate.transform.position - here;
                 float distance = to.magnitude;
-                if (distance > biteReach) continue;
+                if (distance > reach) continue;
                 if (distance > 1f && Vector3.Dot(forward, to / distance) < biteCone) continue;
                 if (distance < best)
                 {

@@ -66,8 +66,10 @@ namespace DragonflyHunter.Networking
         /// <summary>
         /// A bite from <paramref name="attacker"/> at <paramref name="defender"/>. Both vitals are updated, the
         /// target hears about it if the swing was committed, and the attacker always hears the outcome.
+        /// The attacker's parts scale the bite's reach and damage (<see cref="PartStrikeScale"/>);
+        /// <paramref name="afterDart"/> says this is its first bite after a dart (Snapping Jaws).
         /// </summary>
-        public static BugStrikeResult Strike(ICombatBug attacker, ICombatBug defender)
+        public static BugStrikeResult Strike(ICombatBug attacker, ICombatBug defender, bool afterDart = false)
         {
             if (attacker == null || defender == null || ReferenceEquals(attacker, defender)
                 || !attacker.Vitals.Hatched || !defender.Vitals.Hatched
@@ -93,7 +95,8 @@ namespace DragonflyHunter.Networking
             BugCombatant d = defender.Vitals.State;
             float distance = Vector3.Distance(attacker.Bug.Body.position, defender.Bug.Body.position);
             float roll = UnityEngine.Random.value;
-            BugStrikeResult result = PvpStrikeRules.Resolve(a, d, distance, roll, Combat);
+            PartStrikeScale parts = PartStrikeScale.For(BuildOf(attacker), afterDart);
+            BugStrikeResult result = PvpStrikeRules.Resolve(a, d, distance, roll, Combat, parts);
 
             attacker.Vitals.Set(a.ApplyAttacker(result));
             defender.Vitals.Set(d.ApplyDefender(result));
@@ -143,6 +146,22 @@ namespace DragonflyHunter.Networking
             defender.OnStruck(result, attacker);
             return result;
         }
+
+        /// <summary>The parts <paramref name="bug"/> wears, or null for a bug without a build.</summary>
+        public static PartBuild BuildOf(ICombatBug bug)
+        {
+            if (bug is IPartBuildCarrier carrier) return carrier.Build;
+            return bug is Component component && component != null
+                ? component.GetComponent<IPartBuildCarrier>()?.Build
+                : null;
+        }
+
+        /// <summary>
+        /// How far, in metres, <paramref name="bug"/> looks for something to bite: <paramref name="baseReach"/> stretched by
+        /// its parts' strike reach, so a longer foreleg can pick a target the host will also accept.
+        /// </summary>
+        public static float BiteReachFor(ICombatBug bug, float baseReach) =>
+            baseReach * PartStrikeScale.For(BuildOf(bug), false).Reach;
 
         /// <summary>True if an adult of this species has a bite at all (a moth does not).</summary>
         public static bool AdultBites(SpeciesId species) =>

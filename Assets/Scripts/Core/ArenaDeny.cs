@@ -15,5 +15,11 @@ namespace DragonflyHunter.Core
         NotOffered = 4,
         /// <summary>This player already picked this pick phase.</summary>
         AlreadyPicked = 5,
+        /// <summary>Builds and the build mode only change in the lobby (or after a match, before the rematch).</summary>
+        MatchInProgress = 6,
+        /// <summary>The call belongs to another <see cref="ArenaBuildMode"/> than the match is using.</summary>
+        WrongBuildMode = 7,
+        /// <summary>No preset with that index for the player's species.</summary>
+        UnknownPreset = 8,
     }
 }

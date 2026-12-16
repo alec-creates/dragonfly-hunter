@@ -1,3 +1,4 @@
+using System;
 using DragonflyHunter.Core;
 using UnityEngine;
 
@@ -20,6 +21,9 @@ namespace DragonflyHunter.Nymph
 
         private float regrowAt;
 
+        /// <summary>A larva ate a leaf: the larva and where the leaf was. Hit feedback plays the eater's catch effect.</summary>
+        public static event Action<Transform, Vector3> AnyEaten;
+
         private void Update()
         {
             bool grown = Time.time >= regrowAt;
@@ -34,6 +38,7 @@ namespace DragonflyHunter.Nymph
             regrowAt = Time.time + regrowSeconds;
             run.AddCatch(evolutionPoints, run.GrowthToMolt / Mathf.Max(1f, leavesToMolt));
             run.RaiseFeedback(ThreatBeat.FlyCatch);
+            AnyEaten?.Invoke(larva.transform, transform.position);
             if (life != null) life.FeedLarva();
         }
     }

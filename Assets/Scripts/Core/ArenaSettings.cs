@@ -4,13 +4,14 @@ using UnityEngine;
 namespace DragonflyHunter.Core
 {
     /// <summary>
-    /// Knobs for one arena match: a best-of-five round draft by default. Each round is elimination (no respawns), with a
-    /// time limit settled by <see cref="TimeoutRule"/>. Between rounds a short pick phase offers each player a few
+    /// Knobs for one arena match: best of five rounds, on <see cref="DefaultBuildMode"/> (Presets) unless the host switches. Each round is elimination (no respawns), with a
+    /// time limit settled by <see cref="TimeoutRule"/>. In the Draft, between rounds a short pick phase offers each player a few
     /// special parts; players who lost the round get <see cref="CatchUpOfferCount"/> instead of <see cref="OfferCount"/>.
     /// <see cref="ArenaMatch"/> copies these at construction, so a later edit does not retune a live match.
     /// Unity deserialization does not run the checking constructor; the match calls <see cref="Validate"/>.
     /// The round-start shield is shorter than <see cref="PvpCombatConfig.DefaultSpawnProtectionSeconds"/> on purpose:
     /// that constant is a marsh hatch, and the arena shield only covers the spawn.
+    /// <see cref="BuildMode"/> is where the match starts; the host can still switch it in the lobby.
     /// </summary>
     [Serializable]
     public sealed class ArenaSettings
@@ -24,6 +25,11 @@ namespace DragonflyHunter.Core
         public const int DefaultCatchUpOfferCount = 4;
         /// <summary>Draws do not count toward a win, so this stops a match of draws from running forever.</summary>
         public const int DefaultMaxRounds = 9;
+        /// <summary>
+        /// Friends start on fixed presets (docs/design/parts-evolution.md: "Default the Arena to Presets or Normalized").
+        /// The host can switch to Normalized or the Draft in the lobby.
+        /// </summary>
+        public const ArenaBuildMode DefaultBuildMode = ArenaBuildMode.Presets;
 
         [SerializeField] private int roundsToWin = DefaultRoundsToWin;
         [SerializeField] private float roundTimeSeconds = DefaultRoundTimeSeconds;
@@ -34,6 +40,7 @@ namespace DragonflyHunter.Core
         [SerializeField] private int catchUpOfferCount = DefaultCatchUpOfferCount;
         [SerializeField] private int maxRounds = DefaultMaxRounds;
         [SerializeField] private ArenaTimeoutRule timeoutRule = ArenaTimeoutRule.HighestHealth;
+        [SerializeField] private ArenaBuildMode buildMode = DefaultBuildMode;
 
         /// <summary>Unity serialization. Field initializers are the defaults.</summary>
         public ArenaSettings()
@@ -49,7 +56,8 @@ namespace DragonflyHunter.Core
             int offerCount,
             int catchUpOfferCount,
             int maxRounds,
-            ArenaTimeoutRule timeoutRule)
+            ArenaTimeoutRule timeoutRule,
+            ArenaBuildMode buildMode = DefaultBuildMode)
         {
             this.roundsToWin = roundsToWin;
             this.roundTimeSeconds = roundTimeSeconds;
@@ -60,6 +68,7 @@ namespace DragonflyHunter.Core
             this.catchUpOfferCount = catchUpOfferCount;
             this.maxRounds = maxRounds;
             this.timeoutRule = timeoutRule;
+            this.buildMode = buildMode;
             Validate();
         }
 
@@ -76,6 +85,8 @@ namespace DragonflyHunter.Core
         public int CatchUpOfferCount => catchUpOfferCount;
         public int MaxRounds => maxRounds;
         public ArenaTimeoutRule TimeoutRule => timeoutRule;
+        /// <summary>How players get their parts when the match is created.</summary>
+        public ArenaBuildMode BuildMode => buildMode;
 
         public void Validate()
         {
@@ -93,6 +104,8 @@ namespace DragonflyHunter.Core
                 throw new ArgumentOutOfRangeException(nameof(maxRounds), "Max rounds must let a player reach the rounds to win.");
             if (!Enum.IsDefined(typeof(ArenaTimeoutRule), timeoutRule))
                 throw new ArgumentOutOfRangeException(nameof(timeoutRule), "Unknown timeout rule.");
+            if (!Enum.IsDefined(typeof(ArenaBuildMode), buildMode))
+                throw new ArgumentOutOfRangeException(nameof(buildMode), "Unknown build mode.");
         }
 
         private static void RequirePositive(string name, float value)

@@ -286,7 +286,8 @@ namespace DragonflyHunter.Adult
             if (CanSeePrey())
             {
                 state = Phase.Warning;
-                timer = pacing != null ? pacing.WarningSeconds : 0f;
+                // A shimmer or eyespots (Iridescent Veins, Luna Eyespots) make the bird hesitate before it commits.
+                timer = (pacing != null ? pacing.WarningSeconds : 0f) + PreyHesitation;
                 return;
             }
             // Circled long enough and still nobody below: give up and go.
@@ -462,6 +463,16 @@ namespace DragonflyHunter.Adult
 
         /// <summary>The hunted player's own spotting range (camouflage mutations and part visibility), not the host's.</summary>
         private float PreyCamouflage => PreyIsNetworked ? preyNetwork.BirdDetectScale : Traits.BirdSpotScale;
+
+        /// <summary>Seconds the prey's parts make this bird hesitate before a dive: the host has every player's build.</summary>
+        private float PreyHesitation
+        {
+            get
+            {
+                PartBuild build = PreyIsNetworked ? preyNetwork.Build : GameSession.Exists ? GameSession.Instance.LocalBuild : null;
+                return build != null ? build.AbilitySeconds(PartAbility.BirdHesitation) : 0f;
+            }
+        }
 
         /// <summary>A puppet's kinematic body reports no velocity, so networked players use the owner's shared one.</summary>
         private Vector3 PreyVelocity => PreyIsNetworked ? preyNetwork.Velocity : prey.Velocity;
