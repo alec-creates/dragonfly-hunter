@@ -37,8 +37,13 @@ namespace DragonflyHunter.Adult
         public float RechargeScale { get; private set; } = 1f;
         /// <summary>0 to 1: how dusted this bug is, set by the combat glue from where the world is decided.</summary>
         public float DustStrength { get; set; }
-        /// <summary>Speed multiplier from dust right now.</summary>
-        public float SpeedScale => DustExposure.SpeedScale(DustStrength, SpeciesCombatProfile.For(SpeciesId.Moth).DustSlow);
+        /// <summary>Speed multiplier from hazard plants (a sundew's hold and slow), set by the hazard glue on this bug's own machine.</summary>
+        public float HazardSpeedScale { get; set; } = 1f;
+        /// <summary>Held fast by a hazard plant: no dashing until it lets go.</summary>
+        public bool HazardHeld { get; set; }
+        /// <summary>Speed multiplier from dust and hazard plants right now.</summary>
+        public float SpeedScale =>
+            DustExposure.SpeedScale(DustStrength, SpeciesCombatProfile.For(SpeciesId.Moth).DustSlow) * Mathf.Clamp01(HazardSpeedScale);
 
         /// <summary>A dash started on this machine. The glue asks the host to confirm it.</summary>
         public event Action DashStarted;
@@ -65,7 +70,7 @@ namespace DragonflyHunter.Adult
         /// <summary>Starts a dash along <paramref name="direction"/> if a charge is ready and no dash is running.</summary>
         public bool TryDash(Vector3 direction)
         {
-            if (IsDashing || !Dash.TryUse()) return false;
+            if (IsDashing || HazardHeld || !Dash.TryUse()) return false;
             dashDirection = direction.sqrMagnitude > 0.0001f ? direction.normalized : Vector3.forward;
             dashLeft = Profile.DashSeconds;
             DashStarted?.Invoke();
@@ -111,6 +116,8 @@ namespace DragonflyHunter.Adult
             Dash.Refill();
             Burst?.Refill();
             DustStrength = 0f;
+            HazardSpeedScale = 1f;
+            HazardHeld = false;
         }
 
         /// <summary>Input is blocked (a menu, a fade): the dash stops, charges keep.</summary>

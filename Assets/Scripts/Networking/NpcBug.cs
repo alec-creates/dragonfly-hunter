@@ -19,6 +19,8 @@ namespace DragonflyHunter.Networking
     /// and the brain gets <see cref="MarshStrikes.Combat"/>, so <see cref="PvpStrikeRules"/> family and protection gates apply. Clients
     /// run none of this and only show the host's synced transform. Prey a player may eat (a moth, for a dragonfly) also carries a
     /// <see cref="FlyPrey"/> with custom movement, so the dragonfly's catch basket eats it like any fly.
+    /// Hazard plants hold and slow it through <see cref="Hazards"/> (set by <see cref="MarshHazards"/>), and it does not
+    /// sense a bug hiding in cover (<see cref="HazardCover"/>: a moth in a Broad Fern).
     /// </summary>
     public class NpcBug : NetworkBehaviour, IMarshBug, ICombatBug, IDustable
     {
@@ -59,6 +61,9 @@ namespace DragonflyHunter.Networking
         private float rivalUntil;
         private SeededNpcRandom rivalRandom;
         private readonly DustExposure dusted = new DustExposure();
+
+        /// <summary>Holds and slows from hazard plants, decided and ticked where the world is decided.</summary>
+        public HazardStatus Hazards { get; } = new HazardStatus();
 
         /// <summary>Deep in a moth's dust: it has lost sight of its target and does not strike.</summary>
         private bool Blinded => dusted.Strength > 0.5f;
@@ -162,6 +167,7 @@ namespace DragonflyHunter.Networking
 
             float dt = Time.deltaTime;
             dusted.Tick(dt);
+            Hazards.Tick(dt);
             if (!NetSession.IsActive && GameSession.GameplayPaused)
             {
                 SetVelocity(Vector3.zero);
@@ -201,8 +207,10 @@ namespace DragonflyHunter.Networking
             if (FollowGrudge(ref direction)) speed = profile.PatrolSpeed * chaseSpeedScale;
 
             speed *= DustExposure.SpeedScale(dusted.Strength, SpeciesCombatProfile.For(SpeciesId.Moth).DustSlow);
+            speed *= Hazards.SpeedScale;
             Vector3 desired = direction.sqrMagnitude > 0.0001f ? direction.normalized * speed : Vector3.zero;
             desired = KeepInArea(desired);
+            if (Hazards.IsHeld) desired = Vector3.zero;
             Vector3 velocity = Vector3.Lerp(Velocity, desired, 1f - Mathf.Exp(-steering * dt));
             mantis?.Tick(dt, velocity.magnitude);
             Move(velocity, dt);
@@ -223,6 +231,8 @@ namespace DragonflyHunter.Networking
             {
                 IMarshBug other = bugs[i];
                 if (ReferenceEquals(other, this) || other == null || other.Body == null) continue;
+                // A bug hiding in cover is invisible to NPC senses, hunters and prey alike.
+                if (HazardCover.IsConcealed(other)) continue;
                 Vector3 toOther = other.Body.position - here;
                 float distance = toOther.magnitude;
                 if (distance > SenseRadius) continue;

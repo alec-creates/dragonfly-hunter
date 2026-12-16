@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using DragonflyHunter.Core;
 using DragonflyHunter.Networking;
 using Unity.Netcode;
@@ -13,6 +14,8 @@ namespace DragonflyHunter.Adult
     /// In a network session the host moves every fly and it jinks away from whichever player is
     /// closest; clients only display it (a NetworkTransform carries the motion), work out its velocity
     /// from that motion, and ask the host to remove a fly they catch.
+    /// A new fly grows in from nothing on every machine instead of popping into view. Hazard plants can hold a fly
+    /// (a sundew) or eat it (a snap trap) where the world is decided.
     /// </summary>
     public class FlyPrey : NetworkBehaviour, ICatchablePrey
     {
@@ -39,6 +42,15 @@ namespace DragonflyHunter.Adult
 
         public event Action<FlyPrey> Caught;
 
+        private static readonly List<FlyPrey> active = new List<FlyPrey>();
+
+        /// <summary>Every fly switched on in the loaded scenes, on every machine. Hazard plants check them on the host.</summary>
+        public static IReadOnlyList<FlyPrey> Active => active;
+
+        // Domain reload is off in this project: start each play session with an empty list.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics() => active.Clear();
+
         public Vector3 Velocity { get; private set; }
         public int EvolutionPoints => Mathf.RoundToInt(evolutionPoints * Traits.Get(Stat.EvolutionPointsPerCatch));
         public bool UsesCustomMovement => useCustomMovement;
@@ -57,6 +69,15 @@ namespace DragonflyHunter.Adult
         private float jinkCooldownLeft;
         private bool isCaught;
         private Vector3 lastPosition;
+        private float holdLeft;
+        private Vector3 fullScale = Vector3.one;
+        private float growStarted = -1f;
+
+        /// <summary>Seconds a new fly takes to grow from nothing to full size. Read from the food regrowth settings.</summary>
+        private static float GrowInSeconds => FoodRegrowthSettings.Load().TuningFor(FoodKind.Fly).GrowInSeconds;
+
+        /// <summary>True once caught or eaten: it is on its way out.</summary>
+        public bool IsGone => isCaught;
 
         /// <summary>Custom flight writes the velocity the intercept marker predicts from.</summary>
         public void SetExternalVelocity(Vector3 velocity) => Velocity = velocity;
@@ -64,6 +85,62 @@ namespace DragonflyHunter.Adult
         private void Awake()
         {
             rareGene = GetComponentInChildren<RarePreyGene>(true);
+            fullScale = transform.localScale;
+        }
+
+        private void OnEnable()
+        {
+            if (!active.Contains(this)) active.Add(this);
+            // Scale is not networked, so each machine grows its own copy in.
+            if (GrowInSeconds > 0f)
+            {
+                growStarted = Time.time;
+                transform.localScale = fullScale * 0.01f;
+            }
+        }
+
+        private void OnDisable()
+        {
+            active.Remove(this);
+            if (growStarted >= 0f)
+            {
+                growStarted = -1f;
+                transform.localScale = fullScale;
+            }
+        }
+
+        private void GrowIn()
+        {
+            if (growStarted < 0f) return;
+            float seconds = GrowInSeconds;
+            float t = seconds > 0f ? (Time.time - growStarted) / seconds : 1f;
+            if (t >= 1f)
+            {
+                growStarted = -1f;
+                transform.localScale = fullScale;
+                return;
+            }
+            // Ease out: quick to start, settling softly at full size.
+            float eased = 1f - (1f - t) * (1f - t) * (1f - t);
+            transform.localScale = fullScale * Mathf.Max(0.01f, eased);
+        }
+
+        /// <summary>Where the world is decided: a sundew holds this fly still for a moment. Custom movers ignore it.</summary>
+        public void Hold(float seconds)
+        {
+            if (seconds > holdLeft) holdLeft = seconds;
+        }
+
+        /// <summary>
+        /// Where the world is decided: a hazard plant (a snap trap) ate this fly. Nobody earns anything; the spawner hears
+        /// it was caught and grows a new one later.
+        /// </summary>
+        public void TakeByPlant()
+        {
+            if (isCaught || IsRemoteCopy) return;
+            isCaught = true;
+            Caught?.Invoke(this);
+            NetSession.Remove(gameObject);
         }
 
         public void Configure(Vector3 centre, Vector3 halfSize)
@@ -85,6 +162,7 @@ namespace DragonflyHunter.Adult
 
         private void Update()
         {
+            GrowIn();
             if (IsRemoteCopy)
             {
                 TrackRemoteVelocity();
@@ -101,6 +179,12 @@ namespace DragonflyHunter.Adult
             if (useCustomMovement) return;
 
             float dt = Time.deltaTime;
+            if (holdLeft > 0f)
+            {
+                holdLeft -= dt;
+                Velocity = Vector3.zero;
+                return;
+            }
             jinkCooldownLeft = Mathf.Max(0f, jinkCooldownLeft - dt);
             jinkTimeLeft = Mathf.Max(0f, jinkTimeLeft - dt);
 
