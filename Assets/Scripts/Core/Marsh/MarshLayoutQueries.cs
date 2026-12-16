@@ -113,6 +113,28 @@ namespace DragonflyHunter.Core
             return best;
         }
 
+        /// <summary>How thick a log is drawn, in metres: its length sets it, within sensible bounds.</summary>
+        public static float LogThickness(MarshObstacle log) => Mathf.Clamp(log.Size * 0.11f, 0.35f, 0.75f);
+
+        /// <summary>A log's centre line sits this far above the ground, so it looks half sunk in.</summary>
+        public static float LogLift(MarshObstacle log) => LogThickness(log) * 0.35f;
+
+        /// <summary>Height of the top of a log above the ground under its middle.</summary>
+        public static float LogTop(MarshObstacle log) => LogLift(log) + LogThickness(log) * 0.5f;
+
+        /// <summary>The unit ground direction (world X/Z) a log lies along, for a log turned by its yaw.</summary>
+        public static Vector2 LogAxis(MarshObstacle log)
+        {
+            float yaw = log.Yaw * Mathf.Deg2Rad;
+            return new Vector2(Mathf.Cos(yaw), -Mathf.Sin(yaw));
+        }
+
+        /// <summary>A rock's centre sits this far above the ground.</summary>
+        public static float RockLift(MarshObstacle rock) => rock.Size * 0.12f;
+
+        /// <summary>Height of the top of a rock above the ground under it.</summary>
+        public static float RockTop(MarshObstacle rock) => RockLift(rock) + rock.Size * 0.55f * 0.5f;
+
         /// <summary>The widest reed bed, or -1 when the marsh has none.</summary>
         public static int LargestReedBed(MarshLayout layout)
         {
