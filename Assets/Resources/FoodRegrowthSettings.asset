@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5f2f33a24be423847bcd468f26b53b12, type: 3}
+  m_Name: FoodRegrowthSettings
+  m_EditorClassIdentifier: DragonflyHunter.Core::DragonflyHunter.Core.FoodRegrowthSettings
+  nectar:
+    minDelay: 60
+    maxDelay: 120
+    jitter: 0.8
+    areaSize: 12
+    areaCap: 4
+    capRetrySeconds: 8
+    growInSeconds: 2.5
+    fadeOutSeconds: 0.6
+  leaf:
+    minDelay: 60
+    maxDelay: 120
+    jitter: 0.6
+    areaSize: 10
+    areaCap: 5
+    capRetrySeconds: 8
+    growInSeconds: 2.5
+    fadeOutSeconds: 0.6
+  fly:
+    minDelay: 60
+    maxDelay: 120
+    jitter: 4
+    areaSize: 25
+    areaCap: 4
+    capRetrySeconds: 8
+    growInSeconds: 2.5
+    fadeOutSeconds: 0.6
