@@ -51,6 +51,38 @@ namespace DragonflyHunter.Tests.EditMode
             return new NpcAiContact(id, lineageId, kind, new NpcPlanePoint(x, z), isPlayer, isAlive);
         }
 
+        /// <summary>A contact with the sensing and combat fields the driver fills.</summary>
+        public static NpcAiContact Seen(
+            int id,
+            NpcBugKind kind,
+            float x,
+            float z,
+            float visibility = 1f,
+            float closingSpeed = 0f,
+            NpcAiCombat combat = default,
+            int lineageId = 0)
+        {
+            return new NpcAiContact(id, lineageId, kind, new NpcPlanePoint(x, z), false, true, visibility, closingSpeed, combat);
+        }
+
+        /// <summary>An adult dragonfly combat profile: instar 0 unless given, full adult vitality (100), out of spawn protection.</summary>
+        public static NpcAiCombat Adult(int instar = 0, float vitality = SpeciesCombatTuning.DragonflyAdultVitality, float protection = 0f)
+        {
+            return new NpcAiCombat(LifeStageId.Adult, instar, vitality, protection);
+        }
+
+        public static NpcAiSelf Fighter(
+            NpcAiCombat combat,
+            NpcBugKind kind = NpcBugKind.Dragonfly,
+            int id = 1,
+            float x = 0f,
+            float z = 0f,
+            float hunger = 0f,
+            int lineageId = 0)
+        {
+            return new NpcAiSelf(id, lineageId, kind, new NpcPlanePoint(x, z), true, hunger, false, combat);
+        }
+
         /// <summary>
         /// Round numbers: territory 10, leash 20, evict margin 4, 2 patrol points on a ring of 5, hunt threshold 0.5,
         /// hunt radius 4 sated to 12 starving, strike 2, flee 5 and safe 8 with a 2 s minimum.

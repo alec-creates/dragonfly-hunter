@@ -1,4 +1,5 @@
 using DragonflyHunter.Core;
+using DragonflyHunter.Networking;
 using UnityEngine;
 
 namespace DragonflyHunter.Adult
@@ -6,7 +7,9 @@ namespace DragonflyHunter.Adult
     /// <summary>
     /// The dragonfly's hunting brain. Picks the fly closest to the aim line, predicts where to meet it
     /// (real dragonflies fly to the intercept point instead of chasing), shows that point with a
-    /// marker, and gently steers the aim toward it.
+    /// marker, and gently steers the aim toward it. How far it picks a target up is scaled by the target's
+    /// <see cref="MarshSight"/> visibility (rain for every fly; cover, parts and stillness too for an NPC moth), so a
+    /// hidden or camouflaged bug is only locked from close by. A lock already held is kept at the normal range.
     /// </summary>
     [RequireComponent(typeof(DragonflyController))]
     public class InterceptAssist : MonoBehaviour
@@ -33,6 +36,8 @@ namespace DragonflyHunter.Adult
 
         private DragonflyController dragonfly;
         private FlyPrey[] candidates = new FlyPrey[0];
+        // The marsh bug behind each candidate (an NPC moth), or null for a plain fly. Filled when the candidates refresh.
+        private IMarshBug[] candidateBugs = new IMarshBug[0];
         private float refreshTimer;
         private float lingerLeft;
         private Vector3 markerPosition;
@@ -52,6 +57,9 @@ namespace DragonflyHunter.Adult
             if (refreshTimer <= 0f)
             {
                 candidates = FindObjectsByType<FlyPrey>(FindObjectsSortMode.None);
+                if (candidateBugs.Length < candidates.Length) candidateBugs = new IMarshBug[candidates.Length];
+                for (int i = 0; i < candidates.Length; i++)
+                    candidateBugs[i] = candidates[i] != null ? candidates[i].GetComponent<IMarshBug>() : null;
                 refreshTimer = 0.25f;
             }
 
@@ -103,11 +111,16 @@ namespace DragonflyHunter.Adult
             FlyPrey best = null;
             float bestAngle = targetConeDegrees;
 
-            foreach (FlyPrey fly in candidates)
+            float baseRange = targetRange * Traits.Get(Stat.TargetRange);
+            float openAir = MarshSight.OpenAir;
+            for (int i = 0; i < candidates.Length; i++)
             {
+                FlyPrey fly = candidates[i];
                 if (fly == null) continue;
                 Vector3 to = fly.transform.position - transform.position;
-                float range = targetRange * Traits.Get(Stat.TargetRange);
+                IMarshBug bug = candidateBugs[i];
+                bool bugAlive = bug != null && !(bug is Object unityObject && unityObject == null);
+                float range = BugVisibility.SpotRange(baseRange, bugAlive ? MarshSight.Of(bug) : openAir);
                 if (to.sqrMagnitude > range * range) continue;
 
                 float angle = Vector3.Angle(aim, to);

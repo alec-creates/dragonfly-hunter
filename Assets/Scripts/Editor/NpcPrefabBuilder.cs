@@ -83,6 +83,7 @@ namespace DragonflyHunter.EditorTools
             so.FindProperty("flies").boolValue = flies;
             so.ApplyModifiedPropertiesWithoutUndo();
             root.AddComponent<NpcPartLooks>();
+            root.AddComponent<NpcAiDriver>();
             return bug;
         }
 

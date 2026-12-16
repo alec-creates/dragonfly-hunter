@@ -5,10 +5,10 @@ using UnityEngine;
 namespace DragonflyHunter.Networking
 {
     /// <summary>
-    /// The hazard plants that hide bugs (the Broad Fern hides a moth), for anything that looks for prey: NPC senses skip a
-    /// hidden bug, and each machine dims other players hidden inside. Pure geometry on synced positions, so every machine
+    /// The hazard plants that hide bugs (the Broad Fern hides a moth), for anything that looks for prey: NPCs, birds and aim
+    /// assist see a hidden bug only from close by, and each machine dims other players hidden inside. Pure geometry on synced positions, so every machine
     /// agrees without a message. Static beside <see cref="MarshBugs"/>: predators ask it every frame without a scene
-    /// reference. Birds do not hunt moths yet; when they do, they should skip <see cref="IsConcealed"/> bugs too.
+    /// reference. <see cref="MarshSight"/> turns concealment into the camouflage term of a bug's visibility.
     /// </summary>
     public static class HazardCover
     {
