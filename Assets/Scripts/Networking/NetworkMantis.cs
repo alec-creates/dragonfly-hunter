@@ -13,10 +13,11 @@ namespace DragonflyHunter.Networking
     /// owner keeps the camera's look locally and sees its body follow the host; a mantis is slow, so the round trip reads
     /// as weight, not lag. Every other machine just shows the pose. The grab and camouflage live on
     /// <see cref="MantisGrabber"/>, bites and vitals on <see cref="PlayerCombat"/>. Listed in <see cref="MarshBugs"/> on
-    /// the host and wears the owner's parts build that the host checked and replicated, like the flyers.
+    /// the host and wears the owner's parts build that the host checked and replicated, like the flyers. Others see it
+    /// through <see cref="MarshSight"/> with the host's camouflage (stillness and parts) from the grabber.
     /// </summary>
     [RequireComponent(typeof(MantisController))]
-    public class NetworkMantis : NetworkBehaviour, IMarshBug, IPartBuildCarrier
+    public class NetworkMantis : NetworkBehaviour, IMarshBug, IPartBuildCarrier, ISightFactors
     {
         [Tooltip("Stick change before the owner sends a new one to the host.")]
         [SerializeField] private float moveSendThreshold = 0.05f;
@@ -50,6 +51,7 @@ namespace DragonflyHunter.Networking
         public PartBuild Build => worn.Build(SpeciesId.PrayingMantis);
         public MantisController Controller => controller;
         public MantisGrabber Grabber => grabber;
+        public VisibilityFactors SightFactors => grabber != null ? grabber.SightFactors : VisibilityFactors.Open;
 
         private static bool LocalHuntable
         {

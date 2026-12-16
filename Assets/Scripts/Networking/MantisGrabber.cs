@@ -60,6 +60,9 @@ namespace DragonflyHunter.Networking
         /// <summary>The worn forelegs can grab.</summary>
         public bool CanGrab => build != null && build.HasAbility(PartAbility.Grab);
 
+        /// <summary>Host: the camouflage's parts and stillness terms for <see cref="MarshSight"/>; open elsewhere.</summary>
+        public VisibilityFactors SightFactors => camouflage != null ? camouflage.SightFactors : VisibilityFactors.Open;
+
         /// <summary>Host: full camouflage, which makes the mantis's bite legal.</summary>
         public bool AmbushReady => camouflage != null && camouflage.IsFullyCamouflaged;
 
