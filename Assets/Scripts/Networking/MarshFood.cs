@@ -17,8 +17,8 @@ namespace DragonflyHunter.Networking
     /// what was eaten and what grew back, and a joining client asks for what is currently missing. Everything grows in
     /// softly on every machine. Every machine finds the same food in the same order (sorted by position), so an index
     /// names an item in messages. Created once at start-up and kept across scenes, like <see cref="HitFeedback"/>.
-    /// Numbers: <see cref="FoodRegrowthSettings"/>. Keep the nectar and leaf delays above the flower's and leaf's own
-    /// refill times (20 and 25 seconds), which still run underneath.
+    /// Numbers: <see cref="FoodRegrowthSettings"/>. The flower's and leaf's own refill timers (20 and 25 seconds) still
+    /// run underneath; a regrown item stays uneatable until its own timer is done too.
     /// </summary>
     public sealed class MarshFood : MonoBehaviour
     {
@@ -40,7 +40,14 @@ namespace DragonflyHunter.Networking
             public bool Alive = true;
             public float FadeStarted = -1f;
             public float GrowStarted = -1f;
+            /// <summary>Grown back but not eatable yet: the flower's or leaf's own refill timer is still running here.</summary>
+            public bool Waiting;
+            /// <summary>When the local leaf's own regrow timer ends (only on the machine whose larva ate it).</summary>
+            public float LeafReadyAt;
         }
+
+        // LeafFood's default regrow time, plus a little: its own timer hides the leaf again if it wakes up early.
+        private const float LeafOwnRegrowSeconds = 25.5f;
 
         private readonly List<Entry> entries = new List<Entry>();
         private readonly List<int> regrown = new List<int>();
@@ -175,6 +182,7 @@ namespace DragonflyHunter.Networking
                 bool eaten = entry.Flower != null ? !entry.Flower.HasNectar : entry.Visual != null && !entry.Visual.activeSelf;
                 if (!eaten) continue;
 
+                if (entry.Flower == null) entry.LeafReadyAt = Time.time + LeafOwnRegrowSeconds;
                 Wither(i, true);
                 if (role == WorldRole.Remote)
                 {
@@ -195,6 +203,7 @@ namespace DragonflyHunter.Networking
             if (!entry.Alive) return;
             entry.Alive = false;
             entry.GrowStarted = -1f;
+            entry.Waiting = false;
             if (entry.Food != null) entry.Food.enabled = false;
             if (entry.Visual == null) return;
             entry.Visual.SetActive(fade);
@@ -216,8 +225,8 @@ namespace DragonflyHunter.Networking
                 entry.Visual.transform.localScale = grow ? entry.FullScale * 0.01f : entry.FullScale;
             }
             entry.GrowStarted = grow ? Time.time : -1f;
-            // Eatable only once fully grown.
-            if (!grow) entry.Food.enabled = true;
+            // Eatable only once fully grown, and once its own refill timer has run out.
+            if (!grow) entry.Waiting = true;
         }
 
         private void Animate()
@@ -226,6 +235,11 @@ namespace DragonflyHunter.Networking
             for (int i = 0; i < entries.Count; i++)
             {
                 Entry entry = entries[i];
+                if (entry.Waiting && entry.Food != null && Ready(entry))
+                {
+                    entry.Waiting = false;
+                    entry.Food.enabled = true;
+                }
                 if (entry.Visual == null) continue;
                 FoodRegrowthTuning tuning = settings.TuningFor(entry.Kind);
                 if (entry.FadeStarted >= 0f)
@@ -249,7 +263,7 @@ namespace DragonflyHunter.Networking
                     {
                         entry.GrowStarted = -1f;
                         entry.Visual.transform.localScale = entry.FullScale;
-                        if (entry.Food != null) entry.Food.enabled = true;
+                        entry.Waiting = true;
                         continue;
                     }
                     float eased = 1f - (1f - t) * (1f - t) * (1f - t);
@@ -257,6 +271,13 @@ namespace DragonflyHunter.Networking
                 }
             }
         }
+
+        /// <summary>
+        /// The flower and leaf scripts keep their own refill timers running underneath. Switching one back on before
+        /// its timer ends would hide it again at once (and read as eaten), so it stays off, fully grown, until then.
+        /// </summary>
+        private static bool Ready(Entry entry) =>
+            entry.Flower != null ? entry.Flower.HasNectar : Time.time >= entry.LeafReadyAt;
 
         // ---------- Messages ----------
 
