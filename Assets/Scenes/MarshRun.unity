@@ -9282,14 +9282,17 @@ MonoBehaviour:
     prefab: {fileID: 7713247710917781633, guid: e7084ae5d2f9c1543836f155ec38a6aa, type: 3}
     zone: {fileID: 1855928876}
     areaHalfSize: {x: 34, y: 3, z: 85}
+    aiProfile: {fileID: 11400000, guid: 1725dd9abafbb854aa0a8019cab82c69, type: 2}
   - species: 1
     prefab: {fileID: 6168433211139601681, guid: f280fd6fae5c64348bc4d4a7ae44b858, type: 3}
     zone: {fileID: 408974247}
     areaHalfSize: {x: 11, y: 1.5, z: 15}
+    aiProfile: {fileID: 11400000, guid: 9dc912726708b484685493543ed67470, type: 2}
   - species: 2
     prefab: {fileID: 6796356373766163882, guid: a37658b4fe830894bbe3014ac8735bd8, type: 3}
     zone: {fileID: 490346217}
     areaHalfSize: {x: 8, y: 0.5, z: 12}
+    aiProfile: {fileID: 11400000, guid: 1c85b97ffd799324fa73706a35bceea0, type: 2}
   minDistanceFromPlayers: 12
 --- !u!4 &118036951
 Transform:

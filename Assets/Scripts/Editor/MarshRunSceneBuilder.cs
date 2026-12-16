@@ -286,6 +286,7 @@ namespace DragonflyHunter.EditorTools
             entry.FindPropertyRelative("prefab").objectReferenceValue = prefab;
             entry.FindPropertyRelative("zone").objectReferenceValue = zone;
             entry.FindPropertyRelative("areaHalfSize").vector3Value = halfSize;
+            entry.FindPropertyRelative("aiProfile").objectReferenceValue = NpcAiProfileAssets.For(species);
         }
 
         private static HabitatZone MakeHabitat(Transform parent, string name, SpeciesId species, LifeStageId stage,

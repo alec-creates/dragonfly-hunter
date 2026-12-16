@@ -166,8 +166,10 @@ namespace DragonflyHunter.Adult
 
         private void AnimateFern(float t)
         {
-            float amplitude = 1.5f + rustle * 5f;
-            float speed = 0.8f + rustle * 5f;
+            // The weather's wind (WeatherWindSway's shader global, 0 calm to 1 gale) tosses the fronds like the reeds.
+            float wind = Mathf.Clamp01(Shader.GetGlobalFloat(WeatherWindSway.SwayId));
+            float amplitude = 1.5f + wind * 6f + rustle * 5f;
+            float speed = 0.8f + wind * 1.6f + rustle * 5f;
             for (int i = 0; i < limbs.Count; i++)
             {
                 float a = Mathf.Sin(t * speed + i * 0.9f) * amplitude;
@@ -256,6 +258,9 @@ namespace DragonflyHunter.Adult
             return hinge;
         }
 
+        private const float FernCanopyHeight = 1f;
+        private const float FernCanopyRadius = 1.2f;
+
         private void BuildFern(HazardPlant plant, System.Random rng)
         {
             Material main = MaterialFor(plant.MainColor, 0.25f);
@@ -278,6 +283,20 @@ namespace DragonflyHunter.Adult
             }
             // A tuft in the middle so the heart of the fern is dark and full.
             Part(PrimitiveType.Sphere, transform, main, new Vector3(0f, 0.35f, 0f), Quaternion.identity, new Vector3(0.7f, 0.55f, 0.7f), true);
+            AddShelter();
+        }
+
+        /// <summary>
+        /// The fronds' canopy keeps the rain off a bug below it (<see cref="ShelterMarker"/>). Fronds rise 30 to 48 degrees
+        /// over 1.3 to 1.7 m, so the canopy tops out near 1 m and spreads about 1.2 m, both scaled with the plant.
+        /// </summary>
+        private void AddShelter()
+        {
+            float scale = transform.lossyScale.y;
+            var canopy = new GameObject("Shelter");
+            canopy.transform.SetParent(transform, false);
+            canopy.transform.localPosition = new Vector3(0f, FernCanopyHeight, 0f);
+            canopy.AddComponent<ShelterMarker>().Configure(FernCanopyRadius * scale, FernCanopyHeight * scale);
         }
 
         private static Vector3 Random3(System.Random rng) =>

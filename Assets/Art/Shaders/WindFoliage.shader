@@ -1,6 +1,8 @@
 // Reeds and grass that sway in the wind. Lit by the main light (with its shadows), the ambient probe and fog, and
 // nothing else, which keeps it cheap for the thousands of blades in the marsh.
 // Mesh contract: uv.y runs 0 at a blade's base to 1 at its tip (how far it bends); uv.x is a per-blade random phase.
+// The marsh weather (WeatherWindSway) adds a lean downwind and a livelier flutter through the globals _DH_WindSway
+// (0 calm to 1 gale) and _DH_WindParams (direction x, direction z, speed, phase); with no weather both read 0.
 Shader "DragonflyHunter/WindFoliage"
 {
     Properties
@@ -27,6 +29,15 @@ Shader "DragonflyHunter/WindFoliage"
             float _WindScale;
         CBUFFER_END
 
+        // Globals set every frame by the weather; not per material, so they stay outside the SRP Batcher buffer.
+        float _DH_WindSway;
+        float4 _DH_WindParams;
+
+        // Tip lean, in multiples of _WindStrength, at full weather sway.
+        #define WEATHER_LEAN 1.6
+        // How much stronger the gust and flutter get at full weather sway.
+        #define WEATHER_FLUTTER 1.0
+
         float3 ApplyWind(float3 positionWS, float2 uv)
         {
             float bend = uv.y * uv.y * _WindStrength;
@@ -35,6 +46,15 @@ Shader "DragonflyHunter/WindFoliage"
             // A slow gust rolling across the marsh, plus each blade's own flutter.
             float gust = sin(t + (positionWS.x + positionWS.z * 0.7) * _WindScale) * 0.6 + sin(t * 2.3 + phase) * 0.25;
             float3 offset = float3(gust, 0.0, gust * 0.45 + sin(t * 1.7 + phase) * 0.2);
+
+            // Weather: the whole bed leans downwind, pulsing in waves that roll along the wind, and flutters harder.
+            float sway = saturate(_DH_WindSway);
+            float2 dir = _DH_WindParams.xy;
+            dir /= max(length(dir), 1e-3);
+            float along = positionWS.x * dir.x + positionWS.z * dir.y;
+            float pulse = 0.65 + 0.35 * sin(_DH_WindParams.w - along * _WindScale * 2.0 + phase * 0.3);
+            offset *= 1.0 + sway * WEATHER_FLUTTER;
+            offset.xz += dir * (sway * WEATHER_LEAN * pulse);
             return positionWS + offset * bend;
         }
         ENDHLSL

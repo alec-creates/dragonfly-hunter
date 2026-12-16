@@ -1,0 +1,43 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4cd2ff2bd173bf342ad3b9d7297395a1, type: 3}
+  m_Name: NpcAi_Fly
+  m_EditorClassIdentifier: DragonflyHunter.Core::DragonflyHunter.Core.NpcAiProfile
+  kind: 0
+  isTerritorial: 0
+  chasesOtherKinds: 0
+  isAmbusher: 0
+  territoryRadius: 8
+  leashRadius: 14
+  evictMargin: 2
+  patrolPointCount: 3
+  patrolRadiusFraction: 0.8
+  arriveRadius: 1
+  idleMinSeconds: 0.5
+  idleMaxSeconds: 2
+  huntHungerThreshold: 0.5
+  huntRadiusSated: 0
+  huntRadiusStarving: 0
+  giveUpDistanceSated: 0
+  giveUpDistanceStarving: 0
+  starvingLeashBonus: 0
+  ambushRadius: 0
+  strikeRadius: 0
+  fleeRadius: 5
+  fleeSafeRadius: 8
+  minFleeSeconds: 1.5
+  patrolUrgency: 0.4
+  returnUrgency: 0.6
+  evictUrgency: 0
+  huntUrgencySated: 0
+  huntUrgencyStarving: 0
+  fleeUrgencyMin: 0.5
