@@ -1,0 +1,100 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c9f1543fe60f4124fb1ec34c8965fa24, type: 3}
+  m_Name: MarshSkySettings
+  m_EditorClassIdentifier: DragonflyHunter.Core::DragonflyHunter.Core.MarshSkySettings
+  skyEnabled: 1
+  scenes:
+  - MarshRun
+  - Arena
+  skyIntensity: 1
+  day:
+    zenith: {r: 0.3, g: 0.5, b: 0.78, a: 1}
+    horizon: {r: 0.68, g: 0.79, b: 0.86, a: 1}
+    cloudLit: {r: 1, g: 0.99, b: 0.96, a: 1}
+    cloudShade: {r: 0.66, g: 0.72, b: 0.8, a: 1}
+    silhouette: {r: 0.17, g: 0.24, b: 0.19, a: 1}
+    ground: {r: 0.36, g: 0.4, b: 0.26, a: 1}
+  sunset:
+    zenith: {r: 0.3, g: 0.35, b: 0.58, a: 1}
+    horizon: {r: 0.98, g: 0.68, b: 0.4, a: 1}
+    cloudLit: {r: 1, g: 0.72, b: 0.46, a: 1}
+    cloudShade: {r: 0.52, g: 0.4, b: 0.48, a: 1}
+    silhouette: {r: 0.17, g: 0.12, b: 0.15, a: 1}
+    ground: {r: 0.3, g: 0.25, b: 0.2, a: 1}
+  night:
+    zenith: {r: 0.025, g: 0.045, b: 0.13, a: 1}
+    horizon: {r: 0.12, g: 0.16, b: 0.3, a: 1}
+    cloudLit: {r: 0.24, g: 0.28, b: 0.42, a: 1}
+    cloudShade: {r: 0.06, g: 0.08, b: 0.15, a: 1}
+    silhouette: {r: 0.03, g: 0.04, b: 0.07, a: 1}
+    ground: {r: 0.05, g: 0.06, b: 0.07, a: 1}
+  horizonHazeHeight: 9
+  sunSize: 2.2
+  sunBrightness: 3
+  sunGlow: 0.8
+  moonSize: 3
+  moonBrightness: 1.1
+  moonGlow: 0.35
+  moonColor: {r: 0.86, g: 0.9, b: 1, a: 1}
+  starIntensity: 1
+  starDensity: 160
+  starTwinkle: 0.35
+  cloudCoverage: 0.42
+  cloudOpacity: 0.75
+  cloudScale: 0.55
+  cloudSpeed: 0.012
+  cloudWindDirection: 35
+  horizonEnabled: 1
+  horizonIntensity: 1
+  silhouetteBacklight: 0.35
+  layers:
+  - name: Far ridge
+    style: 0
+    distance: 0.95
+    minHeight: 3.5
+    maxHeight: 9
+    treeDensity: 0
+    coniferShare: 0
+    bigTrees: 0
+    haze: 0.55
+    follow: 1
+    seed: 11
+  - name: Hills
+    style: 0
+    distance: 0.86
+    minHeight: 2
+    maxHeight: 6
+    treeDensity: 0
+    coniferShare: 0
+    bigTrees: 0
+    haze: 0.32
+    follow: 0.95
+    seed: 23
+  - name: Treeline
+    style: 1
+    distance: 0.74
+    minHeight: 1.6
+    maxHeight: 4.5
+    treeDensity: 5
+    coniferShare: 0.3
+    bigTrees: 2
+    haze: 0.12
+    follow: 0.88
+    seed: 37
+  farGroundScenes:
+  - Arena
+  fogDensityScale: 1
+  fogSkyMatch: 0.65
+  skyShader: {fileID: 4800000, guid: c5a6e884187569c4185dc6e310dc423f, type: 3}
+  silhouetteShader: {fileID: 4800000, guid: a2d1b7cce39be824dbfb12eb167f2062, type: 3}
+  previewTimeOfDay: -0.01

@@ -50,6 +50,26 @@ namespace DragonflyHunter.Core
         /// <summary>0 in full day, 0.5 at sunset, 1 at deepest dusk.</summary>
         public float Dusk { get; private set; }
 
+        /// <summary>Unit vector toward the sun. It follows the key light through the day, then sinks below the horizon.</summary>
+        public Vector3 SunDirection { get; private set; } = Vector3.up;
+
+        /// <summary>0 to 1: how much of the sun shows (full by day and at sunset, gone once it has set).</summary>
+        public float SunVisibility { get; private set; } = 1f;
+
+        /// <summary>Unit vector toward the moon: where the key light comes from at dusk.</summary>
+        public Vector3 MoonDirection { get; private set; } = Vector3.up;
+
+        /// <summary>0 to 1: how much of the moon shows (only as dusk deepens).</summary>
+        public float MoonVisibility { get; private set; }
+
+        /// <summary>The key light this cycle drives, if any.</summary>
+        public Light KeyLight => keyLight;
+
+        /// <summary>
+        /// Look tuning only: 0 to 1 pins the loop at that phase (0 midday, 0.5 deepest dusk); below 0 runs the clock.
+        /// </summary>
+        public float PhaseOverride { get; set; } = -1f;
+
         /// <summary>How strongly sunbeams read: full by day and at sunset, gone at dusk.</summary>
         public float SunBeams => 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.55f, 0.85f, Dusk));
 
@@ -114,7 +134,9 @@ namespace DragonflyHunter.Core
         private void Apply()
         {
             double clock = Time.frameCount - sharedClockFrame <= 1 ? sharedClock : Time.timeSinceLevelLoad;
-            float phase = Mathf.Repeat((float)(clock / cycleSeconds) + startPhase, 1f);
+            float phase = PhaseOverride >= 0f
+                ? Mathf.Repeat(PhaseOverride, 1f)
+                : Mathf.Repeat((float)(clock / cycleSeconds) + startPhase, 1f);
             // Cosine loop flattened at both ends, so full day and full dusk each hold for a while.
             float raw = 0.5f - 0.5f * Mathf.Cos(phase * Mathf.PI * 2f);
             Dusk = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.12f, 0.88f, raw));
@@ -130,6 +152,7 @@ namespace DragonflyHunter.Core
                 keyLight.transform.rotation = Quaternion.Euler(
                     Mathf.Lerp(a.keyElevation, b.keyElevation, t), Mathf.LerpAngle(a.keyYaw, b.keyYaw, t), 0f);
             }
+            UpdateSunAndMoon();
             RenderSettings.ambientSkyColor = Color.Lerp(a.ambientSky, b.ambientSky, t);
             RenderSettings.ambientEquatorColor = Color.Lerp(a.ambientEquator, b.ambientEquator, t);
             RenderSettings.ambientGroundColor = Color.Lerp(a.ambientGround, b.ambientGround, t);
@@ -143,5 +166,27 @@ namespace DragonflyHunter.Core
             // The sky below the horizon matches the fog, so the far edge of the world melts into it.
             skyInstance.SetColor(GroundColorId, fog);
         }
+
+        // By day and at sunset the sun is where the key light comes from. Past sunset it keeps its sunset bearing and
+        // sinks below the horizon while the light swings round to the moon, which only shows once it is in place.
+        private void UpdateSunAndMoon()
+        {
+            if (Dusk <= 0.5f)
+            {
+                float t = Dusk * 2f;
+                SunDirection = Toward(Mathf.Lerp(day.keyElevation, sunset.keyElevation, t), Mathf.LerpAngle(day.keyYaw, sunset.keyYaw, t));
+                SunVisibility = 1f;
+            }
+            else
+            {
+                float sink = Mathf.Clamp01((Dusk - 0.5f) * 5f);
+                SunDirection = Toward(Mathf.Lerp(sunset.keyElevation, -12f, sink), sunset.keyYaw);
+                SunVisibility = 1f - Mathf.SmoothStep(0f, 1f, sink);
+            }
+            MoonDirection = Toward(dusk.keyElevation, dusk.keyYaw);
+            MoonVisibility = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.72f, 0.94f, Dusk));
+        }
+
+        private static Vector3 Toward(float elevation, float yaw) => -(Quaternion.Euler(elevation, yaw, 0f) * Vector3.forward);
     }
 }
