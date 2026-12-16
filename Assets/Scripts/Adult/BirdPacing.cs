@@ -16,6 +16,8 @@ namespace DragonflyHunter.Adult
         [SerializeField] private Vector2 visitInterval = new Vector2(60f, 150f);
         [Tooltip("Most birds in the marsh at once.")]
         [SerializeField, Min(1)] private int maxActiveBirds = 1;
+        [Tooltip("How often birds still come when no player is flying as a dragonfly but a player moth is out, as a share of the normal rate (0 never, 1 as often as for dragonflies). Each visit that comes due goes ahead with this chance.")]
+        [SerializeField, Range(0f, 1f)] private float mothOnlyVisitRate = 0.4f;
 
         [Header("Circling")]
         [Tooltip("Usual seconds a bird circles before it commits (min, max).")]
@@ -43,6 +45,7 @@ namespace DragonflyHunter.Adult
         [SerializeField, Min(0f)] private float offstageDistance = 30f;
 
         public int MaxActiveBirds => maxActiveBirds;
+        public float MothOnlyVisitRate => mothOnlyVisitRate;
         public float PatienceSeconds => patienceSeconds;
         public float WarningSeconds => warningSeconds;
         public int MaxDivesPerVisit => maxDivesPerVisit;

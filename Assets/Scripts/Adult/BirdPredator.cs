@@ -156,6 +156,13 @@ namespace DragonflyHunter.Adult
             visitStarted = true;
         }
 
+        /// <summary>Spawner only: a visit drawn by a player moth (no dragonfly is flying). Same as the dragonfly overload otherwise.</summary>
+        public void BeginVisit(BirdSpawner owner, IMarshBug mothTarget, Vector3 over)
+        {
+            BeginVisit(owner, (DragonflyController)null, over);
+            SetMoth(mothTarget);
+        }
+
         private void Start()
         {
             goal = FindAnyObjectByType<GoalPond>();
@@ -372,7 +379,8 @@ namespace DragonflyHunter.Adult
             timer = maxDiveSeconds;
             velocity = (TargetBody.position - transform.position).normalized * ScaledDiveSpeed;
             divesLeft--;
-            if (spawner != null && prey != null) spawner.NoteAttack(prey);
+            if (spawner != null && prey != null) spawner.NoteAttack(prey.transform);
+            else if (spawner != null && MothAlive && moth.IsPlayerControlled) spawner.NoteAttack(moth.Body);
             // PublishThreat sees the dive and will not also emit a lock on this frame.
             RaiseBeat(ThreatBeat.PredatorDive);
         }
