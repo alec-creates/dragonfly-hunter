@@ -13,7 +13,8 @@ namespace DragonflyHunter.Networking
     /// shares the seed and the server time the run started; every machine then computes the same sky, wind and rain.
     /// A client asks the host with a named message when it arrives (and again until answered); the host answers, and
     /// tells everyone when it starts hosting. Offline the local clock drives it. Each frame it feeds the rain particles,
-    /// the wind sway shader globals and the sky's darkness. Gameplay reads <see cref="Current"/>,
+    /// the wind sway shader globals, the sky's darkness and the rain that <see cref="MarshSight"/> scales every bug's
+    /// visibility by. Gameplay reads <see cref="Current"/>,
     /// <see cref="FlightWeatherFor"/>, <see cref="RainAt"/> and <see cref="VisibilityMultiplier"/> (through
     /// <see cref="WeatherLookup"/>); visibility maths itself lives with the senses that use it.
     /// </summary>
@@ -98,6 +99,7 @@ namespace DragonflyHunter.Networking
         private void OnDisable()
         {
             sway.Clear();
+            MarshSight.SetWeather(0f, effectTuning);
             if (sky != null) sky.WeatherDarkness = 0f;
             if (rainFx != null) rainFx.Apply(0f, Vector3.zero);
         }
@@ -153,6 +155,7 @@ namespace DragonflyHunter.Networking
         private void ApplyLooks(in WeatherState state, float deltaTime)
         {
             sway.Push(state, deltaTime);
+            MarshSight.SetWeather(state.Rain, effectTuning);
             if (rainFx != null) rainFx.Apply(state.Rain, state.Wind);
             if (sky == null && Time.unscaledTime >= nextSkyLookup)
             {
