@@ -69,20 +69,20 @@ namespace DragonflyHunter.EditorTools
             // Sundews at the boggy edges of the water.
             Place(list, rng, sundew, Sundews, (x, z) =>
             {
-                float water = MarshLayout.DistanceToWater(x, z);
+                float water = MarshSceneLayout.DistanceToWater(x, z);
                 return water > 1.2f && water < 3.5f && Open(x, z);
             });
             // Thornbushes in the dry open ground between.
-            Place(list, rng, thorn, Thornbushes, (x, z) => MarshLayout.DistanceToWater(x, z) > 4f && Open(x, z));
+            Place(list, rng, thorn, Thornbushes, (x, z) => MarshSceneLayout.DistanceToWater(x, z) > 4f && Open(x, z));
             // Snap traps out in the open, well away from where lives begin.
             Place(list, rng, trap, SnapTraps, (x, z) =>
-                MarshLayout.DistanceToWater(x, z) > 3f && Open(x, z) && FromBirthPond(x, z) > 40f);
+                MarshSceneLayout.DistanceToWater(x, z) > 3f && Open(x, z) && FromBirthPond(x, z) > 40f);
             // Broad ferns ring the moth meadow (a moth's nearest hiding place), and a few grow in damp spots elsewhere.
             Place(list, rng, fern, FernsAtMeadow, (x, z) =>
-                MarshLayout.InMeadow(x, z, 4.5f) && !MarshLayout.InMeadow(x, z, 1.5f) && Inside(x, z) && MarshLayout.DistanceToWater(x, z) > 1.5f);
+                MarshSceneLayout.InMeadow(x, z, 4.5f) && !MarshSceneLayout.InMeadow(x, z, 1.5f) && Inside(x, z) && MarshSceneLayout.DistanceToWater(x, z) > 1.5f);
             Place(list, rng, fern, FernsElsewhere, (x, z) =>
             {
-                float water = MarshLayout.DistanceToWater(x, z);
+                float water = MarshSceneLayout.DistanceToWater(x, z);
                 return water > 2f && water < 7f && Open(x, z);
             });
             return list;
@@ -94,13 +94,13 @@ namespace DragonflyHunter.EditorTools
             int placed = 0;
             for (int attempt = 0; attempt < 4000 && placed < count; attempt++)
             {
-                float x = ((float)rng.NextDouble() * 2f - 1f) * (MarshLayout.HalfWidth - 4f);
-                float z = ((float)rng.NextDouble() * 2f - 1f) * (MarshLayout.HalfLength - 6f);
+                float x = ((float)rng.NextDouble() * 2f - 1f) * (MarshSceneLayout.HalfWidth - 4f);
+                float z = ((float)rng.NextDouble() * 2f - 1f) * (MarshSceneLayout.HalfLength - 6f);
                 if (!fits(x, z) || Crowded(list, x, z)) continue;
                 list.Add(new MarshHazardLayout.Placement
                 {
                     plant = plant,
-                    position = new Vector3(x, MarshLayout.GroundHeight(x, z), z),
+                    position = new Vector3(x, MarshSceneLayout.GroundHeight(x, z), z),
                     yaw = (float)rng.NextDouble() * 360f,
                     scale = 0.9f + (float)rng.NextDouble() * 0.25f,
                 });
@@ -112,16 +112,16 @@ namespace DragonflyHunter.EditorTools
         /// <summary>Open marsh floor: inside the edges, off the meadow and mantis reeds, clear of landmarks and the birth pond.</summary>
         private static bool Open(float x, float z)
         {
-            if (!Inside(x, z) || MarshLayout.InMeadow(x, z, 3f) || MarshLayout.InMantisThicket(x, z, 1f)) return false;
-            if (FromBirthPond(x, z) < MarshLayout.BirthPondDiameter * 0.5f + 12f) return false;
-            return !Near(x, z, MarshLayout.FallenLog, 7f) && !Near(x, z, MarshLayout.BigRock, 6f) && !Near(x, z, MarshLayout.DeadTree, 6f);
+            if (!Inside(x, z) || MarshSceneLayout.InMeadow(x, z, 3f) || MarshSceneLayout.InMantisThicket(x, z, 1f)) return false;
+            if (FromBirthPond(x, z) < MarshSceneLayout.BirthPondDiameter * 0.5f + 12f) return false;
+            return !Near(x, z, MarshSceneLayout.FallenLog, 7f) && !Near(x, z, MarshSceneLayout.BigRock, 6f) && !Near(x, z, MarshSceneLayout.DeadTree, 6f);
         }
 
         private static bool Inside(float x, float z) =>
-            Mathf.Abs(x) < MarshLayout.HalfWidth - 4f && Mathf.Abs(z) < MarshLayout.HalfLength - 6f;
+            Mathf.Abs(x) < MarshSceneLayout.HalfWidth - 4f && Mathf.Abs(z) < MarshSceneLayout.HalfLength - 6f;
 
         private static float FromBirthPond(float x, float z) =>
-            new Vector2(x - MarshLayout.BirthPond.x, z - MarshLayout.BirthPond.z).magnitude;
+            new Vector2(x - MarshSceneLayout.BirthPond.x, z - MarshSceneLayout.BirthPond.z).magnitude;
 
         private static bool Near(float x, float z, Vector3 point, float radius) =>
             new Vector2(x - point.x, z - point.z).sqrMagnitude < radius * radius;

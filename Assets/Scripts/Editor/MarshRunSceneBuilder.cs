@@ -22,24 +22,24 @@ namespace DragonflyHunter.EditorTools
     /// The look and feel comes from the Marsh*Builder classes: painted ground and banks with invisible walls
     /// (<see cref="MarshTerrainBuilder"/>), water (<see cref="MarshWaterBuilder"/>), reeds and grass
     /// (<see cref="MarshFoliageBuilder"/>), landmarks (<see cref="MarshLandmarkBuilder"/>), and light, air and
-    /// sound (<see cref="MarshAtmosphereBuilder"/>). <see cref="MarshLayout"/> says where everything goes.
+    /// sound (<see cref="MarshAtmosphereBuilder"/>). <see cref="MarshSceneLayout"/> says where everything goes.
     /// Menu: Dragonfly Hunter > Build Marsh Run Scene. Safe to run again.
     /// </summary>
     public static class MarshRunSceneBuilder
     {
         private const string ScenePath = "Assets/Scenes/MarshRun.unity";
         private const string BirdPacingPath = "Assets/Settings/BirdPacing.asset";
-        private const float HalfWidth = MarshLayout.HalfWidth;   // X
-        private const float HalfLength = MarshLayout.HalfLength; // Z
+        private const float HalfWidth = MarshSceneLayout.HalfWidth;   // X
+        private const float HalfLength = MarshSceneLayout.HalfLength; // Z
 
         // The nymph pond sits this deep under the birth pond. The nymph's top-down camera rides about 14 m above
         // the nymph, so it stays under the marsh floor, which is one-sided and invisible from below.
         private const float PondDepth = 20f;
-        private static readonly float BirthPondZ = MarshLayout.BirthPond.z;
+        private static readonly float BirthPondZ = MarshSceneLayout.BirthPond.z;
 
         // The moth meadow, west of the route between the birth pond and the first birds.
-        private static readonly Vector3 MeadowCentre = MarshLayout.MeadowCentre;
-        private static readonly Vector2 MeadowHalfSize = MarshLayout.MeadowHalfSize;
+        private static readonly Vector3 MeadowCentre = MarshSceneLayout.MeadowCentre;
+        private static readonly Vector2 MeadowHalfSize = MarshSceneLayout.MeadowHalfSize;
 
         [MenuItem("Dragonfly Hunter/Build Marsh Run Scene")]
         public static void Build()
@@ -226,7 +226,7 @@ namespace DragonflyHunter.EditorTools
                 meadow, new Vector3(MeadowHalfSize.x * 2f, 2f, MeadowHalfSize.y * 2f), 0.2f, false);
 
             // The thicket's reeds are drawn by the foliage builder, in the same spots as before.
-            Vector3 thicket = MarshLayout.MantisThicket + Vector3.up * 2f;
+            Vector3 thicket = MarshSceneLayout.MantisThicket + Vector3.up * 2f;
             HabitatZone mantisNymph = MakeHabitat(root.transform, "Habitat_MantisNymph_Reeds (placeholder)", SpeciesId.PrayingMantis, LifeStageId.Nymph,
                 thicket, new Vector3(16f, 4f, 24f), 0.5f, true);
 
@@ -306,7 +306,7 @@ namespace DragonflyHunter.EditorTools
         /// <summary>The goal: its egg-laying trigger and the beacon. The water and pads come from the water builder.</summary>
         private static void BuildGoalPond(Material beacon)
         {
-            Vector3 centre = MarshLayout.GoalPond;
+            Vector3 centre = MarshSceneLayout.GoalPond;
 
             var root = new GameObject("BetterPond");
             root.transform.position = centre;
