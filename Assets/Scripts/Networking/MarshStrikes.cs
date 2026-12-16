@@ -9,7 +9,9 @@ namespace DragonflyHunter.Networking
     /// Resolves one bite between two bugs where the world is decided (offline, or on the host), with the Core
     /// <see cref="PvpStrikeRules"/> and a roll drawn here, never by a client. Players and NPCs use the same call.
     /// The configs are the marsh's single, read-only tuning: the rule defaults from Core, with each adult's bite and
-    /// vitality from its <see cref="SpeciesCombatProfile"/> (the moth bites back at what hunts it, weakly and up close).
+    /// vitality from its <see cref="SpeciesCombatProfile"/> (the moth bites back at what hunts it, weakly and up close),
+    /// and the mantis rows from <see cref="MantisArenaRules"/>: the mantis's tuned adult bite, and the dragonfly and moth
+    /// allowed to bite back at the mantis that hunts them. A mantis's grab lands through <see cref="GrabDamage"/>.
     /// </summary>
     public static class MarshStrikes
     {
@@ -32,7 +34,7 @@ namespace DragonflyHunter.Networking
             PvpCombatConfig config = PvpCombatConfig.CreateDefault();
             config = config.WithTuning(WithAdultProfile(config.TuningFor(SpeciesId.Dragonfly), SpeciesCombatProfile.For(SpeciesId.Dragonfly), false));
             config = config.WithTuning(WithAdultProfile(config.TuningFor(SpeciesId.Moth), SpeciesCombatProfile.For(SpeciesId.Moth), true));
-            return config;
+            return MantisArenaRules.Apply(config, MantisSettings.Load().Tuning);
         }
 
         /// <summary>The species' default rows with the adult row's vitality and bite taken from its profile.</summary>
@@ -111,6 +113,30 @@ namespace DragonflyHunter.Networking
             return result;
         }
 
+        /// <summary>
+        /// A mantis grab's damage (its latch or one hold step, from <see cref="MantisGrab"/>) on <paramref name="defender"/>,
+        /// as <see cref="MantisGrabStrikes.Damage"/> decides it. The defender's vitals always take it. With
+        /// <paramref name="announce"/> (the latch), or when it kills, both bugs hear it like a landed bite, the hit feedback
+        /// fires, and the referee hears a kill, so a grab kill pays and ends a life the same way a bite does. Hold steps
+        /// that do not kill stay quiet: the victim's synced vitality shows them. The attacker's bite cooldown is untouched.
+        /// The caller has already asked the referee whether the grab may start.
+        /// </summary>
+        public static BugStrikeResult GrabDamage(ICombatBug attacker, ICombatBug defender, float damage, bool announce)
+        {
+            if (attacker == null || defender == null || ReferenceEquals(attacker, defender) || !defender.Vitals.Hatched)
+                return default;
+            BugStrikeResult result = MantisGrabStrikes.Damage(defender.Vitals.State, damage, Combat);
+            if (!result.UpdatesVitality) return result;
+            defender.Vitals.Set(defender.Vitals.State.ApplyDefender(result));
+            if (!announce && !result.Eaten) return result;
+
+            Landed?.Invoke(attacker, defender, result);
+            attacker.OnBiteResolved(result, defender);
+            defender.OnStruck(result, attacker);
+            if (result.Eaten) Referee?.Eaten(attacker, defender);
+            return result;
+        }
+
         /// <summary>Vitality one Razor Wings pass takes from a bug it dashes through, on the part's own species.</summary>
         public const float DashCutDamage = 10f;
 
@@ -163,7 +189,7 @@ namespace DragonflyHunter.Networking
         public static float BiteReachFor(ICombatBug bug, float baseReach) =>
             baseReach * PartStrikeScale.For(BuildOf(bug), false).Reach;
 
-        /// <summary>True if an adult of this species has a bite at all (a moth does not).</summary>
+        /// <summary>True if an adult of this species has a bite at all.</summary>
         public static bool AdultBites(SpeciesId species) =>
             Combat.TryGetTuning(species, out SpeciesCombatTuning tuning)
             && tuning.TryGetStage(LifeStageId.Adult, out StageCombatTuning stage)

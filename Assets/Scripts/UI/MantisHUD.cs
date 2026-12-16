@@ -1,0 +1,136 @@
+using DragonflyHunter.Core;
+using DragonflyHunter.Networking;
+using UnityEngine;
+
+namespace DragonflyHunter.UI
+{
+    /// <summary>
+    /// The local mantis's readout, in the same small style as <see cref="AbilityHUD"/> and just under the aim point: the
+    /// grab as a ring marked Q that fills through the wind-up, glows while holding and refills through the cooldown; a hop
+    /// pip beside it; and a thin camouflage meter below with one line saying whether the mantis is hidden. Everything is
+    /// what the host replicated on <see cref="MantisGrabber"/>, so it shows the host's truth. Created at start-up and kept
+    /// across scene loads, like the ability HUD, so no scene needs wiring.
+    /// </summary>
+    public class MantisHUD : MonoBehaviour
+    {
+        private static readonly Color Ready = new Color(0.96f, 0.95f, 0.90f, 0.92f);
+        private static readonly Color Empty = new Color(0f, 0f, 0f, 0.35f);
+        private static readonly Color Ring = new Color(1f, 1f, 1f, 0.28f);
+        private static readonly Color Leaf = new Color(0.55f, 0.80f, 0.35f, 0.95f);
+
+        private MantisGrabber grabber;
+        private float nextSearch;
+        private GUIStyle keyStyle;
+        private GUIStyle noteStyle;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        private static void Bootstrap()
+        {
+            var go = new GameObject("MantisHUD");
+            go.AddComponent<MantisHUD>();
+            DontDestroyOnLoad(go);
+        }
+
+        private void Update()
+        {
+            if (grabber != null && grabber.IsSpawned && grabber.IsOwner) return;
+            grabber = null;
+            if (Time.unscaledTime < nextSearch) return;
+            nextSearch = Time.unscaledTime + 0.5f;
+            MantisGrabber[] found = FindObjectsByType<MantisGrabber>(FindObjectsInactive.Exclude);
+            for (int i = 0; i < found.Length; i++)
+                if (found[i].IsSpawned && found[i].IsOwner) grabber = found[i];
+        }
+
+        private void OnGUI()
+        {
+            if (grabber == null || Event.current.type != EventType.Repaint) return;
+            if (GameSession.GameplayPaused || (RunState.Instance != null && RunState.Instance.IsDead)) return;
+            UiTheme.Begin();
+
+            float ring = UiTheme.S(22f);
+            float pip = UiTheme.S(11f);
+            float gap = UiTheme.S(9f);
+            float total = ring + gap + pip;
+            float x = (Screen.width - total) * 0.5f;
+            float y = Screen.height * 0.5f + UiTheme.S(44f);
+
+            DrawGrabRing(new Rect(x, y, ring, ring));
+            DrawHopPip(new Rect(x + ring + gap, y + (ring - pip) * 0.5f, pip, pip));
+            DrawCamouflage(y + ring + UiTheme.S(10f));
+        }
+
+        private void DrawGrabRing(Rect rect)
+        {
+            MantisGrabPhase phase = grabber.Phase;
+            bool can = grabber.CanGrab;
+            float progress = grabber.PhaseProgress;
+            float radius = rect.width * 0.5f;
+            Color key = UiTheme.Faint;
+            switch (can ? phase : MantisGrabPhase.Recovering)
+            {
+                case MantisGrabPhase.Ready:
+                    UiTheme.Fill(rect, new Color(Leaf.r, Leaf.g, Leaf.b, 0.22f), radius, Leaf);
+                    key = Leaf;
+                    break;
+                case MantisGrabPhase.WindUp:
+                case MantisGrabPhase.Resolving:
+                    UiTheme.Fill(rect, Empty, radius, UiTheme.Accent);
+                    FillFromCentre(rect, progress, new Color(UiTheme.Accent.r, UiTheme.Accent.g, UiTheme.Accent.b, 0.7f));
+                    key = UiTheme.Text;
+                    break;
+                case MantisGrabPhase.Holding:
+                    UiTheme.Fill(rect, UiTheme.Accent, radius, Ready);
+                    FillFromCentre(rect, 1f - progress, new Color(1f, 1f, 1f, 0.25f));
+                    key = UiTheme.Ink;
+                    break;
+                default:
+                    UiTheme.Fill(rect, Empty, radius, Ring);
+                    if (can) FillFromCentre(rect, progress, new Color(Leaf.r, Leaf.g, Leaf.b, 0.35f));
+                    break;
+            }
+            keyStyle ??= new GUIStyle(UiTheme.Small) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
+            keyStyle.fontSize = Mathf.RoundToInt(UiTheme.S(11f));
+            UiTheme.Label(rect, "Q", keyStyle, key);
+        }
+
+        private void DrawHopPip(Rect rect)
+        {
+            float ready = grabber.HopReadiness;
+            if (ready >= 1f)
+            {
+                UiTheme.Fill(rect, Ready, rect.width * 0.5f);
+                return;
+            }
+            UiTheme.Fill(rect, Empty, rect.width * 0.5f, Ring);
+            FillFromCentre(rect, ready, new Color(Ready.r, Ready.g, Ready.b, 0.55f));
+        }
+
+        private void DrawCamouflage(float y)
+        {
+            float width = UiTheme.S(120f);
+            float height = Mathf.Max(2f, UiTheme.S(4f));
+            var bar = new Rect((Screen.width - width) * 0.5f, y, width, height);
+            float level = grabber.Camouflage;
+            UiTheme.Fill(bar, Empty, height * 0.5f);
+            if (level > 0f)
+                UiTheme.Fill(new Rect(bar.x, bar.y, bar.width * Mathf.Clamp01(level), bar.height), level >= 1f ? Leaf : new Color(Leaf.r, Leaf.g, Leaf.b, 0.55f), height * 0.5f);
+
+            noteStyle ??= new GUIStyle(UiTheme.Small) { alignment = TextAnchor.UpperCenter };
+            noteStyle.fontSize = Mathf.RoundToInt(UiTheme.S(12f));
+            string line = grabber.Phase == MantisGrabPhase.Ready
+                ? MantisHudText.CamouflageStatus(level, grabber.IsStill)
+                : MantisHudText.GrabStatus(grabber.Phase, grabber.CanGrab);
+            UiTheme.Label(new Rect(bar.x - UiTheme.S(60f), y + UiTheme.S(8f), width + UiTheme.S(120f), UiTheme.S(18f)), line, noteStyle,
+                level >= 1f && grabber.Phase == MantisGrabPhase.Ready ? Leaf : UiTheme.Muted);
+        }
+
+        private static void FillFromCentre(Rect rect, float progress, Color color)
+        {
+            if (progress <= 0f) return;
+            float size = rect.width * Mathf.Clamp01(progress);
+            var inner = new Rect(rect.center.x - size * 0.5f, rect.center.y - size * 0.5f, size, size);
+            UiTheme.Fill(inner, color, size * 0.5f);
+        }
+    }
+}

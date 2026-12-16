@@ -69,6 +69,7 @@ namespace DragonflyHunter.Networking
         private NetworkManager manager;
         private GameObject dragonflyPrefab;
         private GameObject mothPrefab;
+        private GameObject mantisPrefab;
         private string version;
         private bool handlersRegistered;
         private bool wasActive;
@@ -122,6 +123,7 @@ namespace DragonflyHunter.Networking
             {
                 dragonflyPrefab = manager.NetworkConfig.PlayerPrefab;
                 mothPrefab = FindPrefab<NetworkMoth>(manager);
+                mantisPrefab = FindPrefab<NetworkMantis>(manager);
                 manager.NetworkConfig.ConnectionApproval = true;
                 manager.NetworkConfig.ConnectionData = Encoding.UTF8.GetBytes(version);
                 manager.ConnectionApprovalCallback = Approve;
@@ -373,9 +375,10 @@ namespace DragonflyHunter.Networking
             return text.ToString();
         }
 
-        /// <summary>Species that can fight here: a networked adult body with a bite. The dragonfly and the moth.</summary>
+        /// <summary>Species that can fight here: a networked adult body with a bite. The dragonfly, the moth and the mantis.</summary>
         public static bool IsArenaSpecies(SpeciesId species) =>
-            (species == SpeciesId.Dragonfly || species == SpeciesId.Moth) && MarshStrikes.AdultBites(species);
+            (species == SpeciesId.Dragonfly || species == SpeciesId.Moth || species == SpeciesId.PrayingMantis)
+            && MarshStrikes.AdultBites(species);
 
         /// <summary>The registered network prefab carrying <typeparamref name="T"/>: the moth body is not the player prefab.</summary>
         private static GameObject FindPrefab<T>(NetworkManager networkManager) where T : Component
@@ -399,6 +402,13 @@ namespace DragonflyHunter.Networking
 
         private GameObject PrefabFor(SpeciesId species)
         {
+            if (species == SpeciesId.PrayingMantis)
+            {
+                if (mantisPrefab == null) mantisPrefab = FindPrefab<NetworkMantis>(manager);
+                if (mantisPrefab != null) return mantisPrefab;
+                Debug.LogWarning("Arena: no NetworkMantis prefab is registered; run Dragonfly Hunter > Build Network Mantis Prefab. Spawning a dragonfly body.");
+                return dragonflyPrefab;
+            }
             if (species != SpeciesId.Moth) return dragonflyPrefab;
             if (mothPrefab == null) mothPrefab = FindPrefab<NetworkMoth>(manager);
             if (mothPrefab == null) Debug.LogWarning("Arena: no NetworkMoth prefab is registered; rebuild the Marsh Run scene. Spawning a dragonfly body.");
@@ -555,6 +565,11 @@ namespace DragonflyHunter.Networking
                 {
                     moth.SetLineage(0);
                     moth.SetBuild(build);
+                }
+                else if (instance.TryGetComponent(out NetworkMantis mantis))
+                {
+                    mantis.SetLineage(0);
+                    mantis.SetBuild(build);
                 }
                 instance.GetComponent<NetworkObject>().SpawnAsPlayerObject(client, true);
                 SendSpawnPose(client, point.position, point.eulerAngles.y);
@@ -713,12 +728,15 @@ namespace DragonflyHunter.Networking
             if (!spawnPosePending || localBody == null) return;
             bool dragonfly = localBody.TryGetComponent(out DragonflyController controller);
             bool moth = localBody.TryGetComponent(out MothController mothController);
-            if (!dragonfly && !moth) return;
+            bool mantis = localBody.TryGetComponent(out MantisController mantisController);
+            if (!dragonfly && !moth && !mantis) return;
             spawnPosePending = false;
             Quaternion facing = Quaternion.Euler(0f, spawnYaw, 0f);
-            localBody.transform.SetPositionAndRotation(spawnPosition, facing);
+            // The host moves a mantis: its owner only turns its look to the spawn facing.
+            if (!mantis || mantisController.Simulates) localBody.transform.SetPositionAndRotation(spawnPosition, facing);
             if (dragonfly) controller.ResetForNewLife(spawnPosition, facing);
-            else mothController.ResetForNewLife(spawnPosition, facing);
+            else if (moth) mothController.ResetForNewLife(spawnPosition, facing);
+            else mantisController.ResetForNewLife(spawnPosition, facing);
         }
 
         private void FindBugs()

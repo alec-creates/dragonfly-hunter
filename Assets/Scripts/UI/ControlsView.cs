@@ -32,6 +32,8 @@ namespace DragonflyHunter.UI
             new Binding("Dash (tap) · Flee (hold)", new[] { "Shift" }, "A / Cross · RT"),
             new Binding("Flutter (moth)", new[] { "Right click" }, "B / Circle"),
             new Binding("Dust Burst (moth)", new[] { "Q" }, "LT"),
+            new Binding("Hop · hold to glide (mantis)", new[] { "Space" }, "A / Cross"),
+            new Binding("Grab (mantis)", new[] { "Right click", "Q" }, "LT"),
             new Binding("Molt · Lay eggs (hold)", new[] { "E" }, "Y / Triangle"),
             new Binding("Respawn · New life", new[] { "R" }, "Start"),
             new Binding("Push-to-talk", new[] { "V" }, "View"),
