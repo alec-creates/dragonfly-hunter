@@ -120,7 +120,8 @@ namespace DragonflyHunter.Networking
                 EnterRole(current);
             }
 
-            if (role == WorldRole.Remote && clock == null && registeredWith != null && Time.unscaledTime >= nextHello)
+            if (role == WorldRole.Remote && clock == null && registeredWith != null && NetworkManager.Singleton.IsConnectedClient
+                && Time.unscaledTime >= nextHello)
             {
                 nextHello = Time.unscaledTime + HelloRetrySeconds;
                 SayHello(registeredWith);
