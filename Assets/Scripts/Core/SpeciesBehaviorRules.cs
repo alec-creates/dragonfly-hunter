@@ -150,14 +150,14 @@ namespace DragonflyHunter.Core
     }
 
     /// <summary>
-    /// Tuning for a mantis life. Stillness fills <see cref="MantisAmbushTracker.AmbushCharge"/>.
-    /// Movement empties it. The lunge uses <see cref="LungeRange"/> and then waits <see cref="LungeCooldown"/>.
+    /// Tuning for a mantis life. Stillness fills <see cref="MantisAmbushTracker.AmbushCharge"/> through the shared
+    /// <see cref="StillnessTracker"/>, whose <see cref="StillnessTuning"/> owns the still speed and fill times. Movement empties it. The lunge uses <see cref="LungeRange"/> and then waits <see cref="LungeCooldown"/>.
     /// </summary>
     public static class MantisRules
     {
-        public const float SecondsToFullCharge = 2f;
-        public const float SecondsToBreakCover = 1f;
-        public const float StillSpeed = 0.25f;
+        public const float SecondsToFullCharge = StillnessTuning.DefaultSecondsToFill;
+        public const float SecondsToBreakCover = StillnessTuning.DefaultSecondsToBreak;
+        public const float StillSpeed = StillnessTuning.DefaultStillSpeed;
         public const float LungeRange = 2.5f;
         public const float LungeCooldown = 3f;
         public const int OothecaEggs = 4;
@@ -176,14 +176,16 @@ namespace DragonflyHunter.Core
         private const int HeldBit = 4;
         private const int SiteBit = 8;
 
-        private float ambushCharge;
+        private readonly StillnessTracker stillness = new StillnessTracker(StillnessTuning.Default);
         private float lungeCooldown;
         private int milestones;
         private bool stillnessMastered;
         private bool laid;
 
-        public float AmbushCharge => ambushCharge;
-        public bool IsAmbushReady => ambushCharge >= 1f;
+        public float AmbushCharge => stillness.Charge;
+        public bool IsAmbushReady => stillness.IsReady;
+        /// <summary>The shared stillness clock behind the charge, for visibility and debugging.</summary>
+        public StillnessTracker Stillness => stillness;
         public float LungeCooldownRemaining => lungeCooldown;
         public bool IsLungeReady => IsAmbushReady && lungeCooldown <= 0f;
         public int SurvivalMilestones => CountMilestones();
@@ -203,22 +205,9 @@ namespace DragonflyHunter.Core
         public void Tick(float deltaTime, float speed)
         {
             if (float.IsNaN(deltaTime) || deltaTime <= 0f) return;
-            if (float.IsNaN(speed)) speed = MantisRules.StillSpeed + 1f;
 
-            if (speed <= MantisRules.StillSpeed)
-                ambushCharge += deltaTime / MantisRules.SecondsToFullCharge;
-            else
-                ambushCharge -= deltaTime / MantisRules.SecondsToBreakCover;
-
-            if (ambushCharge >= 1f)
-            {
-                ambushCharge = 1f;
-                stillnessMastered = true;
-            }
-            else if (ambushCharge < 0f)
-            {
-                ambushCharge = 0f;
-            }
+            stillness.Tick(deltaTime, speed);
+            if (stillness.IsReady) stillnessMastered = true;
 
             if (lungeCooldown > 0f)
             {
@@ -235,7 +224,7 @@ namespace DragonflyHunter.Core
             if (distance < 0f) distance = 0f;
             if (distance > MantisRules.LungeRange) return false;
 
-            ambushCharge = 0f;
+            stillness.Break();
             lungeCooldown = MantisRules.LungeCooldown;
             Set(AmbushBit);
             return true;

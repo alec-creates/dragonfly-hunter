@@ -11,6 +11,20 @@ namespace DragonflyHunter.Core
     /// an exact tie goes to the lower id, and a current target is kept while it stays valid so the bug does not flicker.
     /// </para>
     /// Priority each tick: Flee, then Return (until home), then hunt prey, then evict an intruder, then calm.
+    /// <para>
+    /// Senses: each contact's <see cref="NpcAiContact.Visibility"/> (see <see cref="BugVisibility"/>) scales the range it is
+    /// first noticed from, as prey, threat or intruder; a target already being chased is tracked at its real distance. A
+    /// threat closing fast is noticed farther out, by up to <see cref="PredationRules.ClosingLift"/> at
+    /// <see cref="PredationRules.ClosingSpeedForFullThreat"/>.
+    /// </para>
+    /// <para>
+    /// Cannibal hunt: when the species allows it (<see cref="NpcRivalRules"/>), a same-kind bug with a known combat profile
+    /// can become prey instead of an intruder. A clearly weaker rival is always taken; a merely not-larger one only when
+    /// the tick's <c>rivalRoll</c> lands under hunger times <see cref="NpcRivalRules.HungerWeight"/>. The roll is an input,
+    /// never drawn here, so the RNG rule above still holds; NaN declines every borderline rival.
+    /// </para>
+    /// An ambusher stalks: prey inside the hunt radius but outside <see cref="NpcAiTuning.AmbushRadius"/> is crept toward at
+    /// hunt urgency, and inside the ambush radius the bug holds still until its lunge is ready.
     /// </summary>
     public sealed class NpcAiBrain
     {
@@ -23,6 +37,7 @@ namespace DragonflyHunter.Core
         private readonly NpcAiTuning tuning;
         private readonly INpcRandom random;
         private readonly NpcPlanePoint[] patrolPoints;
+        private readonly NpcRivalRules rivals;
 
         private NpcPlanePoint home;
         private int patrolIndex;
@@ -32,12 +47,28 @@ namespace DragonflyHunter.Core
         private bool hasTarget;
         private int targetId;
         private NpcAiTargetReason targetReason;
+        private bool targetIsRival;
 
         public NpcAiBrain(NpcAiTuning tuning, NpcPlanePoint home, INpcRandom random)
+            : this(tuning, home, random, null)
+        {
+        }
+
+        /// <summary>
+        /// <paramref name="combatConfig"/> supplies the cannibal rules for this kind's species (null uses the code
+        /// defaults). Kinds with no species, or a species that does not allow cannibalism, never hunt their own kind.
+        /// </summary>
+        public NpcAiBrain(NpcAiTuning tuning, NpcPlanePoint home, INpcRandom random, PvpCombatConfig combatConfig)
         {
             this.tuning = tuning ?? throw new ArgumentNullException(nameof(tuning));
             this.random = random ?? throw new ArgumentNullException(nameof(random));
             if (!home.IsFinite) throw new ArgumentException("Home must be a finite point.", nameof(home));
+
+            if (tuning.HasPrey && NpcFoodWeb.TryGetSpecies(tuning.Kind, out SpeciesId species))
+            {
+                var rules = new NpcRivalRules(species, combatConfig);
+                rivals = rules.AllowsCannibalism ? rules : null;
+            }
 
             this.home = home;
             patrolPoints = tuning.PatrolPointCount == 0 ? Array.Empty<NpcPlanePoint>() : new NpcPlanePoint[tuning.PatrolPointCount];
@@ -74,7 +105,14 @@ namespace DragonflyHunter.Core
             EnterCalm();
         }
 
-        public NpcAiDecision Tick(float deltaTime, in NpcAiSelf self, ReadOnlySpan<NpcAiContact> contacts)
+        /// <summary>True when this brain can open a hunt on its own kind.</summary>
+        public bool HuntsRivals => rivals != null;
+
+        /// <param name="rivalRoll">
+        /// 0..1, compared with hunger times <see cref="NpcRivalRules.HungerWeight"/> for a borderline same-kind rival. NaN
+        /// or a value outside 0..1 declines every borderline rival; a clearly weaker one does not need the roll.
+        /// </param>
+        public NpcAiDecision Tick(float deltaTime, in NpcAiSelf self, ReadOnlySpan<NpcAiContact> contacts, float rivalRoll = float.NaN)
         {
             if (self.Kind != tuning.Kind)
                 throw new InvalidOperationException("Brain tuned for " + tuning.Kind + " was ticked with a " + self.Kind + ".");
@@ -82,7 +120,7 @@ namespace DragonflyHunter.Core
 
             timeInState += SanitizeDelta(deltaTime);
             HuntLimits limits = ComputeLimits(self.Hunger);
-            Sense sense = Scan(self, contacts, limits);
+            Sense sense = Scan(self, contacts, limits, rivalRoll);
 
             if (TryFlee(self, sense, out NpcAiDecision decision)) return decision;
 
@@ -103,16 +141,21 @@ namespace DragonflyHunter.Core
         {
             public bool Found;
             public int Id;
+            /// <summary>Squared distance as the brain perceives it: the real one divided by the contact's visibility squared.</summary>
             public float SqrDistance;
+            public float ActualSqrDistance;
             public NpcPlanePoint Position;
+            public bool IsRival;
 
-            public void Offer(int id, float sqrDistance, NpcPlanePoint position)
+            public void Offer(int id, float perceivedSqr, float actualSqr, NpcPlanePoint position, bool isRival = false)
             {
-                if (Found && (sqrDistance > SqrDistance || (sqrDistance == SqrDistance && id >= Id))) return;
+                if (Found && (perceivedSqr > SqrDistance || (perceivedSqr == SqrDistance && id >= Id))) return;
                 Found = true;
                 Id = id;
-                SqrDistance = sqrDistance;
+                SqrDistance = perceivedSqr;
+                ActualSqrDistance = actualSqr;
                 Position = position;
+                IsRival = isRival;
             }
         }
 
@@ -146,30 +189,30 @@ namespace DragonflyHunter.Core
         private HuntLimits ComputeLimits(float hunger)
         {
             float aggression = tuning.Aggression(hunger);
-            float acquire;
-            float giveUp;
+            float acquire = NpcAiMath.Lerp(tuning.HuntRadiusSated, tuning.HuntRadiusStarving, aggression);
+            float giveUp = NpcAiMath.Lerp(tuning.GiveUpDistanceSated, tuning.GiveUpDistanceStarving, aggression);
             if (tuning.IsAmbusher)
             {
-                acquire = tuning.AmbushRadius;
-                giveUp = acquire * AmbushDropScale;
-            }
-            else
-            {
-                acquire = NpcAiMath.Lerp(tuning.HuntRadiusSated, tuning.HuntRadiusStarving, aggression);
-                giveUp = NpcAiMath.Lerp(tuning.GiveUpDistanceSated, tuning.GiveUpDistanceStarving, aggression);
+                // The ambush radius is the floor: a hunt radius beyond it is the stalking band.
+                acquire = MathF.Max(acquire, tuning.AmbushRadius);
+                giveUp = MathF.Max(giveUp, acquire * AmbushDropScale);
             }
 
             float leash = tuning.LeashRadius * (1f + tuning.StarvingLeashBonus * aggression);
             return new HuntLimits(tuning.WantsToHunt(hunger), aggression, acquire * acquire, giveUp * giveUp, leash * leash);
         }
 
-        private Sense Scan(in NpcAiSelf self, ReadOnlySpan<NpcAiContact> contacts, in HuntLimits limits)
+        private Sense Scan(in NpcAiSelf self, ReadOnlySpan<NpcAiContact> contacts, in HuntLimits limits, float rivalRoll)
         {
             Sense sense = default;
             bool territorial = tuning.IsTerritorial;
             // A territorial bug that is already past its prey leash will be pulled home, so it does not take new prey.
-            bool seekPrey = limits.Wants && (!territorial || home.SqrDistanceTo(self.Position) <= limits.LeashSqr);
+            bool withinLeash = !territorial || home.SqrDistanceTo(self.Position) <= limits.LeashSqr;
+            bool seekPrey = limits.Wants && withinLeash;
+            bool seekRivals = rivals != null && withinLeash && self.Combat.IsKnown;
             float territorySqr = tuning.TerritoryRadius * tuning.TerritoryRadius;
+            float noticeIntruder = tuning.TerritoryRadius + tuning.LeashRadius;
+            float noticeIntruderSqr = noticeIntruder * noticeIntruder;
 
             for (int i = 0; i < contacts.Length; i++)
             {
@@ -179,27 +222,57 @@ namespace DragonflyHunter.Core
 
                 float sqr = self.Position.SqrDistanceTo(contact.Position);
                 if (float.IsInfinity(sqr)) continue;
+                float visibility = contact.Visibility < BugVisibility.Floor ? BugVisibility.Floor : contact.Visibility;
+                float perceived = sqr / (visibility * visibility);
 
-                if (hasTarget && contact.Id == targetId) sense.Sticky.Offer(contact.Id, sqr, contact.Position);
+                bool sticky = hasTarget && contact.Id == targetId;
+                if (sticky) sense.Sticky.Offer(contact.Id, sqr, sqr, contact.Position, targetIsRival);
 
                 if (NpcFoodWeb.IsThreat(self.Kind, contact.Kind))
                 {
-                    sense.Threat.Offer(contact.Id, sqr, contact.Position);
+                    float lift = 1f + PredationRules.ClosingLift * Closing01(contact.ClosingSpeed);
+                    sense.Threat.Offer(contact.Id, perceived / (lift * lift), sqr, contact.Position);
                 }
                 else if (NpcFoodWeb.CanHunt(self.Kind, contact.Kind))
                 {
-                    if (seekPrey && sqr <= limits.AcquireSqr
-                        && (!territorial || home.SqrDistanceTo(contact.Position) <= limits.LeashSqr))
-                        sense.Prey.Offer(contact.Id, sqr, contact.Position);
+                    if (seekPrey && perceived <= limits.AcquireSqr && InsideHuntLeash(contact.Position, limits))
+                        sense.Prey.Offer(contact.Id, perceived, sqr, contact.Position);
+                }
+                else if (contact.Kind == self.Kind && seekRivals && perceived <= limits.AcquireSqr
+                    && InsideHuntLeash(contact.Position, limits) && IsHuntableRival(self, contact, sticky, rivalRoll))
+                {
+                    sense.Prey.Offer(contact.Id, perceived, sqr, contact.Position, true);
                 }
                 else if (territorial && (contact.Kind == self.Kind || tuning.ChasesOtherKinds)
-                    && home.SqrDistanceTo(contact.Position) <= territorySqr)
+                    && home.SqrDistanceTo(contact.Position) <= territorySqr && perceived <= noticeIntruderSqr)
                 {
-                    sense.Intruder.Offer(contact.Id, sqr, contact.Position);
+                    sense.Intruder.Offer(contact.Id, perceived, sqr, contact.Position);
                 }
             }
 
             return sense;
+        }
+
+        private bool InsideHuntLeash(NpcPlanePoint position, in HuntLimits limits)
+        {
+            return !tuning.IsTerritorial || home.SqrDistanceTo(position) <= limits.LeashSqr;
+        }
+
+        /// <summary>A rival this brain already chases stays huntable, so a new roll cannot drop the chase mid-way.</summary>
+        private bool IsHuntableRival(in NpcAiSelf self, in NpcAiContact contact, bool chasing, float rivalRoll)
+        {
+            float willingness = rivals.Willingness(self.Combat, contact.Combat, self.Hunger, out bool clearlyWeaker);
+            if (!(willingness > 0f)) return false;
+            if (clearlyWeaker || (chasing && targetIsRival)) return true;
+            if (float.IsNaN(rivalRoll) || rivalRoll < 0f || rivalRoll > 1f) return false;
+            return rivalRoll < willingness;
+        }
+
+        private static float Closing01(float closing)
+        {
+            if (!(closing > 0f)) return 0f;
+            float full = PredationRules.ClosingSpeedForFullThreat;
+            return closing >= full ? 1f : closing / full;
         }
 
         // ---- transitions ---------------------------------------------------------------------------------------
@@ -240,7 +313,7 @@ namespace DragonflyHunter.Core
         {
             if (State == NpcAiState.Hunt && targetReason == NpcAiTargetReason.Prey)
             {
-                if (limits.Wants && sense.Sticky.Found && sense.Sticky.SqrDistance <= limits.GiveUpSqr)
+                if ((limits.Wants || targetIsRival) && sense.Sticky.Found && sense.Sticky.ActualSqrDistance <= limits.GiveUpSqr)
                 {
                     if (tuning.IsTerritorial && home.SqrDistanceTo(self.Position) > limits.LeashSqr)
                     {
@@ -256,9 +329,10 @@ namespace DragonflyHunter.Core
                 if (EndEngagement(self, out decision)) return true;
             }
 
-            if (limits.Wants && sense.Prey.Found)
+            // Food prey is only offered when hungry; a rival is offered by the cannibal rules, hungry or not.
+            if (sense.Prey.Found)
             {
-                EnterHunt(sense.Prey.Id, NpcAiTargetReason.Prey);
+                EnterHunt(sense.Prey.Id, NpcAiTargetReason.Prey, sense.Prey.IsRival);
                 decision = HuntDecision(self, sense.Prey, limits);
                 return true;
             }
@@ -296,7 +370,7 @@ namespace DragonflyHunter.Core
 
             if (sense.Intruder.Found && selfHomeSqr <= leashSqr)
             {
-                EnterHunt(sense.Intruder.Id, NpcAiTargetReason.Intruder);
+                EnterHunt(sense.Intruder.Id, NpcAiTargetReason.Intruder, false);
                 decision = HuntDecision(self, sense.Intruder, default);
                 return true;
             }
@@ -346,15 +420,17 @@ namespace DragonflyHunter.Core
             hasTarget = false;
             targetId = 0;
             targetReason = NpcAiTargetReason.None;
+            targetIsRival = false;
         }
 
-        private void EnterHunt(int id, NpcAiTargetReason reason)
+        private void EnterHunt(int id, NpcAiTargetReason reason, bool isRival)
         {
             if (State != NpcAiState.Hunt || !hasTarget || targetId != id) timeInState = 0f;
             State = NpcAiState.Hunt;
             hasTarget = true;
             targetId = id;
             targetReason = reason;
+            targetIsRival = isRival;
         }
 
         private void EnterCalm()
@@ -417,6 +493,7 @@ namespace DragonflyHunter.Core
                 hasTarget = true;
                 targetId = sense.Threat.Id;
                 targetReason = NpcAiTargetReason.Threat;
+                targetIsRival = false;
 
                 float safe = tuning.FleeSafeRadius;
                 float closeness = safe > 0f ? NpcAiMath.Clamp01(MathF.Sqrt(sense.Threat.SqrDistance) / safe) : 1f;
@@ -428,6 +505,7 @@ namespace DragonflyHunter.Core
                 hasTarget = false;
                 targetId = 0;
                 targetReason = NpcAiTargetReason.None;
+                targetIsRival = false;
             }
 
             return Decide(NpcAiState.Flee, lastFleeDirection, urgency, false);
@@ -442,12 +520,18 @@ namespace DragonflyHunter.Core
                 return Decide(NpcAiState.Hunt, toward, tuning.EvictUrgency, false);
 
             float strikeSqr = tuning.StrikeRadius * tuning.StrikeRadius;
-            bool wantsStrike = target.SqrDistance <= strikeSqr
+            bool wantsStrike = target.ActualSqrDistance <= strikeSqr
                 && (!NpcFoodWeb.RequiresAmbush(self.Kind) || self.IsAmbushReady);
-
-            if (tuning.IsAmbusher) return Decide(NpcAiState.Hunt, NpcDirection.Zero, 0f, wantsStrike);
-
             float urgency = NpcAiMath.Lerp(tuning.HuntUrgencySated, tuning.HuntUrgencyStarving, limits.Aggression);
+
+            if (tuning.IsAmbusher)
+            {
+                // Outside the ambush radius the ambusher stalks; inside it, it freezes and lets the prey come.
+                float ambushSqr = tuning.AmbushRadius * tuning.AmbushRadius;
+                if (target.ActualSqrDistance > ambushSqr) return Decide(NpcAiState.Hunt, toward, urgency, false);
+                return Decide(NpcAiState.Hunt, NpcDirection.Zero, 0f, wantsStrike);
+            }
+
             return Decide(NpcAiState.Hunt, toward, urgency, wantsStrike);
         }
 

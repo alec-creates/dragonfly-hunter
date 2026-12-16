@@ -17,9 +17,11 @@ namespace DragonflyHunter.Networking
     /// flowers and larva leaves of every food patch (handed to <see cref="MarshFood"/> for regrowth), the hazard plants
     /// (handed to <see cref="MarshHazards"/>), the NPC spawn zones (<see cref="MarshNpcSpawner"/>), the player starts
     /// (a new adult appears on one, and the host uses them for a spawn without a position) and the terrarium glass
-    /// (<see cref="TerrariumGlassWall"/>). The generated layout is the single source for all of that: the scene's
-    /// hand-made water, reeds, landmarks and meadow food are switched off, its painted floor sinks out of sight, and the
-    /// habitat zones, the better pond and the moth's host plant move onto the generated marsh.
+    /// (<see cref="TerrariumGlassWall"/>) with the bank outside it, and the ambient life (<see cref="MarshAmbientLife"/>:
+    /// lily pads, glow, fireflies, gnats, ripples, sunbeams; reeds sway with a <see cref="ReedBreeze"/>). The generated
+    /// layout is the single source for all of that: the scene's hand-made water, reeds, landmarks, glow and meadow food
+    /// are switched off, its painted floor and far slabs are hidden, and the habitat zones, the better pond and the
+    /// moth's host plant move onto the generated marsh.
     /// <para>
     /// Every machine builds its own copy. Offline the seed is the one picked in the marsh panel (a fresh one otherwise).
     /// The host shares its seed and layout hash through a <see cref="MarshSeedSync"/> when its session starts; a client
@@ -32,7 +34,8 @@ namespace DragonflyHunter.Networking
         /// <summary>A new adult appears this far above the ground at a player start.</summary>
         public const float AdultStartHeight = 3f;
 
-        // The scene's painted floor drops this far, under the generated ground, so only its banks show past the glass.
+        // The scene's painted floor drops this far, under the generated ground, and is hidden: its collider stays as a
+        // floor of last resort, and the generated outer bank takes over the view past the glass.
         private const float OldGroundDrop = 2.5f;
         private const float SkirtBottom = -3f;
         private const float PaintPixelsPerMetre = 2f;
@@ -50,7 +53,9 @@ namespace DragonflyHunter.Networking
         private readonly Dictionary<PrimitiveType, Mesh> primitives = new Dictionary<PrimitiveType, Mesh>();
         // Each habitat's height above the ground, from the hand-made scene, kept when it moves.
         private readonly Dictionary<HabitatZone, float> habitatLift = new Dictionary<HabitatZone, float>();
+        private readonly MarshAmbientLife ambient = new MarshAmbientLife();
         private MarshGenSettings settings;
+        private MarshGenSettings defaultSettings;
         private MarshLook look;
         private Scene marshScene;
         private LiveMarsh live;
@@ -74,6 +79,12 @@ namespace DragonflyHunter.Networking
         public bool CanChooseSeed => Layout != null && !NetSession.IsActive;
         /// <summary>True when this client's marsh came out differently from the host's, from the same seed.</summary>
         public bool HostHashMismatch { get; private set; }
+        /// <summary>The lily pads, glow, swarms and sunbeam spots of the marsh being played, or null.</summary>
+        public MarshAmbientLayout Ambient => ambient.Layout;
+
+        // The look and ambient numbers, from the asset or its defaults (the generator handles a missing asset itself).
+        private MarshGenSettings Tunables =>
+            settings != null ? settings : defaultSettings != null ? defaultSettings : defaultSettings = ScriptableObject.CreateInstance<MarshGenSettings>();
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Bootstrap()
@@ -99,7 +110,9 @@ namespace DragonflyHunter.Networking
             SceneManager.sceneLoaded -= OnSceneLoaded;
             SceneManager.sceneUnloaded -= OnSceneUnloaded;
             ClearBuilt();
+            ambient.Release();
             foreach (Mesh mesh in primitives.Values) Destroy(mesh);
+            if (defaultSettings != null) Destroy(defaultSettings);
         }
 
         private void OnSceneLoaded(Scene scene, LoadSceneMode mode) => TryBuildFor(scene);
@@ -108,6 +121,7 @@ namespace DragonflyHunter.Networking
         {
             if (scene != marshScene) return;
             ClearBuilt();
+            ambient.Release();
             Layout = null;
             live = null;
             habitatLift.Clear();
@@ -227,6 +241,7 @@ namespace DragonflyHunter.Networking
             BuildObstacles();
             BuildFood();
             BuildGlass();
+            ambient.Build(Layout, root, Tunables);
             PlaceHabitats();
             PlaceGoalPond();
             PlaceHostPlant();
@@ -246,6 +261,7 @@ namespace DragonflyHunter.Networking
         {
             if (root != null) DestroyImmediate(root.gameObject);
             root = null;
+            ambient.Clear();
             for (int i = 0; i < owned.Count; i++)
                 if (owned[i] != null) Destroy(owned[i]);
             owned.Clear();
@@ -264,8 +280,16 @@ namespace DragonflyHunter.Networking
                         Transform part = top.transform.Find(name);
                         if (part != null) part.gameObject.SetActive(false);
                     }
+                    // The old floor's banks sat outside the glass and showed thin lines of light where they met the
+                    // generated ground; the outer bank replaces both them and the far slabs beyond.
                     Transform floor = top.transform.Find("Terrain/MarshGround");
-                    if (floor != null) floor.position += Vector3.down * OldGroundDrop;
+                    if (floor != null)
+                    {
+                        floor.position += Vector3.down * OldGroundDrop;
+                        if (floor.TryGetComponent(out Renderer floorRenderer)) floorRenderer.enabled = false;
+                    }
+                    Transform far = top.transform.Find("Terrain/FarGround");
+                    if (far != null) far.gameObject.SetActive(false);
                 }
                 else if (top.name == "Meadow")
                 {
@@ -279,6 +303,7 @@ namespace DragonflyHunter.Networking
 
             foreach (HabitatZone zone in live.GetComponentsInChildren<HabitatZone>(true))
                 habitatLift[zone] = zone.transform.position.y;
+            ambient.Adapt(scene);
         }
 
         private void BuildGround()
@@ -295,6 +320,25 @@ namespace DragonflyHunter.Networking
             GameObject ground = MeshObject("Ground", root, mesh, material);
             ground.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off; // the nymph pond lies under it
             ground.AddComponent<MeshCollider>().sharedMesh = mesh;
+            BuildOuterBank();
+        }
+
+        /// <summary>The ground outside the glass, joined seamlessly to the marsh's edge and running out under the fog.</summary>
+        private void BuildOuterBank()
+        {
+            MarshGenSettings t = Tunables;
+            Mesh mesh = Own(MarshAmbientMeshes.OuterBank(Layout.Terrain, t.OuterBankRise, t.OuterBankHeight, t.OuterBankReach,
+                MarshMeshes.GrainTile));
+            Material material = Own(look != null && look.Ground != null ? new Material(look.Ground) : NewLit(t.OuterBankColor));
+            material.name = "GeneratedOuterBank";
+            material.SetTexture("_BaseMap", Texture2D.whiteTexture);
+            material.SetColor("_BaseColor", t.OuterBankColor);
+            // UVs are already in grain tiles.
+            material.SetTextureScale("_BaseMap", Vector2.one);
+            material.SetTextureScale("_DetailAlbedoMap", Vector2.one);
+            GameObject bank = MeshObject("OuterBank", root, mesh, material);
+            var renderer = bank.GetComponent<MeshRenderer>();
+            renderer.shadowCastingMode = ShadowCastingMode.Off;
         }
 
         private void BuildPonds()
@@ -323,7 +367,10 @@ namespace DragonflyHunter.Networking
         private void BuildReeds()
         {
             if (look == null || look.Reeds == null || look.Reeds.Length == 0) return;
-            Material[] materials = look.Reeds;
+            // Copies, so the breeze can sway this marsh's reeds without touching the material assets.
+            var materials = new Material[look.Reeds.Length];
+            for (int i = 0; i < materials.Length; i++)
+                if (look.Reeds[i] != null) materials[i] = Own(new Material(look.Reeds[i]));
             var batches = new MarshMeshes.ReedBatch[materials.Length];
             for (int i = 0; i < batches.Length; i++) batches[i] = new MarshMeshes.ReedBatch();
             var rng = new SeededNpcRandom(unchecked(Layout.Seed * 13 + 3));
@@ -354,6 +401,8 @@ namespace DragonflyHunter.Networking
                 if (batches[i].BladeCount == 0 || materials[i] == null) continue;
                 MeshObject("Reeds_" + materials[i].name, reeds, Own(batches[i].ToMesh("GeneratedReeds")), materials[i]);
             }
+            MarshGenSettings t = Tunables;
+            reeds.gameObject.AddComponent<ReedBreeze>().Configure(materials, t.ReedSwayStrength, t.ReedSwaySpeed, t.ReedGustStrength, t.ReedGustPeriod);
         }
 
         private void BuildObstacles()
@@ -368,9 +417,9 @@ namespace DragonflyHunter.Networking
                 float ground = MarshLayoutQueries.GroundAt(Layout, o.Position);
                 if (o.Kind == MarshObstacleKind.Log)
                 {
-                    float thick = Mathf.Clamp(o.Size * 0.11f, 0.35f, 0.75f);
+                    float thick = MarshLayoutQueries.LogThickness(o);
                     GameObject log = MeshObject("Log", holder.transform, Primitive(PrimitiveType.Cylinder), bark);
-                    log.transform.SetPositionAndRotation(new Vector3(o.Position.x, ground + thick * 0.35f, o.Position.y),
+                    log.transform.SetPositionAndRotation(new Vector3(o.Position.x, ground + MarshLayoutQueries.LogLift(o), o.Position.y),
                         Quaternion.Euler(0f, o.Yaw, 90f));
                     log.transform.localScale = new Vector3(thick, o.Size * 0.5f, thick);
                     log.AddComponent<CapsuleCollider>();
@@ -378,7 +427,7 @@ namespace DragonflyHunter.Networking
                 else
                 {
                     GameObject rock = MeshObject("Rock", holder.transform, Primitive(PrimitiveType.Sphere), stone);
-                    rock.transform.SetPositionAndRotation(new Vector3(o.Position.x, ground + o.Size * 0.12f, o.Position.y),
+                    rock.transform.SetPositionAndRotation(new Vector3(o.Position.x, ground + MarshLayoutQueries.RockLift(o), o.Position.y),
                         Quaternion.Euler(0f, o.Yaw, 0f));
                     rock.transform.localScale = new Vector3(o.Size, o.Size * 0.55f, o.Size * 0.8f);
                     var collider = rock.AddComponent<MeshCollider>();
@@ -441,9 +490,7 @@ namespace DragonflyHunter.Networking
         {
             var go = new GameObject("Terrarium");
             go.transform.SetParent(root, false);
-            float fadeIn = settings != null ? settings.GlassFadeInDistance : 5f;
-            float bounce = settings != null ? settings.GlassBounceStrength : 6f;
-            go.AddComponent<TerrariumGlassWall>().Configure(Layout.Bounds, fadeIn, bounce, look != null ? look.Glass : null);
+            go.AddComponent<TerrariumGlassWall>().Configure(Layout.Bounds, Tunables, look != null ? look.Glass : null);
         }
 
         // ---------- Moving the scene's own pieces onto the generated marsh ----------
@@ -556,7 +603,7 @@ namespace DragonflyHunter.Networking
             return thing;
         }
 
-        private static GameObject MeshObject(string name, Transform parent, Mesh mesh, Material material)
+        internal static GameObject MeshObject(string name, Transform parent, Mesh mesh, Material material)
         {
             var go = new GameObject(name);
             go.transform.SetParent(parent, false);

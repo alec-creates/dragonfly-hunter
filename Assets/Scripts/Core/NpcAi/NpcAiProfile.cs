@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 namespace DragonflyHunter.Core
@@ -53,7 +54,7 @@ namespace DragonflyHunter.Core
         [Min(0f)] [SerializeField] private float giveUpDistanceStarving = 20f;
         [Tooltip("Extra prey leash when starving: leash * (1 + bonus * aggression).")]
         [Min(0f)] [SerializeField] private float starvingLeashBonus = 0.5f;
-        [Tooltip("Ambusher only: prey must come this close before it engages.")]
+        [Tooltip("Ambusher only: inside this it freezes and waits for its lunge. Prey out to the hunt radius beyond it is stalked at hunt urgency.")]
         [Min(0f)] [SerializeField] private float ambushRadius;
         [Tooltip("Distance at which the brain asks the body to strike.")]
         [Min(0f)] [SerializeField] private float strikeRadius = 2f;
@@ -89,6 +90,33 @@ namespace DragonflyHunter.Core
                 ambushRadius, strikeRadius,
                 fleeRadius, fleeSafeRadius, minFleeSeconds,
                 patrolUrgency, returnUrgency, evictUrgency, huntUrgencySated, huntUrgencyStarving, fleeUrgencyMin);
+        }
+
+        /// <summary>
+        /// The tuning a <paramref name="kind"/> NPC should run: the profile's when it is assigned, of that kind and valid,
+        /// otherwise <see cref="NpcAiTuning.CreateDefault"/> (what <c>Load Defaults For Kind</c> writes into a new asset),
+        /// so NPCs work before any profile asset exists. <paramref name="problem"/> says why a given profile was not used,
+        /// and is null when it was used or none was given.
+        /// </summary>
+        public static NpcAiTuning Resolve(NpcAiProfile profile, NpcBugKind kind, out string problem)
+        {
+            problem = null;
+            if (profile == null) return NpcAiTuning.CreateDefault(kind);
+            if (profile.kind != kind)
+            {
+                problem = "NPC AI profile '" + profile.name + "' is for " + profile.kind + ", not " + kind + "; using code defaults.";
+                return NpcAiTuning.CreateDefault(kind);
+            }
+
+            try
+            {
+                return profile.ToTuning();
+            }
+            catch (ArgumentException exception)
+            {
+                problem = "NPC AI profile '" + profile.name + "' is invalid (" + exception.Message + "); using code defaults.";
+                return NpcAiTuning.CreateDefault(kind);
+            }
         }
 
         // [Min] and [Range] cannot express rules between fields, so keep the pairs NpcAiTuning checks

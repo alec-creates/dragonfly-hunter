@@ -10,6 +10,8 @@ namespace DragonflyHunter.Adult
     /// Shift to dash, right click to flutter (moth), Q for Dust Burst (moth), Esc to free the cursor.
     /// Gamepad: right stick to look, left stick to fly, RB climb, LB drop, A/Cross or RT to dash, B/Circle to flutter,
     /// LT for Dust Burst.
+    /// The mantis walks with the same move and look, hops with Space (A/Cross; hold it in the air to glide with gliding
+    /// wings) and grabs with right click or Q (LT). A grabbed bug mashes Space (RB) to break free, or dashes out.
     /// Interact (lay eggs) and restart live in <see cref="DragonflyHunter.Core.CommonInput"/>.
     /// </summary>
     public static class FlightInput
@@ -109,6 +111,27 @@ namespace DragonflyHunter.Adult
         public static bool FleeHeld => !Suppressed && (
             (Keyboard.current != null && Keyboard.current.leftShiftKey.isPressed) ||
             (Gamepad.current != null && (Gamepad.current.buttonSouth.isPressed || Gamepad.current.rightTrigger.isPressed)));
+
+        /// <summary>Mantis hop: Space, or A/Cross. Only the press counts.</summary>
+        public static bool HopPressed => !Suppressed && (
+            (Keyboard.current != null && Keyboard.current.spaceKey.wasPressedThisFrame) ||
+            (Gamepad.current != null && Gamepad.current.buttonSouth.wasPressedThisFrame));
+
+        /// <summary>Mantis glide: the hop button held while airborne (only with gliding wings).</summary>
+        public static bool GlideHeld => !Suppressed && (
+            (Keyboard.current != null && Keyboard.current.spaceKey.isPressed) ||
+            (Gamepad.current != null && Gamepad.current.buttonSouth.isPressed));
+
+        /// <summary>Mantis grab: right click while walking (cursor locked), Q, or the left trigger.</summary>
+        public static bool GrabPressed => !Suppressed && (
+            (Mouse.current != null && Cursor.lockState == CursorLockMode.Locked && Mouse.current.rightButton.wasPressedThisFrame) ||
+            (Keyboard.current != null && Keyboard.current.qKey.wasPressedThisFrame) ||
+            (Gamepad.current != null && Gamepad.current.leftTrigger.wasPressedThisFrame));
+
+        /// <summary>A grabbed bug struggling: each press of Space or RB counts toward breaking free.</summary>
+        public static bool EscapeMashPressed => !Suppressed && (
+            (Keyboard.current != null && Keyboard.current.spaceKey.wasPressedThisFrame) ||
+            (Gamepad.current != null && Gamepad.current.rightShoulder.wasPressedThisFrame));
 
         public static bool ReleaseCursorPressed => Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame;
 

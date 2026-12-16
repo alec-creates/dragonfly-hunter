@@ -226,7 +226,9 @@ namespace DragonflyHunter.UI
             UiTheme.Label(new Rect(x, y, inner, UiTheme.S(22f)),
                 me == null ? "Pick a species to join the match."
                     : me.Species == SpeciesId.Moth ? "Moth: weak bite, one floaty dash, flutter (right click), Dust Burst (Q)."
-                    : "Dragonfly: strong bite, Double Dash. The mantis cannot fight here yet.",
+                    : me.Species == SpeciesId.PrayingMantis
+                        ? "Mantis: walks and hops (Space). Hold still to hide, then grab (right click / Q). Bites only from hiding."
+                    : "Dragonfly: strong bite, Double Dash.",
                 UiTheme.Small, UiTheme.Muted);
             y += UiTheme.S(34f);
             DrawBuildChoice(x, y, inner, me);
@@ -278,7 +280,7 @@ namespace DragonflyHunter.UI
             if (bug != null && bug.MaxVitality > 0f) DrawHealth(bug);
             DrawOtherHealthBars();
             UiTheme.Label(new Rect(UiTheme.S(24f), Screen.height - UiTheme.S(40f), UiTheme.S(600f), UiTheme.S(20f)),
-                "Bite  LMB / F      Dash  Shift      Dust Burst  Q (moth)      Scoreboard  Tab", UiTheme.Small, UiTheme.Faint);
+                "Bite  LMB / F      Dash  Shift      Dust Burst  Q (moth)      Grab  RMB / Q (mantis)      Scoreboard  Tab", UiTheme.Small, UiTheme.Faint);
         }
 
         /// <summary>One small pill per player: name and a dot per round win toward the target.</summary>

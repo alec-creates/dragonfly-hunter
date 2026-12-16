@@ -112,6 +112,10 @@ namespace DragonflyHunter.Core
         public float GiveUpDistanceStarving { get; }
         /// <summary>Effective prey leash is LeashRadius * (1 + bonus * aggression). Evictions use the plain leash.</summary>
         public float StarvingLeashBonus { get; }
+        /// <summary>
+        /// Ambusher only: inside this it freezes and waits for its lunge. Prey out to the hunt radius beyond it is stalked
+        /// at hunt urgency.
+        /// </summary>
         public float AmbushRadius { get; }
         public float StrikeRadius { get; }
         public float FleeRadius { get; }
@@ -167,12 +171,13 @@ namespace DragonflyHunter.Core
                         territoryRadius: 6f, leashRadius: 12f, evictMargin: 2f,
                         patrolPointCount: 0, patrolRadiusFraction: 0f, arriveRadius: 1f,
                         idleMinSeconds: 1f, idleMaxSeconds: 2f,
-                        huntHungerThreshold: 0.2f, huntRadiusSated: 3f, huntRadiusStarving: 3f,
-                        giveUpDistanceSated: 4.5f, giveUpDistanceStarving: 4.5f, starvingLeashBonus: 0f,
+                        // Stalks from 5 m (8 m starving) at a creep, then freezes inside the 2.5 m ambush radius.
+                        huntHungerThreshold: 0.2f, huntRadiusSated: 5f, huntRadiusStarving: 8f,
+                        giveUpDistanceSated: 7.5f, giveUpDistanceStarving: 12f, starvingLeashBonus: 0f,
                         ambushRadius: 2.5f, strikeRadius: 1.5f,
                         fleeRadius: 0f, fleeSafeRadius: 0f, minFleeSeconds: 0f,
                         patrolUrgency: 0f, returnUrgency: 0.6f, evictUrgency: 0f,
-                        huntUrgencySated: 0f, huntUrgencyStarving: 0f, fleeUrgencyMin: 0f);
+                        huntUrgencySated: 0.1f, huntUrgencyStarving: 0.2f, fleeUrgencyMin: 0f);
                 case NpcBugKind.Moth:
                     return CreateGrazer(kind, territoryRadius: 10f, leashRadius: 16f, fleeRadius: 6f, fleeSafeRadius: 10f);
                 default:
