@@ -1,4 +1,5 @@
 using DragonflyHunter.Core;
+using DragonflyHunter.Networking;
 using UnityEngine;
 
 namespace DragonflyHunter.Adult
@@ -62,6 +63,7 @@ namespace DragonflyHunter.Adult
         private float nextFlutterSide = 1f;
         private FlightAbilities abilities;
         private bool wasDashing;
+        private readonly WeatherLookup weather = new WeatherLookup();
 
         public Quaternion LookRotation => Quaternion.Euler(pitch, yaw, 0f);
         public Vector3 Velocity => body != null ? body.linearVelocity : Vector3.zero;
@@ -176,10 +178,13 @@ namespace DragonflyHunter.Adult
                 float vertical = FlightInput.Vertical;
                 // Flat steering: pitch aims the flutter, but cruising keeps the moth level so it can thread stems.
                 Quaternion heading = Quaternion.Euler(pitch * 0.35f, yaw, 0f);
-                Vector3 target = (heading * new Vector3(move.x * strafeSpeed, 0f, move.y * cruiseSpeed)) * SpeedScale * Abilities.SpeedScale;
+                // Rain slows a moth in the open (not under a fern or leaf) and the wind drifts it, both capped gently.
+                FlightWeather conditions = weather.FlightWeatherFor(SpeciesId.Moth, body.position);
+                Vector3 target = (heading * new Vector3(move.x * strafeSpeed, 0f, move.y * cruiseSpeed)) * SpeedScale * Abilities.SpeedScale * conditions.SpeedMultiplier;
                 target += Vector3.up * (Mathf.Abs(vertical) > 0.01f ? vertical * verticalSpeed : -sinkSpeed);
                 bobPhase += dt * bobFrequency * 6.2831853f;
                 target.y += Mathf.Sin(bobPhase) * bobAmplitude * bobFrequency;
+                target += conditions.Drift;
 
                 bool hasInput = move.sqrMagnitude > 0.01f || Mathf.Abs(vertical) > 0.01f;
                 body.linearVelocity = Vector3.MoveTowards(body.linearVelocity, target, (hasInput ? acceleration * Traits.Get(Stat.TurnSpeed) : hoverBrake) * dt);

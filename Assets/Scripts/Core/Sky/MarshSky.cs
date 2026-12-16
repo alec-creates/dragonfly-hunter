@@ -55,6 +55,9 @@ namespace DragonflyHunter.Core
         private Camera skyCamera;
         private CameraClearFlags skyCameraFlags;
 
+        /// <summary>Weather's sky darkness, 0 (clear) to 1; set by the weather driver, dimmed per <see cref="MarshSkySettings.Overcast"/>.</summary>
+        public float WeatherDarkness { get; set; }
+
         private sealed class Layer
         {
             public Transform Transform;
@@ -142,7 +145,7 @@ namespace DragonflyHunter.Core
             cycle.PhaseOverride = settings.previewTimeOfDay >= 0f ? settings.previewTimeOfDay : -1f;
 #endif
             float dusk = cycle.Dusk;
-            MarshSkySettings.SkyColors colors = settings.ColorsAt(dusk);
+            MarshSkySettings.SkyColors colors = settings.Overcast(settings.ColorsAt(dusk), WeatherDarkness);
 
             // The cycle writes fresh fog every Update, so adjusting it here never compounds.
             Color fog = RenderSettings.fogColor;

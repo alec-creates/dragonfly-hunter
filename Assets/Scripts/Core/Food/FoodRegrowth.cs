@@ -32,6 +32,8 @@ namespace DragonflyHunter.Core
         private readonly FoodRegrowthTuning leaf;
         private readonly FoodRegrowthTuning fly;
         private readonly INpcRandom random;
+        private float nectarRate = 1f;
+        private float lastTick = float.NaN;
 
         public FoodRegrowth(FoodRegrowthTuning nectar, FoodRegrowthTuning leaf, FoodRegrowthTuning fly, INpcRandom random)
         {
@@ -46,6 +48,16 @@ namespace DragonflyHunter.Core
                 settings.TuningFor(FoodKind.Fly), random);
 
         public int Count => items.Count;
+
+        /// <summary>
+        /// How many times faster eaten nectar counts down from the next <see cref="Tick"/> on, such as while it rains
+        /// (<see cref="WeatherEffects.NectarRefillMultiplier"/>). At least 1: weather only ever hurries regrowth.
+        /// </summary>
+        public float NectarRegrowRate
+        {
+            get => nectarRate;
+            set => nectarRate = value > 1f ? value : 1f;
+        }
 
         public FoodRegrowthTuning TuningFor(FoodKind kind) =>
             kind == FoodKind.Leaf ? leaf : kind == FoodKind.Fly ? fly : nectar;
@@ -105,11 +117,21 @@ namespace DragonflyHunter.Core
         public int Tick(float now, List<int> regrown)
         {
             regrown?.Clear();
+            // Faster nectar pulls its due time in by the extra seconds that passed since the last tick.
+            float elapsed = float.IsNaN(lastTick) || now < lastTick ? 0f : now - lastTick;
+            float nectarHurry = (nectarRate - 1f) * elapsed;
+            lastTick = now;
             int count = 0;
             for (int id = 0; id < items.Count; id++)
             {
                 Item item = items[id];
-                if (item.Alive || now < item.RegrowAt) continue;
+                if (item.Alive) continue;
+                if (nectarHurry > 0f && item.Kind == FoodKind.Nectar)
+                {
+                    item.RegrowAt -= nectarHurry;
+                    items[id] = item;
+                }
+                if (now < item.RegrowAt) continue;
 
                 FoodRegrowthTuning tuning = TuningFor(item.Kind);
                 Vector3 spot = Jittered(item.Anchor, tuning.Jitter);
