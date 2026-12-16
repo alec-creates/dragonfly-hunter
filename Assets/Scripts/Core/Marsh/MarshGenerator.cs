@@ -19,7 +19,6 @@ namespace DragonflyHunter.Core
     {
         private const int PlacementAttempts = 60;
         private const int BestCandidateSamples = 24;
-        private const float TwoPi = (float)(Math.PI * 2.0);
 
         // Dry land kept between a shoreline and a player spawn or NPC zone centre.
         private const float ShoreClearance = 2f;
@@ -221,9 +220,8 @@ namespace DragonflyHunter.Core
                     if (ponds.Count > 0 && rng.NextUnitFloat() < ReedsOnShoreShare)
                     {
                         MarshPond pond = ponds[RangeIndex(rng, ponds.Count)];
-                        float angle = Range(rng, 0f, TwoPi);
                         float distance = pond.Radius + Range(rng, 0f, radius);
-                        c = pond.Center + new Vector2((float)Math.Cos(angle), (float)Math.Sin(angle)) * distance;
+                        c = pond.Center + RandomDirection(rng) * distance;
                         if (!Fits(c, radius, playable)) continue;
                     }
                     else if (!TryPointIn(rng, playable, radius, out c)) continue;
@@ -468,6 +466,23 @@ namespace DragonflyHunter.Core
         private static int RangeIndex(INpcRandom rng, int count) => Math.Min(count - 1, (int)(rng.NextUnitFloat() * count));
 
         private static int RangeInclusive(INpcRandom rng, int min, int max) => min + RangeIndex(rng, max - min + 1);
+
+        // Sin and Cos may differ in the last bit between runtimes; this feeds accept/reject decisions, so it sticks to
+        // +, *, / and Sqrt, which IEEE 754 makes exact everywhere.
+        private static Vector2 RandomDirection(INpcRandom rng)
+        {
+            while (true)
+            {
+                float x = Range(rng, -1f, 1f);
+                float y = Range(rng, -1f, 1f);
+                float sqr = x * x + y * y;
+                if (sqr > 0.01f && sqr <= 1f)
+                {
+                    float length = (float)Math.Sqrt(sqr);
+                    return new Vector2(x / length, y / length);
+                }
+            }
+        }
 
         private static bool TryPointIn(INpcRandom rng, Rect area, float inset, out Vector2 point)
         {
