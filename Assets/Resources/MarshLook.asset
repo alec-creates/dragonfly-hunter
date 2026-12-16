@@ -26,4 +26,7 @@ MonoBehaviour:
   rareBloomPetal: {fileID: 2100000, guid: bcef2b71389ddc44dab4f2cfe6907018, type: 2}
   flowerStem: {fileID: 2100000, guid: b25c9943dc643e145bac58eadc04e3e0, type: 2}
   leaf: {fileID: 2100000, guid: fea1c2ee78f3dfc47916f932812e8919, type: 2}
+  skunkCabbage: {fileID: 2100000, guid: a054d8a6659a95046b63b4ad1d20ecd8, type: 2}
+  arrowhead: {fileID: 2100000, guid: 90a38733c06f7d1478db2b9e8b00c98f, type: 2}
+  fernFrond: {fileID: 2100000, guid: 41b1b448049d5c2488e5f5363aaf3fd8, type: 2}
   glass: {fileID: 2100000, guid: b90c2d9ed34917840bba779668899f65, type: 2}

@@ -30,6 +30,12 @@ namespace DragonflyHunter.Core
         [SerializeField] private Material flowerStem;
         [SerializeField] private Material leaf;
 
+        [Header("Broad leaves (WindFoliage)")]
+        [SerializeField] private Material skunkCabbage;
+        [SerializeField] private Material arrowhead;
+        [Tooltip("Template for Broad Fern fronds; each fern recolours a copy.")]
+        [SerializeField] private Material fernFrond;
+
         [Header("Terrarium")]
         [SerializeField] private Material glass;
 
@@ -44,6 +50,16 @@ namespace DragonflyHunter.Core
         public Material FlowerStem => flowerStem;
         public Material Leaf => leaf;
         public Material Glass => glass;
+        public Material SkunkCabbage => skunkCabbage;
+        public Material Arrowhead => arrowhead;
+        public Material FernFrond => fernFrond;
+
+        public void SetBroadLeaves(Material skunkCabbageMat, Material arrowheadMat, Material fernFrondMat)
+        {
+            skunkCabbage = skunkCabbageMat;
+            arrowhead = arrowheadMat;
+            fernFrond = fernFrondMat;
+        }
 
         public void Set(Material groundMat, Material waterMat, Material goalWaterMat, Material[] reedMats, Material logMat,
                         Material rockMat, Material petalMat, Material rarePetalMat, Material stemMat,

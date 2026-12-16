@@ -143,7 +143,8 @@ namespace DragonflyHunter.Networking
         public FlightWeather FlightWeatherFor(SpeciesId species, Vector3 position)
         {
             if (clock == null) return FlightWeather.Calm;
-            return FlightWeather.For(clock.Current, species, ShelterMarker.Covers(position), effectTuning);
+            bool sheltered = ShelterMarker.Covers(position, WeatherEffects.FitsLowShelter(species));
+            return FlightWeather.For(clock.Current, species, sheltered, effectTuning);
         }
 
         /// <summary>Rain strength at a point: 0 under a <see cref="ShelterMarker"/>.</summary>

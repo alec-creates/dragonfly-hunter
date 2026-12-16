@@ -9,7 +9,7 @@ namespace DragonflyHunter.EditorTools
     /// <summary>
     /// Makes what the generated marsh needs at runtime: the generation numbers (Resources/MarshGenSettings, defaults the
     /// first time, tuning kept after), the terrarium glass material, the look (Resources/MarshLook: the marsh's existing
-    /// ground, water, reed, log, rock and food materials plus the glass), and the MarshSeedSync network prefab, listed in
+    /// ground, water, reed, log, rock and food materials plus the glass and the broad-leaf WindFoliage materials), and the MarshSeedSync network prefab, listed in
     /// DefaultNetworkPrefabs so the host can share its seed. No scene changes. Safe to run again.
     /// Menu: Dragonfly Hunter > Build Marsh Generation Assets. The Marsh Run scene builder runs it too.
     /// </summary>
@@ -39,6 +39,14 @@ namespace DragonflyHunter.EditorTools
                 new[] { Mat("ReedGreen"), Mat("ReedOlive"), Mat("ReedDeep"), Mat("ReedStraw") },
                 Mat("LogBark"), Mat("Rock"), Mat("NectarPetal"), Mat("RareBloomPetal"), Mat("FlowerStem"),
                 Mat("MeadowLeaf"), glass);
+            Shader wind = MarshFoliageBuilder.WindShader();
+            look.SetBroadLeaves(
+                MarshFoliageBuilder.Foliage(wind, "SkunkCabbage", new Color(0.30f, 0.22f, 0.21f), new Color(0.38f, 0.60f, 0.22f), 0.05f,
+                    new MarshFoliageBuilder.WindStorm(0.22f, 1.5f, 0.5f, 0.3f)),
+                MarshFoliageBuilder.Foliage(wind, "Arrowhead", new Color(0.20f, 0.36f, 0.18f), new Color(0.44f, 0.64f, 0.27f), 0.06f,
+                    new MarshFoliageBuilder.WindStorm(0.25f, 1.5f, 0.5f, 0.3f)),
+                MarshFoliageBuilder.Foliage(wind, "FernFrond", new Color(0.18f, 0.36f, 0.16f), new Color(0.40f, 0.58f, 0.26f), 0.06f,
+                    new MarshFoliageBuilder.WindStorm(0.3f, 1.2f, 0.5f, 0.35f)));
             EditorUtility.SetDirty(look);
 
             GameObject sync = SyncPrefab();
