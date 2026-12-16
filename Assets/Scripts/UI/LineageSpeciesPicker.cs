@@ -29,8 +29,8 @@ namespace DragonflyHunter.UI
             DontDestroyOnLoad(go);
         }
 
-        /// <summary>Only species with a juvenile body can start a lineage: the dragonfly nymph and the moth larva.</summary>
-        private static bool HasJuvenile(SpeciesId species) => species == SpeciesId.Dragonfly || species == SpeciesId.Moth;
+        /// <summary>Only species with a juvenile body can start a lineage (<see cref="JuvenileCatalog"/>).</summary>
+        private static bool HasJuvenile(SpeciesId species) => JuvenileCatalog.Has(species);
 
         private static bool IsUp => GameSession.Exists && GameSession.Instance.Screens.Current == MenuScreen.SpeciesSelect;
 

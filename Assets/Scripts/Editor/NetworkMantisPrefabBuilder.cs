@@ -1,6 +1,7 @@
 using DragonflyHunter.Adult;
 using DragonflyHunter.Networking;
 using Unity.Netcode;
+using Unity.Netcode.Components;
 using UnityEditor;
 using UnityEngine;
 using static DragonflyHunter.EditorTools.SceneBuildUtils;
@@ -12,18 +13,45 @@ namespace DragonflyHunter.EditorTools
     /// server-authoritative NetworkTransform), with a walking collider, the controller, the primitive placeholder body (built
     /// at run time until a "Model" child is added), and the mantis network glue and combat. Registers it in the shared
     /// network prefab list so the Arena finds it. Safe to run again: it overwrites the prefab and never lists it twice.
+    /// It also builds <c>NetworkMantisNymph</c>, the copy of a player's mantis nymph that others see in an online marsh:
+    /// an owner-authoritative NetworkTransform and the primitive nymph body, listed the same way.
     /// </summary>
     public static class NetworkMantisPrefabBuilder
     {
         public const string PrefabPath = PrefabFolder + "/NetworkMantis.prefab";
+        public const string NymphPrefabPath = PrefabFolder + "/NetworkMantisNymph.prefab";
         private const string PrefabListPath = "Assets/DefaultNetworkPrefabs.asset";
 
         [MenuItem("Dragonfly Hunter/Build Network Mantis Prefab")]
         public static void BuildFromMenu()
         {
             GameObject saved = Build();
+            BuildNymph();
             EditorGUIUtility.PingObject(saved);
-            Debug.Log("Dragonfly Hunter: built " + PrefabPath + " and listed it in " + PrefabListPath + ".");
+            Debug.Log("Dragonfly Hunter: built " + PrefabPath + " and " + NymphPrefabPath + " and listed them in " + PrefabListPath + ".");
+        }
+
+        /// <summary>The mantis nymph others see online. The owner's local nymph moves it; the owner's own copy stays hidden.</summary>
+        public static GameObject BuildNymph()
+        {
+            var root = new GameObject("NetworkMantisNymph");
+            var placeholder = root.AddComponent<MantisPlaceholderBody>();
+            SetRef(placeholder, "bodyMaterial", MantisBuilder.BodyMaterial);
+            SetRef(placeholder, "wingMaterial", MantisBuilder.BodyMaterial);
+            var so = new SerializedObject(placeholder);
+            so.FindProperty("nymph").boolValue = true;
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            root.AddComponent<NetworkObject>();
+            var sync = root.AddComponent<NetworkTransform>();
+            sync.AuthorityMode = NetworkTransform.AuthorityModes.Owner;
+            sync.SyncScaleX = sync.SyncScaleY = sync.SyncScaleZ = false;
+            root.AddComponent<NetworkMantisNymph>();
+
+            GameObject saved = PrefabUtility.SaveAsPrefabAsset(root, NymphPrefabPath);
+            Object.DestroyImmediate(root);
+            Register(saved);
+            return saved;
         }
 
         public static GameObject Build()

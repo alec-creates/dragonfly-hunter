@@ -1,0 +1,195 @@
+using System;
+using DragonflyHunter.Core;
+using UnityEngine;
+
+namespace DragonflyHunter.Nymph
+{
+    /// <summary>
+    /// The mantis nymph: a wingless ambush hunter on the ground of the reeds, on tank controls like the moth larva
+    /// (W/S to creep, A/D to turn, Shift for a short scuttle). Standing still fills its camouflage, faster to hide in the
+    /// reeds; Strike snaps the forelegs shut on small prey in front of the head (<see cref="MantisNymphHunt"/>). Prey that
+    /// notices it scatters, so the way to eat is to freeze in the reeds and let prey wander close. Once grown it molts in
+    /// the reeds (Interact, from the nymph HUD) into the adult mantis. A life body, so the live marsh places it.
+    /// </summary>
+    public class MantisNymphController : MonoBehaviour, ILifeBody
+    {
+        [SerializeField] private float crawlSpeed = 1.8f;
+        [SerializeField] private float turnDegreesPerSecond = 170f;
+        [SerializeField] private float backwardMultiplier = 0.5f;
+        [SerializeField] private float scuttleSpeed = 4f;
+        [SerializeField] private float scuttleDuration = 0.4f;
+        [SerializeField] private float scuttleCooldown = 2.5f;
+        [Tooltip("The reeds it lives in. It may wander this many metres past them to stalk prey.")]
+        [SerializeField] private HabitatZone reeds;
+        [SerializeField] private float roamMargin = 6f;
+        [Tooltip("Height above the ground the nymph walks at. It follows the ground's rises and dips.")]
+        [SerializeField] private float groundHeight = 0.02f;
+        [Tooltip("Degrees the forelegs swing forward while a grab snaps shut.")]
+        [SerializeField] private float grabSwingDegrees = 55f;
+
+        private const float PreyRadius = 0.3f;
+
+        private readonly MantisNymphHunt hunt = new MantisNymphHunt();
+        private readonly RaycastHit[] groundHits = new RaycastHit[8];
+        private readonly Collider[] hits = new Collider[16];
+
+        private Transform foreLeft;
+        private Transform foreRight;
+        private Quaternion foreLeftRest;
+        private Quaternion foreRightRest;
+        private Vector3 lastPosition;
+        private float scuttleLeft;
+        private float scuttleCooldownLeft;
+
+        public MantisNymphHunt Hunt => hunt;
+        public HabitatZone Reeds => reeds;
+        /// <summary>Ground velocity this frame, in m/s.</summary>
+        public Vector3 Velocity { get; private set; }
+        public float ScuttleReadiness => 1f - Mathf.Clamp01(scuttleCooldownLeft / scuttleCooldown);
+
+        /// <summary>The weather's multiplier on every spotting range (1 dry). The marsh glue points it at the live weather.</summary>
+        public Func<float> RainMultiplier { get; set; }
+
+        /// <summary>How far small prey notices this nymph right now: reeds, stillness and rain (<see cref="MantisNymphHunt.NoticeRange"/>).</summary>
+        public float PreyNoticeRange => hunt.NoticeRange(RainMultiplier != null ? RainMultiplier() : 1f);
+
+        /// <summary>The scene's mantis nymph, found even while it is switched off. Treat an inactive one as absent (<see cref="IsInPlay"/>).</summary>
+        public static MantisNymphController FindInScene() => FindAnyObjectByType<MantisNymphController>(FindObjectsInactive.Include);
+
+        /// <summary>True for a nymph that is hunting right now; false while the player is something else.</summary>
+        public static bool IsInPlay(MantisNymphController nymph) => nymph != null && nymph.isActiveAndEnabled;
+
+        /// <summary>The reeds this nymph lives in. Set by whoever builds it.</summary>
+        public void Configure(HabitatZone zone) => reeds = zone;
+
+        private void Awake()
+        {
+            Transform model = transform.Find(MantisPlaceholderShape.ModelName);
+            if (model == null) return;
+            foreLeft = model.Find("ForelegL");
+            foreRight = model.Find("ForelegR");
+            if (foreLeft != null) foreLeftRest = foreLeft.localRotation;
+            if (foreRight != null) foreRightRest = foreRight.localRotation;
+        }
+
+        public void BeginLife(Vector3 position, Quaternion rotation)
+        {
+            hunt.Reset();
+            transform.SetPositionAndRotation(new Vector3(position.x, GroundUnder(position) + groundHeight, position.z),
+                                             Quaternion.Euler(0f, rotation.eulerAngles.y, 0f));
+            lastPosition = transform.position;
+            Velocity = Vector3.zero;
+            scuttleLeft = 0f;
+            scuttleCooldownLeft = 0f;
+            PoseForelegs(false);
+            TopDownCamera follow = FindAnyObjectByType<TopDownCamera>(FindObjectsInactive.Include);
+            if (follow != null) follow.SetTarget(transform);
+        }
+
+        private void Update()
+        {
+            float dt = Time.deltaTime;
+            if (GameSession.GameplayPaused || dt <= 0f)
+            {
+                Velocity = Vector3.zero;
+                lastPosition = transform.position;
+                return;
+            }
+
+            Move(dt);
+            Vector3 p = transform.position;
+            Vector3 moved = p - lastPosition;
+            moved.y = 0f;
+            Velocity = moved / dt;
+            lastPosition = p;
+
+            if (NymphInput.StrikePressed && hunt.TryStartGrab(Traits.Get(Stat.NymphStrikeReach), Traits.Get(Stat.NymphStrikeCooldown)))
+            {
+                if (RunState.Instance != null) RunState.Instance.RaiseFeedback(ThreatBeat.JawStrike);
+            }
+            if (hunt.Tick(dt, Velocity.magnitude, InReeds(p))) TryCatch();
+            PoseForelegs(hunt.IsGrabbing);
+        }
+
+        private void Move(float dt)
+        {
+            Vector2 move = hunt.IsGrabbing ? Vector2.zero : NymphInput.Move;
+            transform.Rotate(0f, move.x * turnDegreesPerSecond * dt, 0f);
+
+            scuttleLeft = Mathf.Max(0f, scuttleLeft - dt);
+            scuttleCooldownLeft = Mathf.Max(0f, scuttleCooldownLeft - dt);
+            if (scuttleCooldownLeft <= 0f && NymphInput.DashPressed)
+            {
+                scuttleLeft = scuttleDuration;
+                scuttleCooldownLeft = scuttleCooldown;
+            }
+
+            float speed = scuttleLeft > 0f ? scuttleSpeed : crawlSpeed * Traits.Get(Stat.NymphSwimSpeed);
+            float forward = scuttleLeft > 0f ? 1f : (move.y >= 0f ? move.y : move.y * backwardMultiplier);
+            Vector3 p = transform.position + transform.forward * (forward * speed * dt);
+            if (reeds != null)
+            {
+                Vector3 centre = reeds.transform.position;
+                Vector3 half = reeds.Size * 0.5f;
+                p.x = Mathf.Clamp(p.x, centre.x - half.x - roamMargin, centre.x + half.x + roamMargin);
+                p.z = Mathf.Clamp(p.z, centre.z - half.z - roamMargin, centre.z + half.z + roamMargin);
+            }
+            p.y = GroundUnder(p) + groundHeight;
+            transform.position = p;
+        }
+
+        /// <summary>True inside the reeds' footprint, whatever the height.</summary>
+        private bool InReeds(Vector3 p) => reeds != null && reeds.Contains(new Vector3(p.x, reeds.transform.position.y, p.z));
+
+        /// <summary>The forelegs close: catch the nearest small prey inside the grab, if any.</summary>
+        private void TryCatch()
+        {
+            Vector3 here = transform.position;
+            Vector3 forward = transform.forward;
+            int count = Physics.OverlapSphereNonAlloc(here, hunt.GrabReach + PreyRadius, hits, ~0, QueryTriggerInteraction.Collide);
+            Prey best = null;
+            float bestSqr = float.MaxValue;
+            for (int i = 0; i < count; i++)
+            {
+                Prey prey = hits[i].GetComponentInParent<Prey>();
+                if (prey == null) continue;
+                Vector3 offset = prey.transform.position - here;
+                if (!hunt.InGrab(forward, offset)) continue;
+                float sqr = offset.sqrMagnitude;
+                if (sqr >= bestSqr) continue;
+                best = prey;
+                bestSqr = sqr;
+            }
+            if (best == null) return;
+
+            RunState run = RunState.Instance;
+            if (run != null) run.RaiseFeedback(ThreatBeat.PreyCatch);
+            best.GetCaught();
+            if (run == null || run.IsDead || hunt.BonusEp <= 0) return;
+            run.AddEvolutionPoints(hunt.BonusEp);
+            run.RaiseFeedback(ThreatBeat.ReedAmbush);
+        }
+
+        private void PoseForelegs(bool grabbing)
+        {
+            Quaternion swing = Quaternion.Euler(grabbing ? -grabSwingDegrees : 0f, 0f, 0f);
+            if (foreLeft != null) foreLeft.localRotation = foreLeftRest * swing;
+            if (foreRight != null) foreRight.localRotation = foreRightRest * swing;
+        }
+
+        /// <summary>The ground's height under <paramref name="point"/>: the first solid surface below, skipping this nymph.</summary>
+        private float GroundUnder(Vector3 point)
+        {
+            var origin = new Vector3(point.x, point.y + 2f, point.z);
+            int count = Physics.RaycastNonAlloc(origin, Vector3.down, groundHits, 6f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            float best = float.NegativeInfinity;
+            for (int i = 0; i < count; i++)
+            {
+                Transform hit = groundHits[i].transform;
+                if (hit == transform || hit.IsChildOf(transform)) continue;
+                if (groundHits[i].point.y > best) best = groundHits[i].point.y;
+            }
+            return float.IsNegativeInfinity(best) ? point.y : best;
+        }
+    }
+}

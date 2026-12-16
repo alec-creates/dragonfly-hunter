@@ -54,6 +54,7 @@ namespace DragonflyHunter.Core
         private bool localAdultSuppressed;
         private Vector3 emergencePosition;
         private Quaternion emergenceRotation = Quaternion.identity;
+        private bool started;
 
         /// <summary>The local player's stage: <see cref="LifeStageId.Adult"/> after molting, otherwise its juvenile stage.</summary>
         public LifeStageId Stage { get; private set; } = LifeStageId.Nymph;
@@ -123,14 +124,43 @@ namespace DragonflyHunter.Core
             return false;
         }
 
+        /// <summary>True when a lineage of this species can start here: it has a juvenile body.</summary>
+        public bool HasJuvenileFor(SpeciesId id)
+        {
+            for (int i = 0; i < species.Length; i++)
+            {
+                if (species[i] != null && species[i].species == id && species[i].juvenileBody != null) return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// Adds a species' bodies after the scene was built, for bodies made at run time (the mantis nymph). Returns false
+        /// when the species already has a juvenile here. A lineage of that species already waiting moves into it next frame.
+        /// The adult may be null for a species whose adult only exists as a networked bug.
+        /// </summary>
+        public bool AddSpecies(SpeciesBodies bodies)
+        {
+            if (bodies == null || bodies.juvenileBody == null || HasJuvenileFor(bodies.species)) return false;
+            Link(bodies);
+            Array.Resize(ref species, species.Length + 1);
+            species[species.Length - 1] = bodies;
+            // Once a life is under way, put every body back in step; before that, Start does it.
+            if (started) ApplyStage();
+            return true;
+        }
+
+        private static void Link(SpeciesBodies set)
+        {
+            if (set.juvenileBody != null) set.juvenileLife = set.juvenileBody.GetComponent<ILifeBody>();
+            if (set.adultBody != null) set.adultLife = set.adultBody.GetComponent<ILifeBody>();
+        }
+
         private void Awake()
         {
             for (int i = 0; i < species.Length; i++)
             {
-                SpeciesBodies set = species[i];
-                if (set == null) continue;
-                if (set.juvenileBody != null) set.juvenileLife = set.juvenileBody.GetComponent<ILifeBody>();
-                if (set.adultBody != null) set.adultLife = set.adultBody.GetComponent<ILifeBody>();
+                if (species[i] != null) Link(species[i]);
             }
             current = species.Length > 0 ? species[0] : null;
             GameObject adult = ActiveAdultBody;
@@ -144,6 +174,7 @@ namespace DragonflyHunter.Core
 
         private void Start()
         {
+            started = true;
             // Molting in a scene without a live marsh (the nymph sandbox) arrives here as an adult.
             if (GameSession.Instance.TakeArriveAsAdult())
             {

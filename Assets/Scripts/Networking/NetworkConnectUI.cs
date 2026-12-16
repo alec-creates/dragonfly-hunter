@@ -19,7 +19,10 @@ namespace DragonflyHunter.Networking
     /// Without a session the scene's own bodies play as in single-player. In the live marsh every life starts as a
     /// local juvenile (each player's own pond); once it molts, this player's adult is a networked bug the host spawns
     /// at the emergence point through <see cref="MarshPlayerSpawner"/>, standing in for the local adult, and it is
-    /// removed when the next life starts. The session itself never ends for a molt, a death, or a hatch.
+    /// removed when the next life starts. A juvenile others can see (the mantis nymph) gets a shared copy the same way.
+    /// The session itself never ends for a molt, a death, or a hatch. An adult that only exists as a networked bug
+    /// (the mantis) is played offline on a private host on this machine (loopback only, nobody can join), started at the
+    /// molt and closed when the next life starts; the panel still reads as offline.
     /// Species are picked in the nymph stage (<see cref="UI.LineageSpeciesPicker"/>). Online marshes also carry
     /// proximity voice through <see cref="ProximityVoice"/>, which takes open mic and voice volume from the player's
     /// settings (<see cref="GameSettings"/>). A Quick Play or Browse picked on the main menu (<see cref="MarshLaunch"/>)
@@ -46,7 +49,12 @@ namespace DragonflyHunter.Networking
         private readonly ProximityVoice voice = new ProximityVoice();
         private MarshPlayerSpawner spawner;
         private bool adultRequested;
+        private bool juvenileRequested;
         private bool removeRequested;
+        private bool soloHost;
+        private bool soloHostFailed;
+        private bool endingSolo;
+        private bool goingOnline;
         private bool wasActive;
         private bool wasHost;
         private bool leavingOnPurpose;
@@ -157,7 +165,8 @@ namespace DragonflyHunter.Networking
             if (signIn.State == UgsSignIn.SignInState.Failed && GUILayout.Button("Retry sign-in")) _ = signIn.SignInAsync();
 
             DrawMarshSeed();
-            if (manager.IsListening) DrawInSession(manager);
+            if (soloHost) GUILayout.Label("Your mantis is played on a private marsh on this computer. Online play opens again with your next life.", UiTheme.Small);
+            else if (manager.IsListening) DrawInSession(manager);
             else if (browsing) DrawBrowser();
             else DrawOffline(manager);
 
@@ -362,25 +371,36 @@ namespace DragonflyHunter.Networking
         }
 
         /// <summary>
-        /// This player's shared adult follows the live marsh: it exists while the player is an adult in a connected
-        /// session. Molting (or joining as an adult) asks the host for one at the adult's spot; a new life, which
-        /// starts as a local juvenile, asks for it to be removed. A dead adult stays until then, as before.
+        /// This player's shared bug follows the live marsh: it exists while the player is an adult in a connected
+        /// session, or a juvenile others can see (the mantis nymph). Molting (or joining as an adult) asks the host for
+        /// the adult at the adult's spot; a new life, which starts as a local juvenile, asks for the juvenile's shared
+        /// copy or for the adult to be removed. A dead adult stays until then, as before. Offline, an adult with no local
+        /// body (the mantis) gets a private host first.
         /// </summary>
         private void SyncSharedAdult()
         {
             NetworkManager manager = NetworkManager.Singleton;
+            if (liveMarsh == null || !liveMarsh.IsAdult)
+            {
+                // The private offline host lasts one adult life.
+                soloHostFailed = false;
+                if (soloHost) StopSoloHost();
+            }
             if (spawner == null || liveMarsh == null || manager == null || !manager.IsConnectedClient || !GameSession.Exists)
             {
                 adultRequested = false;
+                juvenileRequested = false;
                 removeRequested = false;
+                if (NeedsSoloHost(manager)) StartSoloHost(manager);
                 return;
             }
 
+            SpeciesId species = GameSession.Instance.Lineage.SpeciesId;
             if (liveMarsh.IsAdult)
             {
                 removeRequested = false;
-                if (adultRequested || spawner.HasLocalBug) return;
-                SpeciesId species = GameSession.Instance.Lineage.SpeciesId;
+                juvenileRequested = false;
+                if (adultRequested || (spawner.HasLocalBug && !spawner.LocalBugIsJuvenile)) return;
                 if (!spawner.IsPlayable(species)) return;
                 spawner.RequestSpawn(species, liveMarsh.AdultPosition, liveMarsh.AdultRotation,
                     PartBuildSync.Write(GameSession.Instance.LocalBuild));
@@ -389,14 +409,60 @@ namespace DragonflyHunter.Networking
             }
 
             adultRequested = false;
+            GameObject juvenile = liveMarsh.ActiveJuvenileBody;
+            if (liveMarsh.CurrentSpecies == species && juvenile != null && spawner.HasSharedJuvenile(species))
+            {
+                removeRequested = false;
+                if (juvenileRequested || spawner.LocalBugIsJuvenile) return;
+                spawner.RequestJuvenile(species, juvenile.transform.position, juvenile.transform.rotation);
+                juvenileRequested = true;
+                return;
+            }
+
+            juvenileRequested = false;
             if (removeRequested || !spawner.HasLocalBug) return;
             spawner.RequestRemove();
             removeRequested = true;
         }
 
-        private static string StatusLine(NetworkManager manager)
+        /// <summary>
+        /// True offline when the lineage's adult has no local body (the mantis walks only as a networked bug) and
+        /// nothing else is about to start a session.
+        /// </summary>
+        private bool NeedsSoloHost(NetworkManager manager)
         {
-            if (!manager.IsListening) return "Offline (single-player)";
+            if (manager == null || manager.IsListening || soloHostFailed || goingOnline) return false;
+            if (liveMarsh == null || !liveMarsh.IsAdult || liveMarsh.ActiveAdultBody != null || !GameSession.Exists) return false;
+            if (sessions.IsBusy || sessions.InSession || MarshLaunch.Pending != MarshLaunch.Request.None) return false;
+            return spawner != null && spawner.IsPlayable(GameSession.Instance.Lineage.SpeciesId);
+        }
+
+        /// <summary>A host on this machine only (loopback), so the networked adult can be played single-player.</summary>
+        private void StartSoloHost(NetworkManager manager)
+        {
+            if (manager.TryGetComponent(out UnityTransport transport)) transport.SetConnectionData(LoopbackAddress, 0, LoopbackAddress);
+            SetOffline(false);
+            soloHost = manager.StartHost();
+            if (soloHost) return;
+            // Do not retry every frame: try again with the next life.
+            soloHostFailed = true;
+            status = "Could not start the offline mantis.";
+            SetOffline(true);
+        }
+
+        private void StopSoloHost()
+        {
+            soloHost = false;
+            endingSolo = true;
+            NetworkManager manager = NetworkManager.Singleton;
+            if (manager != null && manager.IsListening) manager.Shutdown();
+        }
+
+        private const string LoopbackAddress = "127.0.0.1";
+
+        private string StatusLine(NetworkManager manager)
+        {
+            if (!manager.IsListening || soloHost) return "Offline (single-player)";
             if (manager.IsHost) return "Hosting: " + manager.ConnectedClientsIds.Count + " player(s)";
             return manager.IsConnectedClient ? "Connected as client " + manager.LocalClientId : "Connecting...";
         }
@@ -409,8 +475,17 @@ namespace DragonflyHunter.Networking
         {
             status = "";
             canRejoin = false;
+            goingOnline = true;
             SetOffline(false);
-            bool joined = await start;
+            bool joined;
+            try
+            {
+                joined = await start;
+            }
+            finally
+            {
+                goingOnline = false;
+            }
             if (joined)
             {
                 browsing = false;
@@ -473,7 +548,17 @@ namespace DragonflyHunter.Networking
             if (sessions.InSession) _ = sessions.LeaveAsync();
             sessions.ClearMessage();
             adultRequested = false;
+            juvenileRequested = false;
             removeRequested = false;
+            if (soloHost || endingSolo)
+            {
+                // The private offline host closed: nothing to tell the player, who never saw it.
+                soloHost = false;
+                endingSolo = false;
+                wasHost = false;
+                SetOffline(true);
+                return;
+            }
 
             // Only a dropped connection is worth rejoining; the marsh may still be running without us.
             canRejoin = false;

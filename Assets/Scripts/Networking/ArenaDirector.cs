@@ -122,8 +122,8 @@ namespace DragonflyHunter.Networking
             if (manager != null)
             {
                 dragonflyPrefab = manager.NetworkConfig.PlayerPrefab;
-                mothPrefab = FindPrefab<NetworkMoth>(manager);
-                mantisPrefab = FindPrefab<NetworkMantis>(manager);
+                mothPrefab = NetworkPrefabLookup.Find<NetworkMoth>(manager);
+                mantisPrefab = NetworkPrefabLookup.Find<NetworkMantis>(manager);
                 manager.NetworkConfig.ConnectionApproval = true;
                 manager.NetworkConfig.ConnectionData = Encoding.UTF8.GetBytes(version);
                 manager.ConnectionApprovalCallback = Approve;
@@ -381,36 +381,17 @@ namespace DragonflyHunter.Networking
             && MarshStrikes.AdultBites(species);
 
         /// <summary>The registered network prefab carrying <typeparamref name="T"/>: the moth body is not the player prefab.</summary>
-        private static GameObject FindPrefab<T>(NetworkManager networkManager) where T : Component
-        {
-            if (networkManager == null) return null;
-            // The flat list is only filled once the session starts, so look in the prefab lists as well.
-            var prefabs = networkManager.NetworkConfig.Prefabs.Prefabs;
-            for (int i = 0; i < prefabs.Count; i++)
-            {
-                GameObject prefab = prefabs[i].Prefab;
-                if (prefab != null && prefab.GetComponent<T>() != null) return prefab;
-            }
-            foreach (NetworkPrefabsList list in networkManager.NetworkConfig.Prefabs.NetworkPrefabsLists)
-            {
-                if (list == null) continue;
-                foreach (NetworkPrefab entry in list.PrefabList)
-                    if (entry.Prefab != null && entry.Prefab.GetComponent<T>() != null) return entry.Prefab;
-            }
-            return null;
-        }
-
         private GameObject PrefabFor(SpeciesId species)
         {
             if (species == SpeciesId.PrayingMantis)
             {
-                if (mantisPrefab == null) mantisPrefab = FindPrefab<NetworkMantis>(manager);
+                if (mantisPrefab == null) mantisPrefab = NetworkPrefabLookup.Find<NetworkMantis>(manager);
                 if (mantisPrefab != null) return mantisPrefab;
                 Debug.LogWarning("Arena: no NetworkMantis prefab is registered; run Dragonfly Hunter > Build Network Mantis Prefab. Spawning a dragonfly body.");
                 return dragonflyPrefab;
             }
             if (species != SpeciesId.Moth) return dragonflyPrefab;
-            if (mothPrefab == null) mothPrefab = FindPrefab<NetworkMoth>(manager);
+            if (mothPrefab == null) mothPrefab = NetworkPrefabLookup.Find<NetworkMoth>(manager);
             if (mothPrefab == null) Debug.LogWarning("Arena: no NetworkMoth prefab is registered; rebuild the Marsh Run scene. Spawning a dragonfly body.");
             return mothPrefab != null ? mothPrefab : dragonflyPrefab;
         }
