@@ -6,7 +6,7 @@ namespace DragonflyHunter.EditorTools
     /// Where everything in the marsh sits, in one place, so the ground painting, water, reeds and landmarks agree.
     /// X runs across the marsh, Z from the birth pond (south) to the better pond (north).
     /// </summary>
-    internal static class MarshLayout
+    internal static class MarshSceneLayout
     {
         public const float HalfWidth = 40f;
         public const float HalfLength = 110f;

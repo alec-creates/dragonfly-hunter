@@ -5,7 +5,7 @@ using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
-using static DragonflyHunter.EditorTools.MarshLayout;
+using static DragonflyHunter.EditorTools.MarshSceneLayout;
 
 namespace DragonflyHunter.EditorTools
 {

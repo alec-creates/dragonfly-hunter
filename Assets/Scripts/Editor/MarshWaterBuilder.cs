@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using DragonflyHunter.Core;
 using UnityEngine;
 using UnityEngine.Rendering;
-using static DragonflyHunter.EditorTools.MarshLayout;
+using static DragonflyHunter.EditorTools.MarshSceneLayout;
 
 namespace DragonflyHunter.EditorTools
 {
