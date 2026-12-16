@@ -8,7 +8,8 @@ namespace DragonflyHunter.Networking
     /// <summary>
     /// The dust clouds one moth has released, where the world is decided (offline, or on the host). Each frame it ticks
     /// them and dusts every other bug inside one: players and NPCs alike, but not the moth, its family, or a bug the
-    /// match's referee says it may not touch (the Arena's shields and eliminations). Plain C#, no allocation per frame.
+    /// match's referee says it may not touch (the Arena's shields and eliminations). A mantis inside a cloud drops its grab.
+    /// Plain C#, no allocation per frame.
     /// </summary>
     public sealed class DustField
     {
@@ -47,6 +48,8 @@ namespace DragonflyHunter.Networking
                     if (combat == null || !MarshStrikes.Referee.MayStrike(caster, combat, out _)) continue;
                 }
                 dustable.Dust(profile.DustLinger);
+                // A Dust Burst on a mantis makes it let go of whatever it holds.
+                if (other is NetworkMantis mantis && mantis.Grabber != null) mantis.Grabber.BreakByDust();
             }
         }
 

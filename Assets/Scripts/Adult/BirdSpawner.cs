@@ -9,6 +9,8 @@ namespace DragonflyHunter.Adult
     /// Sends birds into the marsh now and then instead of keeping them overhead: every so often (see
     /// <see cref="BirdPacing"/>) a bird flies in from past the edge, circles over a flying player, warns, dives and
     /// leaves. It also keeps each player's cooldown after an attack, so the next bird looks for someone else.
+    /// Dragonfly players come first. With none flying, a player moth draws birds too, at
+    /// <see cref="BirdPacing.MothOnlyVisitRate"/> of the normal rate, so a marsh of moths is not bird-free.
     /// Offline the birds are local. In a network session only the host sends them, as networked objects every player
     /// sees; clients show the host's birds. Switching between the two clears the sky.
     /// </summary>
@@ -16,7 +18,7 @@ namespace DragonflyHunter.Adult
     {
         private struct Cooldown
         {
-            public DragonflyController Player;
+            public Transform Player;
             public float SecondsLeft;
         }
 
@@ -64,18 +66,28 @@ namespace DragonflyHunter.Adult
 
             nextVisit -= dt;
             if (nextVisit > 0f) return;
-            if (!TryPickTarget(out DragonflyController target))
+            if (TryPickTarget(out DragonflyController target))
             {
-                // Nobody is flying yet (everyone is a nymph or a moth, or resting after an attack): look again soon.
-                nextVisit = 5f;
+                SendBird(target.transform, target, null);
+                nextVisit = pacing.PickVisitInterval();
                 return;
             }
-            SendBird(target);
-            nextVisit = pacing.PickVisitInterval();
+            if (!AnyDragonflyFlying() && TryPickMoth(out IMarshBug moth))
+            {
+                // Moths alone draw birds less often: a due visit goes ahead only at the moth-only rate.
+                if (Random.value < pacing.MothOnlyVisitRate) SendBird(moth.Body, null, moth);
+                nextVisit = pacing.PickVisitInterval();
+                return;
+            }
+            // Nobody is flying yet (everyone is a nymph, or resting after an attack): look again soon.
+            nextVisit = 5f;
         }
 
         /// <summary>True while a bird dove at this player recently, so birds leave them alone.</summary>
-        public bool IsCoolingDown(DragonflyController player)
+        public bool IsCoolingDown(DragonflyController player) => player != null && IsCoolingDown(player.transform);
+
+        /// <summary>True while a bird dove at this bug's body recently (a player dragonfly or moth).</summary>
+        public bool IsCoolingDown(Transform player)
         {
             for (int i = 0; i < cooldowns.Count; i++)
             {
@@ -85,7 +97,7 @@ namespace DragonflyHunter.Adult
         }
 
         /// <summary>A bird dove at this player: every bird leaves them alone for the cooldown.</summary>
-        public void NoteAttack(DragonflyController player)
+        public void NoteAttack(Transform player)
         {
             if (player == null || pacing == null) return;
             for (int i = 0; i < cooldowns.Count; i++)
@@ -146,13 +158,44 @@ namespace DragonflyHunter.Adult
             return target != null;
         }
 
-        private void SendBird(DragonflyController target)
+        /// <summary>True when any player is in play as a flying dragonfly, resting after an attack or not.</summary>
+        private static bool AnyDragonflyFlying()
         {
-            Vector3 over = ClampToArena(target.transform.position);
-            Vector3 entry = OffstagePoint(over);
+            IReadOnlyList<IMarshBug> all = MarshBugs.All;
+            for (int i = 0; i < all.Count; i++)
+            {
+                IMarshBug bug = all[i];
+                if (bug == null || !bug.IsPlayerControlled || !bug.IsHuntable || bug.Body == null) continue;
+                if (bug.Body.TryGetComponent(out DragonflyController dragonfly) && dragonfly.isActiveAndEnabled) return true;
+            }
+            return false;
+        }
+
+        /// <summary>A player moth in play that no bird is resting from, chosen at random.</summary>
+        private bool TryPickMoth(out IMarshBug target)
+        {
+            target = null;
+            int seen = 0;
+            IReadOnlyList<IMarshBug> all = MarshBugs.All;
+            for (int i = 0; i < all.Count; i++)
+            {
+                IMarshBug bug = all[i];
+                if (bug == null || bug.Species != SpeciesId.Moth || !bug.IsPlayerControlled || !bug.IsHuntable || bug.Body == null) continue;
+                if (IsCoolingDown(bug.Body)) continue;
+                seen++;
+                if (Random.Range(0, seen) == 0) target = bug;
+            }
+            return target != null;
+        }
+
+        private void SendBird(Transform over, DragonflyController dragonfly, IMarshBug moth)
+        {
+            Vector3 centre = ClampToArena(over.position);
+            Vector3 entry = OffstagePoint(centre);
             Transform parent = role == WorldRole.Offline ? transform : null;
             BirdPredator bird = Instantiate(birdPrefab, entry, Quaternion.identity, parent);
-            bird.BeginVisit(this, target, over);
+            if (moth != null) bird.BeginVisit(this, moth, centre);
+            else bird.BeginVisit(this, dragonfly, centre);
             birds.Add(bird);
             NetSession.SpawnIfAuthority(bird.gameObject);
         }

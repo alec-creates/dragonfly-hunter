@@ -24,6 +24,10 @@ namespace DragonflyHunter.Networking
     /// Parts in combat, all decided by the host from the build it replicated: the mouth and forelegs scale the bite's
     /// damage and reach (<see cref="PartStrikeScale"/>), Snapping Jaws hit harder on the first bite after a confirmed dash,
     /// and Scale Dust Legs dust the attacker when this bug is hit (<see cref="ScaleDustTrigger"/>).
+    /// A mantis's grab (<see cref="MantisGrabber"/>) holds this bug through here: the host marks who holds it and how close
+    /// it is to breaking free, the owner pins its body in the forelegs (<see cref="GrabbedPin"/>) and sends each escape
+    /// press, and a dash the host confirms counts toward escaping. The bug can still bite back while held. On a mantis,
+    /// this also carries the camouflage's ambush flag into the bite rules and tells the grabber about its bites and hits.
     /// </summary>
     public class PlayerCombat : NetworkBehaviour, ICombatBug, IDustable
     {
@@ -44,6 +48,11 @@ namespace DragonflyHunter.Networking
             new NetworkVariable<float>(1f, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
         // How dusted this bug is, 0-255, decided by the host.
         private readonly NetworkVariable<byte> sharedDust = new NetworkVariable<byte>(0);
+        // The mantis holding this bug (its network id), or NoHolder; and the escape so far, 0-255. Host-written.
+        private readonly NetworkVariable<ulong> sharedHolder = new NetworkVariable<ulong>(NoHolder);
+        private readonly NetworkVariable<byte> sharedEscape = new NetworkVariable<byte>(0);
+
+        private const ulong NoHolder = ulong.MaxValue;
 
         /// <summary>The host trusts the owner's recharge multiplier only inside this range.</summary>
         private const float MinRechargeScale = 0.15f;
@@ -57,6 +66,8 @@ namespace DragonflyHunter.Networking
         private IChaseTarget mover;
         private IAbilityFlyer flyer;
         private DragonflyHunger hunger;
+        private MantisGrabber grabber;
+        private GrabbedPin pin;
         private LocalCombat local;
         private bool canBite;
         private bool wasDarting;
@@ -87,6 +98,18 @@ namespace DragonflyHunter.Networking
         /// <summary>0 to 1, how dusted this bug is, on every machine.</summary>
         public float DustStrength => sharedDust.Value / 255f;
 
+        /// <summary>A mantis holds this bug, on every machine.</summary>
+        public bool IsHeld => sharedHolder.Value != NoHolder;
+
+        /// <summary>0 to 1 toward breaking free of the hold.</summary>
+        public float EscapeProgress => sharedEscape.Value / 255f;
+
+        /// <summary>This bug has a dash charge ready to escape with (always false for a bug without a dash).</summary>
+        public bool CanDashFree => Abilities != null && Abilities.Dash.Charges > 0;
+
+        /// <summary>This bug can release a Dust Burst now.</summary>
+        public bool CanDustFree => Abilities != null && Abilities.Burst != null && Abilities.Burst.CanUse;
+
         private FlightAbilities Abilities => flyer != null ? flyer.Abilities : null;
         private SpeciesCombatProfile Profile => SpeciesCombatProfile.For(bug != null ? bug.Species : SpeciesId.Dragonfly);
 
@@ -97,6 +120,7 @@ namespace DragonflyHunter.Networking
             mover = GetComponent<IChaseTarget>();
             flyer = GetComponent<IAbilityFlyer>();
             hunger = GetComponent<DragonflyHunger>();
+            grabber = GetComponent<MantisGrabber>();
         }
 
         public override void OnNetworkSpawn()
@@ -132,6 +156,7 @@ namespace DragonflyHunter.Networking
             dusted.Clear();
             hostAfterDart.Reset();
             scaleDust.Reset();
+            if (pin != null) pin.Release();
         }
 
         private void Update()
@@ -152,6 +177,8 @@ namespace DragonflyHunter.Networking
             }
             float dt = Time.deltaTime;
             vitals.Tick(dt, sharedFleeing.Value, sharedAbsorbs.Value);
+            // A mantis's bite needs a full ambush: its camouflage decides that, here on the host.
+            if (grabber != null) vitals.Set(vitals.State.WithAmbushReady(grabber.AmbushReady));
             TickHostAbilities(dt);
             Publish();
         }
@@ -228,6 +255,8 @@ namespace DragonflyHunter.Networking
             if (hostDash.TryUse(FlightAbilities.HostGraceSeconds))
             {
                 hostDashUntil = Time.time + Profile.DashSeconds;
+                MantisGrabber holder = Holder();
+                if (holder != null) holder.RegisterDash();
                 return;
             }
             RefusedRpc(true, hostDash.Charges, hostDash.Progress);
@@ -267,6 +296,53 @@ namespace DragonflyHunter.Networking
         private void ShowScaleDustRpc(Vector3 centre) => DustCloudFx.Play(centre, SpeciesCombatProfile.For(SpeciesId.Moth));
 
         [Rpc(SendTo.Server)]
+        private void EscapeRpc(RpcParams rpcParams = default)
+        {
+            if (rpcParams.Receive.SenderClientId != OwnerClientId) return;
+            MantisGrabber holder = Holder();
+            if (holder != null) holder.RegisterMash();
+        }
+
+        /// <summary>The grabber holding this bug, on the host, or null.</summary>
+        private MantisGrabber Holder()
+        {
+            if (!IsHeld || !NetworkManager.SpawnManager.SpawnedObjects.TryGetValue(sharedHolder.Value, out NetworkObject holder))
+                return null;
+            return holder.TryGetComponent(out MantisGrabber grabbing) ? grabbing : null;
+        }
+
+        /// <summary>Host: a mantis grabbed this bug.</summary>
+        public void HoldBy(ulong holderId)
+        {
+            sharedHolder.Value = holderId;
+            sharedEscape.Value = 0;
+        }
+
+        /// <summary>Host: escape progress, 0 to 1, in twentieths so mashing sends a message per press at most.</summary>
+        public void SetEscapeProgress(float progress)
+        {
+            byte level = (byte)(Mathf.RoundToInt(Mathf.Clamp01(progress) * 20f) * 255 / 20);
+            if (sharedEscape.Value != level) sharedEscape.Value = level;
+        }
+
+        /// <summary>Host: the hold ended. The owner unpins and hears why.</summary>
+        public void Free(MantisGrabRelease reason)
+        {
+            if (!IsHeld) return;
+            sharedHolder.Value = NoHolder;
+            sharedEscape.Value = 0;
+            FreedRpc(reason);
+        }
+
+        [Rpc(SendTo.Owner)]
+        private void FreedRpc(MantisGrabRelease reason)
+        {
+            if (pin != null) pin.Release();
+            string line = MantisHudText.FreedLine(reason);
+            if (local != null && line.Length > 0) local.Say(line, reason != MantisGrabRelease.Expired);
+        }
+
+        [Rpc(SendTo.Server)]
         private void DodgeRpc(RpcParams rpcParams = default)
         {
             if (rpcParams.Receive.SenderClientId != OwnerClientId) return;
@@ -275,6 +351,7 @@ namespace DragonflyHunter.Networking
 
         public void OnStruck(in BugStrikeResult result, ICombatBug attacker)
         {
+            if (IsServer && grabber != null && result.Outcome == StrikeOutcome.Hit) grabber.OnHit();
             if (IsServer && result.Outcome == StrikeOutcome.Hit && wearer != null && attacker != null
                 && scaleDust.TryTrigger(wearer.Build, out float seconds))
                 DropScaleDust(attacker, seconds);
@@ -285,6 +362,7 @@ namespace DragonflyHunter.Networking
 
         public void OnBiteResolved(in BugStrikeResult result, ICombatBug target)
         {
+            if (IsServer && grabber != null && result.Committed) grabber.OnOwnBite();
             BugCombatant v = target.Vitals.State;
             KillReward reward = result.Reward;
             // Names the NPC bitten, so the biter's machine can put a health bar over it.
@@ -318,6 +396,8 @@ namespace DragonflyHunter.Networking
             bool dashing = abilities != null && abilities.IsDashing;
             if (inPlay && wearer != null && wearer.Build.HasAbility(PartAbility.DashDamage)) CutWhileDarting(dashing);
 
+            PinWhileHeld(inPlay);
+
             bool bites = canBite && (wearer == null || !wearer.Build.HasDrawback(PartDrawback.NoBite));
             if (local != null && sharedMaxVitality.Value > 0f)
                 local.ReportVitals(sharedVitality.Value, sharedMaxVitality.Value, sharedProtection.Value, bites);
@@ -325,6 +405,26 @@ namespace DragonflyHunter.Networking
             if (!bites || !inPlay || !FlightInput.BitePressed) return;
             if (TryPickTarget(out ulong targetId)) BiteRpc(targetId, darting);
             else if (local != null) local.Say("Nothing in reach to bite", false);
+        }
+
+        /// <summary>
+        /// Owner: while a mantis holds this bug, keep the body in its forelegs and send each escape press. The pin also
+        /// covers the hold's last moments if the holder has already gone from this machine's view.
+        /// </summary>
+        private void PinWhileHeld(bool inPlay)
+        {
+            if (!IsHeld)
+            {
+                if (pin != null && pin.IsHolding) pin.Release();
+                return;
+            }
+            if (NetworkManager.SpawnManager.SpawnedObjects.TryGetValue(sharedHolder.Value, out NetworkObject holder)
+                && holder.TryGetComponent(out MantisGrabber holding))
+            {
+                if (pin == null) pin = GrabbedPin.On(gameObject);
+                pin.Hold(holding.HoldPoint);
+            }
+            if (inPlay && FlightInput.EscapeMashPressed) EscapeRpc();
         }
 
         private void OnOwnerDash()
