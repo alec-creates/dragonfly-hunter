@@ -46,9 +46,19 @@ namespace DragonflyHunter.Tests.EditMode
         }
 
         [Test]
-        public void DraftIsTheDefaultAndKeepsItsPickPhase()
+        public void PresetsIsTheDefaultAndEveryoneJoinsOnTheFirstPreset()
         {
             var match = new ArenaMatch(new ArenaSettings(), 3);
+            Assert.AreEqual(ArenaBuildMode.Presets, match.BuildMode);
+            Join(match);
+            Assert.AreEqual(0, PresetOf(match, Host, SpeciesId.Dragonfly));
+            Assert.AreEqual(0, PresetOf(match, Guest, SpeciesId.Moth));
+        }
+
+        [Test]
+        public void TheDraftKeepsItsPickPhase()
+        {
+            var match = new ArenaMatch(Draft(), 3);
             Assert.AreEqual(ArenaBuildMode.Draft, match.BuildMode);
             Join(match);
             Assert.IsTrue(match.TryStart());
@@ -161,7 +171,7 @@ namespace DragonflyHunter.Tests.EditMode
         [Test]
         public void TheDraftStillResetsToDefaultsOnRematch()
         {
-            var match = new ArenaMatch(new ArenaSettings(), 3);
+            var match = new ArenaMatch(Draft(), 3);
             Join(match);
             match.TryStart();
             WinRound(match, Host);
@@ -173,6 +183,9 @@ namespace DragonflyHunter.Tests.EditMode
             match.Rematch();
             CollectionAssert.AreEqual(Defaults(SpeciesId.Dragonfly), Ids(match, Host));
         }
+
+        private static ArenaSettings Draft() =>
+            new ArenaSettings(3, 90f, 15f, 4f, 2f, 3, 4, 9, ArenaTimeoutRule.HighestHealth, ArenaBuildMode.Draft);
 
         private static void Join(ArenaMatch match)
         {

@@ -18,8 +18,9 @@ namespace DragonflyHunter.Core
     /// goes back to the lobby with builds back on the defaults.
     /// </para>
     /// <para>
-    /// That is <see cref="ArenaBuildMode.Draft"/>. The host can switch the match to <see cref="ArenaBuildMode.Presets"/>
-    /// (each player picks a fixed build with <see cref="TryChoosePreset"/>) or <see cref="ArenaBuildMode.Normalized"/>
+    /// That is <see cref="ArenaBuildMode.Draft"/>. Matches start in <see cref="ArenaSettings.BuildMode"/>, which defaults to
+    /// <see cref="ArenaBuildMode.Presets"/> (each player picks a fixed build with <see cref="TryChoosePreset"/>); the host
+    /// can switch between the Draft, Presets and <see cref="ArenaBuildMode.Normalized"/>
     /// (each player builds freely with <see cref="TrySetLoadout"/>, under the marsh's complexity budget and foreign-part
     /// cap) while in the lobby. Those modes skip the pick phase: the round results card leads straight to the next round,
     /// and the chosen build carries through the match and into a rematch.

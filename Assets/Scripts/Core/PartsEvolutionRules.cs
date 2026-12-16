@@ -31,6 +31,19 @@ namespace DragonflyHunter.Core
         /// <summary>How much farther a bloom can be sipped from with Hover Feeding (Long Proboscis), at full strength.</summary>
         public const float HoverFeedingReach = 0.6f;
 
+        /// <summary>
+        /// Seconds after a dart ends that a bite still counts as "the first bite after a dart" (Snapping Jaws). The doc
+        /// gives no number; 1 s is a starting guess.
+        /// </summary>
+        public const float AfterDartWindowSeconds = 1f;
+
+        /// <summary>
+        /// False when the build's mouth cannot feed on nectar (Hunter Jaws on a Moth) and nothing else in it can.
+        /// A null build drinks as before.
+        /// </summary>
+        public static bool CanDrinkNectar(PartBuild build) =>
+            build == null || !build.HasDrawback(PartDrawback.NoNectarFeeding) || build.HasAbility(PartAbility.NectarFeeding);
+
         /// <summary>Total XP needed to reach each level, indexed by level. One XP per Eco-Point a finished life scores.</summary>
         private static readonly int[] XpForLevel = { 0, 0, 60, 160, 320, 540 };
 

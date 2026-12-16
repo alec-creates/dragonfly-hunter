@@ -21,7 +21,20 @@ namespace DragonflyHunter.Core
             in BugCombatant defender,
             float distance,
             float roll,
-            PvpCombatConfig config)
+            PvpCombatConfig config) =>
+            Resolve(attacker, defender, distance, roll, config, PartStrikeScale.None);
+
+        /// <summary>
+        /// The same bite with the attacker's parts applied: <paramref name="parts"/> stretches the strike range and
+        /// multiplies the damage of a landed bite (before it is capped at the defender's vitality).
+        /// </summary>
+        public static BugStrikeResult Resolve(
+            in BugCombatant attacker,
+            in BugCombatant defender,
+            float distance,
+            float roll,
+            PvpCombatConfig config,
+            PartStrikeScale parts)
         {
             if (config == null) throw new ArgumentNullException(nameof(config));
             if (InvalidIdentity(attacker) || InvalidIdentity(defender))
@@ -43,7 +56,10 @@ namespace DragonflyHunter.Core
                 || !attackerTuning.TryGetStage(attacker.Stage, out StageCombatTuning stage))
                 return Reject(StrikeOutcome.Invalid);
 
-            if (distance > stage.StrikeRange)
+            // default(PartStrikeScale) is all zeros: read it as no change.
+            float reachScale = parts.Reach > 0f ? parts.Reach : 1f;
+            float damageScale = parts.Damage > 0f ? parts.Damage : 1f;
+            if (distance > stage.StrikeRange * reachScale)
                 return Reject(StrikeOutcome.OutOfRange);
             if (attacker.StrikeCooldownRemaining > 0f)
                 return Reject(StrikeOutcome.OnCooldown);
@@ -63,7 +79,7 @@ namespace DragonflyHunter.Core
             if (defender.AbsorbsIncoming)
                 return Swing(StrikeOutcome.Absorbed, 0f, defender.Vitality, cooldown, false, default);
 
-            float damage = LandedDamage(config, attacker, defender);
+            float damage = LandedDamage(config, attacker, defender) * damageScale;
             if (!(damage > 0f) || float.IsNaN(damage) || float.IsInfinity(damage))
                 return Reject(StrikeOutcome.IllegalMatchup);
             if (damage > defender.Vitality) damage = defender.Vitality;

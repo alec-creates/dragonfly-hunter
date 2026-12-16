@@ -485,6 +485,7 @@ namespace DragonflyHunter.Tests.EditMode
             Assert.AreEqual(3, defaults.RoundsToWin);
             Assert.AreEqual(3, defaults.OfferCount);
             Assert.AreEqual(4, defaults.CatchUpOfferCount);
+            Assert.AreEqual(ArenaBuildMode.Presets, defaults.BuildMode);
             Assert.DoesNotThrow(defaults.Validate);
         }
 
@@ -542,6 +543,6 @@ namespace DragonflyHunter.Tests.EditMode
 
         private static ArenaSettings Settings(int roundsToWin = 3, float protection = 0f, int offers = 3, int catchUp = 4,
                                               int maxRounds = 9, ArenaTimeoutRule rule = ArenaTimeoutRule.HighestHealth) =>
-            new ArenaSettings(roundsToWin, 90f, 15f, 4f, protection, offers, catchUp, maxRounds, rule);
+            new ArenaSettings(roundsToWin, 90f, 15f, 4f, protection, offers, catchUp, maxRounds, rule, ArenaBuildMode.Draft);
     }
 }

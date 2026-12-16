@@ -11,7 +11,8 @@ namespace DragonflyHunter.Networking
     /// unpaused, and no session is running.
     /// Offline this machine decides the world, so it also keeps its own combat vitals: NPC bites resolve against
     /// them, and its own bite input resolves here with <see cref="MarshStrikes"/>, the same as on a host.
-    /// It wears the lineage's parts build; Razor Wings cut whatever it dashes through. A moth's Dust Burst is released
+    /// It wears the lineage's parts build; Razor Wings cut whatever it dashes through. Snapping Jaws, bite reach and Scale Dust Legs
+    /// work here as on the host (see <see cref="PlayerCombat"/>). A moth's Dust Burst is released
     /// here too, and slows and blinds the NPCs inside the cloud.
     /// </summary>
     public class LocalPlayerBug : MonoBehaviour, IMarshBug, ICombatBug, IPartBuildCarrier
@@ -29,6 +30,8 @@ namespace DragonflyHunter.Networking
         private LocalCombat local;
         private bool wasDarting;
         private readonly DashCuts cuts = new DashCuts();
+        private readonly AfterDartBite afterDart = new AfterDartBite();
+        private readonly ScaleDustTrigger scaleDust = new ScaleDustTrigger();
 
         public Transform Body => transform;
         public SpeciesId Species => GameSession.Exists ? GameSession.Instance.Lineage.SpeciesId : SpeciesId.Dragonfly;
@@ -69,6 +72,8 @@ namespace DragonflyHunter.Networking
                 flyer.Abilities.BurstUsed -= OnBurst;
             }
             dust.Clear();
+            afterDart.Reset();
+            scaleDust.Reset();
             // The adult body goes off when the next life starts: its vitals end with it.
             vitals.Clear();
         }
@@ -100,6 +105,8 @@ namespace DragonflyHunter.Networking
             bool darting = controller != null && controller.IsDarting;
             if (darting && !wasDarting && inPlay) vitals.TryDodge();
             wasDarting = darting;
+            afterDart.Tick(Time.deltaTime, darting || IsDashing);
+            scaleDust.Tick(Time.deltaTime);
             if (inPlay && Build.HasAbility(PartAbility.DashDamage)) CutWhileDarting(IsDashing);
             if (dust.HasClouds) dust.Tick(Time.deltaTime, this, SpeciesCombatProfile.For(Species));
 
@@ -109,7 +116,11 @@ namespace DragonflyHunter.Networking
 
             if (!canBite || !inPlay || !FlightInput.BitePressed) return;
             ICombatBug target = PickTarget();
-            if (target != null) MarshStrikes.Strike(this, target);
+            if (target != null)
+            {
+                BugStrikeResult result = MarshStrikes.Strike(this, target, afterDart.Ready);
+                if (result.Committed) afterDart.Consume();
+            }
             else if (local != null) local.Say("Nothing in reach to bite", false);
         }
 
@@ -147,6 +158,7 @@ namespace DragonflyHunter.Networking
             Vector3 forward = controller != null ? controller.LookRotation * Vector3.forward : transform.forward;
             ICombatBug best = null;
             float bestDistance = float.MaxValue;
+            float reach = MarshStrikes.BiteReachFor(this, biteReach);
             var bugs = MarshBugs.All;
             for (int i = 0; i < bugs.Count; i++)
             {
@@ -154,7 +166,7 @@ namespace DragonflyHunter.Networking
                 if (ReferenceEquals(other, this) || other == null || other.Body == null || !other.IsHuntable) continue;
                 Vector3 to = other.Body.position - here;
                 float distance = to.magnitude;
-                if (distance > biteReach || distance >= bestDistance) continue;
+                if (distance > reach || distance >= bestDistance) continue;
                 if (distance > 1f && Vector3.Dot(forward, to / distance) < biteCone) continue;
                 ICombatBug combat = other as ICombatBug ?? other.Body.GetComponent<ICombatBug>();
                 if (combat == null) continue;
@@ -166,6 +178,13 @@ namespace DragonflyHunter.Networking
 
         public void OnStruck(in BugStrikeResult result, ICombatBug attacker)
         {
+            // Scale Dust Legs: offline this machine decides the world, so the attacker is dusted here.
+            if (result.Outcome == StrikeOutcome.Hit && attacker != null && scaleDust.TryTrigger(Build, out float seconds))
+            {
+                IDustable target = attacker as IDustable ?? (attacker as Component)?.GetComponent<IDustable>();
+                target?.Dust(seconds);
+                DustCloudFx.Play(transform.position, SpeciesCombatProfile.For(SpeciesId.Moth));
+            }
             if (local == null) local = FindAnyObjectByType<LocalCombat>();
             if (local == null) return;
             BugCombatant a = attacker.Vitals.State;

@@ -7,7 +7,8 @@ namespace DragonflyHunter.Adult
     /// <summary>
     /// A bloom an adult moth sips from by hovering in it. A sip is one <see cref="MothRules.NectarPerFlower"/>;
     /// the bloom then closes and refills after a while. A rare bloom pollinates once per life for its milestone
-    /// (which also gives nectar). Only the moth this machine flies can drink here; other players drink on theirs.
+    /// (which also gives nectar). A moth wearing a mouth that cannot feed on nectar (Hunter Jaws)
+    /// gets nothing here. Only the moth this machine flies can drink here; other players drink on theirs.
     /// </summary>
     public class NectarFlower : MonoBehaviour
     {
@@ -34,14 +35,16 @@ namespace DragonflyHunter.Adult
             bool open = HasNectar;
             if (petals != null && petals.activeSelf != open) petals.SetActive(open);
             Transform moth = life != null ? life.LocalMoth : null;
-            if (!open || moth == null || GameSession.GameplayPaused)
+            PartBuild build = GameSession.Exists ? GameSession.Instance.LocalBuild : null;
+            // Hunter Jaws (and any mouth with No Nectar Feeding) cannot drink here, the rare bloom included.
+            if (!open || moth == null || GameSession.GameplayPaused || !PartsEvolutionRules.CanDrinkNectar(build))
             {
                 sipTimer = 0f;
                 return;
             }
 
             // Long Proboscis: sip from farther off, hovering out of reach of whatever waits on the bloom.
-            float hover = GameSession.Exists ? GameSession.Instance.LocalBuild.AbilityStrength(PartAbility.HoverFeeding) : 0f;
+            float hover = build != null ? build.AbilityStrength(PartAbility.HoverFeeding) : 0f;
             float reach = radius * (1f + PartsEvolutionRules.HoverFeedingReach * hover);
             if ((moth.position - transform.position).sqrMagnitude > reach * reach)
             {

@@ -56,7 +56,7 @@ namespace DragonflyHunter.Networking
             HasOutcome = false;
             Phase = ArenaPhase.Waiting;
             Round = 0;
-            BuildMode = ArenaBuildMode.Draft;
+            BuildMode = ArenaSettings.DefaultBuildMode;
         }
 
         /// <summary>Host: the match, names, rematch votes and offers, ready to send.</summary>

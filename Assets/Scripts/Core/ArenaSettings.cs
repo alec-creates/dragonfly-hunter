@@ -4,8 +4,8 @@ using UnityEngine;
 namespace DragonflyHunter.Core
 {
     /// <summary>
-    /// Knobs for one arena match: a best-of-five round draft by default. Each round is elimination (no respawns), with a
-    /// time limit settled by <see cref="TimeoutRule"/>. Between rounds a short pick phase offers each player a few
+    /// Knobs for one arena match: best of five rounds, on <see cref="DefaultBuildMode"/> (Presets) unless the host switches. Each round is elimination (no respawns), with a
+    /// time limit settled by <see cref="TimeoutRule"/>. In the Draft, between rounds a short pick phase offers each player a few
     /// special parts; players who lost the round get <see cref="CatchUpOfferCount"/> instead of <see cref="OfferCount"/>.
     /// <see cref="ArenaMatch"/> copies these at construction, so a later edit does not retune a live match.
     /// Unity deserialization does not run the checking constructor; the match calls <see cref="Validate"/>.
@@ -25,6 +25,11 @@ namespace DragonflyHunter.Core
         public const int DefaultCatchUpOfferCount = 4;
         /// <summary>Draws do not count toward a win, so this stops a match of draws from running forever.</summary>
         public const int DefaultMaxRounds = 9;
+        /// <summary>
+        /// Friends start on fixed presets (docs/design/parts-evolution.md: "Default the Arena to Presets or Normalized").
+        /// The host can switch to Normalized or the Draft in the lobby.
+        /// </summary>
+        public const ArenaBuildMode DefaultBuildMode = ArenaBuildMode.Presets;
 
         [SerializeField] private int roundsToWin = DefaultRoundsToWin;
         [SerializeField] private float roundTimeSeconds = DefaultRoundTimeSeconds;
@@ -35,7 +40,7 @@ namespace DragonflyHunter.Core
         [SerializeField] private int catchUpOfferCount = DefaultCatchUpOfferCount;
         [SerializeField] private int maxRounds = DefaultMaxRounds;
         [SerializeField] private ArenaTimeoutRule timeoutRule = ArenaTimeoutRule.HighestHealth;
-        [SerializeField] private ArenaBuildMode buildMode = ArenaBuildMode.Draft;
+        [SerializeField] private ArenaBuildMode buildMode = DefaultBuildMode;
 
         /// <summary>Unity serialization. Field initializers are the defaults.</summary>
         public ArenaSettings()
@@ -52,7 +57,7 @@ namespace DragonflyHunter.Core
             int catchUpOfferCount,
             int maxRounds,
             ArenaTimeoutRule timeoutRule,
-            ArenaBuildMode buildMode = ArenaBuildMode.Draft)
+            ArenaBuildMode buildMode = DefaultBuildMode)
         {
             this.roundsToWin = roundsToWin;
             this.roundTimeSeconds = roundTimeSeconds;
