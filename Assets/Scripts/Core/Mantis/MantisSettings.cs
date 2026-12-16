@@ -1,0 +1,120 @@
+using UnityEngine;
+
+namespace DragonflyHunter.Core
+{
+    /// <summary>
+    /// Every mantis number: movement, grab, camouflage and the arena row. Data only: the asset lives at
+    /// Resources/MantisSettings so the host, every client and every scene read the same numbers; without it the defaults
+    /// below are used. Per-life state (cooldowns, holds, camouflage) lives in the plain C# rule objects built from
+    /// <see cref="Tuning"/>, never here. The host owns those objects; clients only send intents (mash, dash, dust)
+    /// and draw the replicated result.
+    /// </summary>
+    [CreateAssetMenu(fileName = "MantisSettings", menuName = "Dragonfly Hunter/Mantis Settings")]
+    public sealed class MantisSettings : ScriptableObject
+    {
+        public const string ResourcePath = "MantisSettings";
+
+        [System.Serializable]
+        private sealed class MoveBlock
+        {
+            [SerializeField] private float walkSpeed = MantisMoveTuning.Default.WalkSpeed;
+            [SerializeField] private float turnRateDegrees = MantisMoveTuning.Default.TurnRateDegrees;
+            [Tooltip("Upward speed at take-off, in m/s.")]
+            [SerializeField] private float hopImpulse = MantisMoveTuning.Default.HopImpulse;
+            [SerializeField] private float hopForwardSpeed = MantisMoveTuning.Default.HopForwardSpeed;
+            [SerializeField] private float hopCooldown = MantisMoveTuning.Default.HopCooldown;
+            [Tooltip("Seconds airborne after which any upward speed is cut, so a hop cannot become a climb.")]
+            [SerializeField] private float hopAirTimeCap = MantisMoveTuning.Default.HopAirTimeCap;
+            [SerializeField] private float gravity = MantisMoveTuning.Default.Gravity;
+            [SerializeField] private float hopLiftOffSeconds = MantisMoveTuning.Default.HopLiftOffSeconds;
+            [Tooltip("Glide speed before wing parts. Only used with a part that grants Glide.")]
+            [SerializeField] private float glideForwardSpeed = MantisMoveTuning.Default.GlideForwardSpeed;
+            [SerializeField] private float glideSinkRate = MantisMoveTuning.Default.GlideSinkRate;
+
+            public MantisMoveTuning Tuning => new MantisMoveTuning(
+                walkSpeed, turnRateDegrees, hopImpulse, hopForwardSpeed, hopCooldown,
+                hopAirTimeCap, gravity, hopLiftOffSeconds, glideForwardSpeed, glideSinkRate);
+        }
+
+        [System.Serializable]
+        private sealed class GrabBlock
+        {
+            [SerializeField] private float grabRange = MantisGrabTuning.Default.GrabRange;
+            [Tooltip("0.1 lets the mantis grab a bug up to 10% larger than itself.")]
+            [SerializeField] private float sizeTolerance = MantisGrabTuning.Default.SizeTolerance;
+            [SerializeField] private float windUpSeconds = MantisGrabTuning.Default.WindUpSeconds;
+            [Tooltip("Wind-up multiplier when the mantis started fully camouflaged.")]
+            [SerializeField] private float ambushWindUpScale = MantisGrabTuning.Default.AmbushWindUpScale;
+            [Tooltip("Share of the stage bite dealt when the grab connects.")]
+            [SerializeField] private float latchDamageFraction = MantisGrabTuning.Default.LatchDamageFraction;
+            [Tooltip("Share of the stage bite dealt for each second held.")]
+            [SerializeField] private float holdDamageFractionPerSecond = MantisGrabTuning.Default.HoldDamageFractionPerSecond;
+            [SerializeField] private float missRecoverySeconds = MantisGrabTuning.Default.MissRecoverySeconds;
+            [Tooltip("Miss recovery multiplier for forelegs with Slow Miss Recovery.")]
+            [SerializeField] private float slowMissRecoveryScale = MantisGrabTuning.Default.SlowMissRecoveryScale;
+            [SerializeField] private float releaseRecoverySeconds = MantisGrabTuning.Default.ReleaseRecoverySeconds;
+            [Tooltip("Escape progress, 0 to 1, per counted mash press.")]
+            [SerializeField] private float mashProgressPerPress = MantisGrabTuning.Default.MashProgressPerPress;
+            [Tooltip("Presses closer together than this do not count.")]
+            [SerializeField] private float mashMinIntervalSeconds = MantisGrabTuning.Default.MashMinIntervalSeconds;
+            [Tooltip("Escape progress a dash adds. 1 always frees the victim.")]
+            [SerializeField] private float dashEscapeProgress = MantisGrabTuning.Default.DashEscapeProgress;
+            [SerializeField] private float regrabImmunitySeconds = MantisGrabTuning.Default.RegrabImmunitySeconds;
+
+            public MantisGrabTuning Tuning => new MantisGrabTuning(
+                grabRange, sizeTolerance, windUpSeconds, ambushWindUpScale, latchDamageFraction,
+                holdDamageFractionPerSecond, missRecoverySeconds, slowMissRecoveryScale, releaseRecoverySeconds,
+                mashProgressPerPress, mashMinIntervalSeconds, dashEscapeProgress, regrabImmunitySeconds);
+        }
+
+        [System.Serializable]
+        private sealed class CamouflageBlock
+        {
+            [SerializeField] private float secondsToFill = MantisCamouflageTuning.Default.SecondsToFill;
+            [SerializeField] private float secondsToBreak = MantisCamouflageTuning.Default.SecondsToBreak;
+            [SerializeField] private float stillSpeed = MantisCamouflageTuning.Default.StillSpeed;
+            [Range(0f, 1f)] [SerializeField] private float visibilityReduction = MantisCamouflageTuning.Default.VisibilityReduction;
+
+            public MantisCamouflageTuning Tuning =>
+                new MantisCamouflageTuning(secondsToFill, secondsToBreak, stillSpeed, visibilityReduction);
+        }
+
+        [System.Serializable]
+        private sealed class ArenaBlock
+        {
+            [SerializeField] private float adultVitality = MantisArenaTuning.Default.AdultVitality;
+            [SerializeField] private float adultSize = MantisArenaTuning.Default.AdultSize;
+            [SerializeField] private float biteDamage = MantisArenaTuning.Default.BiteDamage;
+            [SerializeField] private float biteCooldown = MantisArenaTuning.Default.BiteCooldown;
+            [SerializeField] private float biteRange = MantisArenaTuning.Default.BiteRange;
+
+            public MantisArenaTuning Tuning =>
+                new MantisArenaTuning(adultVitality, adultSize, biteDamage, biteCooldown, biteRange);
+        }
+
+        [SerializeField] private MoveBlock move = new MoveBlock();
+        [SerializeField] private GrabBlock grab = new GrabBlock();
+        [SerializeField] private CamouflageBlock camouflage = new CamouflageBlock();
+        [SerializeField] private ArenaBlock arena = new ArenaBlock();
+
+        /// <summary>A fresh immutable copy of the numbers. Cheap, but build the rule objects from it once, not per frame.</summary>
+        public MantisTuning Tuning => new MantisTuning(move.Tuning, grab.Tuning, camouflage.Tuning, arena.Tuning);
+
+        private static MantisSettings cached;
+
+        /// <summary>The project's settings asset, or the defaults when there is none.</summary>
+        public static MantisSettings Load()
+        {
+            if (cached != null) return cached;
+            cached = Resources.Load<MantisSettings>(ResourcePath);
+            if (cached != null) return cached;
+            cached = CreateInstance<MantisSettings>();
+            cached.hideFlags = HideFlags.DontSave;
+            return cached;
+        }
+
+        // Domain reload is off in this project: forget the cached asset between play sessions so edits are picked up.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics() => cached = null;
+    }
+}
