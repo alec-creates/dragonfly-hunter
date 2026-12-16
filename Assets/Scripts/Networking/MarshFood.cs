@@ -54,6 +54,7 @@ namespace DragonflyHunter.Networking
         private readonly List<ulong> recipients = new List<ulong>();
         private readonly List<int> pending = new List<int>();
         private FoodRegrowth planner;
+        private readonly WeatherLookup weather = new WeatherLookup();
         private FoodRegrowthSettings settings;
         private CustomMessagingManager registeredWith;
         private bool registeredAsServer;
@@ -168,6 +169,8 @@ namespace DragonflyHunter.Networking
             tickTimer -= Time.deltaTime;
             if (tickTimer > 0f) return;
             tickTimer = TickSeconds;
+            // Rain hurries nectar, decided here with the rest of regrowth so clients just hear what grew back.
+            planner.NectarRegrowRate = weather.NectarRegrowRate;
             if (planner.Tick(Time.time, regrown) == 0) return;
             for (int i = 0; i < regrown.Count; i++)
             {

@@ -1,4 +1,5 @@
 using DragonflyHunter.Core;
+using DragonflyHunter.Networking;
 using UnityEngine;
 
 namespace DragonflyHunter.Adult
@@ -58,6 +59,7 @@ namespace DragonflyHunter.Adult
         private float bank;
         private FlightAbilities abilities;
         private bool wasDashing;
+        private readonly WeatherLookup weather = new WeatherLookup();
 
         /// <summary>Where the player is aiming. The camera and aim assist use this.</summary>
         public Quaternion LookRotation => Quaternion.Euler(pitch, yaw, 0f);
@@ -147,8 +149,11 @@ namespace DragonflyHunter.Adult
                 if (wasDashing) body.linearVelocity = Abilities.EndDash(body.linearVelocity);
                 Vector2 move = InputBlocked ? Vector2.zero : FlightInput.Move;
                 float vertical = InputBlocked ? 0f : FlightInput.Vertical;
+                // Wind nudges a dragonfly least of all; rain leaves its speed alone (the rule lives in FlightWeather).
+                FlightWeather conditions = weather.FlightWeatherFor(SpeciesId.Dragonfly, body.position);
                 target = (look * new Vector3(move.x * strafeSpeed, 0f, move.y * cruiseSpeed)
-                          + Vector3.up * vertical * verticalSpeed) * SpeedScale * Abilities.SpeedScale;
+                          + Vector3.up * vertical * verticalSpeed) * SpeedScale * Abilities.SpeedScale * conditions.SpeedMultiplier
+                         + conditions.Drift;
 
                 bool hasInput = move.sqrMagnitude > 0.01f || Mathf.Abs(vertical) > 0.01f;
                 // TurnSpeed (parts) is how quickly the velocity swings to a new heading: wide turns with Speedy Wings.

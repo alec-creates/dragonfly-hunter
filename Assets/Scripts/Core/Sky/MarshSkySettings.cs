@@ -167,6 +167,12 @@ namespace DragonflyHunter.Core
         [Tooltip("How far the fog colour is pulled toward the sky's horizon colour, so ground and sky meet without a seam.")]
         [Range(0f, 1f)] public float fogSkyMatch = 0.65f;
 
+        [Header("Weather")]
+        [Tooltip("How far the weather's sky darkness may dim the sky, 0 (never) to 1 (fully overcast in the darkest weather).")]
+        [Range(0f, 1f)] public float overcastStrength = 0.8f;
+        [Tooltip("The tint a fully overcast sky is multiplied by. Pale keeps rain moody rather than dark.")]
+        public Color overcastTint = new Color(0.62f, 0.66f, 0.72f);
+
         [Header("Shaders (keep set so builds include them)")]
         public Shader skyShader;
         public Shader silhouetteShader;
@@ -221,6 +227,19 @@ namespace DragonflyHunter.Core
                 silhouette = Color.Lerp(a.silhouette, b.silhouette, t),
                 ground = Color.Lerp(a.ground, b.ground, t),
             };
+        }
+
+        /// <summary>The weather's hook: <paramref name="colors"/> dimmed toward overcast by darkness 0 to 1.</summary>
+        public SkyColors Overcast(SkyColors colors, float darkness)
+        {
+            if (darkness <= 0f || overcastStrength <= 0f) return colors;
+            colors.zenith = WeatherSkyTint.Darken(colors.zenith, overcastTint, darkness, overcastStrength);
+            colors.horizon = WeatherSkyTint.Darken(colors.horizon, overcastTint, darkness, overcastStrength);
+            colors.cloudLit = WeatherSkyTint.Darken(colors.cloudLit, overcastTint, darkness, overcastStrength);
+            colors.cloudShade = WeatherSkyTint.Darken(colors.cloudShade, overcastTint, darkness, overcastStrength);
+            colors.silhouette = WeatherSkyTint.Darken(colors.silhouette, overcastTint, darkness, overcastStrength);
+            colors.ground = WeatherSkyTint.Darken(colors.ground, overcastTint, darkness, overcastStrength);
+            return colors;
         }
     }
 }
