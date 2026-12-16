@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using DragonflyHunter.Adult;
 using DragonflyHunter.Core;
 using DragonflyHunter.Networking;
@@ -11,11 +12,15 @@ namespace DragonflyHunter.UI
     /// the connect page (Quick Match, host, join by code), the lobby (players, species, Start for the host), the fight HUD
     /// (round, round wins per player, round clock, health and shield, kill feed, Tab scoreboard), the round results card,
     /// the pick screen (3 or 4 part cards with look, ability, trade-off and the part each replaces, a timer, and an
-    /// auto-pick when it runs out), and the match results card with Rematch and Back to Main Menu.
+    /// auto-pick when it runs out), and the match results card with Rematch and Back to Main Menu. The lobby also carries
+    /// the host's build mode (Draft, Presets, Normalized) and each player's build for it: a preset, or a normalized build
+    /// edited slot by slot on its own page. A fixed build can be changed again on the match results card.
     /// </summary>
     public sealed class ArenaScreens : MonoBehaviour
     {
         private static readonly string[] SlotNames = { "Wings", "Mouth", "Forelegs", "Eyes", "Abdomen", "Coloration" };
+        private static readonly string[] ModeNames = { "Draft", "Presets", "Normalized" };
+        private static readonly Dictionary<SpeciesId, string[]> presetNames = new Dictionary<SpeciesId, string[]>();
 
         [SerializeField] private ArenaDirector director;
 
@@ -25,8 +30,11 @@ namespace DragonflyHunter.UI
         private string joinCode = "";
         private int shownPage = -1;
         private float pageOpenedAt;
+        private bool editingBuild;
+        private readonly List<CatalogPart> fitting = new List<CatalogPart>(8);
+        private readonly List<string> requested = new List<string>(6);
 
-        private enum Page { Connect, Lobby, Fight, RoundResult, Pick, MatchResult }
+        private enum Page { Connect, Lobby, Fight, RoundResult, Pick, MatchResult, Build }
 
         private ArenaView View => director.View;
 
@@ -47,6 +55,10 @@ namespace DragonflyHunter.UI
         private Page CurrentPage()
         {
             if (!director.IsConnected || !View.HasState) return Page.Connect;
+            bool canBuild = (View.Phase == ArenaPhase.Waiting || View.Phase == ArenaPhase.Ended)
+                            && View.BuildMode == ArenaBuildMode.Normalized && director.Me != null;
+            if (!canBuild) editingBuild = false;
+            if (editingBuild) return Page.Build;
             switch (View.Phase)
             {
                 case ArenaPhase.Fighting: return Page.Fight;
@@ -75,6 +87,7 @@ namespace DragonflyHunter.UI
                 case Page.RoundResult: DrawFightHud(false); DrawRoundResult(); break;
                 case Page.Pick: DrawPick(); break;
                 case Page.MatchResult: DrawMatchResult(); break;
+                case Page.Build: DrawBuildEditor(); break;
             }
             nav.EndPass();
             GUI.color = old;
@@ -143,7 +156,7 @@ namespace DragonflyHunter.UI
         private void DrawLobby()
         {
             UiTheme.Dim(0.5f);
-            Rect panel = CentrePanel(UiTheme.S(820f), UiTheme.S(600f));
+            Rect panel = CentrePanel(UiTheme.S(820f), UiTheme.S(760f));
             float pad = UiTheme.S(32f);
             float x = panel.x + pad;
             float y = panel.y + pad;
@@ -158,8 +171,20 @@ namespace DragonflyHunter.UI
             y += UiTheme.S(44f);
             GUI.Label(new Rect(x, y, inner, UiTheme.S(24f)),
                 "Elimination rounds of " + Mathf.RoundToInt(View.RoundTimeSeconds) + "s. First to " + View.RoundsToWin +
-                " round wins. Everyone starts on default parts.", UiTheme.Muted16);
-            y += UiTheme.S(40f);
+                " round wins. " + ModeBlurb(View.BuildMode), UiTheme.Muted16);
+            y += UiTheme.S(34f);
+            var modeRow = new Rect(x - UiTheme.S(16f), y, inner + UiTheme.S(32f), UiTheme.S(48f));
+            if (director.IsHost)
+            {
+                int mode = UiWidgets.Choice(nav, modeRow, "Build mode", ModeNames, (int)View.BuildMode);
+                if (mode != (int)View.BuildMode) director.SetBuildMode((ArenaBuildMode)mode);
+            }
+            else
+            {
+                UiTheme.Label(new Rect(x, y, inner, UiTheme.S(48f)), "Build mode: " + ModeNames[(int)View.BuildMode] + "   (the host chooses)",
+                    MiddleLeft(UiTheme.Body), UiTheme.Text);
+            }
+            y += UiTheme.S(58f);
             UiTheme.Divider(x, y, inner);
             y += UiTheme.S(18f);
 
@@ -179,7 +204,7 @@ namespace DragonflyHunter.UI
                 y += UiTheme.S(32f);
             }
 
-            y = Mathf.Max(y + UiTheme.S(10f), panel.y + UiTheme.S(330f));
+            y = Mathf.Max(y + UiTheme.S(10f), panel.y + UiTheme.S(420f));
             UiTheme.Divider(x, y, inner);
             y += UiTheme.S(18f);
             GUI.Label(new Rect(x, y, inner, UiTheme.S(20f)), "YOUR SPECIES", UiTheme.Eyebrow);
@@ -203,6 +228,8 @@ namespace DragonflyHunter.UI
                     : me.Species == SpeciesId.Moth ? "Moth: weak bite, one floaty dash, flutter (right click), Dust Burst (Q)."
                     : "Dragonfly: strong bite, Double Dash. The mantis cannot fight here yet.",
                 UiTheme.Small, UiTheme.Muted);
+            y += UiTheme.S(34f);
+            DrawBuildChoice(x, y, inner, me);
 
             float buttonHeight = UiTheme.S(50f);
             float by = panel.yMax - pad - buttonHeight;
@@ -377,7 +404,9 @@ namespace DragonflyHunter.UI
         {
             UiTheme.Dim(0.5f);
             ArenaMatchOutcome outcome = View.Outcome;
-            Rect panel = CentrePanel(UiTheme.S(680f), UiTheme.S(300f) + View.Players.Count * UiTheme.S(40f));
+            bool fixedBuild = View.BuildMode != ArenaBuildMode.Draft && director.Me != null;
+            float buildHeight = fixedBuild ? UiTheme.S(110f) : 0f;
+            Rect panel = CentrePanel(UiTheme.S(680f), UiTheme.S(300f) + buildHeight + View.Players.Count * UiTheme.S(40f));
             string heading = !View.HasOutcome ? "Match over"
                 : outcome.HasWinner ? (outcome.WinnerId == director.LocalId ? "You win the match!" : View.NameOf(outcome.WinnerId) + " wins the match")
                 : "The match is a draw";
@@ -389,6 +418,7 @@ namespace DragonflyHunter.UI
             float buttonHeight = UiTheme.S(50f);
             float by = panel.yMax - pad - buttonHeight;
             float buttonWidth = UiTheme.S(240f);
+            if (fixedBuild) DrawBuildChoice(panel.x + pad, by - UiTheme.S(40f) - buildHeight, panel.width - pad * 2f, director.Me);
             if (UiWidgets.Button(nav, new Rect(panel.x + pad, by, buttonWidth, buttonHeight), "Back to Main Menu")) director.LeaveToMenu();
 
             ArenaPlayerView me = director.Me;
@@ -400,7 +430,8 @@ namespace DragonflyHunter.UI
             if (director.IsHost)
             {
                 if (UiWidgets.Button(nav, rematch, "Rematch", enough, true)) director.Rematch();
-                string note = !enough ? "Rematch needs another player." : votes > 0 ? votes + " asked for a rematch." : "Builds go back to defaults.";
+                string note = !enough ? "Rematch needs another player." : votes > 0 ? votes + " asked for a rematch."
+                    : View.BuildMode == ArenaBuildMode.Draft ? "Builds go back to defaults." : "Builds stay as chosen.";
                 UiTheme.Label(new Rect(panel.x + pad, by - UiTheme.S(30f), panel.width - pad * 2f, UiTheme.S(22f)), note, UiTheme.SmallRight, UiTheme.Muted);
             }
             else
@@ -409,6 +440,153 @@ namespace DragonflyHunter.UI
                 if (UiWidgets.Button(nav, rematch, asked ? "Asked for rematch" : "Rematch", !asked && me != null, true)) director.Rematch();
                 UiTheme.Label(new Rect(panel.x + pad, by - UiTheme.S(30f), panel.width - pad * 2f, UiTheme.S(22f)),
                     "The host starts the rematch.", UiTheme.SmallRight, UiTheme.Muted);
+            }
+        }
+
+        // ---------- Build modes ----------
+
+        private static string ModeBlurb(ArenaBuildMode mode)
+        {
+            switch (mode)
+            {
+                case ArenaBuildMode.Presets: return "Everyone picks a fixed build: Speed, Stealth or Brawler.";
+                case ArenaBuildMode.Normalized: return "Build from every part, within the complexity budget.";
+                default: return "Everyone starts on default parts and drafts one between rounds.";
+            }
+        }
+
+        /// <summary>This player's build for the match's mode: nothing to choose in the draft, a preset, or the build editor.</summary>
+        private void DrawBuildChoice(float x, float y, float width, ArenaPlayerView me)
+        {
+            if (me == null) return;
+            switch (View.BuildMode)
+            {
+                case ArenaBuildMode.Presets:
+                {
+                    IReadOnlyList<ArenaPreset> presets = ArenaPresets.For(me.Species);
+                    if (presets.Count == 0) return;
+                    int current = Mathf.Max(0, ArenaPresets.IndexOf(me.Species, me.Build));
+                    var row = new Rect(x - UiTheme.S(16f), y, width + UiTheme.S(32f), UiTheme.S(48f));
+                    int chosen = UiWidgets.Choice(nav, row, "Your preset", PresetNames(me.Species), current);
+                    if (chosen != current) director.ChoosePreset(chosen);
+                    UiTheme.Label(new Rect(x, y + UiTheme.S(54f), width, UiTheme.S(22f)), presets[current].Summary + "  " + PartNames(me, true),
+                        UiTheme.Small, UiTheme.Muted);
+                    break;
+                }
+                case ArenaBuildMode.Normalized:
+                {
+                    float buttonWidth = UiTheme.S(220f);
+                    if (UiWidgets.Button(nav, new Rect(x, y, buttonWidth, UiTheme.S(48f)), "Edit build")) editingBuild = true;
+                    UiTheme.Label(new Rect(x + buttonWidth + UiTheme.S(16f), y, width - buttonWidth - UiTheme.S(16f), UiTheme.S(48f)),
+                        Meter(me), MiddleLeft(UiTheme.Small), UiTheme.Text);
+                    UiTheme.Label(new Rect(x, y + UiTheme.S(54f), width, UiTheme.S(22f)), PartNames(me, false), UiTheme.Small, UiTheme.Muted);
+                    break;
+                }
+                default:
+                    UiTheme.Label(new Rect(x, y, width, UiTheme.S(22f)), "You draft one special part after each round.", UiTheme.Small, UiTheme.Muted);
+                    break;
+            }
+        }
+
+        private static string[] PresetNames(SpeciesId species)
+        {
+            if (presetNames.TryGetValue(species, out string[] names)) return names;
+            IReadOnlyList<ArenaPreset> presets = ArenaPresets.For(species);
+            names = new string[presets.Count];
+            for (int i = 0; i < names.Length; i++) names[i] = presets[i].Name;
+            presetNames[species] = names;
+            return names;
+        }
+
+        /// <summary>The non-default parts this player wears, or a note that they are all defaults.</summary>
+        private static string PartNames(ArenaPlayerView me, bool brief)
+        {
+            string names = "";
+            for (int i = 0; i < me.Build.Length; i++)
+            {
+                CatalogPart part = PartCatalog.Get(me.Build[i]);
+                if (part == null || part == PartCatalog.GetDefault(me.Species, part.Slot)) continue;
+                names += (names.Length > 0 ? ", " : "") + part.Name;
+            }
+            if (names.Length == 0) return brief ? "" : "All default parts.";
+            return brief ? "(" + names + ")" : names;
+        }
+
+        private static string Meter(ArenaPlayerView me)
+        {
+            PartBuild build = ArenaMatch.NormalizedBuild(me.Species, me.Build).Build;
+            return "Complexity  " + build.TotalComplexity + "/" + PartsEvolutionRules.ComplexityBudget +
+                   "      Foreign parts  " + build.ForeignCount + "/" + PartsEvolutionRules.MaxForeignParts;
+        }
+
+        /// <summary>Normalized mode: one row per slot with the worn part and arrows that step through every part that keeps the build legal.</summary>
+        private void DrawBuildEditor()
+        {
+            UiTheme.Dim(0.55f);
+            ArenaPlayerView me = director.Me;
+            if (me == null) return;
+            Rect panel = CentrePanel(UiTheme.S(820f), UiTheme.S(720f));
+            float pad = UiTheme.S(32f);
+            float x = panel.x + pad;
+            float y = panel.y + pad;
+            float inner = panel.width - pad * 2f;
+
+            GUI.Label(new Rect(x, y, inner, UiTheme.S(20f)), "NORMALIZED BUILD  ·  " + SpeciesName(me.Species).ToUpperInvariant(), UiTheme.Eyebrow);
+            y += UiTheme.S(26f);
+            GUI.Label(new Rect(x, y, inner, UiTheme.S(40f)), "Your arena build", UiTheme.Heading);
+            y += UiTheme.S(44f);
+            UiTheme.Label(new Rect(x, y, inner, UiTheme.S(24f)), Meter(me), UiTheme.Body, UiTheme.Text);
+            y += UiTheme.S(34f);
+            UiTheme.Divider(x, y, inner);
+            y += UiTheme.S(14f);
+
+            float rowHeight = UiTheme.S(72f);
+            float arrow = UiTheme.S(48f);
+            for (int s = 0; s < PartCatalog.SlotCount; s++)
+            {
+                var slot = (PartSlot)s;
+                CatalogPart worn = s < me.Build.Length ? PartCatalog.Get(me.Build[s]) : null;
+                if (worn == null) worn = PartCatalog.GetDefault(me.Species, slot);
+                GUI.Label(new Rect(x, y + UiTheme.S(4f), UiTheme.S(150f), UiTheme.S(20f)), SlotNames[s].ToUpperInvariant(), UiTheme.Eyebrow);
+                float nameX = x + UiTheme.S(150f) + arrow + UiTheme.S(10f);
+                float nameWidth = inner - UiTheme.S(150f) - (arrow + UiTheme.S(10f)) * 2f;
+                if (UiWidgets.Button(nav, new Rect(x + UiTheme.S(150f), y, arrow, arrow), "<")) Step(me, slot, -1);
+                if (UiWidgets.Button(nav, new Rect(nameX + nameWidth + UiTheme.S(10f), y, arrow, arrow), ">")) Step(me, slot, 1);
+                string foreign = worn.IsForeignOn(me.Species) ? "   ·   " + SpeciesName(worn.SourceSpecies) + " part" : "";
+                string cost = worn.IsDefault ? "" : "   ·   Cx " + worn.ComplexityOn(me.Species);
+                UiTheme.Label(new Rect(nameX, y, nameWidth, UiTheme.S(26f)), worn.Name + foreign + cost, UiTheme.Body, UiTheme.Text);
+                UiTheme.Label(new Rect(nameX, y + UiTheme.S(26f), nameWidth, UiTheme.S(40f)),
+                    "+ " + worn.AbilitySummary + "    – " + worn.TradeOffSummary, Wrap(UiTheme.Small), UiTheme.Muted);
+                y += rowHeight;
+            }
+
+            float buttonHeight = UiTheme.S(50f);
+            float by = panel.yMax - pad - buttonHeight;
+            if (UiWidgets.Button(nav, new Rect(x, by, UiTheme.S(240f), buttonHeight), "Reset to Default"))
+                director.SetLoadout(System.Array.Empty<string>());
+            if (UiWidgets.Button(nav, new Rect(panel.xMax - pad - UiTheme.S(220f), by, UiTheme.S(220f), buttonHeight), "Done", true, true))
+                editingBuild = false;
+        }
+
+        /// <summary>Swaps the part in <paramref name="slot"/> for the next one (in <paramref name="direction"/>) that keeps the build legal.</summary>
+        private void Step(ArenaPlayerView me, PartSlot slot, int direction)
+        {
+            PartCatalog.CopyFitting(me.Species, slot, fitting);
+            if (fitting.Count == 0) return;
+            string wornId = (int)slot < me.Build.Length ? me.Build[(int)slot] : "";
+            int current = 0;
+            for (int i = 0; i < fitting.Count; i++)
+                if (fitting[i].Id == wornId) current = i;
+            for (int k = 1; k < fitting.Count; k++)
+            {
+                int index = ((current + direction * k) % fitting.Count + fitting.Count) % fitting.Count;
+                requested.Clear();
+                for (int i = 0; i < me.Build.Length; i++)
+                    if (i != (int)slot) requested.Add(me.Build[i]);
+                requested.Add(fitting[index].Id);
+                if (!ArenaMatch.NormalizedBuild(me.Species, requested).IsValid) continue;
+                director.SetLoadout(requested);
+                return;
             }
         }
 

@@ -55,6 +55,16 @@ namespace DragonflyHunter.Adult
         private IChaseTarget follow;
         private IChaseTarget Followed => follow != null && (follow as Object) != null ? follow : target;
 
+        /// <summary>The flyer this camera follows (the local player's adult), or null when it has none.</summary>
+        public IChaseTarget Following
+        {
+            get
+            {
+                IChaseTarget followed = Followed;
+                return followed != null && (followed as Object) != null ? followed : null;
+            }
+        }
+
         /// <summary>The resting field of view (the player's setting). Darting keeps its kick above it.</summary>
         public float BaseFieldOfView => baseFov;
 

@@ -40,7 +40,10 @@ namespace DragonflyHunter.Adult
                 return;
             }
 
-            if ((moth.position - transform.position).sqrMagnitude > radius * radius)
+            // Long Proboscis: sip from farther off, hovering out of reach of whatever waits on the bloom.
+            float hover = GameSession.Exists ? GameSession.Instance.LocalBuild.AbilityStrength(PartAbility.HoverFeeding) : 0f;
+            float reach = radius * (1f + PartsEvolutionRules.HoverFeedingReach * hover);
+            if ((moth.position - transform.position).sqrMagnitude > reach * reach)
             {
                 sipTimer = 0f;
                 return;

@@ -36,6 +36,14 @@ namespace DragonflyHunter.Core
 
         public bool Matches(SpeciesId zoneSpecies, LifeStageId zoneStage) => species == zoneSpecies && stage == zoneStage;
 
+        /// <summary>True when <paramref name="world"/> is inside the zone's box.</summary>
+        public bool Contains(Vector3 world)
+        {
+            Vector3 local = transform.InverseTransformPoint(world);
+            Vector3 half = size * 0.5f;
+            return Mathf.Abs(local.x) <= half.x && Mathf.Abs(local.y) <= half.y && Mathf.Abs(local.z) <= half.z;
+        }
+
         /// <summary>A random start point inside the zone, kept off the walls by <paramref name="margin"/> metres.</summary>
         public Vector3 RandomStartPoint(float margin)
         {

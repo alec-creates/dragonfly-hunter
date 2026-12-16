@@ -22,6 +22,8 @@ namespace DragonflyHunter.Networking
         public int RoundsToWin { get; private set; } = ArenaSettings.DefaultRoundsToWin;
         public float RoundTimeSeconds { get; private set; } = ArenaSettings.DefaultRoundTimeSeconds;
         public float PickSeconds { get; private set; } = ArenaSettings.DefaultPickSeconds;
+        /// <summary>How players get their parts this match, chosen by the host in the lobby.</summary>
+        public ArenaBuildMode BuildMode { get; private set; }
         public bool HasRoundResult { get; private set; }
         public ArenaRoundResult LastRound { get; private set; }
         public bool HasOutcome { get; private set; }
@@ -54,6 +56,7 @@ namespace DragonflyHunter.Networking
             HasOutcome = false;
             Phase = ArenaPhase.Waiting;
             Round = 0;
+            BuildMode = ArenaBuildMode.Draft;
         }
 
         /// <summary>Host: the match, names, rematch votes and offers, ready to send.</summary>
@@ -66,6 +69,7 @@ namespace DragonflyHunter.Networking
             writer.WriteValueSafe(match.RoundsToWin);
             writer.WriteValueSafe(match.RoundTimeSeconds);
             writer.WriteValueSafe(match.PickSeconds);
+            writer.WriteValueSafe((byte)match.BuildMode);
 
             bool hasRound = match.TryGetRoundResult(out ArenaRoundResult round);
             writer.WriteValueSafe(hasRound);
@@ -114,6 +118,7 @@ namespace DragonflyHunter.Networking
             reader.ReadValueSafe(out int roundsToWin);
             reader.ReadValueSafe(out float roundTime);
             reader.ReadValueSafe(out float pickSeconds);
+            reader.ReadValueSafe(out byte buildMode);
 
             reader.ReadValueSafe(out bool hasRound);
             reader.ReadValueSafe(out int resultRound);
@@ -134,6 +139,7 @@ namespace DragonflyHunter.Networking
             RoundsToWin = roundsToWin;
             RoundTimeSeconds = roundTime;
             PickSeconds = pickSeconds;
+            BuildMode = (ArenaBuildMode)buildMode;
             HasRoundResult = hasRound;
             LastRound = new ArenaRoundResult(resultRound, roundHasWinner, roundWinner, byTimeout, endedMatch);
             HasOutcome = hasOutcome;
