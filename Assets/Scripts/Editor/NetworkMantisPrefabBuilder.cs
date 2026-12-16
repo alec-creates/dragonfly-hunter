@@ -1,0 +1,74 @@
+using DragonflyHunter.Adult;
+using DragonflyHunter.Networking;
+using Unity.Netcode;
+using UnityEditor;
+using UnityEngine;
+using static DragonflyHunter.EditorTools.SceneBuildUtils;
+
+namespace DragonflyHunter.EditorTools
+{
+    /// <summary>
+    /// <c>Dragonfly Hunter &gt; Build Network Mantis Prefab</c>: the networked player mantis, host-driven like the bird (a
+    /// server-authoritative NetworkTransform), with a walking collider, the controller, the primitive placeholder body (built
+    /// at run time until a "Model" child is added), and the mantis network glue and combat. Registers it in the shared
+    /// network prefab list so the Arena finds it. Safe to run again: it overwrites the prefab and never lists it twice.
+    /// </summary>
+    public static class NetworkMantisPrefabBuilder
+    {
+        public const string PrefabPath = PrefabFolder + "/NetworkMantis.prefab";
+        private const string PrefabListPath = "Assets/DefaultNetworkPrefabs.asset";
+
+        [MenuItem("Dragonfly Hunter/Build Network Mantis Prefab")]
+        public static void BuildFromMenu()
+        {
+            GameObject saved = Build();
+            EditorGUIUtility.PingObject(saved);
+            Debug.Log("Dragonfly Hunter: built " + PrefabPath + " and listed it in " + PrefabListPath + ".");
+        }
+
+        public static GameObject Build()
+        {
+            var root = new GameObject("NetworkMantis");
+            var body = root.AddComponent<Rigidbody>();
+            body.useGravity = false;
+            body.constraints = RigidbodyConstraints.FreezeRotation;
+            body.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
+
+            // Lying along the body with its underside at the root, so the root is where the feet touch the ground.
+            var collider = root.AddComponent<CapsuleCollider>();
+            collider.direction = 2;
+            collider.radius = 0.25f;
+            collider.height = 1.3f;
+            collider.center = new Vector3(0f, 0.25f, -0.05f);
+
+            var placeholder = root.AddComponent<MantisPlaceholderBody>();
+            SetRef(placeholder, "bodyMaterial", MantisBuilder.BodyMaterial);
+            SetRef(placeholder, "wingMaterial", MantisBuilder.WingMaterial);
+            root.AddComponent<MantisController>();
+
+            NetworkPrefabBuilder.MakeHostDriven(root);
+            root.AddComponent<NetworkMantis>();
+            root.AddComponent<PlayerCombat>();
+            root.AddComponent<MantisGrabber>();
+
+            GameObject saved = PrefabUtility.SaveAsPrefabAsset(root, PrefabPath);
+            Object.DestroyImmediate(root);
+            Register(saved);
+            return saved;
+        }
+
+        private static void Register(GameObject prefab)
+        {
+            var list = AssetDatabase.LoadAssetAtPath<NetworkPrefabsList>(PrefabListPath);
+            if (list == null)
+            {
+                Debug.LogWarning("Dragonfly Hunter: no " + PrefabListPath + " yet. Build the Marsh Run scene first, then run this again.");
+                return;
+            }
+            if (list.Contains(prefab)) return;
+            list.Add(new NetworkPrefab { Prefab = prefab });
+            EditorUtility.SetDirty(list);
+            AssetDatabase.SaveAssets();
+        }
+    }
+}
