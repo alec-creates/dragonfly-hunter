@@ -1,0 +1,67 @@
+using UnityEngine;
+
+namespace DragonflyHunter.Core
+{
+    /// <summary>
+    /// The materials a generated marsh is drawn with, at Resources/MarshLook. Data only: references to the marsh's
+    /// existing materials plus the terrarium glass, so builds include them. Made by Dragonfly Hunter > Build Marsh
+    /// Generation Assets. The glass's numbers (fade-in distance, bounce) live on <see cref="MarshGenSettings"/>.
+    /// </summary>
+    [CreateAssetMenu(fileName = "MarshLook", menuName = "Dragonfly Hunter/Marsh Look")]
+    public sealed class MarshLook : ScriptableObject
+    {
+        public const string ResourcePath = "MarshLook";
+
+        [Header("Ground and water")]
+        [Tooltip("Copied at runtime; the copy gets a colour map painted for each marsh.")]
+        [SerializeField] private Material ground;
+        [SerializeField] private Material water;
+        [SerializeField] private Material goalWater;
+
+        [Header("Scenery")]
+        [Tooltip("Reed blade materials (WindFoliage). Each reed bed picks one.")]
+        [SerializeField] private Material[] reeds = new Material[0];
+        [SerializeField] private Material log;
+        [SerializeField] private Material rock;
+
+        [Header("Food")]
+        [SerializeField] private Material nectarPetal;
+        [SerializeField] private Material rareBloomPetal;
+        [SerializeField] private Material flowerStem;
+        [SerializeField] private Material leaf;
+
+        [Header("Terrarium")]
+        [SerializeField] private Material glass;
+
+        public Material Ground => ground;
+        public Material Water => water;
+        public Material GoalWater => goalWater != null ? goalWater : water;
+        public Material[] Reeds => reeds;
+        public Material Log => log;
+        public Material Rock => rock;
+        public Material NectarPetal => nectarPetal;
+        public Material RareBloomPetal => rareBloomPetal != null ? rareBloomPetal : nectarPetal;
+        public Material FlowerStem => flowerStem;
+        public Material Leaf => leaf;
+        public Material Glass => glass;
+
+        public void Set(Material groundMat, Material waterMat, Material goalWaterMat, Material[] reedMats, Material logMat,
+                        Material rockMat, Material petalMat, Material rarePetalMat, Material stemMat,
+                        Material leafMat, Material glassMat)
+        {
+            ground = groundMat;
+            water = waterMat;
+            goalWater = goalWaterMat;
+            reeds = reedMats ?? new Material[0];
+            log = logMat;
+            rock = rockMat;
+            nectarPetal = petalMat;
+            rareBloomPetal = rarePetalMat;
+            flowerStem = stemMat;
+            leaf = leafMat;
+            glass = glassMat;
+        }
+
+        public static MarshLook Load() => Resources.Load<MarshLook>(ResourcePath);
+    }
+}

@@ -22,6 +22,8 @@ namespace DragonflyHunter.Core
         public LifeStageId Stage => stage;
         public Vector3 Size => size;
         public bool IsPlaceholder => placeholder;
+        /// <summary>Height above the bottom face where a bug starts.</summary>
+        public float SpawnHeight => spawnHeight;
         /// <summary>World height of the zone's top face: the water surface for the pond.</summary>
         public float TopY => transform.position.y + size.y * 0.5f;
 

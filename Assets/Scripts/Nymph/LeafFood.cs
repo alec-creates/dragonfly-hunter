@@ -24,6 +24,14 @@ namespace DragonflyHunter.Nymph
         /// <summary>A larva ate a leaf: the larva and where the leaf was. Hit feedback plays the eater's catch effect.</summary>
         public static event Action<Transform, Vector3> AnyEaten;
 
+        /// <summary>Wires a leaf grown at runtime, such as in a generated marsh.</summary>
+        public void Configure(MothLarvaController larvaBody, MothLife mothLife, GameObject leafVisual)
+        {
+            larva = larvaBody;
+            life = mothLife;
+            visual = leafVisual;
+        }
+
         private void Update()
         {
             bool grown = Time.time >= regrowAt;

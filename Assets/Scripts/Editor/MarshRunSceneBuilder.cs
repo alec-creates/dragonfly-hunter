@@ -175,6 +175,8 @@ namespace DragonflyHunter.EditorTools
             EditorSceneManager.SaveScene(scene, ScenePath);
             AddSceneToBuildSettings(ScenePath);
             AssetDatabase.SaveAssets();
+            // The generated marsh draws with the materials made above and shares its seed through the prefab list.
+            MarshGenAssetsBuilder.Build();
 
             Debug.Log("Dragonfly Hunter: built " + ScenePath + ". Press Play: a life starts as a nymph in the pond under the birth pond, " +
                       "molts into the adult above it, and every new life starts back in the pond.");

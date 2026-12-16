@@ -9,8 +9,10 @@ using UnityEngine.SceneManagement;
 namespace DragonflyHunter.Networking
 {
     /// <summary>
-    /// The marsh's hazard plants. Every machine grows the same plants from the <see cref="MarshHazardLayout"/> when its
-    /// scene loads (only the marsh, not the Arena) and draws them with <see cref="HazardPlantView"/>. Where the world is
+    /// The marsh's hazard plants. Every machine grows the same plants, in the same order, from its generated marsh's
+    /// <see cref="MarshLayout.Hazards"/> (<see cref="MarshSpawner"/> hands them over; the host shares only the seed),
+    /// picking each plant's <see cref="HazardPlant"/> asset by its <see cref="HazardLook"/>, and draws them with
+    /// <see cref="HazardPlantView"/>. Scenes without a generated marsh (the Arena, the nymph sandbox) get none. Where the world is
     /// decided (offline, or on the host) it checks every bug and fly against every plant with <see cref="HazardRules"/>:
     /// damage goes through the marsh's wound path (<see cref="HazardStrikeProxy"/>, never lethal, with the usual hit
     /// feedback), holds and slows are kept per bug in a <see cref="HazardStatus"/> and sent to the player's own machine,
@@ -49,6 +51,7 @@ namespace DragonflyHunter.Networking
         }
 
         private readonly List<Planted> plants = new List<Planted>();
+        private readonly Dictionary<HazardLook, HazardPlant> plantTypes = new Dictionary<HazardLook, HazardPlant>();
         // Host: holds and slows of players and flies, by combat id. NPCs keep their own.
         private readonly Dictionary<int, HazardStatus> statuses = new Dictionary<int, HazardStatus>();
         private readonly List<int> forget = new List<int>();
@@ -87,20 +90,17 @@ namespace DragonflyHunter.Networking
             var proxyObject = new GameObject("HazardStrikeProxy");
             proxyObject.transform.SetParent(transform, false);
             proxy = proxyObject.AddComponent<HazardStrikeProxy>();
-            SceneManager.sceneLoaded += OnSceneLoaded;
             SceneManager.sceneUnloaded += OnSceneUnloaded;
-            Grow(SceneManager.GetActiveScene());
+            foreach (HazardPlant type in Resources.LoadAll<HazardPlant>(HazardPlant.ResourceFolder))
+                if (type != null && !plantTypes.ContainsKey(type.Look)) plantTypes.Add(type.Look, type);
         }
 
         private void OnDestroy()
         {
-            SceneManager.sceneLoaded -= OnSceneLoaded;
             SceneManager.sceneUnloaded -= OnSceneUnloaded;
             Unregister();
             Clear();
         }
-
-        private void OnSceneLoaded(Scene scene, LoadSceneMode mode) => Grow(scene);
 
         private void OnSceneUnloaded(Scene scene)
         {
@@ -109,29 +109,33 @@ namespace DragonflyHunter.Networking
 
         // ---------- Growing the plants ----------
 
-        private void Grow(Scene scene)
+        /// <summary>
+        /// Grows a generated marsh's plants in <paramref name="scene"/>, standing on its ground, replacing any grown
+        /// before. A spot whose look has no plant asset is skipped on every machine alike, so indices still agree.
+        /// </summary>
+        public void Plant(MarshLayout layout, Scene scene)
         {
-            MarshHazardLayout layout = MarshHazardLayout.Load();
-            if (layout == null || !scene.IsValid() || scene.name != layout.SceneName) return;
             Clear();
+            if (layout == null || !scene.IsValid()) return;
             var holder = new GameObject("HazardPlants");
             SceneManager.MoveGameObjectToScene(holder, scene);
             root = holder.transform;
 
-            IReadOnlyList<MarshHazardLayout.Placement> placements = layout.Placements;
-            for (int i = 0; i < placements.Count; i++)
+            IReadOnlyList<MarshHazardSpot> spots = layout.Hazards;
+            for (int i = 0; i < spots.Count; i++)
             {
-                MarshHazardLayout.Placement placement = placements[i];
-                if (placement.plant == null) continue;
-                HazardPlantTuning tuning = placement.plant.Tuning;
+                MarshHazardSpot spot = spots[i];
+                if (!plantTypes.TryGetValue(spot.Plant, out HazardPlant type)) continue;
+                var position = new Vector3(spot.Position.x, MarshLayoutQueries.GroundAt(layout, spot.Position), spot.Position.y);
+                HazardPlantTuning tuning = type.Tuning;
                 var planted = new Planted
                 {
                     Tuning = tuning,
-                    Position = placement.position,
-                    View = HazardPlantView.Create(placement.plant, placement.position, placement.yaw, placement.scale, 7919 * (i + 1), root),
+                    Position = position,
+                    View = HazardPlantView.Create(type, position, spot.Yaw, 1f, 7919 * (i + 1), root),
                 };
                 plants.Add(planted);
-                HazardCover.Add(placement.position, tuning);
+                HazardCover.Add(position, tuning);
             }
         }
 

@@ -28,6 +28,14 @@ namespace DragonflyHunter.Adult
         private float refillAt;
 
         public bool HasNectar => Time.time >= refillAt;
+
+        /// <summary>Wires a bloom grown at runtime, such as in a generated marsh.</summary>
+        public void Configure(MothLife mothLife, GameObject petalsObject, bool rare)
+        {
+            life = mothLife;
+            petals = petalsObject;
+            rareBloom = rare;
+        }
         public bool IsRare => rareBloom;
 
         private void Update()

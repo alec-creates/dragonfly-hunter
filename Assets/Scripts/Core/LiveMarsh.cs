@@ -69,6 +69,13 @@ namespace DragonflyHunter.Core
         /// <summary>Every habitat in the marsh, placeholders included. NPC spawns pick from these.</summary>
         public HabitatZone[] Habitats => habitats;
 
+        /// <summary>
+        /// Moves the point a new adult appears at somewhere safe, or null to keep it. Takes where the juvenile was and
+        /// where the adult would appear. A generated marsh sets this so an adult coming up from the nymph pond under the
+        /// ground starts on a player start instead of wherever happens to be above.
+        /// </summary>
+        public Func<Vector3, Vector3, Vector3> AdjustAdultStart { get; set; }
+
         /// <summary>Raised after a stage starts: a new juvenile (any new life) or the adult (molt).</summary>
         public event Action<LifeStageId> StageStarted;
 
@@ -141,7 +148,7 @@ namespace DragonflyHunter.Core
             if (GameSession.Instance.TakeArriveAsAdult())
             {
                 current = BodiesFor(LineageSpecies);
-                BeginAdult(emergencePosition, emergenceRotation);
+                BeginAdult(emergencePosition, emergenceRotation, emergencePosition);
             }
             else
             {
@@ -208,7 +215,7 @@ namespace DragonflyHunter.Core
             Vector3 forward = juvenile != null ? juvenile.transform.forward : Vector3.forward;
             forward.y = 0f;
             Quaternion facing = forward.sqrMagnitude > 0.01f ? Quaternion.LookRotation(forward.normalized, Vector3.up) : Quaternion.identity;
-            BeginAdult(position, facing);
+            BeginAdult(position, facing, from);
         }
 
         /// <summary>The first non-placeholder habitat for this species and stage, or null.</summary>
@@ -222,8 +229,9 @@ namespace DragonflyHunter.Core
             return null;
         }
 
-        private void BeginAdult(Vector3 position, Quaternion facing)
+        private void BeginAdult(Vector3 position, Quaternion facing, Vector3 juvenileAt)
         {
+            if (AdjustAdultStart != null) position = AdjustAdultStart(juvenileAt, position);
             emergencePosition = position;
             emergenceRotation = facing;
             Stage = LifeStageId.Adult;

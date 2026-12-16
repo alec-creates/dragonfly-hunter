@@ -87,6 +87,16 @@ namespace DragonflyHunter.Networking
         private void OnSceneLoaded(Scene scene, LoadSceneMode mode) => Collect();
         private void OnSceneUnloaded(Scene scene) => Collect();
 
+        /// <summary>
+        /// The food in the scene changed (a generated marsh was built): find it all again. A client asks the host again
+        /// what is missing, since the old indices named the old food.
+        /// </summary>
+        public void Rescan()
+        {
+            Collect();
+            if (registeredWith != null && !registeredAsServer) SayHello(registeredWith);
+        }
+
         /// <summary>Finds every flower and leaf in the loaded scenes, in a fixed order, all standing.</summary>
         private void Collect()
         {
@@ -299,10 +309,15 @@ namespace DragonflyHunter.Networking
                 return;
             }
             current.RegisterNamedMessageHandler(StateMessage, OnState);
-            // Ask the host what is missing right now.
+            SayHello(current);
+        }
+
+        /// <summary>Client: asks the host what is missing right now.</summary>
+        private static void SayHello(CustomMessagingManager messaging)
+        {
             using var writer = new FastBufferWriter(4, Allocator.Temp);
             writer.WriteValueSafe((byte)0);
-            current.SendNamedMessage(HelloMessage, NetworkManager.ServerClientId, writer, NetworkDelivery.ReliableSequenced);
+            messaging.SendNamedMessage(HelloMessage, NetworkManager.ServerClientId, writer, NetworkDelivery.ReliableSequenced);
         }
 
         private void Unregister()

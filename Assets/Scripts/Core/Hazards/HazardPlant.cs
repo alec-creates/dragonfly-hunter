@@ -4,9 +4,9 @@ namespace DragonflyHunter.Core
 {
     /// <summary>
     /// One hazard plant type: how far it reaches, what it does to which bugs, its timing, and how it looks. Data only, one
-    /// asset per type in Resources/Hazards (Thornbush, Sundew, SnapTrap, BroadFern); add a type by making another asset
-    /// with any <see cref="HazardLook"/> and placing it in the layout. Per-plant state (cooldowns, the snap cycle) lives in
-    /// runtime objects, never here. Built by Dragonfly Hunter > Build Hazard Plants and Food Settings.
+    /// asset per type in Resources/Hazards (Thornbush, Sundew, SnapTrap, BroadFern). The marsh generator decides where
+    /// each <see cref="HazardLook"/> grows; the asset with that look supplies its numbers. Per-plant state (cooldowns,
+    /// the snap cycle) lives in runtime objects, never here. Built by Dragonfly Hunter > Build Hazard Plants and Food Settings.
     /// </summary>
     [CreateAssetMenu(fileName = "HazardPlant", menuName = "Dragonfly Hunter/Hazard Plant")]
     public sealed class HazardPlant : ScriptableObject

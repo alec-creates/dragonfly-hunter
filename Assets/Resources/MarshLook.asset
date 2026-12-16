@@ -1,0 +1,29 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6e7b688e1ffda7c46984f361872bf4ee, type: 3}
+  m_Name: MarshLook
+  m_EditorClassIdentifier: DragonflyHunter.Core::DragonflyHunter.Core.MarshLook
+  ground: {fileID: 2100000, guid: acdf8f531b766ab41a0c7d70f7fb1ebf, type: 2}
+  water: {fileID: 2100000, guid: b1f4491f3f8ecd142aa32d50d06ce949, type: 2}
+  goalWater: {fileID: 2100000, guid: 15fa54055e29bbf4abe7986fc6d5ced4, type: 2}
+  reeds:
+  - {fileID: 2100000, guid: 9dcaed39f308ae446a6f188c3224d7b9, type: 2}
+  - {fileID: 2100000, guid: b9f66ded84b6db14d809358b3eea950d, type: 2}
+  - {fileID: 2100000, guid: c8c5b94b3892d814884213a2dc2f1419, type: 2}
+  - {fileID: 2100000, guid: 403dd57e95b322146b7edb5eb0ff6196, type: 2}
+  log: {fileID: 2100000, guid: a4489c243f0159348b657186ae2047a3, type: 2}
+  rock: {fileID: 2100000, guid: 8fd2b74fbd957f443b56f278863762a1, type: 2}
+  nectarPetal: {fileID: 2100000, guid: a22decbf4582883438b0c4baf2162e59, type: 2}
+  rareBloomPetal: {fileID: 2100000, guid: bcef2b71389ddc44dab4f2cfe6907018, type: 2}
+  flowerStem: {fileID: 2100000, guid: b25c9943dc643e145bac58eadc04e3e0, type: 2}
+  leaf: {fileID: 2100000, guid: fea1c2ee78f3dfc47916f932812e8919, type: 2}
+  glass: {fileID: 2100000, guid: b90c2d9ed34917840bba779668899f65, type: 2}

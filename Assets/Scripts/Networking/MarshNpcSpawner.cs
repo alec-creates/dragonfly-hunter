@@ -11,6 +11,9 @@ namespace DragonflyHunter.Networking
     /// Each species has a prefab and the habitat it lives in. An NPC that dies is replaced only after its species'
     /// respawn cooldown, each death on its own clock, so steady predation still lets the population refill. Switching between offline and online clears the marsh
     /// and the next plan refills it, the same way the fly spawners do.
+    /// In a generated marsh (<see cref="UseSpawnZones"/>) NPCs appear in the layout's spawn zones instead: each picks a
+    /// zone, starts at its habitat's height above the ground there, and roams a box of its habitat's size centred on
+    /// that zone and kept inside the glass (<see cref="MarshLayoutQueries.NpcArea"/>).
     /// </summary>
     public class MarshNpcSpawner : MonoBehaviour, INpcSpawner
     {
@@ -37,8 +40,19 @@ namespace DragonflyHunter.Networking
         private readonly int[] pendingDeaths = new int[SpeciesCatalog.Count];
         private readonly NpcDecisionConfig decisions = NpcDecisionConfig.CreateDefault();
         private Action<NpcBug> onRemoved;
+        private MarshLayout layout;
         private WorldRole role;
         private int spawned;
+
+        /// <summary>
+        /// NPCs now appear in <paramref name="generated"/>'s spawn zones (null goes back to the habitat boxes). Any NPCs
+        /// already out are cleared, and the next plan refills the marsh.
+        /// </summary>
+        public void UseSpawnZones(MarshLayout generated)
+        {
+            layout = generated;
+            Clear();
+        }
 
         /// <summary>Live NPCs of one species on this machine, for tests and debugging.</summary>
         public IReadOnlyList<NpcBug> Live(SpeciesId species) => live[(int)species];
@@ -126,11 +140,18 @@ namespace DragonflyHunter.Networking
             Vector3 centre = habitat.zone.transform.position;
             Vector3 half = habitat.areaHalfSize;
             Vector3 position = centre;
-            for (int attempt = 0; attempt < 10; attempt++)
+            if (layout != null && layout.NpcSpawnZones.Count > 0)
             {
-                position = centre + Vector3.Scale(new Vector3(
-                    UnityEngine.Random.Range(-0.9f, 0.9f), UnityEngine.Random.Range(-0.5f, 0.5f), UnityEngine.Random.Range(-0.9f, 0.9f)), half);
-                if (FarFromPlayers(position)) break;
+                PlaceInZone(habitat, out centre, out half, out position);
+            }
+            else
+            {
+                for (int attempt = 0; attempt < 10; attempt++)
+                {
+                    position = centre + Vector3.Scale(new Vector3(
+                        UnityEngine.Random.Range(-0.9f, 0.9f), UnityEngine.Random.Range(-0.5f, 0.5f), UnityEngine.Random.Range(-0.9f, 0.9f)), half);
+                    if (FarFromPlayers(position)) break;
+                }
             }
 
             // Networked objects must sit at the root; offline NPCs stay tidy under the spawner.
@@ -140,6 +161,29 @@ namespace DragonflyHunter.Networking
             bug.Removed += onRemoved;
             live[(int)habitat.species].Add(bug);
             NetSession.SpawnIfAuthority(bug.gameObject);
+        }
+
+        /// <summary>A start in one of the generated spawn zones, away from players when it can be, and the box to roam.</summary>
+        private void PlaceInZone(in Habitat habitat, out Vector3 centre, out Vector3 half, out Vector3 position)
+        {
+            IReadOnlyList<MarshSpawnZone> zones = layout.NpcSpawnZones;
+            // NPCs keep their habitat's height above the ground, wherever they appear.
+            Vector3 home = habitat.zone.transform.position;
+            float lift = home.y - MarshLayoutQueries.GroundAt(layout, new Vector2(home.x, home.z));
+            MarshSpawnZone zone = zones[0];
+            Vector2 point = zone.Center;
+            for (int attempt = 0; attempt < 10; attempt++)
+            {
+                zone = zones[UnityEngine.Random.Range(0, zones.Count)];
+                point = MarshLayoutQueries.PointInZone(zone, UnityEngine.Random.value, UnityEngine.Random.value);
+                var candidate = new Vector3(point.x, MarshLayoutQueries.GroundAt(layout, point) + lift, point.y);
+                if (FarFromPlayers(candidate)) break;
+            }
+            MarshLayoutQueries.NpcArea(zone, habitat.areaHalfSize, layout.PlayableBounds, out Vector2 areaCentre, out half);
+            float ground = MarshLayoutQueries.GroundAt(layout, areaCentre);
+            centre = new Vector3(areaCentre.x, ground + lift, areaCentre.y);
+            float y = MarshLayoutQueries.GroundAt(layout, point) + lift + UnityEngine.Random.Range(-0.5f, 0.5f) * half.y;
+            position = new Vector3(point.x, y, point.y);
         }
 
         private bool FarFromPlayers(Vector3 position)

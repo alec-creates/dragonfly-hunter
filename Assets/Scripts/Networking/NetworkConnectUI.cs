@@ -23,7 +23,8 @@ namespace DragonflyHunter.Networking
     /// Species are picked in the nymph stage (<see cref="UI.LineageSpeciesPicker"/>). Online marshes also carry
     /// proximity voice through <see cref="ProximityVoice"/>, which takes open mic and voice volume from the player's
     /// settings (<see cref="GameSettings"/>). A Quick Play or Browse picked on the main menu (<see cref="MarshLaunch"/>)
-    /// runs here once sign-in finishes.
+    /// runs here once sign-in finishes. The panel also shows the marsh's seed as its 7-character code: offline, New Seed
+    /// rolls a fresh marsh and a typed code plays a shared one (<see cref="MarshSpawner"/>), and hosting shares it.
     /// </summary>
     public class NetworkConnectUI : MonoBehaviour
     {
@@ -56,6 +57,9 @@ namespace DragonflyHunter.Networking
         private string joinLabel;
         private Vector2 browseScroll;
         private GUIStyle talkingTag;
+        private MarshSpawner marsh;
+        private string seedEntry = "";
+        private string seedNote = "";
         private Vector2 voiceScroll;
 
         private void Start()
@@ -145,13 +149,14 @@ namespace DragonflyHunter.Networking
 
             float width = UiTheme.S(PanelWidth);
             float margin = UiTheme.S(24f);
-            float height = UiTheme.S(browsing && !manager.IsListening ? 440f : 480f);
+            float height = UiTheme.S(browsing && !manager.IsListening ? 520f : 560f);
             GUILayout.BeginArea(new Rect(Screen.width - width - margin, margin, width, height), GUI.skin.box);
             GUILayout.Label(StatusLine(manager), UiTheme.Subheading);
             GUILayout.Label(signIn.Status, UiTheme.Small);
             GUILayout.Space(UiTheme.S(8f));
             if (signIn.State == UgsSignIn.SignInState.Failed && GUILayout.Button("Retry sign-in")) _ = signIn.SignInAsync();
 
+            DrawMarshSeed();
             if (manager.IsListening) DrawInSession(manager);
             else if (browsing) DrawBrowser();
             else DrawOffline(manager);
@@ -190,6 +195,51 @@ namespace DragonflyHunter.Networking
             if (GUILayout.Button("Local test: host")) BeginLocal(manager, host: true);
             if (GUILayout.Button(joinLabel)) BeginLocal(manager, host: false);
 #endif
+        }
+
+        /// <summary>
+        /// The marsh's seed code. Offline it can be rolled again or replaced by a code someone shared; in a session the
+        /// host's seed is shown and fixed.
+        /// </summary>
+        private void DrawMarshSeed()
+        {
+            if (marsh == null) marsh = FindAnyObjectByType<MarshSpawner>();
+            if (marsh == null || marsh.Layout == null) return;
+
+            GUILayout.BeginHorizontal();
+            GUILayout.Label("Marsh seed: " + marsh.SeedCode, UiTheme.Subheading);
+            GUI.enabled = marsh.CanChooseSeed;
+            if (GUILayout.Button("New Seed", GUILayout.Width(UiTheme.S(90f))))
+            {
+                marsh.UseSeed(MarshSeed.NewSeed());
+                seedNote = "";
+            }
+            GUILayout.EndHorizontal();
+
+            if (marsh.CanChooseSeed)
+            {
+                GUILayout.BeginHorizontal();
+                seedEntry = GUILayout.TextField(seedEntry, MarshSeed.CodeLength + 4, GUILayout.Width(UiTheme.S(130f)));
+                GUI.enabled = seedEntry.Trim().Length > 0;
+                if (GUILayout.Button("Play seed"))
+                {
+                    if (MarshSeed.TryParse(seedEntry, out int seed))
+                    {
+                        marsh.UseSeed(seed);
+                        seedEntry = "";
+                        seedNote = "";
+                    }
+                    else
+                    {
+                        seedNote = "That is not a marsh code (7 letters and digits).";
+                    }
+                }
+                GUILayout.EndHorizontal();
+            }
+            GUI.enabled = true;
+            if (marsh.HostHashMismatch) GUILayout.Label("This marsh came out differently from the host's.", UiTheme.Small);
+            else if (!string.IsNullOrEmpty(seedNote)) GUILayout.Label(seedNote, UiTheme.Small);
+            GUILayout.Space(UiTheme.S(6f));
         }
 
         private void DrawBrowser()
