@@ -20,6 +20,7 @@ namespace DragonflyHunter.Core
 
         private Material[] materials;
         private Color[] baseEmission;
+        private bool ownsMaterials = true;
         private float lastLevel = -1f;
 
         public void Configure(MarshDayCycle dayCycle, Renderer[] renderers, Light[] lights)
@@ -27,6 +28,25 @@ namespace DragonflyHunter.Core
             cycle = dayCycle;
             glowRenderers = renderers;
             glowLights = lights;
+        }
+
+        /// <summary>
+        /// Drives <paramref name="shared"/> materials directly instead of per-renderer copies (many renderers, one
+        /// material the caller owns and destroys), from <paramref name="dayLevel"/> of their emission by day to all of it
+        /// at night. No lights. Call right after adding the component.
+        /// </summary>
+        public void ConfigureShared(MarshDayCycle dayCycle, Material[] shared, float dayLevel)
+        {
+            cycle = dayCycle;
+            glowRenderers = new Renderer[0];
+            glowLights = new Light[0];
+            dayGlow = Mathf.Clamp01(dayLevel);
+            ownsMaterials = false;
+            materials = shared ?? new Material[0];
+            baseEmission = new Color[materials.Length];
+            for (int i = 0; i < materials.Length; i++)
+                if (materials[i] != null) baseEmission[i] = materials[i].GetColor(EmissionId);
+            lastLevel = -1f;
         }
 
         private void Awake()
@@ -44,7 +64,7 @@ namespace DragonflyHunter.Core
 
         private void OnDestroy()
         {
-            if (materials == null) return;
+            if (materials == null || !ownsMaterials) return;
             for (int i = 0; i < materials.Length; i++)
             {
                 if (materials[i] != null) Destroy(materials[i]);

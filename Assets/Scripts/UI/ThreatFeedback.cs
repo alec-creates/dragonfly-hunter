@@ -448,7 +448,8 @@ namespace DragonflyHunter.UI
             colorAdjustments.postExposure.overrideState = true;
             colorAdjustments.postExposure.value = -Mathf.Max(predator, hungerThreat) * maxExposureDrop;
             colorAdjustments.saturation.overrideState = true;
-            colorAdjustments.saturation.value = -hungerThreat * hungerDesaturation;
+            // The marsh grade's own saturation (style B pulls colour back a little) with the hunger drain on top.
+            colorAdjustments.saturation.value = Mathf.Clamp(MarshColorGrade.Saturation - hungerThreat * hungerDesaturation, -100f, 100f);
             colorAdjustments.colorFilter.overrideState = true;
             Color filter = Color.Lerp(Color.white, hungerFilter, hungerThreat);
             colorAdjustments.colorFilter.value = Color.Lerp(filter, aggroFilter, predator);

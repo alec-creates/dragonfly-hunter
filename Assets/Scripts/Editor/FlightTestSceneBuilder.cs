@@ -184,6 +184,8 @@ namespace DragonflyHunter.EditorTools
             var flap = model.gameObject.AddComponent<WingFlap>();
             SetRefArray(flap, "foreWings", fore);
             SetRefArray(flap, "hindWings", hind);
+            // Style B: the Blender-modelled pieces replace these primitives' meshes when the body wakes.
+            model.gameObject.AddComponent<CreatureMeshSkin>().Configure(CreatureKind.Dragonfly);
             return model;
         }
 

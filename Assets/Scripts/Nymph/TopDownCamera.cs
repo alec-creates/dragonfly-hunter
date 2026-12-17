@@ -1,9 +1,12 @@
+using DragonflyHunter.Core;
 using UnityEngine;
 
 namespace DragonflyHunter.Nymph
 {
     /// <summary>
-    /// Tilted top-down follow camera for the nymph stage.
+    /// Tilted top-down follow camera for the juvenile stages. Under water (the dragonfly nymph's pond) it drops low and
+    /// close, toward the side-on view of the style B concept (about 16 degrees down from 3.4 m), easing between
+    /// the two as the target crosses <see cref="UnderwaterView.Below"/>. The camera never turns, so controls are unchanged.
     /// Kept dependency-free on purpose; can be swapped for a Cinemachine camera later.
     /// </summary>
     public class TopDownCamera : MonoBehaviour
@@ -15,6 +18,18 @@ namespace DragonflyHunter.Nymph
         [Tooltip("Further than this from where it should be (a new life, a new target, the camera handed over from the " +
                  "adult), the camera jumps instead of gliding, so it never sweeps through the marsh floor and water above the pond.")]
         [SerializeField] private float snapDistance = 5f;
+
+        [Header("Under water")]
+        [Tooltip("Tilt the camera toward a side-on view while the target is under water (the nymph pond).")]
+        [SerializeField] private bool underwaterTilt = true;
+        [Tooltip("Degrees below the horizon the camera looks down at the nymph.")]
+        [SerializeField, Range(5f, 80f)] private float underwaterPitch = UnderwaterView.DefaultPitch;
+        [Tooltip("Metres from the camera to the nymph under water.")]
+        [SerializeField, Min(1f)] private float underwaterDistance = UnderwaterView.DefaultDistance;
+        [Tooltip("Looks this far above the nymph, so the water ahead fills more of the screen than the floor behind.")]
+        [SerializeField] private float underwaterAimLift = 0.35f;
+        [Tooltip("Seconds to ease between the land and water views.")]
+        [SerializeField, Min(0.01f)] private float tiltBlendSeconds = 0.6f;
 
         [Header("Feel")]
         [Tooltip("How fast a punch returns to the follow. Higher is snappier.")]
@@ -29,6 +44,15 @@ namespace DragonflyHunter.Nymph
         private float rumblePhase;
 
         private bool snapNext = true;
+        private float tilt = -1f;
+
+        /// <summary>Whether the under-water tilt is on (a setting; on by default).</summary>
+        public bool UnderwaterTilt
+        {
+            get => underwaterTilt;
+            set => underwaterTilt = value;
+        }
+
 
         public void SetTarget(Transform newTarget)
         {
@@ -69,7 +93,14 @@ namespace DragonflyHunter.Nymph
             // SmoothDamp has to see the unshaken position, or the rumble is absorbed into the follow.
             transform.position -= appliedOffset;
 
-            Vector3 desired = target.position + new Vector3(0f, height, -distanceBehind);
+            bool wet = underwaterTilt && UnderwaterView.IsUnder(target.position.y);
+            float goal = wet ? 1f : 0f;
+            tilt = snapNext || tilt < 0f ? goal : Mathf.MoveTowards(tilt, goal, Time.deltaTime / tiltBlendSeconds);
+            float t = Mathf.SmoothStep(0f, 1f, tilt);
+            Vector3 offset = Vector3.Lerp(new Vector3(0f, height, -distanceBehind), UnderwaterView.Offset(underwaterPitch, underwaterDistance), t);
+            Vector3 aim = target.position + Vector3.up * (underwaterAimLift * t);
+
+            Vector3 desired = aim + offset;
             if (snapNext || (transform.position - desired).sqrMagnitude > snapDistance * snapDistance)
             {
                 transform.position = desired;
@@ -80,7 +111,7 @@ namespace DragonflyHunter.Nymph
             {
                 transform.position = Vector3.SmoothDamp(transform.position, desired, ref velocity, smoothTime);
             }
-            transform.LookAt(target.position);
+            transform.LookAt(aim);
 
             appliedOffset = FeelOffset();
             transform.position += appliedOffset;

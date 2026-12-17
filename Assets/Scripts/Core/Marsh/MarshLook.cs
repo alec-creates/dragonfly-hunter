@@ -54,6 +54,16 @@ namespace DragonflyHunter.Core
         public Material Arrowhead => arrowhead;
         public Material FernFrond => fernFrond;
 
+        /// <summary>WindFoliage's per-material switch that hides a broad leaf between a close chase camera and its creature.</summary>
+        public static readonly int ClearSightId = Shader.PropertyToID("_ClearSight");
+
+        /// <summary>Marks <paramref name="material"/> as a broad leaf (skunk cabbage, arrowhead, fern frond): a close chase
+        /// camera hides it where it would cover the creature, since bending it aside is not enough. Null-safe.</summary>
+        public static void MarkBroadLeaf(Material material)
+        {
+            if (material != null && material.HasProperty(ClearSightId)) material.SetFloat(ClearSightId, 1f);
+        }
+
         public void SetBroadLeaves(Material skunkCabbageMat, Material arrowheadMat, Material fernFrondMat)
         {
             skunkCabbage = skunkCabbageMat;

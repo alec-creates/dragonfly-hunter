@@ -14,7 +14,7 @@ namespace DragonflyHunter.Adult
     /// under it, or <c>floorHeight</c> where there is none (the Arena's flat clearing).
     /// </summary>
     [RequireComponent(typeof(Rigidbody))]
-    public class MantisController : MonoBehaviour, IChaseTarget
+    public class MantisController : MonoBehaviour, IChaseTarget, IChaseRig
     {
         [Header("Look")]
         [SerializeField] private float mouseSensitivity = 0.14f;
@@ -51,6 +51,7 @@ namespace DragonflyHunter.Adult
         private float pitch;
         private Vector3 lastPosition;
         private Vector3 observedVelocity;
+        private float bodyLength = -1f;
 
         /// <summary>This machine moves the body (host or offline).</summary>
         public bool Simulates { get; private set; }
@@ -107,6 +108,43 @@ namespace DragonflyHunter.Adult
             if (ReadsInput) LockCursor(false);
         }
 
+        /// <summary>The close mantis camera from <see cref="MantisSettings"/>, sized to this body's length.</summary>
+        public bool TryGetRig(out ChaseRig rig)
+        {
+            if (bodyLength < 0f) bodyLength = MeasureBodyLength();
+            rig = MantisSettings.Load().Camera.Rig(bodyLength);
+            return true;
+        }
+
+        // Head to abdomen tip along the body's forward axis (antennae, wings and legs left out, as a body length is
+        // measured); every visible mesh when the body parts are not found; 0 when it has none yet.
+        private float MeasureBodyLength()
+        {
+            float core = Measure(true);
+            return core > 0f ? core : Measure(false);
+        }
+
+        private static bool IsBodyPart(string name) => name == "Head" || name == "Thorax" || name == "Abdomen";
+
+        private float Measure(bool bodyOnly)
+        {
+            float min = float.MaxValue, max = float.MinValue;
+            foreach (MeshFilter filter in GetComponentsInChildren<MeshFilter>())
+            {
+                if (filter.sharedMesh == null || !filter.TryGetComponent(out Renderer r) || r is ParticleSystemRenderer) continue;
+                if (bodyOnly && !IsBodyPart(filter.name) && !IsBodyPart(filter.transform.parent != null ? filter.transform.parent.name : "")) continue;
+                Bounds b = filter.sharedMesh.bounds;
+                for (int i = 0; i < 8; i++)
+                {
+                    var corner = new Vector3((i & 1) == 0 ? b.min.x : b.max.x, (i & 2) == 0 ? b.min.y : b.max.y, (i & 4) == 0 ? b.min.z : b.max.z);
+                    float z = transform.InverseTransformPoint(filter.transform.TransformPoint(corner)).z;
+                    min = Mathf.Min(min, z);
+                    max = Mathf.Max(max, z);
+                }
+            }
+            return max > min ? max - min : 0f;
+        }
+
         /// <summary>Who moves and who steers this body on this machine. The network glue calls it on spawn.</summary>
         public void Configure(bool simulates, bool readsInput)
         {
@@ -121,6 +159,8 @@ namespace DragonflyHunter.Adult
         public void SetBuild(PartBuild worn)
         {
             build = worn;
+            bodyLength = -1f; // the parts change the body's length; measure again
+
             Locomotion.SetBuild(Build);
         }
 

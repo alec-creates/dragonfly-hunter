@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using DragonflyHunter.Adult;
+using DragonflyHunter.Core;
 using UnityEditor;
 using UnityEngine;
 using static DragonflyHunter.EditorTools.SceneBuildUtils;
@@ -66,6 +67,7 @@ namespace DragonflyHunter.EditorTools
             so.FindProperty("flapsPerSecond").floatValue = 1.5f;
             so.FindProperty("amplitudeDegrees").floatValue = 6f;
             so.ApplyModifiedPropertiesWithoutUndo();
+            model.gameObject.AddComponent<CreatureMeshSkin>().Configure(CreatureKind.Mantis);
             return model;
         }
 

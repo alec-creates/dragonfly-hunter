@@ -1,0 +1,63 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4835a4caeeb24061b79e8e240b74b0d3, type: 3}
+  m_Name: MantisSettings
+  m_EditorClassIdentifier: DragonflyHunter.Core::DragonflyHunter.Core.MantisSettings
+  move:
+    walkSpeed: 3.2
+    turnRateDegrees: 220
+    hopImpulse: 7
+    hopForwardSpeed: 5.5
+    hopCooldown: 1.2
+    hopAirTimeCap: 1
+    gravity: 20
+    hopLiftOffSeconds: 0.1
+    glideForwardSpeed: 4.5
+    glideSinkRate: 2
+  grab:
+    grabRange: 2.5
+    sizeTolerance: 0.1
+    windUpSeconds: 0.35
+    ambushWindUpScale: 0.5
+    latchDamageFraction: 0.45
+    holdDamageFractionPerSecond: 0.87
+    missRecoverySeconds: 0.6
+    slowMissRecoveryScale: 2
+    releaseRecoverySeconds: 0.75
+    mashProgressPerPress: 0.125
+    mashMinIntervalSeconds: 0.1
+    dashEscapeProgress: 1
+    regrabImmunitySeconds: 1.5
+  camouflage:
+    secondsToFill: 2
+    secondsToBreak: 1
+    stillSpeed: 0.25
+    visibilityReduction: 0.4
+  arena:
+    adultVitality: 120
+    adultSize: 5.4
+    biteDamage: 46
+    biteCooldown: 3
+    biteRange: 2.5
+  playerCamera:
+    distanceBodyLengths: 1.7
+    heightBodyLengths: 0.6
+    lookAheadBodyLengths: 2.2
+    aimLiftBodyLengths: 0.3
+    positionSmoothTime: 0.22
+    turnSharpness: 5
+    fieldOfView: 52
+    collisionRadius: 0.1
+    minDistance: 0.3
+    groundClearance: 0.12
+    fallbackBodyLength: 0.9
+    orbitDegrees: 34

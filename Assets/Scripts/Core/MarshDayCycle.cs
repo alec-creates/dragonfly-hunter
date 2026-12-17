@@ -42,6 +42,8 @@ namespace DragonflyHunter.Core
         [SerializeField] private Look day;
         [SerializeField] private Look sunset;
         [SerializeField] private Look dusk;
+        [Tooltip("Take the key light, ambient and fog colours from Resources/MarshPalette; the sky dome keeps the looks above.")]
+        [SerializeField] private bool usePalette = true;
 
         private Material skyInstance;
         private double sharedClock;
@@ -80,6 +82,38 @@ namespace DragonflyHunter.Core
             sharedClockFrame = Time.frameCount;
         }
 
+        /// <summary>Takes the light and air of day, sunset and night from <paramref name="palette"/>.</summary>
+        public void UsePalette(MarshPalette palette)
+        {
+            if (palette == null) return;
+            day = palette.ToLook(palette.day, day);
+            sunset = palette.ToLook(palette.sunset, sunset);
+            dusk = palette.ToLook(palette.night, dusk);
+            if (keyLight != null) keyLight.shadowStrength = palette.keyShadowStrength;
+        }
+
+        /// <summary>The key light, ambient and fog of time of day <paramref name="dusk01"/> (0 day, 0.5 sunset, 1 night).</summary>
+        public Look LookAt(float dusk01)
+        {
+            Look a = dusk01 < 0.5f ? day : sunset;
+            Look b = dusk01 < 0.5f ? sunset : dusk;
+            float t = dusk01 < 0.5f ? dusk01 * 2f : (dusk01 - 0.5f) * 2f;
+            return new Look
+            {
+                keyColor = Color.Lerp(a.keyColor, b.keyColor, t),
+                keyIntensity = Mathf.Lerp(a.keyIntensity, b.keyIntensity, t),
+                keyElevation = Mathf.Lerp(a.keyElevation, b.keyElevation, t),
+                keyYaw = Mathf.LerpAngle(a.keyYaw, b.keyYaw, t),
+                ambientSky = Color.Lerp(a.ambientSky, b.ambientSky, t),
+                ambientEquator = Color.Lerp(a.ambientEquator, b.ambientEquator, t),
+                ambientGround = Color.Lerp(a.ambientGround, b.ambientGround, t),
+                fogColor = Color.Lerp(a.fogColor, b.fogColor, t),
+                fogDensity = Mathf.Lerp(a.fogDensity, b.fogDensity, t),
+                skyTint = Color.Lerp(a.skyTint, b.skyTint, t),
+                skyExposure = Mathf.Lerp(a.skyExposure, b.skyExposure, t),
+            };
+        }
+
         /// <summary>Fills in the three looks with the marsh's default palette.</summary>
         public void SetDefaultLooks()
         {
@@ -111,6 +145,7 @@ namespace DragonflyHunter.Core
 
         private void Awake()
         {
+            if (usePalette) UsePalette(MarshPalette.Load());
             // Work on a copy of the sky so play mode never edits the material asset.
             if (RenderSettings.skybox != null)
             {

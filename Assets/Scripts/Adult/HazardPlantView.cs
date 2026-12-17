@@ -24,6 +24,7 @@ namespace DragonflyHunter.Adult
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
         private static readonly int TipColorId = Shader.PropertyToID("_TipColor");
         private static readonly int SmoothnessId = Shader.PropertyToID("_Smoothness");
+        private static readonly int FacetId = Shader.PropertyToID("_Facet");
 
         private readonly List<Transform> limbs = new List<Transform>();
         private readonly List<Quaternion> limbRest = new List<Quaternion>();
@@ -335,6 +336,8 @@ namespace DragonflyHunter.Adult
             GameObject go = GameObject.CreatePrimitive(type);
             Collider collider = go.GetComponent<Collider>();
             if (collider != null) Destroy(collider);
+            // Style B: the faceted stand-in of the same size.
+            go.GetComponent<MeshFilter>().sharedMesh = LowPolyMesh.Primitive(type);
             go.transform.SetParent(parent, false);
             go.transform.localPosition = position;
             go.transform.localRotation = rotation;
@@ -363,6 +366,7 @@ namespace DragonflyHunter.Adult
         /// </summary>
         private static Material FrondMaterialFor(Color color)
         {
+            color = MarshPalette.Load().MuteToMarsh(color);
             Color32 c = color;
             int key = (c.r << 16) ^ (c.g << 8) ^ c.b;
             if (frondMaterials.TryGetValue(key, out Material made) && made != null) return made;
@@ -371,12 +375,17 @@ namespace DragonflyHunter.Adult
             made = new Material(look.FernFrond) { name = "FernFrond" };
             made.SetColor(BaseColorId, new Color(color.r * 0.7f, color.g * 0.7f, color.b * 0.7f, 1f));
             made.SetColor(TipColorId, color);
+            // Style B: flat-shaded facets like every other plant in the marsh.
+            if (made.HasProperty(FacetId)) made.SetFloat(FacetId, 1f);
+            MarshLook.MarkBroadLeaf(made);
             frondMaterials[key] = made;
             return made;
         }
 
         private static Material MaterialFor(Color color, float smoothness)
         {
+            // Style B: the tell colours muted into the palette's range.
+            color = MarshPalette.Load().MuteToMarsh(color);
             Color32 c = color;
             int key = (c.r << 24) ^ (c.g << 16) ^ (c.b << 8) ^ Mathf.RoundToInt(smoothness * 100f);
             if (materials.TryGetValue(key, out Material made) && made != null) return made;

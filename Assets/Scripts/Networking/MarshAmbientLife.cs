@@ -23,6 +23,9 @@ namespace DragonflyHunter.Networking
             "FungusStem", "GlowFungus", "GlowBulb", "GlowBulbStem", "Pollen",
         };
 
+        private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
+        private static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
+
         private const string InstanceSuffix = " (Instance)";
         private const int GlowLights = 3;
         private const float GlowLightLift = 0.8f;
@@ -35,9 +38,13 @@ namespace DragonflyHunter.Networking
         private ParticleSystem[] gnats = new ParticleSystem[0];
         private LightShafts shafts;
         private MarshDayCycle cycle;
+        private Color glowLight = new Color(0.40f, 1f, 0.85f);
 
         /// <summary>The ambient layout of the last build, or null.</summary>
         public MarshAmbientLayout Layout { get; private set; }
+
+        /// <summary>More glowing mushroom clusters to grow with the planned glow (the set dressing's). Set before <see cref="Build"/>.</summary>
+        public IReadOnlyList<MarshGlowSpot> ExtraFungus { get; set; }
 
         /// <summary>
         /// Takes what the generated marsh reuses from a freshly loaded scene: copies of its materials (before the day
@@ -68,6 +75,46 @@ namespace DragonflyHunter.Networking
                 // The generated marsh grows its own glow where the new logs, rocks and ponds are.
                 foreach (DuskGlow glow in top.GetComponentsInChildren<DuskGlow>(true)) glow.gameObject.SetActive(false);
             }
+        }
+
+        /// <summary>
+        /// Style B: recolours the borrowed materials and the firefly swarms from <paramref name="palette"/>. Call after
+        /// <see cref="Adapt"/>; the copies are this marsh's own, so the scene's assets stay as they are.
+        /// </summary>
+        public void Recolor(MarshPalette palette)
+        {
+            if (palette == null) return;
+            Tint("LilyPad", palette.lilyPad);
+            Tint("LilyPadDark", palette.lilyPadDark);
+            Tint("LilyFlower", palette.lilyFlower);
+            Tint("LilyHeart", palette.lilyHeart);
+            Tint("FungusStem", palette.fungusStem);
+            Tint("GlowBulbStem", palette.leaf);
+            Tint("GlowFungus", palette.fungusCap, palette.fungusGlow);
+            Tint("GlowBulb", palette.bulb, palette.bulbGlow);
+            glowLight = palette.glowLight;
+            for (int i = 0; i < fireflies.Length; i++)
+            {
+                if (fireflies[i] == null || !fireflies[i].TryGetComponent(out ParticleSystemRenderer r) || r.sharedMaterial == null) continue;
+                var copy = new Material(r.sharedMaterial) { name = "Firefly (marsh)" };
+                copy.SetColor(BaseColorId, palette.firefly);
+                r.sharedMaterial = copy;
+                materials["Firefly" + i] = copy;
+            }
+        }
+
+        private void Tint(string name, Color color)
+        {
+            Material m = Borrow(name);
+            if (m != null) m.SetColor(BaseColorId, color);
+        }
+
+        private void Tint(string name, Color color, Color glow)
+        {
+            Material m = Borrow(name);
+            if (m == null) return;
+            m.SetColor(BaseColorId, color);
+            if (m.HasProperty(EmissionColorId)) m.SetColor(EmissionColorId, glow);
         }
 
         /// <summary>Builds everything for <paramref name="layout"/> under <paramref name="root"/>.</summary>
@@ -141,7 +188,9 @@ namespace DragonflyHunter.Networking
 
         private void BuildGlow(Transform root, int seed)
         {
-            IReadOnlyList<MarshGlowSpot> spots = Layout.Glow;
+            // The planned glow first (its first spots get the lights), then the set dressing's mushroom clusters.
+            var spots = new List<MarshGlowSpot>(Layout.Glow);
+            if (ExtraFungus != null) spots.AddRange(ExtraFungus);
             Material cap = Borrow("GlowFungus");
             Material bulb = Borrow("GlowBulb");
             if (spots.Count == 0 || (cap == null && bulb == null)) return;
@@ -167,7 +216,7 @@ namespace DragonflyHunter.Networking
                 Light l = lightGo.AddComponent<Light>();
                 l.type = LightType.Point;
                 l.range = 7f;
-                l.color = new Color(0.40f, 1f, 0.85f);
+                l.color = glowLight;
                 l.shadows = LightShadows.None;
                 l.intensity = 0f;
                 l.enabled = false;

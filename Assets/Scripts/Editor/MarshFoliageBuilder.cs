@@ -1,3 +1,4 @@
+using DragonflyHunter.Core;
 using System.Collections.Generic;
 using UnityEditor;
 using UnityEngine;
@@ -72,26 +73,28 @@ namespace DragonflyHunter.EditorTools
             grass.Emit(root, "Grass", castShadows: false);
         }
 
+        // Style B: every colour comes from Resources/MarshPalette (the runtime recolours the scene the same way).
         private static Palette MakePalette()
         {
             Shader wind = WindShader();
+            MarshPalette p = MarshPalette.Load();
             return new Palette
             {
                 Reeds = new[]
                 {
-                    Foliage(wind, "ReedGreen", new Color(0.30f, 0.52f, 0.22f), new Color(0.55f, 0.68f, 0.33f), 0.35f, ReedStorm),
-                    Foliage(wind, "ReedOlive", new Color(0.36f, 0.50f, 0.20f), new Color(0.62f, 0.66f, 0.32f), 0.35f, ReedStorm),
-                    Foliage(wind, "ReedDeep", new Color(0.22f, 0.42f, 0.20f), new Color(0.42f, 0.60f, 0.30f), 0.35f, ReedStorm),
-                    Foliage(wind, "ReedStraw", new Color(0.44f, 0.52f, 0.26f), new Color(0.72f, 0.68f, 0.40f), 0.35f, ReedStorm),
+                    Foliage(wind, "ReedGreen", p.Reed(0).baseColor, p.Reed(0).tipColor, 0.35f, ReedStorm),
+                    Foliage(wind, "ReedOlive", p.Reed(1).baseColor, p.Reed(1).tipColor, 0.35f, ReedStorm),
+                    Foliage(wind, "ReedDeep", p.Reed(2).baseColor, p.Reed(2).tipColor, 0.35f, ReedStorm),
+                    Foliage(wind, "ReedStraw", p.Reed(3).baseColor, p.Reed(3).tipColor, 0.35f, ReedStorm),
                 },
-                Bulrush = Foliage(wind, "Bulrush", new Color(0.20f, 0.36f, 0.17f), new Color(0.30f, 0.48f, 0.22f), 0.22f,
+                Bulrush = Foliage(wind, "Bulrush", p.bulrush.baseColor, p.bulrush.tipColor, 0.22f,
                     new WindStorm(0.5f, 0.8f, 0.35f, 0.7f)),
-                CattailHead = Foliage(wind, "CattailHead", new Color(0.36f, 0.22f, 0.12f), new Color(0.42f, 0.27f, 0.15f), 0.35f, ReedStorm),
-                Grass = Foliage(wind, "MarshGrass", new Color(0.30f, 0.44f, 0.19f), new Color(0.55f, 0.64f, 0.30f), 0.12f,
+                CattailHead = Foliage(wind, "CattailHead", p.cattailHead.baseColor, p.cattailHead.tipColor, 0.35f, ReedStorm),
+                Grass = Foliage(wind, "MarshGrass", p.marshGrass.baseColor, p.marshGrass.tipColor, 0.12f,
                     new WindStorm(0.3f, 1.2f, 0.3f, 0.35f)),
-                MeadowGrass = Foliage(wind, "MeadowGrass", new Color(0.42f, 0.58f, 0.24f), new Color(0.70f, 0.76f, 0.38f), 0.10f,
+                MeadowGrass = Foliage(wind, "MeadowGrass", p.meadowGrass.baseColor, p.meadowGrass.tipColor, 0.10f,
                     new WindStorm(0.15f, 1.2f, 0.3f, 0.18f)),
-                MantisReed = Foliage(wind, "MantisReeds", new Color(0.20f, 0.38f, 0.15f), new Color(0.32f, 0.50f, 0.20f), 0.3f,
+                MantisReed = Foliage(wind, "MantisReeds", p.mantisReeds.baseColor, p.mantisReeds.tipColor, 0.3f,
                     new WindStorm(0.6f, 1f, 0.4f, 0.8f)),
             };
         }

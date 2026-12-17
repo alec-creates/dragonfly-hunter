@@ -10,10 +10,18 @@ namespace DragonflyHunter.Core
     /// it is flat. A beam only shows when its light has something to stream through (<see cref="SunRayRules"/>): broken
     /// cloud in <see cref="MarshSkySettings"/>, reeds, rocks or logs between its foot and the sun, or the far treeline
     /// when the sun is low. In a clear, open sky there are none. Pollen motes drift in each beam as strongly as it shows.
+    /// Style B: where Resources/StyleB/LightShaftCone exists, each card becomes an additive faceted cone
+    /// (<see cref="LowPolyMesh.ShaftCone"/>) that glows most when the camera looks toward the sun and fades as it turns
+    /// away (<see cref="ViewFade"/>).
     /// </summary>
     public class LightShafts : MonoBehaviour
     {
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
+        /// <summary>Resources path of the cone material (DragonflyHunter/LightShaftCone).</summary>
+        public const string ConeMaterialPath = "StyleB/LightShaftCone";
+        // A cone's foot is this much wider than the card it replaces, so the beam keeps its look from the side.
+        private const float ConeWidthScale = 1.1f;
+        private static Mesh coneMesh;
 
         [SerializeField] private MarshDayCycle cycle;
         [SerializeField] private Renderer[] shafts = new Renderer[0];
@@ -25,6 +33,10 @@ namespace DragonflyHunter.Core
         [SerializeField, Range(5f, 85f)] private float minBeamElevation = 28f;
         [Tooltip("Motes drift this far up each beam from its foot, in metres.")]
         [SerializeField] private float moteHeight = 2.5f;
+        [Tooltip("How much of a beam still shows with the sun straight behind the camera (cones only).")]
+        [SerializeField, Range(0f, 1f)] private float awayFromSun = 0.3f;
+        [Tooltip("Style B: at night the beams become cool moon shafts (cones only), at least this strong where the moon shows.")]
+        [SerializeField, Range(0f, 1f)] private float moonFloor = 0.7f;
 
         private MaterialPropertyBlock block;
         private Transform cameraTransform;
@@ -36,6 +48,8 @@ namespace DragonflyHunter.Core
         private int footCount;
         private ParticleSystem[] motes = new ParticleSystem[0];
         private float moteRate;
+        private bool cones;
+        private MarshPalette palette;
 
         public void Configure(MarshDayCycle dayCycle, Renderer[] shaftRenderers)
         {
@@ -60,11 +74,26 @@ namespace DragonflyHunter.Core
             moteRate = Mathf.Max(0f, motesPerSecond);
         }
 
+        /// <summary>
+        /// How strongly a beam shows for a camera looking along <paramref name="viewForward"/>: full looking into the sun,
+        /// down to <paramref name="away"/> with the sun behind (light scatters forward through haze).
+        /// </summary>
+        public static float ViewFade(Vector3 viewForward, Vector3 towardSun, float away)
+        {
+            float d = Vector3.Dot(viewForward.normalized, towardSun.normalized);
+            return Mathf.Lerp(Mathf.Clamp01(away), 1f, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-0.3f, 0.85f, d)));
+        }
+
+        /// <summary>Whether the moon's shafts replace the sun's: once the moon shows more than the sun's beams do.</summary>
+        public static bool MoonTakesOver(float sunBeams, float moonVisibility) => moonVisibility > 0.01f && moonVisibility > sunBeams;
+
         private void Awake()
         {
             block = new MaterialPropertyBlock();
             sky = MarshSkySettings.Load();
+            palette = MarshPalette.Load();
             if (feet.Length != shafts.Length) CaptureShafts();
+            UseCones();
             // Until a layout places them, the beams keep the feet they were built with.
             if (footCount == 0)
             {
@@ -76,6 +105,25 @@ namespace DragonflyHunter.Core
                     feet[i] = t.position - t.up * halfLengths[i];
                 }
             }
+        }
+
+        // Swaps each flat card for a faceted cone of the same length, a little wider at the foot.
+        private void UseCones()
+        {
+            Material cone = Resources.Load<Material>(ConeMaterialPath);
+            if (cone == null || cone.shader == null || !cone.shader.isSupported) return;
+            if (coneMesh == null) coneMesh = LowPolyMesh.ShaftCone();
+            for (int i = 0; i < shafts.Length; i++)
+            {
+                Renderer shaft = shafts[i];
+                if (shaft == null || !shaft.TryGetComponent(out MeshFilter filter)) continue;
+                filter.sharedMesh = coneMesh;
+                shaft.sharedMaterial = cone;
+                Vector3 s = shaft.transform.localScale;
+                float width = s.x * ConeWidthScale;
+                shaft.transform.localScale = new Vector3(width, s.y, width);
+            }
+            cones = true;
         }
 
         private void CaptureShafts()
@@ -100,6 +148,15 @@ namespace DragonflyHunter.Core
             float beams = cycle != null ? cycle.SunBeams : 1f;
             Vector3 towardSun = cycle != null ? cycle.SunDirection : Vector3.up;
             Color tint = Color.Lerp(dayColor, sunsetColor, Mathf.Clamp01(dusk * 2f));
+            // Style B: once the moon outshines the sun the same cones carry cool moonlight from the moon's side.
+            float moon = cones && cycle != null && palette != null ? cycle.MoonVisibility : 0f;
+            bool moonlit = MoonTakesOver(beams, moon);
+            if (moonlit)
+            {
+                beams = moon;
+                towardSun = cycle.MoonDirection;
+                tint = palette.moonShaft;
+            }
             Vector3 eye = cameraTransform.position;
 
             float coverage = sky != null ? sky.cloudCoverage : 0f;
@@ -107,6 +164,7 @@ namespace DragonflyHunter.Core
             float elevation = Mathf.Asin(Mathf.Clamp(towardSun.y, -1f, 1f)) * Mathf.Rad2Deg;
             float treeline = SunRayRules.TreelineOcclusion(elevation, SunRayRules.TreelineTop(sky), rays.TreelineMargin);
             Vector3 axis = SunRayRules.BeamAxis(towardSun, minBeamElevation);
+            float view = cones ? ViewFade(cameraTransform.forward, towardSun, awayFromSun) : 1f;
 
             for (int i = 0; i < shafts.Length; i++)
             {
@@ -116,7 +174,10 @@ namespace DragonflyHunter.Core
                 if (i < footCount && beams > 0.01f)
                 {
                     float canopy = SunRayRules.CanopyOcclusion(feet[i], towardSun, occluders);
-                    strength = beams * SunRayRules.Intensity(coverage, opacity, canopy, treeline, rays);
+                    float intensity = SunRayRules.Intensity(coverage, opacity, canopy, treeline, rays);
+                    // Moonlight is soft enough to show through the reeds from any side.
+                    if (moonlit) intensity = Mathf.Max(intensity, moonFloor);
+                    strength = beams * intensity;
                 }
                 UpdateMotes(i, strength, axis);
                 shaft.enabled = strength > 0.01f;
@@ -125,12 +186,15 @@ namespace DragonflyHunter.Core
                 Transform t = shaft.transform;
                 t.position = feet[i] + axis * halfLengths[i];
                 Vector3 toEye = Vector3.ProjectOnPlane(eye - t.position, axis);
-                if (toEye.sqrMagnitude > 0.0001f) t.rotation = Quaternion.LookRotation(-toEye, axis);
+                // A cone looks the same from every side, so it holds still (its facets would swim if it turned); a card
+                // turns about its axis to face the camera.
+                if (cones) t.rotation = Quaternion.FromToRotation(Vector3.up, axis);
+                else if (toEye.sqrMagnitude > 0.0001f) t.rotation = Quaternion.LookRotation(-toEye, axis);
 
                 // Distance from the shaft's long axis, not its middle: shafts are long and the camera flies along them.
                 float near = Mathf.InverseLerp(nearFade.x, nearFade.y, toEye.magnitude);
                 Color c = tint;
-                c.a *= strength * near;
+                c.a *= strength * near * view;
                 shaft.GetPropertyBlock(block);
                 block.SetColor(BaseColorId, c);
                 shaft.SetPropertyBlock(block);

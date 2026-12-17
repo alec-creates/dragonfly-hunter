@@ -107,6 +107,40 @@ namespace DragonflyHunter.Core
             return rng.NextUnitFloat();
         }
 
+        /// <summary>How far <paramref name="point"/> (world X/Z) is from the nearest pond's shoreline, outside it (0 in the water).</summary>
+        public static float NearestShoreDistance(MarshLayout layout, Vector2 point)
+        {
+            float best = float.MaxValue;
+            for (int i = 0; i < layout.Ponds.Count; i++)
+            {
+                MarshPond pond = layout.Ponds[i];
+                Vector2 off = point - pond.Center;
+                float d = off.magnitude;
+                float shore = d > 1e-4f ? ShoreDistance(pond, off / d) : 0f;
+                float gap = d - shore;
+                if (gap < best) best = gap;
+            }
+            return best < float.MaxValue ? Mathf.Max(0f, best) : float.MaxValue;
+        }
+
+        /// <summary>Nectar flowers on a pond's bank are never taller than this (m), so they do not wall off the water.</summary>
+        public const float BankFlowerMaxHeight = 1.0f;
+        /// <summary>From this far off a shore (m) a nectar flower may reach its full height again.</summary>
+        public const float BankFlowerClearDistance = 16f;
+
+        /// <summary>
+        /// A nectar flower's height (m, ground to cap) for variation <paramref name="v"/> (0 to 1): 0.8 to 2.4 m (the rare
+        /// bloom 0.8 to 1.4 m), but no taller than <see cref="BankFlowerMaxHeight"/> within 4 m of a pond, easing back to full
+        /// height by <see cref="BankFlowerClearDistance"/>, so the view across a pond from its bank stays open.
+        /// </summary>
+        public static float NectarFlowerHeight(MarshLayout layout, Vector2 point, float v, bool rare)
+        {
+            float h = rare ? 0.8f + v * 0.6f : 0.8f + v * 1.6f;
+            float shore = NearestShoreDistance(layout, point);
+            float cap = Mathf.Lerp(BankFlowerMaxHeight, 2.4f, Mathf.InverseLerp(4f, BankFlowerClearDistance, shore));
+            return Mathf.Min(h, cap);
+        }
+
         /// <summary>The nectar patch that holds the marsh's one rare bloom, or -1 when there is no nectar patch.</summary>
         public static int RareBloomPatch(MarshLayout layout)
         {

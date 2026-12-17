@@ -1,10 +1,12 @@
+using DragonflyHunter.Core;
 using UnityEngine;
 
 namespace DragonflyHunter.Adult
 {
     /// <summary>
     /// Third-person chase camera that sits behind and slightly above where the dragonfly is aiming.
-    /// Widens the field of view while darting so speed reads on screen.
+    /// Widens the field of view while darting so speed reads on screen. A target with its own rig (<see cref="IChaseRig"/>,
+    /// the walking mantis) gets a closer, lower, slower camera that pulls in against anything solid and stays above the ground.
     /// </summary>
     [RequireComponent(typeof(Camera))]
     public class ChaseCamera : MonoBehaviour
@@ -38,6 +40,12 @@ namespace DragonflyHunter.Adult
         private float rumbleFrequency = 1.5f;
         private float rumblePhase;
         private float holdUntil = -1f;
+        private Quaternion rigLook = Quaternion.identity;
+        private bool rigActive;
+        private bool reedPartOn;
+        private static readonly int ReedFromId = Shader.PropertyToID("_DH_ReedFrom");
+        private static readonly int ReedToId = Shader.PropertyToID("_DH_ReedTo");
+        private readonly RaycastHit[] hits = new RaycastHit[16];
 
         public void SetTarget(DragonflyController newTarget)
         {
@@ -112,7 +120,33 @@ namespace DragonflyHunter.Adult
             cam.fieldOfView = baseFov;
         }
 
-        private void OnDisable() => ClearFeel();
+        private void OnDisable()
+        {
+            ClearFeel();
+            ClearReedPart();
+        }
+
+        // The reeds part along the line from the camera to the target (WindFoliage's _DH_ReedFrom / _DH_ReedTo): w is
+        // the corridor's radius at each end, 0 off.
+        private void SetReedPart(Vector3 from, Vector3 to, Vector2 radii)
+        {
+            if (radii.x <= 0f)
+            {
+                ClearReedPart();
+                return;
+            }
+            reedPartOn = true;
+            Shader.SetGlobalVector(ReedFromId, new Vector4(from.x, from.y, from.z, radii.x));
+            Shader.SetGlobalVector(ReedToId, new Vector4(to.x, to.y, to.z, radii.y));
+        }
+
+        private void ClearReedPart()
+        {
+            if (!reedPartOn) return;
+            reedPartOn = false;
+            Shader.SetGlobalVector(ReedFromId, Vector4.zero);
+            Shader.SetGlobalVector(ReedToId, Vector4.zero);
+        }
 
         private void LateUpdate()
         {
@@ -121,6 +155,7 @@ namespace DragonflyHunter.Adult
             if (followed == null || (followed as Object) == null)
             {
                 ClearFeel();
+                ClearReedPart();
                 return;
             }
 
@@ -130,23 +165,88 @@ namespace DragonflyHunter.Adult
 
             Quaternion look = followed.LookRotation;
             Vector3 pivot = followed.transform.position;
-            Vector3 desired = pivot - look * Vector3.forward * distance + Vector3.up * height;
-
-            transform.position = Vector3.SmoothDamp(transform.position, desired, ref velocity, positionSmoothTime);
-            Vector3 aimPoint = pivot + look * Vector3.forward * lookAhead;
-            Quaternion follow = Quaternion.LookRotation(aimPoint - transform.position, Vector3.up)
-                                 * Quaternion.Euler(0f, 0f, followed.Bank * bankFollow);
+            Quaternion follow;
+            float restingFov = baseFov;
+            if (followed is IChaseRig rigged && rigged.TryGetRig(out ChaseRig rig))
+            {
+                follow = RigFollow(followed, rig, look, pivot);
+                restingFov = rig.FieldOfView;
+            }
+            else
+            {
+                rigActive = false;
+                ClearReedPart();
+                Vector3 desired = pivot - look * Vector3.forward * distance + Vector3.up * height;
+                transform.position = Vector3.SmoothDamp(transform.position, desired, ref velocity, positionSmoothTime);
+                Vector3 aimPoint = pivot + look * Vector3.forward * lookAhead;
+                follow = Quaternion.LookRotation(aimPoint - transform.position, Vector3.up)
+                         * Quaternion.Euler(0f, 0f, followed.Bank * bankFollow);
+            }
 
             appliedOffset = FeelOffset();
             transform.position += appliedOffset;
             transform.rotation = follow * Quaternion.Euler(pitchKick, 0f, 0f);
             pitchKick = Decay(pitchKick);
 
-            float targetFov = followed.IsDarting ? dartFov : baseFov;
+            float targetFov = followed.IsDarting ? dartFov : restingFov;
             unshakenFov = Mathf.Lerp(unshakenFov, targetFov, fovLerpSpeed * Time.deltaTime);
             appliedFovKick = fovKick;
             cam.fieldOfView = unshakenFov + appliedFovKick;
             fovKick = Decay(fovKick);
+        }
+
+        // The rig camera: the look turns slowly, the camera eases toward its spot behind, is pulled in by anything solid
+        // between it and the target's head, and never dips under the ground. A new target (a molt) snaps into place.
+        private Quaternion RigFollow(IChaseTarget followed, ChaseRig rig, Quaternion look, Vector3 root)
+        {
+            bool snap = !rigActive || (transform.position - root).sqrMagnitude > 100f;
+            rigActive = true;
+            rigLook = snap ? look : Quaternion.Slerp(rigLook, look, 1f - Mathf.Exp(-rig.TurnSharpness * Time.deltaTime));
+
+            Vector3 pivot = rig.Pivot(root);
+            Vector3 wanted = rig.Desired(root, rigLook);
+            Vector3 toWanted = wanted - pivot;
+            float reach = toWanted.magnitude;
+            if (reach > 0.001f)
+            {
+                Vector3 dir = toWanted / reach;
+                reach = rig.Reach(reach, NearestSolid(followed.transform, pivot, dir, reach, rig.CollisionRadius));
+                wanted = pivot + dir * reach;
+            }
+            if (Physics.Raycast(wanted + Vector3.up * 2f, Vector3.down, out RaycastHit ground, 4f, ~0, QueryTriggerInteraction.Ignore)
+                && !ground.transform.IsChildOf(followed.transform))
+                wanted.y = rig.AboveGround(wanted.y, ground.point.y);
+
+            if (snap)
+            {
+                transform.position = wanted;
+                velocity = Vector3.zero;
+            }
+            else
+            {
+                // Moving in to dodge a wall is immediate; easing back out is smooth.
+                Vector3 eased = Vector3.SmoothDamp(transform.position, wanted, ref velocity, rig.SmoothTime);
+                bool blocked = (wanted - pivot).sqrMagnitude < (eased - pivot).sqrMagnitude;
+                transform.position = blocked ? wanted : eased;
+            }
+            SetReedPart(transform.position, pivot, rig.ReedPart((transform.position - pivot).magnitude));
+            Vector3 aim = rig.Aim(root, rigLook);
+            Vector3 forward = aim - transform.position;
+            return forward.sqrMagnitude > 1e-6f ? Quaternion.LookRotation(forward, Vector3.up) : transform.rotation;
+        }
+
+        // The nearest solid surface along the line from the target out to the camera, ignoring the target's own colliders.
+        private float NearestSolid(Transform target, Vector3 from, Vector3 dir, float length, float radius)
+        {
+            int count = Physics.SphereCastNonAlloc(from, Mathf.Max(0.01f, radius), dir, hits, length, ~0, QueryTriggerInteraction.Ignore);
+            float best = -1f;
+            for (int i = 0; i < count; i++)
+            {
+                RaycastHit hit = hits[i];
+                if (hit.collider == null || hit.transform.IsChildOf(target) || hit.distance <= 0f) continue;
+                if (best < 0f || hit.distance < best) best = hit.distance;
+            }
+            return best;
         }
 
         private void ClearFeel()

@@ -2072,9 +2072,9 @@ MonoBehaviour:
   verticalSpeed: 6
   acceleration: 30
   hoverBrake: 18
-  dartSpeed: 24
-  dartDuration: 0.25
-  dartCooldown: 0.8
+  glideSpeed: 3.5
+  glideDartRechargeScale: 2.2
+  huskBurstSpeed: 22
   mouseSensitivity: 0.12
   stickDegreesPerSecond: 200
   invertY: 0
@@ -9575,6 +9575,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1167463914}
   - component: {fileID: 1167463915}
+  - component: {fileID: 1167463916}
   m_Layer: 0
   m_Name: Model
   m_TagString: Untagged
@@ -9624,6 +9625,19 @@ MonoBehaviour:
   - {fileID: 991762990}
   flapsPerSecond: 18
   amplitudeDegrees: 30
+--- !u!114 &1167463916
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1167463913}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 574796613b203f4489d42c1cbf4002f6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: DragonflyHunter.Core::DragonflyHunter.Core.CreatureMeshSkin
+  kind: 1
 --- !u!1 &1173348269
 GameObject:
   m_ObjectHideFlags: 0
@@ -16213,6 +16227,7 @@ MonoBehaviour:
   flyPrefab: {fileID: 3967927677626340470, guid: bbbd19348f7104d4a8b5786eb0498a21, type: 3}
   targetCount: 6
   respawnDelay: 2
+  regrowNearCatch: 1
   areaCentre: {x: 0, y: 4, z: 0}
   areaHalfSize: {x: 30, y: 3.5, z: 30}
   minDistanceFromPlayer: 10

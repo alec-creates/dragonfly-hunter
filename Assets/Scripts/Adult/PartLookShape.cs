@@ -38,5 +38,7 @@ namespace DragonflyHunter.Adult
         Veins,
         /// <summary>Coloration: large pale eyespots on the wings.</summary>
         Eyespots,
+        /// <summary>Eyes: big faceted compound eyes at the outer top corners of a triangular head (the mantis's).</summary>
+        CornerEyes,
     }
 }

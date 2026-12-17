@@ -1,0 +1,136 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5e6edc641c700ac4dba510a783139dbd, type: 3}
+  m_Name: CreatureMeshes
+  m_EditorClassIdentifier: DragonflyHunter.Core::DragonflyHunter.Core.CreatureMeshSet
+  dragonfly:
+  - path: Thorax
+    mesh: {fileID: -5625356576781593185, guid: cb8081bae3ea1c440b49a8a953e984dd, type: 3}
+    modelSpace: 0
+    addIfMissing: 0
+    materialFrom: 
+    partPiece: 
+  - path: Head
+    mesh: {fileID: -8839368762345780380, guid: cb8081bae3ea1c440b49a8a953e984dd, type: 3}
+    modelSpace: 0
+    addIfMissing: 0
+    materialFrom: 
+    partPiece: 
+  - path: Abdomen
+    mesh: {fileID: -6868141582940803875, guid: cb8081bae3ea1c440b49a8a953e984dd, type: 3}
+    modelSpace: 0
+    addIfMissing: 0
+    materialFrom: 
+    partPiece: Abdomen
+  - path: WingPivotL/Wing
+    mesh: {fileID: 7119026544035496583, guid: cb8081bae3ea1c440b49a8a953e984dd, type: 3}
+    modelSpace: 0
+    addIfMissing: 0
+    materialFrom: 
+    partPiece: 
+  - path: WingPivotR/Wing
+    mesh: {fileID: 2374164475578865105, guid: cb8081bae3ea1c440b49a8a953e984dd, type: 3}
+    modelSpace: 0
+    addIfMissing: 0
+    materialFrom: 
+    partPiece: 
+  - path: Legs
+    mesh: {fileID: 5949695006547949565, guid: cb8081bae3ea1c440b49a8a953e984dd, type: 3}
+    modelSpace: 1
+    addIfMissing: 1
+    materialFrom: Head
+    partPiece: 
+  mantis:
+  - path: Thorax
+    mesh: {fileID: -5625356576781593185, guid: 97a0a08f28f9046458bfee4e069bde0d, type: 3}
+    modelSpace: 0
+    addIfMissing: 0
+    materialFrom: 
+    partPiece: 
+  - path: Head
+    mesh: {fileID: -8839368762345780380, guid: 97a0a08f28f9046458bfee4e069bde0d, type: 3}
+    modelSpace: 0
+    addIfMissing: 0
+    materialFrom: 
+    partPiece: 
+  - path: Abdomen
+    mesh: {fileID: -6868141582940803875, guid: 97a0a08f28f9046458bfee4e069bde0d, type: 3}
+    modelSpace: 0
+    addIfMissing: 0
+    materialFrom: 
+    partPiece: Abdomen
+  - path: WingPivotL/Wing|WingPivotL/WingL
+    mesh: {fileID: 7119026544035496583, guid: 97a0a08f28f9046458bfee4e069bde0d, type: 3}
+    modelSpace: 0
+    addIfMissing: 0
+    materialFrom: 
+    partPiece: 
+  - path: WingPivotR/Wing|WingPivotR/WingR
+    mesh: {fileID: 2374164475578865105, guid: 97a0a08f28f9046458bfee4e069bde0d, type: 3}
+    modelSpace: 0
+    addIfMissing: 0
+    materialFrom: 
+    partPiece: 
+  - path: Antenna|AntennaL|AntennaR
+    mesh: {fileID: -4710821332066132819, guid: 97a0a08f28f9046458bfee4e069bde0d, type: 3}
+    modelSpace: 0
+    addIfMissing: 0
+    materialFrom: 
+    partPiece: 
+  - path: ForelegL|ForelegR
+    mesh: {fileID: -4977038024359530681, guid: 97a0a08f28f9046458bfee4e069bde0d, type: 3}
+    modelSpace: 0
+    addIfMissing: 0
+    materialFrom: 
+    partPiece: Foreleg
+  - path: 
+    mesh: {fileID: -6450758075383644508, guid: 97a0a08f28f9046458bfee4e069bde0d, type: 3}
+    modelSpace: 0
+    addIfMissing: 0
+    materialFrom: 
+    partPiece: Forearm
+  - path: 
+    mesh: {fileID: -1802564116237399490, guid: 97a0a08f28f9046458bfee4e069bde0d, type: 3}
+    modelSpace: 0
+    addIfMissing: 0
+    materialFrom: 
+    partPiece: Coxa
+  - path: 
+    mesh: {fileID: 2943395109716765318, guid: 97a0a08f28f9046458bfee4e069bde0d, type: 3}
+    modelSpace: 0
+    addIfMissing: 0
+    materialFrom: 
+    partPiece: Eye
+  - path: LegMidL
+    mesh: {fileID: 8545243139684453578, guid: 97a0a08f28f9046458bfee4e069bde0d, type: 3}
+    modelSpace: 1
+    addIfMissing: 0
+    materialFrom: 
+    partPiece: 
+  - path: LegMidR
+    mesh: {fileID: 3176853125755716864, guid: 97a0a08f28f9046458bfee4e069bde0d, type: 3}
+    modelSpace: 1
+    addIfMissing: 0
+    materialFrom: 
+    partPiece: 
+  - path: LegHindL
+    mesh: {fileID: -468095374211844147, guid: 97a0a08f28f9046458bfee4e069bde0d, type: 3}
+    modelSpace: 1
+    addIfMissing: 0
+    materialFrom: 
+    partPiece: 
+  - path: LegHindR
+    mesh: {fileID: -4527310213629644667, guid: 97a0a08f28f9046458bfee4e069bde0d, type: 3}
+    modelSpace: 1
+    addIfMissing: 0
+    materialFrom: 
+    partPiece: 

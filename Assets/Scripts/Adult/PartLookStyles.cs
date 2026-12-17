@@ -14,11 +14,15 @@ namespace DragonflyHunter.Adult
     /// </summary>
     public static class PartLookStyles
     {
-        private static readonly Color Clear = new Color(0.85f, 0.92f, 0.95f);
-        private static readonly Color DragonflyTeal = new Color(0.10f, 0.55f, 0.65f);
+        // Style B: the default dragonfly and mantis colours come from the marsh palette (muted, with the sheen on the
+        // wings coming from the wing material itself).
+        private static readonly MarshPalette Palette = MarshPalette.Load();
+        private static readonly Color Clear = Opaque(Palette.dragonflyWing);
+        private static readonly Color DragonflyTeal = Palette.dragonflyBody;
         private static readonly Color MothTan = new Color(0.80f, 0.72f, 0.55f);
         private static readonly Color MothBrown = new Color(0.55f, 0.45f, 0.32f);
-        private static readonly Color MantisGreen = new Color(0.45f, 0.70f, 0.25f);
+        private static readonly Color MantisGreen = Palette.mantisBody;
+        private static readonly Color MantisWing = Palette.mantisWing;
         private static readonly Color Dark = new Color(0.12f, 0.10f, 0.09f);
 
         private static readonly Dictionary<string, PartLookStyle> styles = new Dictionary<string, PartLookStyle>
@@ -27,7 +31,7 @@ namespace DragonflyHunter.Adult
             ["dragonfly_wings_clear"] = new PartLookStyle(PartLookShape.Plain, Clear, new Color(0.55f, 0.62f, 0.66f), 1f, 1f),
             ["dragonfly_wings_speedy"] = new PartLookStyle(PartLookShape.PointedWing, new Color(0.78f, 0.90f, 1f), new Color(0.30f, 0.62f, 0.95f), 1.1f, 0.55f, 24f),
             ["dragonfly_wings_razor"] = new PartLookStyle(PartLookShape.EdgedWing, new Color(0.62f, 0.66f, 0.72f), new Color(0.96f, 0.98f, 1f), 1f, 0.85f, 8f, 0.6f, 0.9f),
-            ["dragonfly_eyes_compound"] = new PartLookStyle(PartLookShape.Plain, new Color(0.15f, 0.25f, 0.70f), Dark, 0.62f),
+            ["dragonfly_eyes_compound"] = new PartLookStyle(PartLookShape.Plain, Palette.dragonflyEyes, Dark, 0.62f),
             ["dragonfly_eyes_hawk"] = new PartLookStyle(PartLookShape.BrowEyes, new Color(0.95f, 0.62f, 0.12f), Dark, 0.5f, 1f, 22f),
             ["dragonfly_mouth_hunter"] = new PartLookStyle(PartLookShape.Jaws, new Color(0.30f, 0.22f, 0.12f), Dark, 0.10f, 0.04f, 20f),
             ["dragonfly_mouth_snapping"] = new PartLookStyle(PartLookShape.Jaws, new Color(0.85f, 0.85f, 0.78f), Dark, 0.16f, 0.06f, 38f),
@@ -54,10 +58,11 @@ namespace DragonflyHunter.Adult
             ["moth_coloration_luna_eyespots"] = new PartLookStyle(PartLookShape.Eyespots, new Color(0.70f, 0.85f, 0.70f), new Color(0.95f, 0.95f, 0.85f), glow: 0.2f),
 
             // Mantis (Phase C makes these unlockable; the looks are ready so a hybrid never shows a gap)
-            ["mantis_wings_folded"] = new PartLookStyle(PartLookShape.Plain, new Color(0.60f, 0.78f, 0.45f), MantisGreen, 0.45f, 0.9f, 55f),
+            ["mantis_wings_folded"] = new PartLookStyle(PartLookShape.Plain, MantisWing, MantisGreen, 0.45f, 0.9f, 55f),
             ["mantis_wings_gliding"] = new PartLookStyle(PartLookShape.Plain, new Color(0.70f, 0.85f, 0.55f), MantisGreen, 1.15f, 1.5f),
-            ["mantis_eyes_triangle"] = new PartLookStyle(PartLookShape.Plain, new Color(0.65f, 0.80f, 0.35f), Dark, 0.42f, 1f, -18f),
-            ["mantis_eyes_swivel_head"] = new PartLookStyle(PartLookShape.StalkEyes, new Color(0.65f, 0.80f, 0.35f), MantisGreen, 0.38f),
+            // Style B: big faceted olive compound eyes at the top corners of the triangular head; the glint comes from EyeGlints.
+            ["mantis_eyes_triangle"] = new PartLookStyle(PartLookShape.CornerEyes, Palette.mantisEyes, Dark, 0.36f, 1f, -14f),
+            ["mantis_eyes_swivel_head"] = new PartLookStyle(PartLookShape.StalkEyes, Palette.mantisEyes, MantisGreen, 0.28f),
             ["mantis_mouth_cutting"] = new PartLookStyle(PartLookShape.Jaws, new Color(0.35f, 0.45f, 0.15f), Dark, 0.12f, 0.05f, 30f),
             ["mantis_mouth_crushing"] = new PartLookStyle(PartLookShape.Jaws, new Color(0.30f, 0.38f, 0.12f), Dark, 0.12f, 0.10f, 15f),
             ["mantis_forelegs_grasping"] = new PartLookStyle(PartLookShape.RaptorLegs, MantisGreen, new Color(0.25f, 0.35f, 0.10f), 0.34f, 0.05f, 70f),
@@ -67,6 +72,11 @@ namespace DragonflyHunter.Adult
             ["mantis_coloration_leaf_green"] = new PartLookStyle(PartLookShape.Plain, MantisGreen, MantisGreen),
             ["mantis_coloration_lichen_shell"] = new PartLookStyle(PartLookShape.Spots, new Color(0.55f, 0.66f, 0.45f), new Color(0.82f, 0.88f, 0.70f)),
         };
+
+        private static Color Opaque(Color c) => new Color(c.r, c.g, c.b, 1f);
+
+        /// <summary>Eyes that only glint (a subtle catch-light, brighter at night) instead of showing a flat colour: the mantis's.</summary>
+        public static bool GlintsAtNight(string lookId) => lookId != null && lookId.StartsWith("mantis_eyes");
 
         /// <summary>The style for a look id, or a plain grey one so an unknown id still shows something.</summary>
         public static PartLookStyle For(string lookId) =>

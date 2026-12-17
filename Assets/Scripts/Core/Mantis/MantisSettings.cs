@@ -3,7 +3,7 @@ using UnityEngine;
 namespace DragonflyHunter.Core
 {
     /// <summary>
-    /// Every mantis number: movement, grab, camouflage and the arena row. Data only: the asset lives at
+    /// Every mantis number: movement, grab, camouflage, the arena row and the player's camera. Data only: the asset lives at
     /// Resources/MantisSettings so the host, every client and every scene read the same numbers; without it the defaults
     /// below are used. Per-life state (cooldowns, holds, camouflage) lives in the plain C# rule objects built from
     /// <see cref="Tuning"/>, never here. The host owns those objects; clients only send intents (mash, dash, dust)
@@ -92,10 +92,44 @@ namespace DragonflyHunter.Core
                 new MantisArenaTuning(adultVitality, adultSize, biteDamage, biteCooldown, biteRange);
         }
 
+        [System.Serializable]
+        private sealed class CameraBlock
+        {
+            [Tooltip("Body lengths from the mantis (1.5 to 3).")]
+            [SerializeField] private float distanceBodyLengths = MantisCameraTuning.Default.DistanceBodyLengths;
+            [Tooltip("Body lengths above the mantis's root.")]
+            [SerializeField] private float heightBodyLengths = MantisCameraTuning.Default.HeightBodyLengths;
+            [Tooltip("Body lengths ahead the camera looks, past the head and forelegs.")]
+            [SerializeField] private float lookAheadBodyLengths = MantisCameraTuning.Default.LookAheadBodyLengths;
+            [Tooltip("The camera looks over this height above the root (about the head), in body lengths.")]
+            [SerializeField] private float aimLiftBodyLengths = MantisCameraTuning.Default.AimLiftBodyLengths;
+            [Tooltip("Seconds to catch up. The dragonfly's chase camera takes 0.06.")]
+            [SerializeField] private float positionSmoothTime = MantisCameraTuning.Default.PositionSmoothTime;
+            [Tooltip("How fast the view turns to follow; higher is snappier.")]
+            [SerializeField] private float turnSharpness = MantisCameraTuning.Default.TurnSharpness;
+            [SerializeField] private float fieldOfView = MantisCameraTuning.Default.FieldOfView;
+            [Tooltip("Clearance kept from anything solid between the camera and the mantis.")]
+            [SerializeField] private float collisionRadius = MantisCameraTuning.Default.CollisionRadius;
+            [SerializeField] private float minDistance = MantisCameraTuning.Default.MinDistance;
+            [SerializeField] private float groundClearance = MantisCameraTuning.Default.GroundClearance;
+            [Tooltip("Used when the mantis's body length cannot be measured from its model.")]
+            [SerializeField] private float fallbackBodyLength = MantisCameraTuning.Default.FallbackBodyLength;
+            [Tooltip("Degrees swung round from straight behind, for a three-quarter rear view (positive: to the mantis's right).")]
+            [SerializeField] private float orbitDegrees = MantisCameraTuning.Default.OrbitDegrees;
+
+            public MantisCameraTuning Tuning => new MantisCameraTuning(distanceBodyLengths, heightBodyLengths, lookAheadBodyLengths,
+                aimLiftBodyLengths, positionSmoothTime, turnSharpness, fieldOfView, collisionRadius, minDistance, groundClearance,
+                fallbackBodyLength, orbitDegrees);
+        }
+
         [SerializeField] private MoveBlock move = new MoveBlock();
         [SerializeField] private GrabBlock grab = new GrabBlock();
         [SerializeField] private CamouflageBlock camouflage = new CamouflageBlock();
         [SerializeField] private ArenaBlock arena = new ArenaBlock();
+        [SerializeField] private CameraBlock playerCamera = new CameraBlock();
+
+        /// <summary>The playable mantis's camera numbers.</summary>
+        public MantisCameraTuning Camera => playerCamera != null ? playerCamera.Tuning : MantisCameraTuning.Default;
 
         /// <summary>A fresh immutable copy of the numbers. Cheap, but build the rule objects from it once, not per frame.</summary>
         public MantisTuning Tuning => new MantisTuning(move.Tuning, grab.Tuning, camouflage.Tuning, arena.Tuning);

@@ -233,9 +233,6 @@ MonoBehaviour:
   verticalSpeed: 6
   acceleration: 30
   hoverBrake: 18
-  dartSpeed: 24
-  dartDuration: 0.25
-  dartCooldown: 0.8
   glideSpeed: 3.5
   glideDartRechargeScale: 2.2
   huskBurstSpeed: 22
@@ -857,6 +854,7 @@ GameObject:
   - component: {fileID: 2622661353570938973}
   - component: {fileID: 4133786792475865537}
   - component: {fileID: 1607798009629474314}
+  - component: {fileID: 8170014539286382963}
   m_Layer: 0
   m_Name: Model
   m_TagString: Untagged
@@ -952,6 +950,19 @@ MonoBehaviour:
   SwitchTransformSpaceWhenParented: 0
   Interpolate: 1
   SlerpPosition: 0
+--- !u!114 &8170014539286382963
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5588891884492431242}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 574796613b203f4489d42c1cbf4002f6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: DragonflyHunter.Core::DragonflyHunter.Core.CreatureMeshSkin
+  kind: 1
 --- !u!1 &6474183189172583645
 GameObject:
   m_ObjectHideFlags: 0

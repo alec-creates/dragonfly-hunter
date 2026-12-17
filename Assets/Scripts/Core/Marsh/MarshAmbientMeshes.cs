@@ -220,14 +220,16 @@ namespace DragonflyHunter.Core
             public void AddNotchedDisc(Vector3 centre, float radius, float yawDegrees, float notchDegrees)
             {
                 int start = vertices.Count;
-                vertices.Add(centre);
+                // Style B: a shallow cone with a ridged rim, so the faceted pad catches the light in wedges.
+                vertices.Add(centre + Vector3.up * (radius * 0.06f));
                 float yaw = yawDegrees * Mathf.Deg2Rad;
                 float gap = notchDegrees * Mathf.Deg2Rad;
                 float sweep = Mathf.PI * 2f - gap;
                 for (int k = 0; k <= PadSegments; k++)
                 {
                     float a = yaw + gap * 0.5f + sweep * k / PadSegments;
-                    vertices.Add(centre + new Vector3(Mathf.Cos(a) * radius, 0f, Mathf.Sin(a) * radius));
+                    float ridge = (k % 2 == 0 ? 0.02f : -0.01f) * radius;
+                    vertices.Add(centre + new Vector3(Mathf.Cos(a) * radius, ridge, Mathf.Sin(a) * radius));
                 }
                 for (int k = 0; k < PadSegments; k++)
                 {
@@ -306,9 +308,8 @@ namespace DragonflyHunter.Core
                 // Flat-coloured materials; zero UVs keep any texture they carry at one steady texel.
                 mesh.SetUVs(0, new List<Vector2>(new Vector2[vertices.Count]));
                 mesh.SetTriangles(triangles, 0);
-                mesh.RecalculateNormals();
-                mesh.RecalculateBounds();
-                return mesh;
+                // Style B: every face flat shaded.
+                return LowPolyMesh.Facet(mesh);
             }
         }
     }

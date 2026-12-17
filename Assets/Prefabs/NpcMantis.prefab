@@ -434,6 +434,7 @@ GameObject:
   m_Component:
   - component: {fileID: 8391896912061584438}
   - component: {fileID: 4348132614010485569}
+  - component: {fileID: 2541295081036817814}
   m_Layer: 0
   m_Name: Model
   m_TagString: Untagged
@@ -485,6 +486,19 @@ MonoBehaviour:
   - {fileID: 3648370704710321052}
   flapsPerSecond: 1.5
   amplitudeDegrees: 6
+--- !u!114 &2541295081036817814
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2554551882009585776}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 574796613b203f4489d42c1cbf4002f6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: DragonflyHunter.Core::DragonflyHunter.Core.CreatureMeshSkin
+  kind: 2
 --- !u!1 &3310253782969564103
 GameObject:
   m_ObjectHideFlags: 0

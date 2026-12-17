@@ -124,6 +124,61 @@ namespace DragonflyHunter.Core
             return mesh;
         }
 
+        // A folded blade's rows: height fraction and width fraction at each.
+        private static readonly float[] FoldRows = { 0f, 0.45f, 0.8f };
+        private static readonly float[] FoldWidths = { 1f, 0.85f, 0.5f };
+
+        /// <summary>
+        /// Style B pond water: the shoreline fan split into <paramref name="rings"/> rings, the inner corners nudged along their spokes by a
+        /// seeded jitter and every face flat shaded with its normal tilted by <paramref name="tilt"/>, so the still,
+        /// flat surface glints facet by facet. UVs keep the round rim mask of <see cref="Pond"/>.
+        /// </summary>
+        public static Mesh FacetedPond(MarshPond pond, float y, int rings, float tilt, int seed)
+        {
+            IReadOnlyList<Vector2> outline = pond.Outline;
+            int n = outline.Count;
+            rings = Mathf.Max(1, rings);
+            var vertices = new List<Vector3>(n * rings + 1);
+            var uv = new List<Vector2>(vertices.Capacity);
+            var triangles = new List<int>(n * 3 * (2 * rings - 1));
+            vertices.Add(new Vector3(pond.Center.x, y, pond.Center.y));
+            uv.Add(new Vector2(0.5f, 0.5f));
+            for (int r = 1; r <= rings; r++)
+            {
+                float f = r / (float)rings;
+                for (int i = 0; i < n; i++)
+                {
+                    Vector2 d = outline[i] - pond.Center;
+                    // Inner rings wobble in and out along their spoke only, never past half a ring, so no face folds over.
+                    float along = r < rings ? f + (LowPolyMesh.Hash(seed, r * n + i, 1) - 0.5f) * (0.5f / rings) : f;
+                    Vector2 p = pond.Center + d * along;
+                    vertices.Add(new Vector3(p.x, y, p.y));
+                    Vector2 dir = d.sqrMagnitude > 1e-6f ? d.normalized : Vector2.right;
+                    uv.Add(new Vector2(0.5f + dir.x * 0.5f * f, 0.5f + dir.y * 0.5f * f));
+                }
+            }
+            for (int i = 0; i < n; i++)
+            {
+                triangles.Add(0); triangles.Add(1 + (i + 1) % n); triangles.Add(1 + i);
+            }
+            for (int r = 1; r < rings; r++)
+            {
+                int inner = 1 + (r - 1) * n;
+                int outer = 1 + r * n;
+                for (int i = 0; i < n; i++)
+                {
+                    int i1 = (i + 1) % n;
+                    triangles.Add(inner + i); triangles.Add(inner + i1); triangles.Add(outer + i);
+                    triangles.Add(inner + i1); triangles.Add(outer + i1); triangles.Add(outer + i);
+                }
+            }
+            var mesh = new Mesh { name = "GeneratedPond" };
+            mesh.SetVertices(vertices);
+            mesh.SetUVs(0, uv);
+            mesh.SetTriangles(triangles, 0);
+            return LowPolyMesh.Facet(mesh, tilt, seed);
+        }
+
         /// <summary>Collects reed blades and turns them into one mesh.</summary>
         public sealed class ReedBatch
         {
@@ -163,6 +218,55 @@ namespace DragonflyHunter.Core
                     triangles.Add(s); triangles.Add(s + 1); triangles.Add(s + 2);
                     triangles.Add(s); triangles.Add(s + 2); triangles.Add(s + 3);
                 }
+                BladeCount++;
+            }
+
+            /// <summary>
+            /// One style B blade: a single folded strip (a V crease down its middle, so its two halves catch the light
+            /// differently) tapering to a point, curving over by <paramref name="lean"/>. Drawn from both sides by the
+            /// material (WindFoliage with Cull Off), so it costs 10 triangles where the crossed cards cost 8.
+            /// </summary>
+            public void AddFoldedBlade(Vector3 root, float height, float width, float yawDegrees, float lean, float phase, float fold = 0.35f)
+            {
+                float yaw = yawDegrees * Mathf.Deg2Rad;
+                var side = new Vector3(Mathf.Cos(yaw), 0f, Mathf.Sin(yaw));
+                var across = new Vector3(-Mathf.Sin(yaw), 0f, Mathf.Cos(yaw));
+                int s = vertices.Count;
+                // Rows up the blade: how far up, and how wide there.
+                for (int row = 0; row < FoldRows.Length; row++)
+                {
+                    float t = FoldRows[row];
+                    float half = width * 0.5f * FoldWidths[row];
+                    Vector3 spine = root + Vector3.up * (height * t) + across * (lean * t * t);
+                    // The crease sits back from the edges, which makes the V.
+                    Vector3 crease = across * (-fold * half);
+                    vertices.Add(spine - side * half);
+                    vertices.Add(spine + crease);
+                    vertices.Add(spine + side * half);
+                    for (int k = 0; k < 3; k++)
+                    {
+                        uv.Add(new Vector2(phase, t));
+                        normals.Add(across);
+                    }
+                }
+                int tip = vertices.Count;
+                vertices.Add(root + Vector3.up * height + across * lean);
+                uv.Add(new Vector2(phase, 1f));
+                normals.Add(across);
+
+                for (int row = 0; row < FoldRows.Length - 1; row++)
+                {
+                    int a = s + row * 3;
+                    int b = a + 3;
+                    for (int k = 0; k < 2; k++)
+                    {
+                        triangles.Add(a + k); triangles.Add(b + k); triangles.Add(a + k + 1);
+                        triangles.Add(a + k + 1); triangles.Add(b + k); triangles.Add(b + k + 1);
+                    }
+                }
+                int last = s + (FoldRows.Length - 1) * 3;
+                triangles.Add(last); triangles.Add(tip); triangles.Add(last + 1);
+                triangles.Add(last + 1); triangles.Add(tip); triangles.Add(last + 2);
                 BladeCount++;
             }
 
@@ -219,18 +323,22 @@ namespace DragonflyHunter.Core
         /// The ground's colour map over <see cref="MarshLayout.Bounds"/>: mottled grass, dark mud and damp ground round
         /// every pond, and lighter, drier grass on the rises. <paramref name="pixelsPerMetre"/> sets the resolution.
         /// </summary>
-        public static Texture2D PaintGround(MarshLayout layout, float pixelsPerMetre)
+        public static Texture2D PaintGround(MarshLayout layout, float pixelsPerMetre) =>
+            PaintGround(layout, pixelsPerMetre, MarshPalette.Load());
+
+        /// <summary>The ground's colour map in <paramref name="palette"/>'s colours.</summary>
+        public static Texture2D PaintGround(MarshLayout layout, float pixelsPerMetre, MarshPalette palette)
         {
             Rect b = layout.Bounds;
             int w = Mathf.Max(8, Mathf.RoundToInt(b.width * pixelsPerMetre));
             int h = Mathf.Max(8, Mathf.RoundToInt(b.height * pixelsPerMetre));
             var pixels = new Color32[w * h];
-            Color grassA = new Color(0.34f, 0.43f, 0.21f);
-            Color grassB = new Color(0.42f, 0.49f, 0.25f);
-            Color moss = new Color(0.25f, 0.36f, 0.17f);
-            Color dry = new Color(0.52f, 0.50f, 0.32f);
-            Color wetMud = new Color(0.22f, 0.19f, 0.13f);
-            Color damp = new Color(0.30f, 0.32f, 0.18f);
+            Color grassA = palette.grassDark;
+            Color grassB = palette.grassLight;
+            Color moss = palette.moss;
+            Color dry = palette.dryGrass;
+            Color wetMud = palette.wetMud;
+            Color damp = palette.dampGround;
             int salt = layout.Seed;
 
             for (int y = 0; y < h; y++)

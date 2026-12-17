@@ -159,5 +159,63 @@ namespace DragonflyHunter.Tests.EditMode
                 Object.DestroyImmediate(b);
             }
         }
+
+        [Test]
+        public void FacetedPondWaterIsSeededFlatShadedAndFacesUp()
+        {
+            MarshLayout layout = Generate(1337);
+            MarshPond pond = layout.Ponds[0];
+            Mesh a = MarshMeshes.FacetedPond(pond, 0.25f, 4, 0.2f, 11);
+            Mesh b = MarshMeshes.FacetedPond(pond, 0.25f, 4, 0.2f, 11);
+            try
+            {
+                CollectionAssert.AreEqual(a.vertices, b.vertices);
+                CollectionAssert.AreEqual(a.normals, b.normals);
+                int n = pond.Outline.Count;
+                Assert.AreEqual(n * (2 * 4 - 1) * 3, a.triangles.Length);
+                Assert.AreEqual(a.triangles.Length, a.vertexCount, "flat shaded");
+                int[] t = a.triangles;
+                Vector3[] p = a.vertices;
+                for (int i = 0; i < t.Length; i += 3)
+                {
+                    Assert.AreEqual(0.25f, p[t[i]].y, 1e-5f);
+                    Vector3 face = Vector3.Cross(p[t[i + 1]] - p[t[i]], p[t[i + 2]] - p[t[i]]);
+                    Assert.Greater(face.y, 0f, "triangle " + i / 3 + " faces up");
+                    Assert.Greater(a.normals[t[i]].y, 0.9f, "the tilt only glints");
+                }
+                foreach (Vector2 uv in a.uv) Assert.LessOrEqual((uv - new Vector2(0.5f, 0.5f)).magnitude, 0.5f + 1e-4f);
+            }
+            finally
+            {
+                Object.DestroyImmediate(a);
+                Object.DestroyImmediate(b);
+            }
+        }
+
+        [Test]
+        public void FoldedReedBladesFollowTheWindFoliageContract()
+        {
+            var batch = new MarshMeshes.ReedBatch();
+            batch.AddFoldedBlade(new Vector3(1f, 0.2f, 2f), 2f, 0.12f, 30f, 0.3f, 0.4f);
+            Mesh mesh = batch.ToMesh("Reeds");
+            try
+            {
+                Assert.AreEqual(1, batch.BladeCount);
+                Assert.AreEqual(10, mesh.triangles.Length / 3);
+                Vector3[] v = mesh.vertices;
+                Vector2[] uv = mesh.uv;
+                for (int i = 0; i < v.Length; i++)
+                {
+                    Assert.AreEqual(0.4f, uv[i].x, 1e-5f, "the sway phase rides in uv.x");
+                    Assert.AreEqual((v[i].y - 0.2f) / 2f, uv[i].y, 1e-4f, "uv.y is the height up the blade");
+                }
+                Assert.AreEqual(2.2f, mesh.bounds.max.y, 1e-4f);
+            }
+            finally
+            {
+                Object.DestroyImmediate(mesh);
+            }
+        }
+
     }
 }

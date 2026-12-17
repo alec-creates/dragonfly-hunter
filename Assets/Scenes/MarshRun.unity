@@ -500,6 +500,7 @@ MonoBehaviour:
   flyPrefab: {fileID: 3289872602443335897, guid: 55b6354414789234b9538c9a13130768, type: 3}
   targetCount: 1
   respawnDelay: 25
+  regrowNearCatch: 1
   areaCentre: {x: 0, y: 4, z: -10}
   areaHalfSize: {x: 32, y: 3, z: 80}
   minDistanceFromPlayer: 12
@@ -640,6 +641,7 @@ MonoBehaviour:
   flyPrefab: {fileID: 3967927677626340470, guid: bbbd19348f7104d4a8b5786eb0498a21, type: 3}
   targetCount: 5
   respawnDelay: 2
+  regrowNearCatch: 1
   areaCentre: {x: 0, y: 4, z: 45}
   areaHalfSize: {x: 32, y: 3, z: 25}
   minDistanceFromPlayer: 8
@@ -18024,9 +18026,6 @@ MonoBehaviour:
   verticalSpeed: 6
   acceleration: 30
   hoverBrake: 18
-  dartSpeed: 24
-  dartDuration: 0.25
-  dartCooldown: 0.8
   glideSpeed: 3.5
   glideDartRechargeScale: 2.2
   huskBurstSpeed: 22
@@ -45144,6 +45143,7 @@ MonoBehaviour:
   flyPrefab: {fileID: 3967927677626340470, guid: bbbd19348f7104d4a8b5786eb0498a21, type: 3}
   targetCount: 5
   respawnDelay: 2
+  regrowNearCatch: 1
   areaCentre: {x: 0, y: 4, z: -10}
   areaHalfSize: {x: 32, y: 3, z: 25}
   minDistanceFromPlayer: 8
@@ -72648,6 +72648,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1252321210}
   - component: {fileID: 1252321211}
+  - component: {fileID: 1252321212}
   m_Layer: 0
   m_Name: Model
   m_TagString: Untagged
@@ -72697,6 +72698,19 @@ MonoBehaviour:
   - {fileID: 624800874}
   flapsPerSecond: 18
   amplitudeDegrees: 30
+--- !u!114 &1252321212
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1252321209}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 574796613b203f4489d42c1cbf4002f6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: DragonflyHunter.Core::DragonflyHunter.Core.CreatureMeshSkin
+  kind: 1
 --- !u!1 &1253957454
 GameObject:
   m_ObjectHideFlags: 0
@@ -75536,6 +75550,7 @@ MonoBehaviour:
     fogDensity: 0.0075
     skyTint: {r: 0.3, g: 0.34, b: 0.52, a: 1}
     skyExposure: 0.22
+  usePalette: 1
 --- !u!108 &1265213880
 Light:
   m_ObjectHideFlags: 0
@@ -111497,6 +111512,7 @@ MonoBehaviour:
   flyPrefab: {fileID: 7147878205125186519, guid: 6134a09b339cbd54784e4c1213acd52d, type: 3}
   targetCount: 1
   respawnDelay: 25
+  regrowNearCatch: 1
   areaCentre: {x: 0, y: 4, z: -10}
   areaHalfSize: {x: 32, y: 3, z: 80}
   minDistanceFromPlayer: 12
@@ -111853,6 +111869,7 @@ MonoBehaviour:
   flyPrefab: {fileID: 3967927677626340470, guid: bbbd19348f7104d4a8b5786eb0498a21, type: 3}
   targetCount: 5
   respawnDelay: 2
+  regrowNearCatch: 1
   areaCentre: {x: 0, y: 4, z: -65}
   areaHalfSize: {x: 32, y: 3, z: 25}
   minDistanceFromPlayer: 8
@@ -113081,6 +113098,8 @@ MonoBehaviour:
   dayColor: {r: 1, g: 0.97, b: 0.85, a: 0.1}
   sunsetColor: {r: 1, g: 0.7, b: 0.4, a: 0.14}
   nearFade: {x: 3, y: 9}
+  minBeamElevation: 28
+  moteHeight: 2.5
 --- !u!1 &1970677653
 GameObject:
   m_ObjectHideFlags: 0

@@ -464,6 +464,18 @@ MonoBehaviour:
   strikeCooldown: 0.8
   grudgeSeconds: 8
   grudgeBiteRange: 3
+--- !u!114 &4410837261590428871
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5263889223683514465}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ba269b8a75e19e444bdc73867005d4fe, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DragonflyHunter.Networking.NpcPartLooks
 --- !u!1 &5270858530252362877
 GameObject:
   m_ObjectHideFlags: 0
@@ -506,6 +518,7 @@ GameObject:
   m_Component:
   - component: {fileID: 534993261770260613}
   - component: {fileID: 3065462456063916848}
+  - component: {fileID: 1648810528503458373}
   m_Layer: 0
   m_Name: Model
   m_TagString: Untagged
@@ -555,6 +568,19 @@ MonoBehaviour:
   - {fileID: 4142175501470615496}
   flapsPerSecond: 18
   amplitudeDegrees: 30
+--- !u!114 &1648810528503458373
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6030474744207610519}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 574796613b203f4489d42c1cbf4002f6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: DragonflyHunter.Core::DragonflyHunter.Core.CreatureMeshSkin
+  kind: 1
 --- !u!1 &6033654014438519724
 GameObject:
   m_ObjectHideFlags: 0
@@ -947,15 +973,3 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
---- !u!114 &4410837261590428871
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 5263889223683514465}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: ba269b8a75e19e444bdc73867005d4fe, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DragonflyHunter.Networking.NpcPartLooks

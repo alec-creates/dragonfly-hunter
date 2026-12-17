@@ -32,6 +32,10 @@ namespace DragonflyHunter.Adult
         private Renderer nativeAbdomen;
         private readonly List<Renderer> bodyRenderers = new List<Renderer>();
         private Material baseMaterial;
+        // The wings' own material (style B: the iridescent wing shader), so worn wings keep its sheen.
+        private Material wingTemplate;
+        private CreatureKind kind;
+        private float fill;
         private Transform eyeL, eyeR, mouth, forelegL, forelegR, abdomenTip;
         private float bodyScale = 1f;
         private bool found;
@@ -61,6 +65,7 @@ namespace DragonflyHunter.Adult
         /// </summary>
         public void Apply(SpeciesId body, IReadOnlyList<string> partIds)
         {
+            kind = body == SpeciesId.Dragonfly ? CreatureKind.Dragonfly : body == SpeciesId.PrayingMantis ? CreatureKind.Mantis : CreatureKind.None;
             for (int i = 0; i < parts.Length; i++) parts[i] = null;
             int count = partIds == null ? 0 : partIds.Count;
             for (int i = 0; i < count; i++)
@@ -85,12 +90,16 @@ namespace DragonflyHunter.Adult
                 if (pieces[i] != null) Destroy(pieces[i]);
             pieces.Clear();
 
+            // Style B: the mantis's body carries a little of its own colour as emission, a fill so it reads as green
+            // in shade and at night instead of a near-black blob. Eyes keep their own glint.
+            fill = kind == CreatureKind.Mantis ? MarshPalette.Load().mantisFill : 0f;
             PartLookStyle colour = PartLookStyles.For(parts[(int)PartSlot.Coloration].LookId);
             Material skin = MaterialFor(colour.Color, colour.Glow * 0.2f, colour.Metal);
             for (int i = 0; i < bodyRenderers.Count; i++) bodyRenderers[i].sharedMaterial = skin;
 
             BuildWings(PartLookStyles.For(parts[(int)PartSlot.Wings].LookId), colour);
-            BuildEyes(PartLookStyles.For(parts[(int)PartSlot.Eyes].LookId));
+            string eyeLook = parts[(int)PartSlot.Eyes].LookId;
+            BuildEyes(PartLookStyles.For(eyeLook), PartLookStyles.GlintsAtNight(eyeLook));
             BuildMouth(PartLookStyles.For(parts[(int)PartSlot.Mouth].LookId));
             BuildForelegs(PartLookStyles.For(parts[(int)PartSlot.Forelegs].LookId));
             BuildAbdomen(PartLookStyles.For(parts[(int)PartSlot.Abdomen].LookId), skin);
@@ -145,6 +154,7 @@ namespace DragonflyHunter.Adult
                 if (!pivot.name.StartsWith("WingPivot")) continue;
                 Transform blade = pivot.Find("Wing");
                 if (blade == null) continue;
+                if (wingTemplate == null && blade.TryGetComponent(out Renderer wingRenderer)) wingTemplate = wingRenderer.sharedMaterial;
                 wings.Add(new Wing
                 {
                     Blade = blade,
@@ -173,7 +183,7 @@ namespace DragonflyHunter.Adult
 
         private void BuildWings(PartLookStyle style, PartLookStyle colour)
         {
-            Material blade = MaterialFor(style.Color, style.Glow * 0.15f, style.Metal);
+            Material blade = MaterialFor(style.Color, style.Glow * 0.15f, style.Metal, wingTemplate);
             Material accent = MaterialFor(style.Accent, style.Glow, style.Metal);
             for (int i = 0; i < wings.Count; i++)
             {
@@ -224,11 +234,13 @@ namespace DragonflyHunter.Adult
             }
         }
 
-        private void BuildEyes(PartLookStyle style)
+        private void BuildEyes(PartLookStyle style, bool glint)
         {
             float headWidth = head != null ? head.localScale.x : 0.3f * bodyScale;
             float size = headWidth * style.Length;
-            Material eye = MaterialFor(style.Color, style.Glow, 0.3f);
+            Material eye = MaterialFor(style.Color, style.Glow, 0.3f, null);
+            // Style B: a mantis's eyes only catch the light, a little more at night (EyeGlints drives the emission).
+            if (glint) eye = EyeGlints.Track(eye);
             for (int s = -1; s <= 1; s += 2)
             {
                 Transform socket = s < 0 ? eyeL : eyeR;
@@ -241,7 +253,15 @@ namespace DragonflyHunter.Adult
                 }
                 bool brow = style.Shape == PartLookShape.BrowEyes;
                 Vector3 scale = brow ? new Vector3(size * 1.15f, size * 0.62f, size * 0.95f) : Vector3.one * size;
-                Piece(PrimitiveType.Sphere, socket, eye, "Eye", offset, scale, Quaternion.Euler(0f, 0f, -s * style.Angle));
+                Quaternion turn = Quaternion.Euler(0f, 0f, -s * style.Angle);
+                if (style.Shape == PartLookShape.CornerEyes)
+                {
+                    // Out to the head's top corners and turned a little outward, bulging past its silhouette.
+                    Vector3 hs = head != null ? head.localScale : Vector3.one * 0.2f * bodyScale;
+                    offset = new Vector3(s * hs.x * 0.3f, hs.y * 0.26f, -hs.z * 0.04f);
+                    turn = Quaternion.Euler(0f, s * 22f, -s * style.Angle);
+                }
+                Piece(PrimitiveType.Sphere, socket, eye, "Eye", offset, scale, turn);
                 if (brow)
                     Piece(PrimitiveType.Cube, socket, MaterialFor(style.Accent, 0f, 0f), "Brow",
                         new Vector3(s * size * 0.08f, size * 0.36f, size * 0.12f), new Vector3(size * 1.25f, size * 0.2f, size * 0.7f),
@@ -295,13 +315,7 @@ namespace DragonflyHunter.Adult
                 float reach = style.Angle * Mathf.Deg2Rad;
                 if (style.Shape == PartLookShape.RaptorLegs)
                 {
-                    // Upper arm forward and up, forearm folded back down: the praying pose.
-                    Vector3 up = new Vector3(s * 0.15f, 0.35f, 1f).normalized;
-                    Piece(PrimitiveType.Cube, socket, mat, "Foreleg", up * length * 0.5f, new Vector3(width, width, length), Quaternion.LookRotation(up));
-                    Vector3 elbow = up * length;
-                    Vector3 fold = new Vector3(0f, -1f, -0.35f).normalized;
-                    Piece(PrimitiveType.Cube, socket, accent, "Forearm", elbow + fold * length * 0.4f, new Vector3(width * 0.8f, width * 0.8f, length * 0.8f),
-                        Quaternion.LookRotation(fold));
+                    BuildRaptorLeg(socket, s, mat, accent, length, width);
                     continue;
                 }
                 Vector3 dir = new Vector3(s * 0.25f, -Mathf.Cos(reach), Mathf.Sin(reach)).normalized;
@@ -320,6 +334,32 @@ namespace DragonflyHunter.Adult
                             new Vector3(width * 0.5f, width * 0.5f, length * 0.25f), Quaternion.LookRotation(Vector3.forward + Vector3.up * 0.3f));
                 }
             }
+        }
+
+        /// <summary>
+        /// A mantis's raptorial foreleg in the praying pose (style B, after the 05_mantis_grab concept): the coxa hangs
+        /// forward and down from the prothorax, the spiked femur rises in front of the thorax, and the tibia folds back
+        /// tight along the femur's underside with its spines facing in and the claw hooked up. Directions are in the
+        /// model's space, which is pitched up into the stance, so the femur stands almost upright in the world.
+        /// </summary>
+        private void BuildRaptorLeg(Transform socket, int s, Material mat, Material accent, float length, float width)
+        {
+            Vector3 coxaDir = new Vector3(s * 0.15f, -0.80f, 0.58f).normalized;
+            float coxaLength = length * 0.5f;
+            Piece(PrimitiveType.Cube, socket, mat, "Coxa", coxaDir * coxaLength * 0.5f, new Vector3(width * 1.1f, width * 1.1f, coxaLength),
+                Quaternion.LookRotation(coxaDir, Vector3.up));
+
+            Vector3 hip = coxaDir * coxaLength;
+            Vector3 femurDir = new Vector3(s * 0.06f, 0.42f, 0.90f).normalized;
+            Quaternion femur = Quaternion.LookRotation(femurDir, Vector3.up);
+            Piece(PrimitiveType.Cube, socket, mat, "Foreleg", hip + femurDir * length * 0.5f, new Vector3(width, width * 1.4f, length), femur);
+
+            // Folded back down along the femur's underside, angled a little away from it.
+            Vector3 knee = hip + femurDir * length + femur * new Vector3(0f, -width * 0.55f, 0f);
+            Vector3 tibiaDir = femur * new Vector3(0f, -0.28f, -1f).normalized;
+            float tibiaLength = length * 0.8f;
+            Piece(PrimitiveType.Cube, socket, accent, "Forearm", knee + tibiaDir * tibiaLength * 0.5f,
+                new Vector3(width * 0.8f, width * 0.8f, tibiaLength), Quaternion.LookRotation(tibiaDir, femur * Vector3.up));
         }
 
         private void BuildAbdomen(PartLookStyle style, Material skin)
@@ -376,6 +416,11 @@ namespace DragonflyHunter.Adult
         {
             GameObject go = GameObject.CreatePrimitive(type);
             go.name = name;
+            // Style B: the creature's own modelled piece where it has one, else the faceted primitive.
+            // TODO(style B): eyes, jaws, proboscis, spines and the non-default abdomen shapes are still faceted
+            // primitives; give them modelled meshes in CreatureMeshSet when they get their art pass.
+            Mesh styled = CreatureSkin.PieceMesh(kind, name);
+            go.GetComponent<MeshFilter>().sharedMesh = styled != null ? styled : LowPolyMesh.Primitive(type);
             // Looks only: a part must never bump, catch or block anything.
             Collider collider = go.GetComponent<Collider>();
             collider.enabled = false;
@@ -393,12 +438,19 @@ namespace DragonflyHunter.Adult
         }
 
         /// <summary>One shared material per colour, glow and finish, cloned from the body's own so it keeps its shader.</summary>
-        private Material MaterialFor(Color color, float glow, float metal)
+        private Material MaterialFor(Color color, float glow, float metal) => MaterialFor(color, Mathf.Max(glow, fill), metal, null);
+
+        /// <summary>As above, cloned from <paramref name="template"/> when given (the wing's own, see-through material).</summary>
+        private Material MaterialFor(Color color, float glow, float metal, Material template)
         {
-            string key = ColorUtility.ToHtmlStringRGB(color) + "/" + glow.ToString("0.00") + "/" + metal.ToString("0.00");
+            Material source = template != null ? template : baseMaterial;
+            string key = ColorUtility.ToHtmlStringRGB(color) + "/" + glow.ToString("0.00") + "/" + metal.ToString("0.00") +
+                         (template != null ? "/" + template.name : "");
             if (materials.TryGetValue(key, out Material cached) && cached != null) return cached;
-            Material material = baseMaterial != null ? new Material(baseMaterial) : new Material(Shader.Find("Universal Render Pipeline/Lit"));
+            Material material = source != null ? new Material(source) : new Material(Shader.Find("Universal Render Pipeline/Lit"));
             material.name = "PartLook " + key;
+            // A see-through template keeps its own alpha.
+            if (template != null && template.HasProperty(BaseColorId)) color.a = template.GetColor(BaseColorId).a;
             if (material.HasProperty(BaseColorId)) material.SetColor(BaseColorId, color);
             if (material.HasProperty(ColorId)) material.SetColor(ColorId, color);
             if (material.HasProperty(MetallicId)) material.SetFloat(MetallicId, metal);

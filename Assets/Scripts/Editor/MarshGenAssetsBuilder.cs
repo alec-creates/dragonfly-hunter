@@ -47,6 +47,9 @@ namespace DragonflyHunter.EditorTools
                     new MarshFoliageBuilder.WindStorm(0.25f, 1.5f, 0.5f, 0.3f)),
                 MarshFoliageBuilder.Foliage(wind, "FernFrond", new Color(0.18f, 0.36f, 0.16f), new Color(0.40f, 0.58f, 0.26f), 0.06f,
                     new MarshFoliageBuilder.WindStorm(0.3f, 1.2f, 0.5f, 0.35f)));
+            MarshLook.MarkBroadLeaf(look.SkunkCabbage);
+            MarshLook.MarkBroadLeaf(look.Arrowhead);
+            MarshLook.MarkBroadLeaf(look.FernFrond);
             EditorUtility.SetDirty(look);
 
             GameObject sync = SyncPrefab();

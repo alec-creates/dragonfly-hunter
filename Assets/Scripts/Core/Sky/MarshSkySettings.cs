@@ -73,10 +73,10 @@ namespace DragonflyHunter.Core
         [Range(0f, 2f)] public float skyIntensity = 1f;
         public SkyColors day = new SkyColors
         {
-            zenith = new Color(0.30f, 0.50f, 0.78f),
-            horizon = new Color(0.68f, 0.79f, 0.86f),
-            cloudLit = new Color(1.00f, 0.99f, 0.96f),
-            cloudShade = new Color(0.66f, 0.72f, 0.80f),
+            zenith = new Color(0.46f, 0.55f, 0.60f),
+            horizon = new Color(0.80f, 0.77f, 0.64f),
+            cloudLit = new Color(1.00f, 0.94f, 0.80f),
+            cloudShade = new Color(0.66f, 0.66f, 0.62f),
             silhouette = new Color(0.17f, 0.24f, 0.19f),
             ground = new Color(0.36f, 0.40f, 0.26f),
         };
@@ -91,8 +91,8 @@ namespace DragonflyHunter.Core
         };
         public SkyColors night = new SkyColors
         {
-            zenith = new Color(0.025f, 0.045f, 0.13f),
-            horizon = new Color(0.12f, 0.16f, 0.30f),
+            zenith = new Color(0.02f, 0.045f, 0.09f),
+            horizon = new Color(0.07f, 0.14f, 0.18f),
             cloudLit = new Color(0.24f, 0.28f, 0.42f),
             cloudShade = new Color(0.06f, 0.08f, 0.15f),
             silhouette = new Color(0.03f, 0.04f, 0.07f),
@@ -165,7 +165,7 @@ namespace DragonflyHunter.Core
         [Tooltip("Scales the day cycle's fog density: higher hides the ground edge sooner.")]
         [Range(0f, 3f)] public float fogDensityScale = 1f;
         [Tooltip("How far the fog colour is pulled toward the sky's horizon colour, so ground and sky meet without a seam.")]
-        [Range(0f, 1f)] public float fogSkyMatch = 0.65f;
+        [Range(0f, 1f)] public float fogSkyMatch = 0.3f;
 
         [Header("Weather")]
         [Tooltip("How far the weather's sky darkness may dim the sky, 0 (never) to 1 (fully overcast in the darkest weather).")]
