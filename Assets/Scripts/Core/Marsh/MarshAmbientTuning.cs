@@ -18,6 +18,10 @@ namespace DragonflyHunter.Core
         public float LilyPadClumping { get; set; } = 0.65f;
         public float LilyFlowerChance { get; set; } = 0.15f;
         public int LilyPadsPerPondMax { get; set; } = 40;
+        /// <summary>Pads at least this radius shelter a small bug from the rain (<see cref="MarshShelters.ForLilyPad"/>).</summary>
+        public float LilyPadShelterMinSize { get; set; } = 0.85f;
+        /// <summary>How high over a big pad a small bug stays sheltered.</summary>
+        public float LilyPadShelterHeight { get; set; } = 0.45f;
 
         public float FireflyHeight { get; set; } = 1.7f;
         public float FlySwarmHeight { get; set; } = 1.4f;
@@ -40,6 +44,8 @@ namespace DragonflyHunter.Core
             t.LilyPadClumping = Mathf.Clamp01(LilyPadClumping);
             t.LilyFlowerChance = Mathf.Clamp01(LilyFlowerChance);
             t.LilyPadsPerPondMax = Mathf.Max(0, LilyPadsPerPondMax);
+            t.LilyPadShelterMinSize = Mathf.Max(0f, LilyPadShelterMinSize);
+            t.LilyPadShelterHeight = Mathf.Max(0f, LilyPadShelterHeight);
             t.FireflyHeight = Mathf.Max(0.2f, FireflyHeight);
             t.FlySwarmHeight = Mathf.Max(0.2f, FlySwarmHeight);
             t.GlowClustersPerPond = Mathf.Max(0, GlowClustersPerPond);

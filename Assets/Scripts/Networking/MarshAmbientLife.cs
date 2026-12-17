@@ -74,8 +74,9 @@ namespace DragonflyHunter.Networking
         public void Build(MarshLayout layout, Transform root, MarshGenSettings tunables)
         {
             Clear();
-            Layout = MarshAmbientPlanner.Plan(layout, tunables.ToAmbientTuning());
-            BuildLilyPads(root);
+            MarshAmbientTuning tuning = tunables.ToAmbientTuning();
+            Layout = MarshAmbientPlanner.Plan(layout, tuning);
+            BuildLilyPads(root, tuning);
             BuildGlow(root, layout.Seed);
             MoveSwarms(fireflies, Layout.Fireflies);
             MoveSwarms(gnats, Layout.FlySwarms);
@@ -107,7 +108,7 @@ namespace DragonflyHunter.Networking
 
         // ---------- Lily pads ----------
 
-        private void BuildLilyPads(Transform root)
+        private void BuildLilyPads(Transform root, MarshAmbientTuning tuning)
         {
             IReadOnlyList<MarshLilyPad> pads = Layout.LilyPads;
             if (pads.Count == 0) return;
@@ -117,6 +118,23 @@ namespace DragonflyHunter.Networking
             Part(holder, "PadsDark", MarshAmbientMeshes.LilyPads(pads, true), Borrow("LilyPadDark") ?? Borrow("LilyPad"), false);
             Part(holder, "Flowers", MarshAmbientMeshes.LilyFlowers(pads, false), Borrow("LilyFlower"), false);
             Part(holder, "FlowerHearts", MarshAmbientMeshes.LilyFlowers(pads, true), Borrow("LilyHeart"), false);
+
+            // Big pads keep the rain off a small bug hugging them (a moth), not off a dragonfly.
+            Transform shelters = null;
+            for (int i = 0; i < pads.Count; i++)
+            {
+                if (!MarshShelters.ForLilyPad(pads[i], tuning.LilyPadShelterMinSize, tuning.LilyPadShelterHeight, out ShelterZone zone))
+                    continue;
+                if (shelters == null)
+                {
+                    shelters = new GameObject("PadShelters").transform;
+                    shelters.SetParent(holder, false);
+                }
+                var marker = new GameObject("Shelter");
+                marker.transform.SetParent(shelters, false);
+                marker.transform.position = new Vector3(zone.Centre.x, zone.Top, zone.Centre.y);
+                marker.AddComponent<ShelterMarker>().Configure(zone.Radius, zone.Top - zone.Bottom, true);
+            }
         }
 
         // ---------- Glow ----------

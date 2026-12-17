@@ -21,7 +21,8 @@ namespace DragonflyHunter.Core
             List<MarshFoodPatch> foodPatches,
             List<MarshHazardSpot> hazards,
             List<MarshSpawnZone> npcSpawnZones,
-            List<MarshPlayerSpawn> playerSpawns)
+            List<MarshPlayerSpawn> playerSpawns,
+            List<MarshShelterPlant> shelterPlants = null)
         {
             Seed = seed;
             Bounds = bounds;
@@ -34,6 +35,7 @@ namespace DragonflyHunter.Core
             Hazards = hazards;
             NpcSpawnZones = npcSpawnZones;
             PlayerSpawns = playerSpawns;
+            ShelterPlants = shelterPlants ?? new List<MarshShelterPlant>();
         }
 
         public int Seed { get; }
@@ -52,6 +54,9 @@ namespace DragonflyHunter.Core
         public IReadOnlyList<MarshHazardSpot> Hazards { get; }
         public IReadOnlyList<MarshSpawnZone> NpcSpawnZones { get; }
         public IReadOnlyList<MarshPlayerSpawn> PlayerSpawns { get; }
+
+        /// <summary>Broad-leaf plants by the ponds (skunk cabbage on the banks, arrowhead in the shallows).</summary>
+        public IReadOnlyList<MarshShelterPlant> ShelterPlants { get; }
 
         /// <summary>
         /// A fingerprint of the whole layout, rounded to millimetres. A client can compare it with the host's to catch a
@@ -94,6 +99,12 @@ namespace DragonflyHunter.Core
 
             Mix(ref h, PlayerSpawns.Count);
             foreach (MarshPlayerSpawn p in PlayerSpawns) { Mix(ref h, p.Position); Mix(ref h, p.Yaw); }
+
+            Mix(ref h, ShelterPlants.Count);
+            foreach (MarshShelterPlant s in ShelterPlants)
+            {
+                Mix(ref h, (int)s.Kind); Mix(ref h, s.PondIndex); Mix(ref h, s.Position); Mix(ref h, s.Yaw); Mix(ref h, s.Size);
+            }
             return h;
         }
 

@@ -64,6 +64,15 @@ namespace DragonflyHunter.Core
         [Tooltip("Least distance between two hazard plants, in metres.")]
         [SerializeField] private float hazardSpacing = 6f;
 
+        [Header("Broad-leaf shelter plants")]
+        [Tooltip("Skunk cabbages on the damp bank around each pond. Bugs under their leaves are out of the rain.")]
+        [SerializeField] private int skunkCabbagePerPond = 3;
+        [Tooltip("Arrowheads standing in each pond's shallows. Bugs under their leaves are out of the rain.")]
+        [SerializeField] private int arrowheadPerPond = 4;
+        [Tooltip("Smallest and largest plant, as a scale on its leaves and the dry space under them.")]
+        [SerializeField] private float broadLeafSizeMin = 0.85f;
+        [SerializeField] private float broadLeafSizeMax = 1.25f;
+
         [Header("Spawns")]
         [SerializeField] private int playerSpawnCount = MarshEcosystemConfig.DefaultPlayerCap;
         [Tooltip("Least distance from a player spawn to any hazard plant or other player spawn, in metres.")]
@@ -111,6 +120,10 @@ namespace DragonflyHunter.Core
         [SerializeField] private float lilyPadShoreGap = 0.8f;
         [Range(0f, 1f)]
         [SerializeField] private float lilyFlowerChance = 0.15f;
+        [Tooltip("Pads at least this wide (radius, metres) shelter a small bug, such as a moth, from the rain.")]
+        [SerializeField] private float lilyPadShelterMinSize = 0.85f;
+        [Tooltip("How high over a big pad a small bug is still sheltered, in metres.")]
+        [SerializeField] private float lilyPadShelterHeight = 0.45f;
 
         [Header("Ambient life")]
         [Tooltip("Height of firefly swarms above the ground or water, in metres.")]
@@ -181,6 +194,8 @@ namespace DragonflyHunter.Core
             LilyPadSizeMax = lilyPadSizeMax,
             LilyPadShoreGap = lilyPadShoreGap,
             LilyFlowerChance = lilyFlowerChance,
+            LilyPadShelterMinSize = lilyPadShelterMinSize,
+            LilyPadShelterHeight = lilyPadShelterHeight,
             FireflyHeight = fireflyHeight,
             FlySwarmHeight = flySwarmHeight,
             GlowClustersPerPond = glowClustersPerPond,
@@ -227,6 +242,10 @@ namespace DragonflyHunter.Core
             SnapTrapWeight = snapTrapWeight,
             BroadFernWeight = broadFernWeight,
             HazardSpacing = hazardSpacing,
+            SkunkCabbagePerPond = skunkCabbagePerPond,
+            ArrowheadPerPond = arrowheadPerPond,
+            BroadLeafSizeMin = broadLeafSizeMin,
+            BroadLeafSizeMax = broadLeafSizeMax,
             PlayerSpawnCount = playerSpawnCount,
             SpawnSafetyRadius = spawnSafetyRadius,
             NpcSpawnZoneCount = npcSpawnZoneCount,
@@ -246,6 +265,10 @@ namespace DragonflyHunter.Core
             outerBankRise = Mathf.Max(0.5f, outerBankRise);
             outerBankReach = Mathf.Max(outerBankRise + 1f, outerBankReach);
             lilyPadSizeMax = Mathf.Max(lilyPadSizeMin, lilyPadSizeMax);
+            skunkCabbagePerPond = Mathf.Max(0, skunkCabbagePerPond);
+            arrowheadPerPond = Mathf.Max(0, arrowheadPerPond);
+            broadLeafSizeMax = Mathf.Max(broadLeafSizeMin, broadLeafSizeMax);
+            lilyPadShelterHeight = Mathf.Max(0f, lilyPadShelterHeight);
             glowClustersPerPond = Mathf.Max(0, glowClustersPerPond);
             rippleInterval = Mathf.Max(0.05f, rippleInterval);
             rippleSize = Mathf.Max(0.05f, rippleSize);

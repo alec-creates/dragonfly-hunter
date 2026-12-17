@@ -15,7 +15,8 @@ namespace DragonflyHunter.Networking
     /// Builds the live marsh from a seed (<see cref="MarshGenerator"/>) whenever a scene with a <see cref="LiveMarsh"/>
     /// loads: the ground with its soil skirt, pond water from each shoreline, reed beds, logs and rocks, the nectar
     /// flowers and larva leaves of every food patch (handed to <see cref="MarshFood"/> for regrowth), the hazard plants
-    /// (handed to <see cref="MarshHazards"/>), the NPC spawn zones (<see cref="MarshNpcSpawner"/>), the player starts
+    /// (handed to <see cref="MarshHazards"/>), the broad-leaf shelter plants by the ponds, the NPC spawn zones
+    /// (<see cref="MarshNpcSpawner"/>), the player starts
     /// (a new adult appears on one, and the host uses them for a spawn without a position) and the terrarium glass
     /// (<see cref="TerrariumGlassWall"/>) with the bank outside it, and the ambient life (<see cref="MarshAmbientLife"/>:
     /// lily pads, glow, fireflies, gnats, ripples, sunbeams; reeds sway with a <see cref="ReedBreeze"/>). The generated
@@ -42,6 +43,7 @@ namespace DragonflyHunter.Networking
         private const float LeafHeight = 0.08f;
         private const float HostPlantHeight = 1.2f;
         private const float ZoneMargin = 1f;
+        private const int ShelterPlantVariants = 4;
         // MothLarvaController keeps to a box this size round its habitat's centre.
         private static readonly Vector2 LarvaReach = new Vector2(10f, 14f);
         private static readonly Vector2 MeadowReach = new Vector2(11f, 15f);
@@ -239,6 +241,7 @@ namespace DragonflyHunter.Networking
             BuildPonds();
             BuildReeds();
             BuildObstacles();
+            BuildShelterPlants();
             BuildFood();
             BuildGlass();
             ambient.Build(Layout, root, Tunables);
@@ -253,7 +256,7 @@ namespace DragonflyHunter.Networking
             hazardsPlanted = false;
             foodScanned = false;
             Debug.Log($"Dragonfly Hunter: marsh {SeedCode}: {Layout.Ponds.Count} ponds, {Layout.Hazards.Count} hazard plants, " +
-                      $"{Layout.FoodPatches.Count} food patches.");
+                      $"{Layout.ShelterPlants.Count} shelter plants, {Layout.FoodPatches.Count} food patches.");
         }
 
         /// <summary>Takes away the last build. Immediate, so a rescan right after finds only the new food.</summary>
@@ -434,6 +437,40 @@ namespace DragonflyHunter.Networking
                     collider.sharedMesh = Primitive(PrimitiveType.Sphere);
                     collider.convex = true;
                 }
+            }
+        }
+
+        /// <summary>
+        /// Skunk cabbage on the banks and arrowhead in the shallows, each with a <see cref="ShelterMarker"/> under its
+        /// leaves so rain does not slow a bug beneath. A few mesh variants per kind are shared by every plant.
+        /// </summary>
+        private void BuildShelterPlants()
+        {
+            if (Layout.ShelterPlants.Count == 0) return;
+            var holder = new GameObject("ShelterPlants");
+            holder.transform.SetParent(root, false);
+            var meshes = new Mesh[2 * ShelterPlantVariants];
+            for (int i = 0; i < Layout.ShelterPlants.Count; i++)
+            {
+                MarshShelterPlant plant = Layout.ShelterPlants[i];
+                int variant = (int)plant.Kind * ShelterPlantVariants + (i % ShelterPlantVariants);
+                if (meshes[variant] == null)
+                    meshes[variant] = Own(ShelterPlantMeshes.Plant(plant.Kind, unchecked(Layout.Seed * 31 + variant)));
+
+                bool arrowhead = plant.Kind == MarshShelterPlantKind.Arrowhead;
+                Material material = look != null ? (arrowhead ? look.Arrowhead : look.SkunkCabbage) : null;
+                if (material == null) material = Own(NewLit(arrowhead ? new Color(0.3f, 0.5f, 0.22f) : new Color(0.34f, 0.5f, 0.22f)));
+                float baseHeight = MarshShelters.BaseHeight(Layout, plant);
+                GameObject go = MeshObject(arrowhead ? "Arrowhead" : "SkunkCabbage", holder.transform, meshes[variant], material);
+                go.transform.SetPositionAndRotation(new Vector3(plant.Position.x, baseHeight, plant.Position.y),
+                    Quaternion.Euler(0f, plant.Yaw, 0f));
+                go.transform.localScale = Vector3.one * plant.Size;
+
+                ShelterZone zone = MarshShelters.ForPlant(plant, baseHeight);
+                var marker = new GameObject("Shelter");
+                marker.transform.SetParent(holder.transform, false);
+                marker.transform.position = new Vector3(zone.Centre.x, zone.Top, zone.Centre.y);
+                marker.AddComponent<ShelterMarker>().Configure(zone.Radius, zone.Top - zone.Bottom);
             }
         }
 

@@ -74,31 +74,58 @@ namespace DragonflyHunter.EditorTools
 
         private static Palette MakePalette()
         {
-            Shader wind = Shader.Find("DragonflyHunter/WindFoliage");
-            if (wind == null || ShaderUtil.ShaderHasError(wind))
-            {
-                Debug.LogWarning("Dragonfly Hunter: the WindFoliage shader did not compile, so reeds and grass use plain URP Lit and will not sway.");
-                wind = null;
-            }
+            Shader wind = WindShader();
             return new Palette
             {
                 Reeds = new[]
                 {
-                    Foliage(wind, "ReedGreen", new Color(0.30f, 0.52f, 0.22f), new Color(0.55f, 0.68f, 0.33f), 0.35f),
-                    Foliage(wind, "ReedOlive", new Color(0.36f, 0.50f, 0.20f), new Color(0.62f, 0.66f, 0.32f), 0.35f),
-                    Foliage(wind, "ReedDeep", new Color(0.22f, 0.42f, 0.20f), new Color(0.42f, 0.60f, 0.30f), 0.35f),
-                    Foliage(wind, "ReedStraw", new Color(0.44f, 0.52f, 0.26f), new Color(0.72f, 0.68f, 0.40f), 0.35f),
+                    Foliage(wind, "ReedGreen", new Color(0.30f, 0.52f, 0.22f), new Color(0.55f, 0.68f, 0.33f), 0.35f, ReedStorm),
+                    Foliage(wind, "ReedOlive", new Color(0.36f, 0.50f, 0.20f), new Color(0.62f, 0.66f, 0.32f), 0.35f, ReedStorm),
+                    Foliage(wind, "ReedDeep", new Color(0.22f, 0.42f, 0.20f), new Color(0.42f, 0.60f, 0.30f), 0.35f, ReedStorm),
+                    Foliage(wind, "ReedStraw", new Color(0.44f, 0.52f, 0.26f), new Color(0.72f, 0.68f, 0.40f), 0.35f, ReedStorm),
                 },
-                Bulrush = Foliage(wind, "Bulrush", new Color(0.20f, 0.36f, 0.17f), new Color(0.30f, 0.48f, 0.22f), 0.22f),
-                CattailHead = Foliage(wind, "CattailHead", new Color(0.36f, 0.22f, 0.12f), new Color(0.42f, 0.27f, 0.15f), 0.35f),
-                Grass = Foliage(wind, "MarshGrass", new Color(0.30f, 0.44f, 0.19f), new Color(0.55f, 0.64f, 0.30f), 0.12f),
-                MeadowGrass = Foliage(wind, "MeadowGrass", new Color(0.42f, 0.58f, 0.24f), new Color(0.70f, 0.76f, 0.38f), 0.10f),
-                MantisReed = Foliage(wind, "MantisReeds", new Color(0.20f, 0.38f, 0.15f), new Color(0.32f, 0.50f, 0.20f), 0.3f),
+                Bulrush = Foliage(wind, "Bulrush", new Color(0.20f, 0.36f, 0.17f), new Color(0.30f, 0.48f, 0.22f), 0.22f,
+                    new WindStorm(0.5f, 0.8f, 0.35f, 0.7f)),
+                CattailHead = Foliage(wind, "CattailHead", new Color(0.36f, 0.22f, 0.12f), new Color(0.42f, 0.27f, 0.15f), 0.35f, ReedStorm),
+                Grass = Foliage(wind, "MarshGrass", new Color(0.30f, 0.44f, 0.19f), new Color(0.55f, 0.64f, 0.30f), 0.12f,
+                    new WindStorm(0.3f, 1.2f, 0.3f, 0.35f)),
+                MeadowGrass = Foliage(wind, "MeadowGrass", new Color(0.42f, 0.58f, 0.24f), new Color(0.70f, 0.76f, 0.38f), 0.10f,
+                    new WindStorm(0.15f, 1.2f, 0.3f, 0.18f)),
+                MantisReed = Foliage(wind, "MantisReeds", new Color(0.20f, 0.38f, 0.15f), new Color(0.32f, 0.50f, 0.20f), 0.3f,
+                    new WindStorm(0.6f, 1f, 0.4f, 0.8f)),
             };
         }
 
+        private static readonly WindStorm ReedStorm = new WindStorm(0.7f, 1f, 0.4f, 0.9f);
+
+        /// <summary>How a WindFoliage material moves in bad weather (see the shader's storm properties).</summary>
+        internal readonly struct WindStorm
+        {
+            public readonly float Lean;
+            public readonly float Flutter;
+            public readonly float RainStir;
+            public readonly float MaxBend;
+
+            public WindStorm(float lean, float flutter, float rainStir, float maxBend)
+            {
+                Lean = lean;
+                Flutter = flutter;
+                RainStir = rainStir;
+                MaxBend = maxBend;
+            }
+        }
+
+        /// <summary>The WindFoliage shader, or null (with a warning) if it failed to compile.</summary>
+        internal static Shader WindShader()
+        {
+            Shader wind = Shader.Find("DragonflyHunter/WindFoliage");
+            if (wind != null && !ShaderUtil.ShaderHasError(wind)) return wind;
+            Debug.LogWarning("Dragonfly Hunter: the WindFoliage shader did not compile, so reeds and grass use plain URP Lit and will not sway.");
+            return null;
+        }
+
         /// <summary>A WindFoliage material, or plain Lit in the base colour if the shader failed to compile.</summary>
-        private static Material Foliage(Shader wind, string name, Color baseColor, Color tip, float strength)
+        internal static Material Foliage(Shader wind, string name, Color baseColor, Color tip, float strength, WindStorm storm)
         {
             Material mat = SceneBuildUtils.MakeMaterial(name, baseColor);
             if (wind == null) return mat;
@@ -106,6 +133,10 @@ namespace DragonflyHunter.EditorTools
             mat.SetColor("_BaseColor", baseColor);
             mat.SetColor("_TipColor", tip);
             mat.SetFloat("_WindStrength", strength);
+            mat.SetFloat("_StormLean", storm.Lean);
+            mat.SetFloat("_StormFlutter", storm.Flutter);
+            mat.SetFloat("_RainStir", storm.RainStir);
+            mat.SetFloat("_MaxBend", storm.MaxBend);
             EditorUtility.SetDirty(mat);
             return mat;
         }

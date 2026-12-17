@@ -32,6 +32,44 @@ namespace DragonflyHunter.Core
             return Mathf.Max(lowest - WaterBelowShore, bed + 0.05f);
         }
 
+        /// <summary>
+        /// How far the shoreline is from the pond's centre in <paramref name="direction"/> (a unit X/Z vector): the nearest
+        /// crossing of that ray with the outline, or the nominal radius if it somehow misses. Only +, -, * and / so the
+        /// generator can use it in accept/reject decisions and get the same answer on every machine.
+        /// </summary>
+        public static float ShoreDistance(MarshPond pond, Vector2 direction)
+        {
+            IReadOnlyList<Vector2> outline = pond.Outline;
+            float best = float.MaxValue;
+            for (int i = 0; i < outline.Count; i++)
+            {
+                Vector2 a = outline[i];
+                Vector2 e = outline[(i + 1) % outline.Count] - a;
+                float denom = direction.x * e.y - direction.y * e.x;
+                if (denom > -1e-9f && denom < 1e-9f) continue;
+                Vector2 w = a - pond.Center;
+                float t = (w.x * e.y - w.y * e.x) / denom;
+                float u = (w.x * direction.y - w.y * direction.x) / denom;
+                if (t > 0f && u >= 0f && u <= 1f && t < best) best = t;
+            }
+            return best < float.MaxValue ? best : pond.Radius;
+        }
+
+        /// <summary>True when <paramref name="point"/> (world X/Z) is inside the pond's shoreline.</summary>
+        public static bool InWater(MarshPond pond, Vector2 point)
+        {
+            IReadOnlyList<Vector2> outline = pond.Outline;
+            bool inside = false;
+            for (int i = 0, j = outline.Count - 1; i < outline.Count; j = i++)
+            {
+                Vector2 a = outline[i];
+                Vector2 b = outline[j];
+                if ((a.y > point.y) != (b.y > point.y) && point.x < (b.x - a.x) * (point.y - a.y) / (b.y - a.y) + a.x)
+                    inside = !inside;
+            }
+            return inside;
+        }
+
         /// <summary>The pond furthest north (largest Z): eggs are laid there. -1 when the marsh has no pond.</summary>
         public static int GoalPondIndex(MarshLayout layout)
         {

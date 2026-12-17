@@ -40,6 +40,9 @@ namespace DragonflyHunter.Core
             return species == SpeciesId.Moth ? MothSpeedMultiplier(rain, tuning) : 1f;
         }
 
+        /// <summary>A moth is small enough to tuck in under low cover, like a big lily pad; dragonflies and mantises are not.</summary>
+        public static bool FitsLowShelter(SpeciesId species) => species == SpeciesId.Moth;
+
         /// <summary>Multiplier on how far anything can be seen: 1 when dry, MinVisibility in full rain.</summary>
         public static float VisibilityMultiplier(float rain, in WeatherEffectTuning tuning)
         {

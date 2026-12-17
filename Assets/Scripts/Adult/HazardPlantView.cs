@@ -19,7 +19,10 @@ namespace DragonflyHunter.Adult
         private const float ShakeSeconds = 0.45f;
 
         private static readonly Dictionary<int, Material> materials = new Dictionary<int, Material>();
+        private static readonly Dictionary<int, Material> frondMaterials = new Dictionary<int, Material>();
+        private static readonly Mesh[] frondMeshes = new Mesh[2 * FrondPhases];
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
+        private static readonly int TipColorId = Shader.PropertyToID("_TipColor");
         private static readonly int SmoothnessId = Shader.PropertyToID("_Smoothness");
 
         private readonly List<Transform> limbs = new List<Transform>();
@@ -40,7 +43,12 @@ namespace DragonflyHunter.Adult
 
         // Domain reload is off in this project: drop materials made in an earlier play session.
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetStatics() => materials.Clear();
+        private static void ResetStatics()
+        {
+            materials.Clear();
+            frondMaterials.Clear();
+            System.Array.Clear(frondMeshes, 0, frondMeshes.Length);
+        }
 
         /// <summary>Makes a plant's visual at <paramref name="position"/>. <paramref name="seed"/> varies the details.</summary>
         public static HazardPlantView Create(HazardPlant plant, Vector3 position, float yaw, float scale, int seed, Transform parent)
@@ -166,10 +174,10 @@ namespace DragonflyHunter.Adult
 
         private void AnimateFern(float t)
         {
-            // The weather's wind (WeatherWindSway's shader global, 0 calm to 1 gale) tosses the fronds like the reeds.
-            float wind = Mathf.Clamp01(Shader.GetGlobalFloat(WeatherWindSway.SwayId));
-            float amplitude = 1.5f + wind * 6f + rustle * 5f;
-            float speed = 0.8f + wind * 1.6f + rustle * 5f;
+            // The weather's wind bends the fronds in the WindFoliage shader, like the reeds; this is the frond's own slow
+            // nod and the rustle when something hides inside.
+            float amplitude = 1.5f + rustle * 5f;
+            float speed = 0.8f + rustle * 5f;
             for (int i = 0; i < limbs.Count; i++)
             {
                 float a = Mathf.Sin(t * speed + i * 0.9f) * amplitude;
@@ -260,11 +268,15 @@ namespace DragonflyHunter.Adult
 
         private const float FernCanopyHeight = 1f;
         private const float FernCanopyRadius = 1.2f;
+        // Fronds sway in the WindFoliage shader: uv.y climbs to FrondTipUv along the frond, then to 1 along its tip.
+        private const float FrondTipUv = 0.8f;
+        private const int FrondPhases = 4;
 
         private void BuildFern(HazardPlant plant, System.Random rng)
         {
-            Material main = MaterialFor(plant.MainColor, 0.25f);
-            Material light = MaterialFor(plant.AccentColor, 0.25f);
+            Material main = FrondMaterialFor(plant.MainColor) ?? MaterialFor(plant.MainColor, 0.25f);
+            Material light = FrondMaterialFor(plant.AccentColor) ?? MaterialFor(plant.AccentColor, 0.25f);
+            bool swaying = main.HasProperty(TipColorId);
             const int count = 8;
             for (int i = 0; i < count; i++)
             {
@@ -274,10 +286,16 @@ namespace DragonflyHunter.Adult
                 Transform pivot = Pivot("Frond", transform, new Vector3(0f, 0.05f, 0f), Quaternion.Euler(-rise, yaw, 0f));
                 Material m = i % 2 == 0 ? main : light;
                 float length = 1.3f + (float)rng.NextDouble() * 0.4f;
-                Part(PrimitiveType.Sphere, pivot, m, new Vector3(0f, 0f, length * 0.5f), Quaternion.identity, new Vector3(0.5f, 0.03f, length), true);
+                GameObject frond = Part(PrimitiveType.Sphere, pivot, m, new Vector3(0f, 0f, length * 0.5f), Quaternion.identity, new Vector3(0.5f, 0.03f, length), true);
                 // The tip arches back down.
                 Transform tip = Pivot("Tip", pivot, new Vector3(0f, 0f, length * 0.9f), Quaternion.Euler(rise * 0.9f + 10f, 0f, 0f));
-                Part(PrimitiveType.Sphere, tip, m, new Vector3(0f, 0f, 0.35f), Quaternion.identity, new Vector3(0.36f, 0.025f, 0.75f), false);
+                GameObject frondTip = Part(PrimitiveType.Sphere, tip, m, new Vector3(0f, 0f, 0.35f), Quaternion.identity, new Vector3(0.36f, 0.025f, 0.75f), false);
+                if (swaying)
+                {
+                    int phase = i % FrondPhases;
+                    frond.GetComponent<MeshFilter>().sharedMesh = FrondMesh(false, phase);
+                    frondTip.GetComponent<MeshFilter>().sharedMesh = FrondMesh(true, phase);
+                }
                 limbs.Add(pivot);
                 limbRest.Add(pivot.localRotation);
             }
@@ -325,6 +343,36 @@ namespace DragonflyHunter.Adult
             renderer.sharedMaterial = material;
             renderer.shadowCastingMode = castsShadow ? ShadowCastingMode.On : ShadowCastingMode.Off;
             return go;
+        }
+
+        /// <summary>A frond mesh in the sphere primitive's unit box, with the WindFoliage uv contract.</summary>
+        private static Mesh FrondMesh(bool tip, int phase)
+        {
+            int index = (tip ? FrondPhases : 0) + phase;
+            if (frondMeshes[index] == null)
+            {
+                float p = (phase + 0.5f) / FrondPhases;
+                frondMeshes[index] = tip ? ShelterPlantMeshes.Frond(FrondTipUv, 1f, p) : ShelterPlantMeshes.Frond(0f, FrondTipUv, p);
+            }
+            return frondMeshes[index];
+        }
+
+        /// <summary>
+        /// A copy of the marsh's fern frond material (WindFoliage) in <paramref name="color"/>, darker at the heart; null
+        /// when there is no such material, and the frond stays plain Lit.
+        /// </summary>
+        private static Material FrondMaterialFor(Color color)
+        {
+            Color32 c = color;
+            int key = (c.r << 16) ^ (c.g << 8) ^ c.b;
+            if (frondMaterials.TryGetValue(key, out Material made) && made != null) return made;
+            MarshLook look = MarshLook.Load();
+            if (look == null || look.FernFrond == null) return null;
+            made = new Material(look.FernFrond) { name = "FernFrond" };
+            made.SetColor(BaseColorId, new Color(color.r * 0.7f, color.g * 0.7f, color.b * 0.7f, 1f));
+            made.SetColor(TipColorId, color);
+            frondMaterials[key] = made;
+            return made;
         }
 
         private static Material MaterialFor(Color color, float smoothness)

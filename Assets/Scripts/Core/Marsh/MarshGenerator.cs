@@ -32,6 +32,13 @@ namespace DragonflyHunter.Core
         private const float LogLengthMax = 7f;
         private const float RockSizeMin = 1f;
         private const float RockSizeMax = 3f;
+        // Skunk cabbage grows on the damp bank this far outside the shoreline; arrowhead this far inside it, in the shallows.
+        private const float BankReachMin = 0.4f;
+        private const float BankReachMax = 2f;
+        private const float ShallowsMin = 0.3f;
+        private const float ShallowsMax = 1.2f;
+        // Two shelter plants may tuck their leaves together this much, as a share of their summed reach.
+        private const float ShelterPlantOverlap = 0.75f;
 
         private static readonly HazardLook[] Plants =
         {
@@ -49,6 +56,7 @@ namespace DragonflyHunter.Core
             Leaves = 7,
             Hazards = 8,
             NpcZones = 9,
+            ShelterPlants = 10,
         }
 
         /// <summary>Generates with an asset's numbers, or the <see cref="MarshGenTuning"/> defaults when it is null.</summary>
@@ -76,9 +84,10 @@ namespace DragonflyHunter.Core
 
             List<MarshHazardSpot> hazards = PlaceHazards(seed, t, playable, ponds, spawns, obstacles);
             List<MarshSpawnZone> zones = PlaceNpcZones(seed, t, playable, ponds, spawns);
+            List<MarshShelterPlant> shelters = PlaceShelterPlants(seed, t, playable, ponds, spawns, obstacles, hazards);
             MarshHeightField terrain = BuildTerrain(seed, t, bounds, ponds);
 
-            return new MarshLayout(seed, bounds, playable, terrain, ponds, reeds, obstacles, food, hazards, zones, spawns);
+            return new MarshLayout(seed, bounds, playable, terrain, ponds, reeds, obstacles, food, hazards, zones, spawns, shelters);
         }
 
         /// <summary>
@@ -356,6 +365,84 @@ namespace DragonflyHunter.Core
                 }
             }
             return hazards;
+        }
+
+        // ---------- Shelter plants ----------
+
+        // Pond by pond, skunk cabbages first, then arrowheads. A ray from the pond's centre finds the shoreline in a random
+        // direction; the plant goes just past it (bank) or just short of it (shallows), clear of spawns, logs, rocks,
+        // hazard plants and the other shelter plants. Their own stream, so tuning them never moves anything else.
+        private static List<MarshShelterPlant> PlaceShelterPlants(
+            int seed, MarshGenTuning t, Rect playable, List<MarshPond> ponds, List<MarshPlayerSpawn> spawns,
+            List<MarshObstacle> obstacles, List<MarshHazardSpot> hazards)
+        {
+            INpcRandom rng = StreamRandom(seed, Stream.ShelterPlants);
+            var plants = new List<MarshShelterPlant>(ponds.Count * (t.SkunkCabbagePerPond + t.ArrowheadPerPond));
+            for (int p = 0; p < ponds.Count; p++)
+            {
+                for (int i = 0; i < t.SkunkCabbagePerPond; i++)
+                    TryPlaceShelterPlant(rng, MarshShelterPlantKind.SkunkCabbage, p, t, playable, ponds, spawns, obstacles, hazards, plants);
+                for (int i = 0; i < t.ArrowheadPerPond; i++)
+                    TryPlaceShelterPlant(rng, MarshShelterPlantKind.Arrowhead, p, t, playable, ponds, spawns, obstacles, hazards, plants);
+            }
+            return plants;
+        }
+
+        private static void TryPlaceShelterPlant(
+            INpcRandom rng, MarshShelterPlantKind kind, int pondIndex, MarshGenTuning t, Rect playable, List<MarshPond> ponds,
+            List<MarshPlayerSpawn> spawns, List<MarshObstacle> obstacles, List<MarshHazardSpot> hazards, List<MarshShelterPlant> plants)
+        {
+            MarshPond pond = ponds[pondIndex];
+            bool inWater = kind == MarshShelterPlantKind.Arrowhead;
+            for (int attempt = 0; attempt < PlacementAttempts; attempt++)
+            {
+                float size = Range(rng, t.BroadLeafSizeMin, t.BroadLeafSizeMax);
+                Vector2 dir = RandomDirection(rng);
+                float shore = MarshLayoutQueries.ShoreDistance(pond, dir);
+                float distance = inWater ? shore - Range(rng, ShallowsMin, ShallowsMax) : shore + Range(rng, BankReachMin, BankReachMax);
+                float yaw = Range(rng, 0f, 360f);
+                if (distance <= 0f) continue;
+
+                Vector2 c = pond.Center + dir * distance;
+                float reach = MarshShelters.CanopyRadius(kind, size);
+                if (!Fits(c, reach, playable)) continue;
+                if (inWater ? !MarshLayoutQueries.InWater(pond, c) : InAnyWater(c, ponds)) continue;
+                if (NearSpawn(c, spawns, reach + SpawnClearance)) continue;
+
+                bool clear = true;
+                foreach (MarshObstacle o in obstacles)
+                {
+                    if (Closer(c, o.Position, o.Radius + reach)) { clear = false; break; }
+                }
+                if (clear)
+                {
+                    foreach (MarshHazardSpot h in hazards)
+                    {
+                        if (Closer(c, h.Position, HazardReach + reach)) { clear = false; break; }
+                    }
+                }
+                if (clear)
+                {
+                    foreach (MarshShelterPlant other in plants)
+                    {
+                        float least = (reach + MarshShelters.CanopyRadius(other.Kind, other.Size)) * ShelterPlantOverlap;
+                        if (Closer(c, other.Position, least)) { clear = false; break; }
+                    }
+                }
+                if (!clear) continue;
+
+                plants.Add(new MarshShelterPlant(kind, pondIndex, c, yaw, size));
+                return;
+            }
+        }
+
+        private static bool InAnyWater(Vector2 c, List<MarshPond> ponds)
+        {
+            foreach (MarshPond pond in ponds)
+            {
+                if (MarshLayoutQueries.InWater(pond, c)) return true;
+            }
+            return false;
         }
 
         // ---------- NPC zones ----------

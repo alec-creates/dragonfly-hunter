@@ -47,6 +47,11 @@ namespace DragonflyHunter.Core
         public float BroadFernWeight { get; set; } = 1f;
         public float HazardSpacing { get; set; } = 6f;
 
+        public int SkunkCabbagePerPond { get; set; } = 3;
+        public int ArrowheadPerPond { get; set; } = 4;
+        public float BroadLeafSizeMin { get; set; } = 0.85f;
+        public float BroadLeafSizeMax { get; set; } = 1.25f;
+
         public int PlayerSpawnCount { get; set; } = MarshEcosystemConfig.DefaultPlayerCap;
         public float SpawnSafetyRadius { get; set; } = 12f;
 
@@ -104,6 +109,11 @@ namespace DragonflyHunter.Core
             t.SnapTrapWeight = Mathf.Max(0f, SnapTrapWeight);
             t.BroadFernWeight = Mathf.Max(0f, BroadFernWeight);
             t.HazardSpacing = Mathf.Max(0f, HazardSpacing);
+
+            t.SkunkCabbagePerPond = Math.Max(0, SkunkCabbagePerPond);
+            t.ArrowheadPerPond = Math.Max(0, ArrowheadPerPond);
+            t.BroadLeafSizeMin = Mathf.Max(0.2f, BroadLeafSizeMin);
+            t.BroadLeafSizeMax = Mathf.Max(t.BroadLeafSizeMin, BroadLeafSizeMax);
 
             t.PlayerSpawnCount = Math.Max(0, PlayerSpawnCount);
             t.SpawnSafetyRadius = Mathf.Max(0f, SpawnSafetyRadius);
