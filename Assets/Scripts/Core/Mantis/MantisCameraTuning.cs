@@ -12,7 +12,7 @@ namespace DragonflyHunter.Core
     {
         public static readonly MantisCameraTuning Default = new MantisCameraTuning(
             distanceBodyLengths: 1.7f, heightBodyLengths: 0.6f, lookAheadBodyLengths: 2.2f, aimLiftBodyLengths: 0.3f,
-            positionSmoothTime: 0.22f, turnSharpness: 5f, fieldOfView: 52f, collisionRadius: 0.1f, minDistance: 0.3f,
+            positionSmoothTime: 0.09f, turnSharpness: 11f, fieldOfView: 52f, collisionRadius: 0.1f, minDistance: 0.3f,
             groundClearance: 0.12f, fallbackBodyLength: 0.9f, orbitDegrees: 34f);
 
         public MantisCameraTuning(float distanceBodyLengths, float heightBodyLengths, float lookAheadBodyLengths, float aimLiftBodyLengths,

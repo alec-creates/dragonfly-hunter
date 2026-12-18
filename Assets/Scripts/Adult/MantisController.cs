@@ -28,7 +28,8 @@ namespace DragonflyHunter.Adult
         [SerializeField] private LayerMask groundLayers = ~0;
         [Tooltip("How far below the feet, in metres, still counts as standing.")]
         [SerializeField] private float groundProbe = 0.15f;
-        [Tooltip("Lowest the feet may go, and the ground wherever no collider is hit.")]
+        [Tooltip("The ground wherever no collider is under the feet (the Arena's flat clearing). Over a ground collider, " +
+                 "that collider is the floor, even below this height (the marsh).")]
         [SerializeField] private float floorHeight;
 
         [Header("Arena")]
@@ -39,7 +40,7 @@ namespace DragonflyHunter.Adult
         [Tooltip("Read input and move this body without a network session, for a quick single-player test.")]
         [SerializeField] private bool offlineControl;
 
-        private const float ProbeLift = 0.2f;
+        private readonly RaycastHit[] floorHits = new RaycastHit[8];
 
         private Rigidbody body;
         private MantisLocomotion locomotion;
@@ -228,29 +229,23 @@ namespace DragonflyHunter.Adult
             MantisIntent now = new MantisIntent(intent.Move, intent.Yaw, hopQueued && !Rooted, intent.GlideHeld).Sanitized();
             hopQueued = false;
 
+            float floor = MantisGround.FloorUnder(body.position, transform, groundLayers, floorHeight, floorHits);
             MantisLocomotion move = Locomotion;
-            move.Tick(dt, Rooted ? 0f : now.MoveMagnitude, now.HopPressed, now.GlideHeld, IsGrounded());
+            move.Tick(dt, Rooted ? 0f : now.MoveMagnitude, now.HopPressed, now.GlideHeld,
+                MantisGround.Grounded(body.position.y, floor, groundProbe));
             facing = MantisBodyMotion.TurnToward(facing, now.Yaw, move.TurnRateDegrees * dt);
             body.MoveRotation(Quaternion.Euler(0f, facing, 0f));
             body.linearVelocity = MantisBodyMotion.Velocity(move, now, Rooted);
-            KeepInsideArena();
+            KeepInsideArena(floor);
         }
 
-        private bool IsGrounded()
-        {
-            Vector3 feet = body.position;
-            if (feet.y <= floorHeight + 0.01f) return true;
-            return Physics.Raycast(feet + Vector3.up * ProbeLift, Vector3.down, ProbeLift + groundProbe, groundLayers,
-                QueryTriggerInteraction.Ignore);
-        }
-
-        private void KeepInsideArena()
+        private void KeepInsideArena(float floor)
         {
             Vector3 p = body.position;
             Vector3 v = body.linearVelocity;
-            if (p.y < floorHeight)
+            if (p.y < floor)
             {
-                body.position = new Vector3(p.x, floorHeight, p.z);
+                body.position = new Vector3(p.x, floor, p.z);
                 if (v.y < 0f) v.y = 0f;
             }
             if (p.y > maxHeight && v.y > 0f) v.y = 0f;

@@ -241,6 +241,16 @@ namespace DragonflyHunter.Tests.EditMode
             made.Add(settings);
             Assert.AreEqual(MantisCameraTuning.Default.DistanceBodyLengths, settings.Camera.DistanceBodyLengths, 1e-5f);
             Assert.AreEqual(MantisCameraTuning.Default.PositionSmoothTime, MantisSettings.Load().Camera.PositionSmoothTime, 1e-5f);
+            Assert.AreEqual(MantisCameraTuning.Default.TurnSharpness, MantisSettings.Load().Camera.TurnSharpness, 1e-5f);
+        }
+
+        [Test]
+        public void TheMantisCameraFollowsTightlyWithoutDrifting()
+        {
+            // Playtest: 0.22 s / turn 5 felt loose and floaty. Keep it snappy, still a touch softer than the dragonfly's 0.06.
+            MantisCameraTuning t = MantisSettings.Load().Camera;
+            Assert.That(t.PositionSmoothTime, Is.GreaterThan(0.06f).And.LessThanOrEqualTo(0.12f));
+            Assert.That(t.TurnSharpness, Is.GreaterThanOrEqualTo(10f));
         }
 
         // ---------- Light and colour ----------

@@ -53,8 +53,8 @@ MonoBehaviour:
     heightBodyLengths: 0.6
     lookAheadBodyLengths: 2.2
     aimLiftBodyLengths: 0.3
-    positionSmoothTime: 0.22
-    turnSharpness: 5
+    positionSmoothTime: 0.09
+    turnSharpness: 11
     fieldOfView: 52
     collisionRadius: 0.1
     minDistance: 0.3
