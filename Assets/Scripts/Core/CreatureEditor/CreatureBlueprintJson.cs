@@ -8,7 +8,8 @@ namespace DragonflyHunter.Core
     /// file leaves out keep safe defaults, every value is clamped, unknown part ids are dropped, an unusable spine is
     /// replaced by the species template, and unreadable text falls back to the starter dragonfly. Peg twist from older
     /// files is dropped (bodies no longer twist), and an older spine without a rest link length is measured from its pegs
-    /// and then held to the chain and radius limits of <see cref="BodySpine"/>.
+    /// and then held to the chain and radius limits of <see cref="BodySpine"/>. A file without a body pattern
+    /// ("bodyPatternId") loads plain; Coloration parts an older file placed as attachments become the body pattern.
     /// </summary>
     public static class CreatureBlueprintJson
     {

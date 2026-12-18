@@ -9,10 +9,16 @@ namespace DragonflyHunter.UI
     /// <summary>
     /// The Creature Editor scene's controller: a sandbox where every <see cref="PartCatalog"/> part is unlocked. It turns
     /// mouse and keys into <see cref="CreatureEditorState"/> commands, lets <see cref="CreatureEditorRig"/> draw the
-    /// result and draws the IMGUI panels: species switcher, parts palette, the selected part or peg, body colours and
-    /// saved builds (<see cref="CreatureBuildStore"/>, under persistentDataPath/Creatures).
-    /// Left-click selects, places (with a palette part armed) and drags; right-drag orbits, middle-drag pans, scroll zooms.
-    /// Keys: Delete removes the selection, Esc stops placing or deselects, M mirror, H pegs, F reset view.
+    /// result and draws the IMGUI panels: species switcher, parts palette, the selected part or peg, body pattern and
+    /// colours, and saved builds (<see cref="CreatureBuildStore"/>, under persistentDataPath/Creatures).
+    /// Drag a part from the palette onto the body to place it (it slides live over the surface; release off the body to
+    /// cancel). Left-drag a placed part to slide it, a coloured ring round the selected part to turn it, a peg to bend the
+    /// body. Scroll over a peg grows or shrinks it; scroll elsewhere zooms. Right-drag orbits, middle-drag pans.
+    /// The wheel goes to exactly one thing per frame (<see cref="CreatureScrollRouter"/>): a panel, else the peg under the
+    /// pointer, else the camera. The Animate tab hides every handle and plays procedural test-drive clips
+    /// (<see cref="CreatureAnimationPose"/>); returning to Build restores the exact blueprint pose. The palette shows a 3D
+    /// thumbnail tile per part (<see cref="CreaturePartThumbnails"/>, rendered once on start).
+    /// Keys: Delete removes the selection, Esc cancels a drag or deselects, M mirror, H pegs, F reset view.
     /// </summary>
     public sealed class CreatureEditorScreen : MonoBehaviour
     {
@@ -27,12 +33,21 @@ namespace DragonflyHunter.UI
         [SerializeField] private CreatureEditorCamera studioCamera;
         [SerializeField] private SpeciesId startSpecies = SpeciesId.Dragonfly;
 
-        private enum Drag { None, Part, Peg }
+        private enum Drag { None, Part, Peg, Ring }
+
+        /// <summary>The editor's top-level tabs.</summary>
+        public enum Mode { Build, Animate }
+
+        private static readonly string[] ModeNames = { "Build", "Animate" };
+        private static readonly CreatureAnimationClip[] Clips =
+            { CreatureAnimationClip.Idle, CreatureAnimationClip.Walk, CreatureAnimationClip.Fly, CreatureAnimationClip.Bite };
+        private const float PegScrollHoldSeconds = 0.45f;
 
         private readonly UiNav nav = new UiNav();
         private readonly List<CatalogPart> paletteParts = new List<CatalogPart>();
         private readonly List<Rect> panels = new List<Rect>();
         private readonly List<string> builds = new List<string>();
+        private readonly List<string> patterns = new List<string>();
         private CreatureEditorState state;
         private CreatureBuildStore store;
         private bool showPegs = true;
@@ -52,8 +67,43 @@ namespace DragonflyHunter.UI
         private string status = "";
         private float statusAt = -10f;
         private CreatureBlueprint framed;
+        // Palette drag-and-drop.
+        private string paletteDragId;
+        private bool paletteDragActive;
+        private Vector2 paletteDragStart;
+        private bool dropValid;
+        private float dropT;
+        private float dropAngle;
+        // Rotation ring drag.
+        private CreatureRotationAxis ringAxis;
+        private bool ringOnMirror;
+        private bool ringPlaneValid;
+        private Vector3 ringLastPoint;
+        private Vector2 ringLastMouse;
+        private Vector2 ringScreenTangent;
+        private int hoverRing = -1;
+        // Scroll stickiness: the peg last resized keeps the wheel briefly while it shrinks under the cursor.
+        private int scrollPeg = -1;
+        private float scrollPegAt = -10f;
+        // Animate tab.
+        private Mode mode = Mode.Build;
+        private CreatureAnimationClip clip = CreatureAnimationClip.None;
+        private float clipTime;
+        private float clipSpeed = 1f;
+        // Palette tiles.
+        private CreaturePartThumbnails thumbnails;
+        private string hoveredTile;
 
         public CreatureEditorState State => state;
+
+        public Mode CurrentMode => mode;
+
+        public CreatureAnimationClip CurrentClip => clip;
+
+        /// <summary>How the last frame's mouse wheel was routed (for play-mode checks).</summary>
+        public CreatureScrollTarget LastScrollTarget { get; private set; }
+
+        public CreaturePartThumbnails Thumbnails => thumbnails;
 
         private void Awake()
         {
@@ -63,6 +113,7 @@ namespace DragonflyHunter.UI
             if (studioCamera == null) studioCamera = FindAnyObjectByType<CreatureEditorCamera>();
             buildName = state.Blueprint.Name;
             CreatureEditorPalette.PartsIn(CreatureEditorPalette.Categories[category], paletteParts);
+            CreatureEditorPalette.Patterns(patterns);
             RefreshBuilds();
         }
 
@@ -72,6 +123,18 @@ namespace DragonflyHunter.UI
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
             nav.Reset();
+            if (rig != null)
+            {
+                Color tile = UiTheme.Raised;
+                tile.a = 1f;
+                thumbnails = CreaturePartThumbnails.Render(rig.PartMaterial, tile);
+            }
+        }
+
+        private void OnDestroy()
+        {
+            thumbnails?.Dispose();
+            thumbnails = null;
         }
 
         // ---------- Actions (public for play-mode checks) ----------
@@ -118,6 +181,25 @@ namespace DragonflyHunter.UI
             return true;
         }
 
+        /// <summary>Paints a body pattern (a Coloration part id, or empty for plain) across the body.</summary>
+        public bool SetBodyPattern(string patternId) => state.SetBodyPattern(patternId);
+
+        /// <summary>
+        /// Drops <paramref name="partId"/> at (<paramref name="spineT"/>, <paramref name="angleDeg"/>) as a palette drag
+        /// would, mirrored by the current setting. Returns its index, or -1.
+        /// </summary>
+        public int DropPart(string partId, float spineT, float angleDeg)
+        {
+            int index = state.PlacePart(partId, spineT, angleDeg);
+            if (index >= 0)
+            {
+                if (rig != null) rig.SetRingTarget(false);
+                UiSound.Click();
+            }
+            else if (CreatureEditorState.IsPlaceable(partId)) Say("This creature already holds " + CreatureBlueprint.MaxAttachments + " parts");
+            return index;
+        }
+
         private void RefreshBuilds()
         {
             builds.Clear();
@@ -152,24 +234,66 @@ namespace DragonflyHunter.UI
                 Vector2 delta = mouse.delta.ReadValue();
                 bool overUi = OverPanel(position) || GUIUtility.hotControl != 0;
 
+                Ray ray = cam.ScreenPointToRay(position);
+                bool paletteDragging = paletteDragId != null;
+                bool building = mode == Mode.Build;
+                bool pegsEditable = building && showPegs && !paletteDragging;
+
+                // Hover feedback: the peg or rotation ring under the mouse lights up. Peg picking is forgiving, and the
+                // peg just scrolled keeps the wheel for a moment so it cannot slip off the cursor as it shrinks.
+                int pegUnder = -1;
+                if (!overUi && pegsEditable && (drag == Drag.None || drag == Drag.Peg) && rig != null)
+                {
+                    if (scrollPeg >= 0 && scrollPeg < state.Blueprint.Spine.PegCount
+                        && CreatureScrollRouter.KeepsPeg(Time.unscaledTime - scrollPegAt, rig.PegScreenDistance(cam, scrollPeg, position), PegScrollHoldSeconds, UiTheme.S(48f)))
+                        pegUnder = scrollPeg;
+                    else if (rig.FindPeg(cam, ray, position, UiTheme.S(14f), out int peg)) pegUnder = peg;
+                }
+                if (rig != null) rig.SetHoveredPeg(drag == Drag.Peg ? state.SelectedIndex : pegUnder, state);
+                hoverRing = -1;
+                if (!overUi && building && !paletteDragging && drag == Drag.None && rig != null && rig.HitRing(cam, position, RingPickPixels, out CreatureRotationAxis under, out _))
+                    hoverRing = (int)under;
+                if (rig != null) rig.SetRingHighlight(hoverRing, drag == Drag.Ring ? (int)ringAxis : -1);
+
                 if (studioCamera != null)
                 {
                     if (mouse.rightButton.isPressed && !mouse.rightButton.wasPressedThisFrame) studioCamera.Orbit(delta);
                     if (mouse.middleButton.isPressed && !mouse.middleButton.wasPressedThisFrame) studioCamera.Pan(delta);
-                    float scroll = mouse.scroll.ReadValue().y;
-                    if (!overUi && Mathf.Abs(scroll) > 0.01f) studioCamera.Zoom(Mathf.Sign(scroll) * Mathf.Min(3f, Mathf.Abs(scroll) / 120f + 0.5f));
+                }
+                // One decision per frame: a panel, else the peg, else the camera. Never two.
+                float scroll = mouse.scroll.ReadValue().y;
+                LastScrollTarget = CreatureScrollRouter.Route(scroll, overUi, pegUnder >= 0, pegsEditable);
+                switch (LastScrollTarget)
+                {
+                    case CreatureScrollTarget.Peg:
+                        state.ScrollPeg(pegUnder, Mathf.Sign(scroll) * Mathf.Clamp(Mathf.Abs(scroll) / 120f, 0.25f, 3f));
+                        scrollPeg = pegUnder;
+                        scrollPegAt = Time.unscaledTime;
+                        break;
+                    case CreatureScrollTarget.Camera:
+                        if (studioCamera != null) studioCamera.Zoom(Mathf.Sign(scroll) * Mathf.Min(3f, Mathf.Abs(scroll) / 120f + 0.5f));
+                        break;
                 }
 
-                if (mouse.leftButton.wasPressedThisFrame && !overUi) BeginLeft(cam.ScreenPointToRay(position), position);
-                else if (mouse.leftButton.isPressed && drag != Drag.None) ContinueLeft(cam, position);
-                if (mouse.leftButton.wasReleasedThisFrame) drag = Drag.None;
+                if (paletteDragging) UpdatePaletteDrag(mouse, ray, position);
+                else if (building)
+                {
+                    if (mouse.leftButton.wasPressedThisFrame && !overUi) BeginLeft(cam, ray, position);
+                    else if (mouse.leftButton.isPressed && drag != Drag.None) ContinueLeft(cam, position);
+                    if (mouse.leftButton.wasReleasedThisFrame) drag = Drag.None;
+                }
             }
 
             if (keys != null && GUIUtility.keyboardControl == 0) HandleKeys(keys);
 
             if (rig != null)
             {
-                rig.Sync(state, showPegs);
+                rig.Sync(state, showPegs && mode == Mode.Build);
+                if (mode == Mode.Animate && clip != CreatureAnimationClip.None)
+                {
+                    clipTime += Time.unscaledDeltaTime * clipSpeed;
+                    rig.Animate(clip, clipTime);
+                }
                 // A new creature (species switch, load, start over) gets framed once.
                 if (state.Blueprint != framed && studioCamera != null)
                 {
@@ -187,24 +311,107 @@ namespace DragonflyHunter.UI
             }
         }
 
-        private void BeginLeft(Ray ray, Vector2 mouse)
+        // ---------- Animate tab ----------
+
+        /// <summary>
+        /// Switches between Build and Animate. Animate drops the selection and any drag and hides handles; Build stops
+        /// the clip and puts the creature back on its exact blueprint pose.
+        /// </summary>
+        public void SetMode(Mode next)
+        {
+            if (next == mode) return;
+            mode = next;
+            CancelPaletteDrag();
+            drag = Drag.None;
+            if (mode == Mode.Animate)
+            {
+                state.ClearSelection();
+                if (clip == CreatureAnimationClip.None) PlayClip(CreatureAnimationClip.Idle);
+            }
+            else
+            {
+                clip = CreatureAnimationClip.None;
+                clipTime = 0f;
+                if (rig != null) rig.ResetAnimation();
+            }
+        }
+
+        /// <summary>Plays <paramref name="next"/> from its start (None stops and restores the rest pose).</summary>
+        public void PlayClip(CreatureAnimationClip next)
+        {
+            clip = next;
+            clipTime = 0f;
+            if (next == CreatureAnimationClip.None && rig != null) rig.ResetAnimation();
+        }
+
+        // ---------- Palette drag-and-drop ----------
+
+        private void BeginPaletteDrag(string partId)
+        {
+            Mouse mouse = Mouse.current;
+            paletteDragId = partId;
+            paletteDragActive = false;
+            paletteDragStart = mouse != null ? mouse.position.ReadValue() : Vector2.zero;
+            dropValid = false;
+            drag = Drag.None;
+            state.ClearSelection();
+        }
+
+        private void UpdatePaletteDrag(Mouse mouse, Ray ray, Vector2 position)
+        {
+            if (!paletteDragActive && (position - paletteDragStart).sqrMagnitude >= DragThresholdPixels * DragThresholdPixels) paletteDragActive = true;
+
+            dropValid = false;
+            if (paletteDragActive && !OverPanel(position) && rig.RaycastBody(ray, out Vector3 point, out _)
+                && CreatureSurfaceLocator.TryLocate(state.Blueprint.Spine, point, out dropT, out dropAngle))
+                dropValid = true;
+            if (dropValid) rig.ShowPreview(state.Blueprint.Spine, paletteDragId, dropT, dropAngle, state.MirrorNewParts);
+            else rig.HidePreview();
+
+            if (mouse.leftButton.isPressed) return;
+            string id = paletteDragId;
+            bool dropped = paletteDragActive && dropValid;
+            bool moved = paletteDragActive;
+            CancelPaletteDrag();
+            if (dropped) DropPart(id, dropT, dropAngle);
+            else if (moved) Say("Dropped off the body: nothing placed");
+            else Say("Drag a part onto the body to place it");
+        }
+
+        private void CancelPaletteDrag()
+        {
+            paletteDragId = null;
+            paletteDragActive = false;
+            dropValid = false;
+            if (rig != null) rig.HidePreview();
+        }
+
+        // ---------- Body clicks ----------
+
+        private float RingPickPixels => UiTheme.S(9f);
+
+        private void BeginLeft(Camera cam, Ray ray, Vector2 mouse)
         {
             dragStartMouse = mouse;
             dragMoved = false;
             drag = Drag.None;
 
-            if (state.ArmedPartId != null)
+            // The selected part's rotation rings sit in front of everything.
+            if (rig.HitRing(cam, mouse, RingPickPixels, out CreatureRotationAxis axis, out Vector3 grab))
             {
-                if (rig.RaycastBody(ray, out Vector3 point, out _) && CreatureSurfaceLocator.TryLocate(state.Blueprint.Spine, point, out float t, out float a))
-                {
-                    if (state.PlaceArmed(t, a) >= 0)
-                    {
-                        drag = Drag.Part;
-                        dragMirrorCopy = false;
-                        dragMoved = true;
-                    }
-                    else Say("This creature already holds " + CreatureBlueprint.MaxAttachments + " parts");
-                }
+                drag = Drag.Ring;
+                dragMoved = true;
+                ringAxis = axis;
+                ringOnMirror = rig.RingOnMirrorCopy;
+                ringLastMouse = mouse;
+                Vector3 center = rig.RingCenterWorld;
+                Vector3 normal = rig.RingAxisWorld(axis);
+                ringPlaneValid = TryRingPlane(ray, center, normal, out ringLastPoint);
+                // Edge-on fallback: drag along the ring's tangent on screen, one ring radius of pixels per radian.
+                Vector3 tangent = Vector3.Cross(normal, grab - center).normalized;
+                const float eps = 0.01f;
+                Vector2 a = cam.WorldToScreenPoint(grab), b = cam.WorldToScreenPoint(grab + tangent * eps);
+                ringScreenTangent = (b - a) / eps * rig.RingRadiusWorld;
                 return;
             }
 
@@ -225,6 +432,7 @@ namespace DragonflyHunter.UI
             else if (hitPart && (!hitBody || partDistance <= bodyDistance + 0.001f))
             {
                 state.SelectPart(part);
+                rig.SetRingTarget(mirror);
                 drag = Drag.Part;
                 dragMirrorCopy = mirror;
             }
@@ -236,6 +444,26 @@ namespace DragonflyHunter.UI
             if (!dragMoved && (mouse - dragStartMouse).sqrMagnitude < DragThresholdPixels * DragThresholdPixels) return;
             dragMoved = true;
             Ray ray = cam.ScreenPointToRay(mouse);
+            if (drag == Drag.Ring)
+            {
+                Vector3 center = rig.RingCenterWorld;
+                Vector3 normal = rig.RingAxisWorld(ringAxis);
+                float degrees;
+                if (TryRingPlane(ray, center, normal, out Vector3 point))
+                {
+                    degrees = ringPlaneValid ? CreatureRotationRing.PlaneDragAngle(center, normal, ringLastPoint, point) : 0f;
+                    ringLastPoint = point;
+                    ringPlaneValid = true;
+                }
+                else
+                {
+                    degrees = CreatureRotationRing.ScreenDragAngle(ringScreenTangent, mouse - ringLastMouse);
+                    ringPlaneValid = false;
+                }
+                ringLastMouse = mouse;
+                if (Mathf.Abs(degrees) > 1e-4f) state.RotateSelected(ringAxis, degrees, ringOnMirror);
+                return;
+            }
             if (drag == Drag.Part)
             {
                 if (rig.RaycastBody(ray, out Vector3 point, out _) && CreatureSurfaceLocator.TryLocate(state.Blueprint.Spine, point, out float t, out float a))
@@ -248,12 +476,29 @@ namespace DragonflyHunter.UI
             }
         }
 
+        // The ring's plane, unless it is seen nearly edge-on (then the screen-tangent fallback takes over).
+        private static bool TryRingPlane(Ray ray, Vector3 center, Vector3 normal, out Vector3 point)
+        {
+            point = default;
+            if (Mathf.Abs(Vector3.Dot(ray.direction.normalized, normal)) < CreatureRotationRing.EdgeOnCos) return false;
+            var plane = new Plane(normal, center);
+            if (!plane.Raycast(ray, out float enter)) return false;
+            point = ray.GetPoint(enter);
+            return true;
+        }
+
         private void HandleKeys(Keyboard keys)
         {
+            if (mode == Mode.Animate)
+            {
+                if (keys.escapeKey.wasPressedThisFrame) SetMode(Mode.Build);
+                if (keys.fKey.wasPressedThisFrame && studioCamera != null) studioCamera.ResetView();
+                return;
+            }
             if (keys.deleteKey.wasPressedThisFrame || keys.backspaceKey.wasPressedThisFrame) state.DeleteSelected();
             if (keys.escapeKey.wasPressedThisFrame)
             {
-                if (state.ArmedPartId != null) state.Disarm();
+                if (paletteDragId != null) CancelPaletteDrag();
                 else state.ClearSelection();
             }
             if (keys.mKey.wasPressedThisFrame) state.MirrorNewParts = !state.MirrorNewParts;
@@ -280,10 +525,16 @@ namespace DragonflyHunter.UI
             float margin = UiTheme.S(16f);
             float top = DrawTopBar(margin);
             float panelTop = top + margin;
-            DrawPalette(new Rect(margin, panelTop, UiTheme.S(300f), Screen.height - panelTop - margin));
-            float rightWidth = UiTheme.S(360f);
-            DrawRight(new Rect(Screen.width - margin - rightWidth, panelTop, rightWidth, Screen.height - panelTop - margin));
+            var left = new Rect(margin, panelTop, UiTheme.S(300f), Screen.height - panelTop - margin);
+            if (mode == Mode.Animate) DrawAnimate(left);
+            else
+            {
+                DrawPalette(left);
+                float rightWidth = UiTheme.S(360f);
+                DrawRight(new Rect(Screen.width - margin - rightWidth, panelTop, rightWidth, Screen.height - panelTop - margin));
+            }
             DrawHint(margin);
+            DrawDragLabel();
             nav.EndPass();
         }
 
@@ -302,7 +553,15 @@ namespace DragonflyHunter.UI
             float buttonHeight = height - pad * 2f;
 
             if (UiWidgets.Button(nav, new Rect(bar.x + pad, bar.y + pad, UiTheme.S(150f), buttonHeight), "Back to Menu")) BackToMenu();
-            UiTheme.Label(new Rect(bar.x + pad + UiTheme.S(166f), bar.y, UiTheme.S(220f), height), "CREATURE EDITOR", Middle(UiTheme.Eyebrow), UiTheme.Accent);
+            UiTheme.Label(new Rect(bar.x + pad + UiTheme.S(166f), bar.y, UiTheme.S(170f), height), "CREATURE EDITOR", Middle(UiTheme.Eyebrow), UiTheme.Accent);
+            float modeX = bar.x + pad + UiTheme.S(340f);
+            for (int i = 0; i < ModeNames.Length; i++)
+            {
+                var cell = new Rect(modeX + i * UiTheme.S(112f), bar.y + pad, UiTheme.S(106f), buttonHeight);
+                bool on = (int)mode == i;
+                if (UiWidgets.Button(nav, cell, ModeNames[i], true, on) && !on) SetMode((Mode)i);
+                if (on) UiTheme.Fill(new Rect(cell.x + UiTheme.S(14f), cell.yMax - UiTheme.S(3f), cell.width - UiTheme.S(28f), UiTheme.S(2f)), UiTheme.Accent);
+            }
 
             float speciesWidth = UiTheme.S(130f);
             float speciesX = bar.center.x - speciesWidth * SpeciesNames.Length * 0.5f;
@@ -310,7 +569,7 @@ namespace DragonflyHunter.UI
             {
                 var cell = new Rect(speciesX + i * speciesWidth, bar.y + pad, speciesWidth - UiTheme.S(6f), buttonHeight);
                 bool on = state.Species == SpeciesOrder[i];
-                if (UiWidgets.Button(nav, cell, SpeciesNames[i], true, on) && !on) SwitchSpecies(SpeciesOrder[i]);
+                if (UiWidgets.Button(nav, cell, SpeciesNames[i], mode == Mode.Build, on) && !on) SwitchSpecies(SpeciesOrder[i]);
                 if (on) UiTheme.Fill(new Rect(cell.x + UiTheme.S(14f), cell.yMax - UiTheme.S(3f), cell.width - UiTheme.S(28f), UiTheme.S(2f)), UiTheme.Accent);
             }
 
@@ -319,7 +578,7 @@ namespace DragonflyHunter.UI
             rightX -= w;
             if (UiWidgets.Button(nav, new Rect(rightX, bar.y + pad, w, buttonHeight), "Reset View") && studioCamera != null) studioCamera.ResetView();
             rightX -= w + UiTheme.S(8f);
-            if (UiWidgets.Button(nav, new Rect(rightX, bar.y + pad, w, buttonHeight), showPegs ? "Pegs: On" : "Pegs: Off")) showPegs = !showPegs;
+            if (UiWidgets.Button(nav, new Rect(rightX, bar.y + pad, w, buttonHeight), showPegs ? "Pegs: On" : "Pegs: Off", mode == Mode.Build)) showPegs = !showPegs;
             return bar.yMax;
         }
 
@@ -351,31 +610,89 @@ namespace DragonflyHunter.UI
 
             float footer = UiTheme.S(48f + 40f);
             var listArea = new Rect(x, y, width, area.yMax - pad - footer - y);
-            float row = UiTheme.S(52f);
-            var content = new Rect(0f, 0f, width - UiTheme.S(14f), paletteParts.Count * row);
+            // A grid of 3D thumbnail tiles; press a tile and drag it onto the body.
+            const int columns = 2;
+            float gap = UiTheme.S(8f);
+            float contentWidth = width - UiTheme.S(14f);
+            float tileWidth = (contentWidth - gap * (columns - 1)) / columns;
+            float labelHeight = UiTheme.S(24f);
+            float tileHeight = tileWidth * 0.78f + labelHeight;
+            int rows = (paletteParts.Count + columns - 1) / columns;
+            var content = new Rect(0f, 0f, contentWidth, rows * (tileHeight + gap));
+            if (Event.current.type == EventType.Repaint) hoveredTile = null;
+            Vector2 tooltipAt = Vector2.zero;
             paletteScroll = GUI.BeginScrollView(listArea, paletteScroll, content, false, false);
             for (int i = 0; i < paletteParts.Count; i++)
             {
                 CatalogPart part = paletteParts[i];
-                var r = new Rect(0f, i * row, content.width, row - UiTheme.S(4f));
-                bool armed = state.ArmedPartId == part.Id;
-                UiTheme.Fill(r, armed ? UiTheme.Hover : UiTheme.Raised, UiTheme.S(6f), armed ? UiTheme.Accent : UiTheme.Line);
-                UiTheme.Label(new Rect(r.x + UiTheme.S(12f), r.y + UiTheme.S(4f), r.width - UiTheme.S(20f), UiTheme.S(22f)), part.Name, UiTheme.Body, UiTheme.Text);
-                UiTheme.Label(new Rect(r.x + UiTheme.S(12f), r.y + UiTheme.S(27f), r.width - UiTheme.S(20f), UiTheme.S(18f)),
-                    SpeciesNames[(int)part.SourceSpecies] + (armed ? "  ·  click the body to place" : ""), UiTheme.Small, armed ? UiTheme.Accent : UiTheme.Faint);
-                if (GUI.Button(r, GUIContent.none, GUIStyle.none))
+                var r = new Rect((i % columns) * (tileWidth + gap), (i / columns) * (tileHeight + gap), tileWidth, tileHeight);
+                bool held = paletteDragId == part.Id;
+                bool hover = paletteDragId == null && r.Contains(Event.current.mousePosition) && new Rect(paletteScroll, listArea.size).Contains(Event.current.mousePosition);
+                UiTheme.Fill(r, held || hover ? UiTheme.Hover : UiTheme.Raised, UiTheme.S(6f), held || hover ? UiTheme.Accent : UiTheme.Line);
+                var iconRect = new Rect(r.x + UiTheme.S(4f), r.y + UiTheme.S(4f), r.width - UiTheme.S(8f), r.height - labelHeight - UiTheme.S(6f));
+                Texture2D icon = thumbnails?.Get(part.Id);
+                if (icon != null) GUI.DrawTexture(iconRect, icon, ScaleMode.ScaleAndCrop, false);
+                else UiTheme.Label(iconRect, CreatureEditorPalette.CategoryLabel(part.Slot), Center(UiTheme.Small), UiTheme.Faint);
+                UiTheme.Label(new Rect(r.x + UiTheme.S(4f), r.yMax - labelHeight, r.width - UiTheme.S(8f), labelHeight - UiTheme.S(2f)), part.Name,
+                    Center(UiTheme.Small), held ? UiTheme.Accent : UiTheme.Text);
+                if (hover && Event.current.type == EventType.Repaint)
                 {
-                    state.Arm(part.Id);
+                    hoveredTile = part.Id;
+                    tooltipAt = r.position + new Vector2(r.width, 0f) - paletteScroll + listArea.position;
+                }
+                Event e = Event.current;
+                if (e.type == EventType.MouseDown && e.button == 0 && r.Contains(e.mousePosition))
+                {
+                    BeginPaletteDrag(part.Id);
                     UiSound.Click();
+                    e.Use();
                 }
             }
             GUI.EndScrollView();
+            if (hoveredTile != null && Event.current.type == EventType.Repaint) DrawTileTooltip(hoveredTile, tooltipAt);
 
             float fy = area.yMax - pad - footer + UiTheme.S(8f);
             if (UiWidgets.Button(nav, new Rect(x, fy, width, UiTheme.S(38f)), state.MirrorNewParts ? "Mirror: On (pairs)" : "Mirror: Off (single)", true, state.MirrorNewParts))
                 state.MirrorNewParts = !state.MirrorNewParts;
             UiTheme.Label(new Rect(x, fy + UiTheme.S(44f), width, UiTheme.S(36f)),
-                state.ArmedPartId != null ? "Esc or click the part again to stop placing." : "Pick a part, then click the body.", UiTheme.Small, UiTheme.Muted);
+                paletteDragId != null ? "Release on the body to place, off it to cancel." : "Drag a part onto the body to place it.", UiTheme.Small, UiTheme.Muted);
+        }
+
+        private void DrawTileTooltip(string partId, Vector2 at)
+        {
+            CatalogPart part = PartCatalog.Get(partId);
+            if (part == null) return;
+            var r = new Rect(at.x + UiTheme.S(8f), at.y, UiTheme.S(240f), UiTheme.S(58f));
+            UiTheme.Fill(r, UiTheme.PanelSolid, UiTheme.S(6f), UiTheme.LineStrong);
+            UiTheme.Label(new Rect(r.x + UiTheme.S(10f), r.y + UiTheme.S(6f), r.width - UiTheme.S(20f), UiTheme.S(22f)), part.Name, UiTheme.Body, UiTheme.Text);
+            UiTheme.Label(new Rect(r.x + UiTheme.S(10f), r.y + UiTheme.S(30f), r.width - UiTheme.S(20f), UiTheme.S(20f)),
+                SpeciesNames[(int)part.SourceSpecies] + " " + CreatureEditorPalette.CategoryLabel(part.Slot).ToLowerInvariant() + "  ·  drag onto the body", UiTheme.Small, UiTheme.Faint);
+        }
+
+        private void DrawAnimate(Rect area)
+        {
+            Panel(area);
+            float pad = UiTheme.S(14f);
+            float x = area.x + pad;
+            float width = area.width - pad * 2f;
+            float y = area.y + pad;
+            UiTheme.Label(new Rect(x, y, width, UiTheme.S(20f)), "TEST DRIVE", UiTheme.Eyebrow, UiTheme.Muted);
+            y += UiTheme.S(28f);
+            for (int i = 0; i < Clips.Length; i++)
+            {
+                var r = new Rect(x, y, width, UiTheme.S(42f));
+                bool on = clip == Clips[i];
+                if (UiWidgets.Button(nav, r, Clips[i].ToString(), true, on)) PlayClip(Clips[i]);
+                if (on) UiTheme.Fill(new Rect(r.x + UiTheme.S(14f), r.yMax - UiTheme.S(3f), r.width - UiTheme.S(28f), UiTheme.S(2f)), UiTheme.Accent);
+                y += UiTheme.S(48f);
+            }
+            y += UiTheme.S(8f);
+            clipSpeed = UiWidgets.Slider(nav, new Rect(x, y, width, UiTheme.S(40f)), "Speed", clipSpeed, 0.25f, 2f, 0.05f, clipSpeed.ToString("0.00") + "x");
+            y += UiTheme.S(48f);
+            if (UiWidgets.Button(nav, new Rect(x, y, width, UiTheme.S(38f)), "Reset Pose", clip != CreatureAnimationClip.None)) PlayClip(CreatureAnimationClip.None);
+            y += UiTheme.S(48f);
+            UiTheme.Label(new Rect(x, y, width, UiTheme.S(60f)), "Wings flap, legs stride and mouths snap from wherever you placed them. Back to Build restores the pose.",
+                UiTheme.Small, UiTheme.Faint);
         }
 
         private void DrawRight(Rect area)
@@ -384,7 +701,7 @@ namespace DragonflyHunter.UI
             float pad = UiTheme.S(14f);
             rightTab = UiWidgets.Tabs(nav, new Rect(area.x + pad, area.y + pad, area.width - pad * 2f, UiTheme.S(38f)), RightTabs, rightTab);
             var view = new Rect(area.x + pad, area.y + pad + UiTheme.S(48f), area.width - pad * 2f, area.height - pad * 2f - UiTheme.S(48f));
-            float contentHeight = rightTab == 0 ? SelectedHeight() : rightTab == 1 ? UiTheme.S(2f * 250f) : UiTheme.S(170f) + builds.Count * UiTheme.S(44f);
+            float contentHeight = rightTab == 0 ? SelectedHeight() : rightTab == 1 ? BodyHeight() : UiTheme.S(170f) + builds.Count * UiTheme.S(44f);
             var content = new Rect(0f, 0f, view.width - UiTheme.S(14f), Mathf.Max(contentHeight, view.height - 2f));
             rightScroll = GUI.BeginScrollView(view, rightScroll, content, false, false);
             switch (rightTab)
@@ -414,7 +731,7 @@ namespace DragonflyHunter.UI
                 UiTheme.Label(new Rect(0f, y, width, UiTheme.S(30f)), info != null ? info.Name : part.PartId, UiTheme.Subheading, UiTheme.Text);
                 y += UiTheme.S(30f);
                 UiTheme.Label(new Rect(0f, y, width, UiTheme.S(20f)),
-                    (info != null ? CreatureEditorPalette.CategoryLabel(info.Slot) : "Part") + (part.PlacementCount == 2 ? "  ·  mirrored pair" : "") + "  ·  drag it over the body to move",
+                    (info != null ? CreatureEditorPalette.CategoryLabel(info.Slot) : "Part") + (part.PlacementCount == 2 ? "  ·  mirrored pair" : "") + "  ·  drag to slide, rings to turn",
                     UiTheme.Small, UiTheme.Muted);
                 y += UiTheme.S(28f);
 
@@ -455,7 +772,7 @@ namespace DragonflyHunter.UI
                 BodyPeg peg = state.SelectedPeg;
                 UiTheme.Label(new Rect(0f, y, width, UiTheme.S(30f)), "Peg " + (state.SelectedIndex + 1) + " of " + spine.PegCount, UiTheme.Subheading, UiTheme.Text);
                 y += UiTheme.S(30f);
-                UiTheme.Label(new Rect(0f, y, width, UiTheme.S(20f)), "Drag the peg to bend and stretch the body", UiTheme.Small, UiTheme.Muted);
+                UiTheme.Label(new Rect(0f, y, width, UiTheme.S(20f)), "Drag to bend the body, scroll on it to grow or shrink", UiTheme.Small, UiTheme.Muted);
                 y += UiTheme.S(28f);
                 float rx = UiWidgets.Slider(nav, new Rect(0f, y, width, row), "Width", peg.RadiusX, BodySpine.MinRadius, BodySpine.MaxRadius, 0.005f, peg.RadiusX.ToString("0.000"));
                 y += row;
@@ -480,14 +797,29 @@ namespace DragonflyHunter.UI
             if (UiWidgets.Button(nav, new Rect(0f, y, width, UiTheme.S(38f)), "Add Peg at the head", state.Blueprint.Spine.PegCount < BodySpine.MaxPegs)) state.AddPeg();
         }
 
+        private float BodyHeight() => UiTheme.S(2f * 250f + 70f) + ((patterns.Count + 1) / 2) * UiTheme.S(44f);
+
         private void DrawBody(float width)
         {
             float y = 0f;
+            UiTheme.Label(new Rect(0f, y, width, UiTheme.S(20f)), "PATTERN / CAMO", UiTheme.Eyebrow, UiTheme.Muted);
+            y += UiTheme.S(26f);
+            float half = (width - UiTheme.S(8f)) * 0.5f;
+            string current = state.Blueprint.BodyPatternId;
+            for (int i = 0; i < patterns.Count; i++)
+            {
+                var cell = new Rect((i % 2) * (half + UiTheme.S(8f)), y + (i / 2) * UiTheme.S(44f), half, UiTheme.S(38f));
+                bool on = patterns[i] == current;
+                if (UiWidgets.Button(nav, cell, CreatureBodyPattern.NameFor(patterns[i]), true, on) && !on) SetBodyPattern(patterns[i]);
+            }
+            y += ((patterns.Count + 1) / 2) * UiTheme.S(44f);
+            UiTheme.Label(new Rect(0f, y, width, UiTheme.S(20f)), "Painted on the body in the base and accent colours", UiTheme.Small, UiTheme.Faint);
+            y += UiTheme.S(30f);
             UiTheme.Label(new Rect(0f, y, width, UiTheme.S(20f)), "BODY BASE", UiTheme.Eyebrow, UiTheme.Muted);
             y += UiTheme.S(26f);
             if (ColorPicker(ref y, width, state.Blueprint.BodyBaseColor, out Color32 picked)) state.SetBodyBaseColor(picked);
             y += UiTheme.S(14f);
-            UiTheme.Label(new Rect(0f, y, width, UiTheme.S(20f)), "BODY ACCENT (BELLY)", UiTheme.Eyebrow, UiTheme.Muted);
+            UiTheme.Label(new Rect(0f, y, width, UiTheme.S(20f)), "BODY ACCENT (PATTERN)", UiTheme.Eyebrow, UiTheme.Muted);
             y += UiTheme.S(26f);
             if (ColorPicker(ref y, width, state.Blueprint.BodyAccentColor, out picked)) state.SetBodyAccentColor(picked);
         }
@@ -570,15 +902,30 @@ namespace DragonflyHunter.UI
 
         private void DrawHint(float margin)
         {
-            string text = state.ArmedPartId != null
-                ? "Placing " + (PartCatalog.Get(state.ArmedPartId)?.Name ?? "") + (state.MirrorNewParts ? " (mirrored)" : "") + "  ·  click the body  ·  Esc to stop"
-                : "Left-click select / drag  ·  Right-drag orbit  ·  Middle-drag pan  ·  Scroll zoom  ·  Del delete  ·  M mirror  ·  H pegs  ·  F reset";
-            float width = Mathf.Min(UiTheme.S(900f), Screen.width - UiTheme.S(720f));
+            bool placing = paletteDragId != null;
+            string text = mode == Mode.Animate
+                ? "Animate  ·  pick a clip  ·  Right-drag orbit  ·  Middle-drag pan  ·  Scroll zoom  ·  Esc back to Build"
+                : placing
+                ? "Placing " + (PartCatalog.Get(paletteDragId)?.Name ?? "") + (state.MirrorNewParts ? " (mirrored)" : "") + "  ·  release on the body  ·  off the body or Esc cancels"
+                : "Drag parts onto the body  ·  Drag to slide  ·  Rings turn  ·  Scroll peg: size  ·  Scroll: zoom  ·  Right orbit  ·  Middle pan  ·  Del  ·  M  ·  H  ·  F";
+            float width = Mathf.Min(UiTheme.S(900f), Screen.width - UiTheme.S(mode == Mode.Animate ? 360f : 720f));
             if (width < UiTheme.S(200f)) return;
             var r = new Rect((Screen.width - width) * 0.5f, Screen.height - margin - UiTheme.S(34f), width, UiTheme.S(34f));
             UiTheme.Fill(r, UiTheme.Panel, UiTheme.S(8f), UiTheme.Line);
             if (Event.current.type == EventType.Layout) panels.Add(r);
-            UiTheme.Label(r, text, Center(UiTheme.Small), state.ArmedPartId != null ? UiTheme.Accent : UiTheme.Muted);
+            UiTheme.Label(r, text, Center(UiTheme.Small), placing ? UiTheme.Accent : UiTheme.Muted);
+        }
+
+        // The part riding under the cursor during a palette drag.
+        private void DrawDragLabel()
+        {
+            if (paletteDragId == null || !paletteDragActive || Mouse.current == null) return;
+            Vector2 m = Mouse.current.position.ReadValue();
+            var at = new Vector2(m.x, Screen.height - m.y);
+            string text = (PartCatalog.Get(paletteDragId)?.Name ?? paletteDragId) + (dropValid ? "  ·  release to place" : "  ·  over the body");
+            var r = new Rect(at.x + UiTheme.S(16f), at.y + UiTheme.S(10f), UiTheme.S(260f), UiTheme.S(28f));
+            UiTheme.Fill(r, UiTheme.Panel, UiTheme.S(6f), dropValid ? UiTheme.Accent : UiTheme.Line);
+            UiTheme.Label(r, text, Center(UiTheme.Small), dropValid ? UiTheme.Accent : UiTheme.Muted);
         }
 
         private static GUIStyle middleCache;

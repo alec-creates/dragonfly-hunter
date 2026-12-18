@@ -38,6 +38,9 @@ namespace DragonflyHunter.UI
         /// <summary>True for the reflected half of a mirrored pair.</summary>
         public bool IsMirrorCopy { get; private set; }
 
+        /// <summary>The catalog slot the part fills (drives its animation in the Animate tab).</summary>
+        public PartSlot Slot { get; private set; }
+
         public static CreaturePartVisual Create(Transform parent, in PartPlacement placement, Material material, float bodyScale)
         {
             CatalogPart part = PartCatalog.Get(placement.PartId);
@@ -47,6 +50,7 @@ namespace DragonflyHunter.UI
             visual.SourceIndex = placement.SourceIndex;
             visual.IsMirrorCopy = placement.IsMirrorCopy;
             visual.style = PartLookStyles.For(part?.LookId);
+            visual.Slot = part != null ? part.Slot : PartSlot.Coloration;
             visual.Build(part != null ? part.Slot : PartSlot.Coloration, material, bodyScale);
             visual.SetColors(placement.UseCustomColor, placement.Color);
             return visual;

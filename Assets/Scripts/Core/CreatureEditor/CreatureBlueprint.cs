@@ -28,6 +28,8 @@ namespace DragonflyHunter.Core
         [SerializeField] private int version = CurrentVersion;
         [SerializeField] private Color32 bodyBaseColor = CreatureTemplate.BaseColorFor(SpeciesId.Dragonfly);
         [SerializeField] private Color32 bodyAccentColor = CreatureTemplate.AccentColorFor(SpeciesId.Dragonfly);
+        // A PartSlot.Coloration part id painted across the body by CreatureBodyPattern; empty (and missing in older files) = plain.
+        [SerializeField] private string bodyPatternId = CreatureBodyPattern.PlainId;
 
         public CreatureBlueprint()
         {
@@ -71,6 +73,16 @@ namespace DragonflyHunter.Core
         /// <summary>The body's second colour (markings, belly, stripes); always opaque.</summary>
         public Color32 BodyAccentColor { get => bodyAccentColor; set => bodyAccentColor = Opaque(value); }
 
+        /// <summary>
+        /// The <see cref="PartSlot.Coloration"/> pattern painted across the body with the base and accent colours
+        /// (<see cref="CreatureBodyPattern"/>); empty for plain. Anything that is not a Coloration part reads as plain.
+        /// </summary>
+        public string BodyPatternId
+        {
+            get => bodyPatternId ?? CreatureBodyPattern.PlainId;
+            set => bodyPatternId = CreatureBodyPattern.IsValidId(value) ? (value ?? CreatureBodyPattern.PlainId) : CreatureBodyPattern.PlainId;
+        }
+
         // Before reading a file: colours it leaves out stay transparent, which Sanitize swaps for the species colours.
         internal void ClearBodyColors()
         {
@@ -91,12 +103,14 @@ namespace DragonflyHunter.Core
         }
 
         /// <summary>
-        /// Adds <paramref name="attachment"/> (clamped) to the body. False for a missing or empty part id, or once the
-        /// blueprint holds <see cref="MaxAttachments"/>.
+        /// Adds <paramref name="attachment"/> (clamped) to the body. False for a missing or empty part id, for a
+        /// <see cref="PartSlot.Coloration"/> part (patterns are painted on the body through <see cref="BodyPatternId"/>,
+        /// never placed), or once the blueprint holds <see cref="MaxAttachments"/>.
         /// </summary>
         public bool AddAttachment(PartAttachment attachment)
         {
             if (attachment == null || string.IsNullOrEmpty(attachment.PartId)) return false;
+            if (IsPattern(attachment.PartId)) return false;
             if (attachments.Count >= MaxAttachments) return false;
             attachment.Sanitize();
             attachments.Add(attachment);
@@ -155,7 +169,8 @@ namespace DragonflyHunter.Core
         /// <summary>
         /// Makes loaded data safe: known species, a valid spine (the species template if the stored one is unusable),
         /// attachments with known part ids only, every value clamped, opaque colours (the species colours where a file had
-        /// none), and a name. True when nothing had to be replaced.
+        /// none), a known body pattern (plain otherwise) and a name. Coloration parts placed as attachments by older files
+        /// are removed; the first becomes the body pattern when none is set. True when nothing had to be replaced.
         /// </summary>
         public bool Sanitize()
         {
@@ -175,8 +190,22 @@ namespace DragonflyHunter.Core
                 attachments = new List<PartAttachment>();
                 clean = false;
             }
+            if (!CreatureBodyPattern.IsValidId(bodyPatternId))
+            {
+                bodyPatternId = CreatureBodyPattern.PlainId;
+                clean = false;
+            }
+            bodyPatternId ??= CreatureBodyPattern.PlainId;
             int before = attachments.Count;
             attachments.RemoveAll(a => a == null || PartCatalog.Get(a.PartId) == null);
+            if (attachments.Count != before) clean = false;
+            before = attachments.Count;
+            for (int i = 0; i < attachments.Count; i++)
+            {
+                if (!IsPattern(attachments[i].PartId)) continue;
+                if (bodyPatternId.Length == 0) bodyPatternId = attachments[i].PartId;
+            }
+            attachments.RemoveAll(a => IsPattern(a.PartId));
             if (attachments.Count > MaxAttachments) attachments.RemoveRange(MaxAttachments, attachments.Count - MaxAttachments);
             if (attachments.Count != before) clean = false;
             for (int i = 0; i < attachments.Count; i++) attachments[i].Sanitize();
@@ -199,10 +228,13 @@ namespace DragonflyHunter.Core
                 version = version,
                 bodyBaseColor = bodyBaseColor,
                 bodyAccentColor = bodyAccentColor,
+                bodyPatternId = bodyPatternId,
             };
             for (int i = 0; i < attachments.Count; i++) copy.attachments.Add(attachments[i].Clone());
             return copy;
         }
+
+        private static bool IsPattern(string partId) => PartCatalog.Get(partId)?.Slot == PartSlot.Coloration;
 
         private static Color32 Opaque(Color32 c) => new Color32(c.r, c.g, c.b, 255);
 

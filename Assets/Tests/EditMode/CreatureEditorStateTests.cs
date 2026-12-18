@@ -247,7 +247,10 @@ namespace DragonflyHunter.Tests.EditMode
                 foreach (CatalogPart p in parts) Assert.AreEqual(slot, p.Slot);
                 total += parts.Count;
             }
-            Assert.AreEqual(PartCatalog.All.Length, total, "sandbox: every part is browsable");
+            var patterns = new List<string>();
+            CreatureEditorPalette.Patterns(patterns);
+            Assert.AreEqual(PartCatalog.All.Length, total + patterns.Count - 1, "sandbox: every part is browsable, Coloration as body patterns");
+            CollectionAssert.DoesNotContain(CreatureEditorPalette.Categories, PartSlot.Coloration, "patterns are painted, never placed");
             Assert.AreEqual("Patterns", CreatureEditorPalette.CategoryLabel(PartSlot.Coloration));
             Assert.AreEqual("Wings", CreatureEditorPalette.CategoryLabel(PartSlot.Wings));
         }

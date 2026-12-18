@@ -99,6 +99,19 @@ namespace DragonflyHunter.Core
             Touch();
         }
 
+        /// <summary>
+        /// Paints <paramref name="patternId"/> (a <see cref="PartSlot.Coloration"/> part, or empty for plain) across the
+        /// body. False for anything else, or when it is already the pattern.
+        /// </summary>
+        public bool SetBodyPattern(string patternId)
+        {
+            patternId ??= CreatureBodyPattern.PlainId;
+            if (!CreatureBodyPattern.IsValidId(patternId) || Blueprint.BodyPatternId == patternId) return false;
+            Blueprint.BodyPatternId = patternId;
+            Touch();
+            return true;
+        }
+
         // ---------- Selection and palette ----------
 
         public bool SelectPeg(int index)
@@ -126,10 +139,13 @@ namespace DragonflyHunter.Core
             Touch();
         }
 
-        /// <summary>Arms <paramref name="partId"/> for placing; arming the armed part again disarms it. False for an unknown id.</summary>
+        /// <summary>
+        /// Arms <paramref name="partId"/> for placing; arming the armed part again disarms it. False for an unknown id or a
+        /// <see cref="PartSlot.Coloration"/> pattern (patterns are painted with <see cref="SetBodyPattern"/>).
+        /// </summary>
         public bool Arm(string partId)
         {
-            if (PartCatalog.Get(partId) == null) return false;
+            if (!IsPlaceable(partId)) return false;
             ArmedPartId = ArmedPartId == partId ? null : partId;
             Touch();
             return true;
@@ -146,11 +162,12 @@ namespace DragonflyHunter.Core
 
         /// <summary>
         /// Places <paramref name="partId"/> at (<paramref name="spineT"/>, <paramref name="angleDeg"/>), mirrored when
-        /// <see cref="MirrorNewParts"/> is on, and selects it. There is no limit per slot. Returns its index, or -1.
+        /// <see cref="MirrorNewParts"/> is on, and selects it. There is no limit per slot. Returns its index, or -1 (also
+        /// for a <see cref="PartSlot.Coloration"/> pattern, which is painted on the body instead).
         /// </summary>
         public int PlacePart(string partId, float spineT, float angleDeg)
         {
-            if (PartCatalog.Get(partId) == null) return -1;
+            if (!IsPlaceable(partId)) return -1;
             var attachment = new PartAttachment(partId, spineT, angleDeg, MirrorNewParts);
             if (!Blueprint.AddAttachment(attachment)) return -1;
             int index = Blueprint.AttachmentCount - 1;
@@ -194,6 +211,22 @@ namespace DragonflyHunter.Core
             PartAttachment part = SelectedPart;
             if (part == null) return false;
             part.LocalEuler = localEuler;
+            Touch();
+            return true;
+        }
+
+        /// <summary>
+        /// Turns the selected part <paramref name="degrees"/> round its own <paramref name="axis"/> (a rotation ring drag).
+        /// With <paramref name="onMirrorCopy"/> the turn is made on the reflected copy of a pair and written back to the
+        /// original, so the copy under the mouse turns the way it is dragged and its twin mirrors it.
+        /// </summary>
+        public bool RotateSelected(CreatureRotationAxis axis, float degrees, bool onMirrorCopy = false)
+        {
+            PartAttachment part = SelectedPart;
+            if (part == null || float.IsNaN(degrees) || float.IsInfinity(degrees)) return false;
+            part.LocalEuler = onMirrorCopy && part.PlacementCount == 2
+                ? CreatureRotationRing.RotateThroughMirror(part.LocalEuler, axis, degrees)
+                : CreatureRotationRing.Rotate(part.LocalEuler, axis, degrees);
             Touch();
             return true;
         }
@@ -274,6 +307,29 @@ namespace DragonflyHunter.Core
             return true;
         }
 
+        /// <summary>Scroll-wheel step: how much one wheel notch grows (or, inverted, shrinks) a peg.</summary>
+        public const float PegScrollStep = 1.08f;
+
+        /// <summary>
+        /// Grows (<paramref name="factor"/> above 1) or shrinks peg <paramref name="index"/>'s width and height together,
+        /// clamped by the spine, whose neighbour smoothing (<see cref="BodySpine.NeighborRadiusRatio"/>) keeps the
+        /// body from pinching. Selects the peg. False for a bad index or factor.
+        /// </summary>
+        public bool ScalePeg(int index, float factor)
+        {
+            if (index < 0 || index >= Blueprint.Spine.PegCount) return false;
+            if (!(factor > 0f) || float.IsInfinity(factor)) return false;
+            BodyPeg peg = Blueprint.Spine.GetPeg(index);
+            Blueprint.Spine.ResizePeg(index, peg.RadiusX * factor, peg.RadiusY * factor);
+            Selection = CreatureEditorSelection.Peg;
+            SelectedIndex = index;
+            Touch();
+            return true;
+        }
+
+        /// <summary>Scales peg <paramref name="index"/> by <paramref name="notches"/> scroll-wheel notches (negative shrinks).</summary>
+        public bool ScrollPeg(int index, float notches) => ScalePeg(index, Mathf.Pow(PegScrollStep, Mathf.Clamp(notches, -10f, 10f)));
+
         /// <summary>
         /// Adds a peg after the selected one (between it and the next, or past the head), or at the head when no peg is
         /// selected, and selects it. False once the spine has <see cref="BodySpine.MaxPegs"/>.
@@ -297,6 +353,13 @@ namespace DragonflyHunter.Core
             SelectedIndex = Mathf.Min(SelectedIndex, Blueprint.Spine.PegCount - 1);
             Touch();
             return true;
+        }
+
+        /// <summary>True for a known part that goes on the body as an attachment (every slot but Coloration).</summary>
+        public static bool IsPlaceable(string partId)
+        {
+            CatalogPart part = PartCatalog.Get(partId);
+            return part != null && part.Slot != PartSlot.Coloration;
         }
 
         // ---------- Revisions ----------

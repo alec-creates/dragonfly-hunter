@@ -491,8 +491,8 @@ MonoBehaviour:
   pegMaterial: {fileID: 2100000, guid: c27e15d750ef1274f9c5f4295e6ad3c4, type: 2}
   pegColor: {r: 0.93, g: 0.92, b: 0.88, a: 1}
   pegSelectedColor: {r: 0.91, g: 0.64, b: 0.24, a: 1}
-  rings: 22
-  sides: 10
+  rings: 30
+  sides: 12
 --- !u!4 &1067706008
 Transform:
   m_ObjectHideFlags: 0
