@@ -6,6 +6,7 @@
 - The Unity project is this repository root (`Assets/`, `Packages/`, `ProjectSettings/`). There is no project subfolder and no `Assets/_Project/` tree.
 - Scripts: `Assets/Scripts/Core`, `Nymph`, `Adult`, `Networking`, `UI`, `Editor`. Scenes: `Assets/Scenes/`. Prefabs: `Assets/Prefabs/`. HUD is IMGUI in `Assets/Scripts/UI/`.
 - Kit target: Unity 6 (`6000.6.7f1`), C#. Checked-in editor in `ProjectSettings/ProjectVersion.txt` is `6000.6.6f1`. Report that; do not change the version file.
+- Unity Editor work goes through the Unity CLI (`unity ...` with `--project-path C:\dragonfly-hunter`), not Unity MCP.
 
 ## Your role: Lead (Opus / `opusplan`)
 
@@ -23,7 +24,7 @@ Stay high-level. You plan, split work, delegate, and review. Do not do large sea
 | Find files, trace usages, summarize code | `Explore` | Haiku |
 | Compile checks, EditMode/PlayMode tests, log parsing | `test-runner` | Haiku |
 | Write or refactor C# under `Assets/Scripts/` | `gameplay-coder` | Sonnet |
-| Scenes, prefabs, materials, IMGUI wiring, Input System, Unity MCP / plugin | `unity-specialist` | Sonnet |
+| Scenes, prefabs, materials, IMGUI wiring, Input System, Unity CLI / plugin | `unity-specialist` | Sonnet |
 | Pre-commit diff review | `code-reviewer` | Sonnet |
 
 Give each subagent a self-contained prompt: goal, relevant bare file paths, constraints from `AGENTS.md`, and the expected output format.
