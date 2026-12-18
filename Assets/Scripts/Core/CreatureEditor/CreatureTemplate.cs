@@ -34,7 +34,7 @@ namespace DragonflyHunter.Core
                         new BodyPeg(new Vector3(0f, 0f, -0.2f), 0.06f, 0.045f),
                         new BodyPeg(new Vector3(0f, 0.08f, 0.05f), 0.05f, 0.05f),
                         new BodyPeg(new Vector3(0f, 0.2f, 0.3f), 0.045f, 0.045f),
-                        new BodyPeg(new Vector3(0f, 0.3f, 0.48f), 0.04f, 0.04f),
+                        new BodyPeg(new Vector3(0f, 0.3f, 0.48f), 0.05f, 0.04f),
                         new BodyPeg(new Vector3(0f, 0.33f, 0.55f), 0.14f, 0.08f),
                         new BodyPeg(new Vector3(0f, 0.34f, 0.62f), 0.05f, 0.04f),
                     });

@@ -152,6 +152,52 @@ namespace DragonflyHunter.Tests.EditMode
         }
 
         [Test]
+        public void PegsStackStraightUpIntoACleanColumn()
+        {
+            var list = new List<BodyPeg>();
+            for (int i = 0; i < 5; i++) list.Add(new BodyPeg(new Vector3(0f, 0f, i * 0.2f), 0.08f, 0.08f));
+            var spine = new BodySpine(list);
+            // Drag the last two pegs into a column above z = 0.6, back and forth as a player would.
+            for (int pass = 0; pass < 10; pass++)
+            {
+                spine.MovePeg(3, new Vector3(0f, 0.2f, 0.6f));
+                spine.MovePeg(4, new Vector3(0f, 0.4f, 0.6f));
+            }
+            Vector3 low = spine.GetPeg(3).Position, high = spine.GetPeg(4).Position;
+            Assert.AreEqual(low.z, high.z, 2e-3f, "the head sits straight above the peg below it");
+            Assert.AreEqual(0.2f, high.y - low.y, 2e-3f);
+            CreatureBlueprintTests.AssertChainHolds(spine);
+
+            for (int i = 0; i <= 40; i++)
+            {
+                BodySpineSample s = spine.Sample(i / 40f);
+                Assert.AreEqual(1f, s.Tangent.magnitude, 1e-3f);
+                Assert.AreEqual(0f, Vector3.Dot(s.Tangent, s.Up), 1e-3f);
+                Assert.AreEqual(1f, Mathf.Abs(s.Right.x), 1e-3f, "a stacked body still mirrors across X");
+            }
+
+            Mesh mesh = Build(spine);
+            foreach (Vector3 v in mesh.vertices) Assert.IsFalse(float.IsNaN(v.x + v.y + v.z), "no broken vertices");
+            foreach (Vector3 n in mesh.normals) Assert.AreEqual(1f, n.magnitude, 1e-3f, "no degenerate faces");
+            Assert.Greater(mesh.bounds.max.y, 0.4f, "the column stands up");
+        }
+
+        [Test]
+        public void AnOldTwistedFileBuildsTheSameMeshAsAnUntwistedOne()
+        {
+            string Pegs(string twist) =>
+                "{\"species\":0,\"spine\":{\"pegs\":[" +
+                "{\"position\":{\"x\":0,\"y\":0,\"z\":0},\"radiusX\":0.12,\"radiusY\":0.06" + twist + "}," +
+                "{\"position\":{\"x\":0,\"y\":0.05,\"z\":0.25},\"radiusX\":0.12,\"radiusY\":0.06" + twist + "}," +
+                "{\"position\":{\"x\":0,\"y\":0.1,\"z\":0.5},\"radiusX\":0.12,\"radiusY\":0.06" + twist + "}]}}";
+            BodySpine twisted = CreatureBlueprintJson.Load(Pegs(",\"twistDeg\":75")).Spine;
+            BodySpine plain = CreatureBlueprintJson.Load(Pegs("")).Spine;
+            Vector3[] a = Build(twisted).vertices, b = Build(plain).vertices;
+            Assert.AreEqual(b.Length, a.Length);
+            for (int i = 0; i < a.Length; i++) Assert.Less(Vector3.Distance(a[i], b[i]), 1e-6f);
+        }
+
+        [Test]
         public void PartPoseStandsOnTheSurfaceFacingOut()
         {
             BodySpine spine = CreatureTemplate.SpineFor(SpeciesId.Moth);

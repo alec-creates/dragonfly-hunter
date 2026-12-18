@@ -8,7 +8,8 @@ namespace DragonflyHunter.UI
     /// <summary>
     /// The first scene: a softly blurred, darkened view of the marsh with a left-aligned menu. Play runs Quick Play and
     /// Browse Marshes opens the marsh browser; both load the marsh and hand the request to its online panel
-    /// (<see cref="MarshLaunch"/>), which runs it once sign-in finishes. Settings and Controls open in place.
+    /// (<see cref="MarshLaunch"/>), which runs it once sign-in finishes. Customize opens the sandbox Creature Editor
+    /// scene. Settings and Controls open in place.
     /// Which page is up is <see cref="ScreenFlow"/>'s call (owned by <see cref="GameSession"/>), not this component's.
     /// The build label sits in the bottom-right corner.
     /// </summary>
@@ -30,6 +31,7 @@ namespace DragonflyHunter.UI
         private float leavingAt = -1f;
         private MarshLaunch.Request leavingWith;
         private bool leavingToArena;
+        private bool leavingToEditor;
         private bool quitting;
         private string buildLabel = "";
         private Texture2D shade;
@@ -59,7 +61,7 @@ namespace DragonflyHunter.UI
         // Each screen change fades its page in and puts focus back on the entry that opened it.
         private void OnScreenChanged(MenuScreen screen)
         {
-            int focus = screen == MenuScreen.MainMenu ? (shown == MenuScreen.Settings ? 2 : shown == MenuScreen.Controls ? 3 : 0) : 0;
+            int focus = screen == MenuScreen.MainMenu ? (shown == MenuScreen.Settings ? 4 : shown == MenuScreen.Controls ? 5 : 0) : 0;
             shown = screen;
             pageOpenedAt = Time.unscaledTime;
             nav.Reset(focus);
@@ -93,6 +95,16 @@ namespace DragonflyHunter.UI
         {
             if (IsLeaving || Flow.Current != MenuScreen.MainMenu) return;
             leavingToArena = true;
+            leavingToEditor = false;
+            leavingAt = Time.unscaledTime;
+        }
+
+        /// <summary>Opens the sandbox Creature Editor (every part unlocked; builds save under persistentDataPath/Creatures).</summary>
+        public void Customize()
+        {
+            if (IsLeaving || Flow.Current != MenuScreen.MainMenu) return;
+            leavingToEditor = true;
+            leavingToArena = false;
             leavingAt = Time.unscaledTime;
         }
 
@@ -107,6 +119,7 @@ namespace DragonflyHunter.UI
             if (IsLeaving || Flow.Current != MenuScreen.MainMenu) return;
             leavingWith = request;
             leavingToArena = false;
+            leavingToEditor = false;
             leavingAt = Time.unscaledTime;
         }
 
@@ -120,6 +133,12 @@ namespace DragonflyHunter.UI
 #else
                 Application.Quit();
 #endif
+                return;
+            }
+            if (leavingToEditor)
+            {
+                // The menu stays the current screen: the editor is a side room, and Back to Menu returns here.
+                SceneManager.LoadScene(CreatureEditorScreen.SceneName);
                 return;
             }
             if (leavingToArena)
@@ -182,7 +201,7 @@ namespace DragonflyHunter.UI
             float width = UiTheme.S(380f);
             float itemHeight = UiTheme.S(54f);
             float gap = UiTheme.S(4f);
-            const int items = 6;
+            const int items = 7;
             float blockHeight = UiTheme.S(24f + 76f + 56f) + items * (itemHeight + gap);
             float y = Mathf.Max(UiTheme.S(60f), (Screen.height - blockHeight) * 0.5f);
 
@@ -197,6 +216,8 @@ namespace DragonflyHunter.UI
             if (UiWidgets.MenuItem(nav, item, "Arena")) Arena();
             item.y += itemHeight + gap;
             if (UiWidgets.MenuItem(nav, item, "Browse Marshes")) Browse();
+            item.y += itemHeight + gap;
+            if (UiWidgets.MenuItem(nav, item, "Customize")) Customize();
             item.y += itemHeight + gap;
             if (UiWidgets.MenuItem(nav, item, "Settings")) Flow.OpenSettings();
             item.y += itemHeight + gap;

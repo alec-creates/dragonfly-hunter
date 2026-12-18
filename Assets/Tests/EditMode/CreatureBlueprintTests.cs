@@ -46,39 +46,133 @@ namespace DragonflyHunter.Tests.EditMode
         }
 
         [Test]
-        public void ResizeAndTwistAreClampedToFairLimits()
+        public void ResizeIsClampedAndNeverLeavesAPinchedNeighbour()
         {
             BodySpine spine = Straight(4);
             spine.ResizePeg(1, 0.3f, 0.2f);
             Assert.AreEqual(0.3f, spine.GetPeg(1).RadiusX, 1e-6f);
             Assert.AreEqual(0.2f, spine.GetPeg(1).RadiusY, 1e-6f);
+            Assert.AreEqual(0.3f * BodySpine.NeighborRadiusRatio, spine.GetPeg(0).RadiusX, 1e-6f, "a thin neighbour is lifted");
+            Assert.AreEqual(0.1f, spine.GetPeg(0).RadiusY, 1e-6f, "a neighbour that is wide enough is left alone");
 
             spine.ResizePeg(1, 50f, -2f);
             Assert.AreEqual(BodySpine.MaxRadius, spine.GetPeg(1).RadiusX);
-            Assert.AreEqual(BodySpine.MinRadius, spine.GetPeg(1).RadiusY);
+            Assert.AreEqual(0.1f * BodySpine.NeighborRadiusRatio, spine.GetPeg(1).RadiusY, 1e-6f, "can't pinch below the neighbour ratio");
 
             spine.ResizePeg(2, float.NaN, float.PositiveInfinity);
-            Assert.AreEqual(BodySpine.DefaultRadius, spine.GetPeg(2).RadiusX);
-            Assert.AreEqual(BodySpine.DefaultRadius, spine.GetPeg(2).RadiusY);
-
-            spine.SetTwist(0, 720f);
-            Assert.AreEqual(BodySpine.MaxTwistDeg, spine.GetPeg(0).TwistDeg);
+            Assert.AreEqual(BodySpine.MaxRadius * BodySpine.NeighborRadiusRatio, spine.GetPeg(2).RadiusX, 1e-6f, "bad input falls back, then keeps the ratio");
+            Assert.AreEqual(BodySpine.DefaultRadius, spine.GetPeg(2).RadiusY, 1e-6f);
+            AssertNoPinch(spine);
         }
 
         [Test]
-        public void MovePegClampsExtentAndDragsNeighboursToKeepSpacing()
+        public void InflatingOnePegLiftsTinyNeighboursAlongAFalloffAndKeepsStemAndBulb()
+        {
+            var list = new List<BodyPeg>();
+            for (int i = 0; i < 7; i++) list.Add(new BodyPeg(new Vector3(0f, 0f, i * 0.2f), 0.03f, 0.03f));
+            var spine = new BodySpine(list);
+            float ratio = BodySpine.NeighborRadiusRatio;
+
+            spine.ResizePeg(3, 0.3f, 0.3f);
+            Assert.AreEqual(0.3f, spine.GetPeg(3).RadiusX, 1e-6f, "the bulb gets what was asked");
+            Assert.AreEqual(0.3f * ratio, spine.GetPeg(2).RadiusX, 1e-6f);
+            Assert.AreEqual(0.3f * ratio, spine.GetPeg(4).RadiusY, 1e-6f);
+            Assert.AreEqual(0.3f * ratio * ratio, spine.GetPeg(1).RadiusX, 1e-6f, "the lift falls off along the chain");
+            Assert.AreEqual(0.3f * ratio * ratio, spine.GetPeg(5).RadiusY, 1e-6f);
+            Assert.AreEqual(0.03f, spine.GetPeg(0).RadiusX, 1e-6f, "far pegs keep their stem");
+            Assert.AreEqual(0.03f, spine.GetPeg(6).RadiusX, 1e-6f);
+            for (int i = 0; i < 7; i++)
+                if (i != 3) Assert.Less(spine.GetPeg(i).RadiusX, spine.GetPeg(3).RadiusX * 0.5f, "still a clear bulb on a stem");
+            AssertNoPinch(spine);
+
+            // Trying to carve a paper-thin pinch right next to the bulb stops at the ratio.
+            spine.ResizePeg(2, 0.01f, 0.01f);
+            Assert.AreEqual(0.3f * ratio, spine.GetPeg(2).RadiusX, 1e-6f);
+            // Shrinking the bulb again is allowed down to the ratio of its (lifted) neighbours.
+            spine.ResizePeg(3, 0.03f, 0.03f);
+            Assert.AreEqual(0.3f * ratio * ratio, spine.GetPeg(3).RadiusX, 1e-6f);
+            AssertNoPinch(spine);
+
+            for (int i = 0; i <= 40; i++)
+                Assert.That(spine.Sample(i / 40f).RadiusX, Is.GreaterThan(0f));
+        }
+
+        [Test]
+        public void DraggingTheHeadFarBehindTheTailCannotCrossOrOverstretch()
+        {
+            BodySpine spine = Straight(6);
+            Vector3 neck = spine.GetPeg(4).Position;
+            Vector3 head = spine.GetPeg(5).Position;
+            // A mouse drag: many small moves toward a point far behind the tail.
+            var target = new Vector3(0f, 0.1f, -2f);
+            for (int step = 1; step <= 40; step++) spine.MovePeg(5, Vector3.Lerp(head, target, step / 40f));
+
+            AssertChainHolds(spine);
+            for (int i = 1; i < spine.PegCount; i++)
+                Assert.GreaterOrEqual(spine.GetPeg(i).Position.z, spine.GetPeg(i - 1).Position.z - 1e-4f, "pegs keep their order tail to head");
+            Assert.GreaterOrEqual(spine.GetPeg(5).Position.z, spine.GetPeg(0).Position.z, "the head never ends up behind the tail");
+            Assert.Greater(Vector3.Distance(spine.GetPeg(4).Position, neck), 0.5f, "the neighbours were pulled along");
+
+            // One big jump the other way can't stretch any link past the limit either.
+            spine.MovePeg(5, new Vector3(0f, 0f, 3f));
+            AssertChainHolds(spine);
+            Assert.AreEqual(3f, spine.GetPeg(5).Position.z, 1e-4f);
+            Assert.LessOrEqual(spine.GetPeg(5).Position.z - spine.GetPeg(4).Position.z, spine.MaxLink + 1e-4f);
+        }
+
+        [Test]
+        public void ChainLimitsComeFromTheStarterSpacing()
+        {
+            BodySpine spine = Straight(4);
+            Assert.AreEqual(0.2f, spine.RestLink, 1e-5f);
+            Assert.AreEqual(0.2f * BodySpine.MinLinkRatio, spine.MinLink, 1e-5f);
+            Assert.AreEqual(0.2f * BodySpine.MaxLinkRatio, spine.MaxLink, 1e-5f);
+            spine.MovePeg(3, new Vector3(0f, 0f, 2f));
+            Assert.AreEqual(0.2f, spine.RestLink, 1e-5f, "stretching does not raise the limits");
+            Assert.AreEqual(0.2f, spine.Clone().RestLink, 1e-5f);
+
+            foreach (SpeciesId species in new[] { SpeciesId.Dragonfly, SpeciesId.Moth, SpeciesId.PrayingMantis })
+            {
+                BodySpine starter = CreatureTemplate.SpineFor(species);
+                AssertChainHolds(starter);
+                AssertNoPinch(starter);
+            }
+        }
+
+        [Test]
+        public void PegMovesKeepTheExtentAndTheChain()
         {
             BodySpine spine = Straight(4);
             spine.MovePeg(3, new Vector3(0f, 0f, 100f));
             Assert.LessOrEqual(spine.GetPeg(3).Position.z, BodySpine.MaxExtent);
-            AssertSpacingHolds(spine);
+            AssertChainHolds(spine);
 
             spine.MovePeg(1, spine.GetPeg(2).Position);
-            AssertSpacingHolds(spine);
+            AssertChainHolds(spine);
 
             spine.MovePeg(0, new Vector3(0f, 2f, -2f));
-            AssertSpacingHolds(spine);
-            Assert.AreEqual(new Vector3(0f, 2f, -2f), spine.GetPeg(0).Position);
+            AssertChainHolds(spine);
+            Assert.AreEqual(new Vector3(0f, 2f, -2f), spine.GetPeg(0).Position, "the dragged peg goes where it is put");
+        }
+
+        [Test]
+        public void TwistIsAlwaysZeroEvenForOldFiles()
+        {
+            const string json = "{\"species\":0,\"spine\":{\"pegs\":[" +
+                "{\"position\":{\"x\":0,\"y\":0,\"z\":0},\"radiusX\":0.1,\"radiusY\":0.06,\"twistDeg\":90}," +
+                "{\"position\":{\"x\":0,\"y\":0,\"z\":0.2},\"radiusX\":0.1,\"radiusY\":0.06,\"twistDeg\":-170}," +
+                "{\"position\":{\"x\":0,\"y\":0,\"z\":0.4},\"radiusX\":0.1,\"radiusY\":0.06,\"twistDeg\":45}]}}";
+            Assert.IsTrue(CreatureBlueprintJson.TryLoad(json, out CreatureBlueprint loaded));
+            for (int i = 0; i <= 10; i++)
+            {
+                BodySpineSample s = loaded.Spine.Sample(i / 10f);
+                Assert.AreEqual(1f, s.Right.x, 1e-4f, "no roll: right stays +X");
+                Assert.AreEqual(1f, s.Up.y, 1e-4f, "no roll: up stays +Y");
+            }
+            string saved = CreatureBlueprintJson.Save(loaded);
+            StringAssert.DoesNotContain("twist", saved, "twist is no longer written");
+            Assert.AreEqual(0.2f, loaded.Spine.RestLink, 1e-5f, "an old file's rest link is measured from its pegs");
+            StringAssert.Contains("restLink", saved);
         }
 
         [Test]
@@ -297,12 +391,34 @@ namespace DragonflyHunter.Tests.EditMode
             Assert.AreEqual(new Color32(200, 210, 220, 255), blueprint.BodyAccentColor, "body colours are separate from parts");
         }
 
-        private static void AssertSpacingHolds(BodySpine spine)
+        /// <summary>Every link inside the chain limits, never pointing back toward the tail, and no joint bent past the limit.</summary>
+        internal static void AssertChainHolds(BodySpine spine)
+        {
+            float min = spine.MinLink, max = spine.MaxLink;
+            for (int i = 1; i < spine.PegCount; i++)
+            {
+                Vector3 link = spine.GetPeg(i).Position - spine.GetPeg(i - 1).Position;
+                Assert.That(link.magnitude, Is.InRange(min - 1e-4f, max + 1e-4f), $"link {i} length");
+                Assert.GreaterOrEqual(link.z, -1e-4f, $"link {i} folds back toward the tail");
+                if (i >= 2)
+                {
+                    Vector3 before = spine.GetPeg(i - 1).Position - spine.GetPeg(i - 2).Position;
+                    Assert.LessOrEqual(Vector3.Angle(before, link), BodySpine.MaxBendDeg + 0.1f, $"joint {i - 1} bend");
+                }
+            }
+        }
+
+        /// <summary>Every pair of neighbours keeps the radius ratio, on both axes.</summary>
+        internal static void AssertNoPinch(BodySpine spine)
         {
             for (int i = 1; i < spine.PegCount; i++)
             {
-                float d = Vector3.Distance(spine.GetPeg(i - 1).Position, spine.GetPeg(i).Position);
-                Assert.That(d, Is.InRange(BodySpine.MinSpacing - 1e-4f, BodySpine.MaxSpacing + 1e-4f), $"gap {i}");
+                BodyPeg a = spine.GetPeg(i - 1), b = spine.GetPeg(i);
+                float r = BodySpine.NeighborRadiusRatio - 1e-5f;
+                Assert.GreaterOrEqual(a.RadiusX, b.RadiusX * r, $"pinch X at {i - 1}");
+                Assert.GreaterOrEqual(b.RadiusX, a.RadiusX * r, $"pinch X at {i}");
+                Assert.GreaterOrEqual(a.RadiusY, b.RadiusY * r, $"pinch Y at {i - 1}");
+                Assert.GreaterOrEqual(b.RadiusY, a.RadiusY * r, $"pinch Y at {i}");
             }
         }
     }

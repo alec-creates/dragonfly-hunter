@@ -12,7 +12,6 @@ namespace DragonflyHunter.Tests.EditMode
             CreatureBlueprint original = CreatureTemplate.Create(SpeciesId.PrayingMantis);
             original.Name = "Reed Ghost";
             original.Spine.ResizePeg(2, 0.12f, 0.09f);
-            original.Spine.SetTwist(3, 15f);
             original.Spine.AddPeg(4);
             original.AddAttachment(new PartAttachment("ma_triangle_eyes", 0.4f, 200f, false, 0.03f, new Vector3(5f, 10f, -15f), 1.5f));
             original.AddAttachment(new PartAttachment("ma_folded_wings", 0.5f, 30f, true));
@@ -37,7 +36,6 @@ namespace DragonflyHunter.Tests.EditMode
                 Assert.AreEqual(a.Position, b.Position);
                 Assert.AreEqual(a.RadiusX, b.RadiusX, 1e-6f);
                 Assert.AreEqual(a.RadiusY, b.RadiusY, 1e-6f);
-                Assert.AreEqual(a.TwistDeg, b.TwistDeg, 1e-6f);
             }
             Assert.AreEqual(original.AttachmentCount, loaded.AttachmentCount);
             for (int i = 0; i < original.AttachmentCount; i++)
@@ -146,8 +144,8 @@ namespace DragonflyHunter.Tests.EditMode
             BodyPeg first = blueprint.Spine.GetPeg(0);
             Assert.AreEqual(-BodySpine.MaxExtent, first.Position.z, 1e-5f);
             Assert.AreEqual(BodySpine.MaxRadius, first.RadiusX);
-            Assert.AreEqual(BodySpine.MinRadius, first.RadiusY);
-            Assert.AreEqual(BodySpine.MaxTwistDeg, first.TwistDeg);
+            Assert.AreEqual(0.1f * BodySpine.NeighborRadiusRatio, first.RadiusY, 1e-6f, "a pinch next to a wider peg is lifted");
+            Assert.AreEqual(1f, blueprint.Spine.Sample(0.5f).Right.x, 1e-4f, "the stored twist is ignored");
             for (int i = 1; i < blueprint.Spine.PegCount; i++)
             {
                 float gap = Vector3.Distance(blueprint.Spine.GetPeg(i - 1).Position, blueprint.Spine.GetPeg(i).Position);

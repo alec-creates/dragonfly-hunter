@@ -4,7 +4,7 @@ namespace DragonflyHunter.Core
 {
     /// <summary>
     /// The body at one point along a <see cref="BodySpine"/>: the spine's centre, its frame (tangent points toward the
-    /// head, up and right span the cross-section, twist already applied) and the elliptical cross-section radii.
+    /// head, up and right span the cross-section, never twisted) and the elliptical cross-section radii.
     /// </summary>
     public readonly struct BodySpineSample
     {

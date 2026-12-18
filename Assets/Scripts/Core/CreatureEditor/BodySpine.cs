@@ -8,6 +8,11 @@ namespace DragonflyHunter.Core
     /// A creature's morphable spine: an ordered list of <see cref="BodyPeg"/>s from the tail tip (t = 0) to the head tip
     /// (t = 1). Every edit clamps to fair limits (peg count, radii, spacing, extent) so no blueprint can grow a body that
     /// is huge, invisible or degenerate. <see cref="Sample"/> gives a smooth Catmull-Rom body between the pegs.
+    /// The pegs behave as one chain: every link stays between <see cref="MinLink"/> and <see cref="MaxLink"/> (fractions
+    /// of the spine's <see cref="RestLink"/>, its starter spacing), no link points back toward the tail (so pegs never
+    /// cross and the head never ends up behind the tail, though links may stand straight up or down), and neighbouring
+    /// links bend at most <see cref="MaxBendDeg"/>. Adjacent radii keep at least <see cref="NeighborRadiusRatio"/> of each
+    /// other, so a bulb never sits next to a paper-thin pinch. The body has no twist.
     /// </summary>
     [Serializable]
     public class BodySpine
@@ -22,10 +27,23 @@ namespace DragonflyHunter.Core
         public const float MaxSpacing = 0.8f;
         /// <summary>Every peg stays inside a box of this half size around the body origin.</summary>
         public const float MaxExtent = 3f;
-        public const float MaxTwistDeg = 180f;
         public const float DefaultRadius = 0.05f;
+        /// <summary>Shortest link, as a fraction of <see cref="RestLink"/>.</summary>
+        public const float MinLinkRatio = 0.3f;
+        /// <summary>Longest link, as a fraction of <see cref="RestLink"/>.</summary>
+        public const float MaxLinkRatio = 1.8f;
+        /// <summary>Most two neighbouring links may bend away from each other, in degrees (90 lets a link stand upright).</summary>
+        public const float MaxBendDeg = 90f;
+        /// <summary>How much of a dragged peg's move each next peg along the chain takes (halving per link).</summary>
+        public const float ChainFalloff = 0.5f;
+        /// <summary>A peg's radius never drops below this fraction of either neighbour's radius (per axis).</summary>
+        public const float NeighborRadiusRatio = 0.35f;
+        public const float MinRestLink = 0.02f;
+        public const float MaxRestLink = 0.45f;
 
         [SerializeField] private List<BodyPeg> pegs = new List<BodyPeg>();
+        // The spine's natural spacing (mean link length when it was made); 0 in older files, then measured on load.
+        [SerializeField] private float restLink;
 
         /// <summary>An empty spine, for serialization; fill it with <see cref="AddPeg(int, BodyPeg)"/> or use a template.</summary>
         public BodySpine()
@@ -42,6 +60,15 @@ namespace DragonflyHunter.Core
         }
 
         public int PegCount => pegs.Count;
+
+        /// <summary>The spine's natural link length, measured from its starter pegs; link limits scale with it.</summary>
+        public float RestLink => restLink > 0f ? restLink : MeasureRestLink();
+
+        /// <summary>The shortest a link between neighbouring pegs may get.</summary>
+        public float MinLink => Mathf.Max(MinSpacing, RestLink * MinLinkRatio);
+
+        /// <summary>The longest a link between neighbouring pegs may get.</summary>
+        public float MaxLink => Mathf.Min(MaxSpacing, RestLink * MaxLinkRatio);
 
         /// <summary>True when there are enough pegs to loft a body.</summary>
         public bool IsValid => pegs.Count >= MinPegs;
@@ -83,16 +110,15 @@ namespace DragonflyHunter.Core
                 BodyPeg end = tail ? pegs[0] : pegs[pegs.Count - 1];
                 BodyPeg inner = tail ? pegs[1] : pegs[pegs.Count - 2];
                 Vector3 step = end.Position - inner.Position;
-                float spacing = Mathf.Clamp(step.magnitude, MinSpacing, MaxSpacing);
+                float spacing = Mathf.Clamp(step.magnitude, MinLink, MaxLink);
                 Vector3 direction = step.sqrMagnitude > 1e-12f ? step.normalized : (tail ? Vector3.back : Vector3.forward);
-                peg = new BodyPeg(end.Position + direction * spacing, end.RadiusX * 0.8f, end.RadiusY * 0.8f, end.TwistDeg);
+                peg = new BodyPeg(end.Position + direction * spacing, end.RadiusX * 0.8f, end.RadiusY * 0.8f);
             }
             else
             {
-                BodyPeg a = pegs[index - 1], b = pegs[index];
                 float t = SegmentMiddleT(index - 1);
                 BodySpineSample s = Sample(t);
-                peg = new BodyPeg(s.Center, s.RadiusX, s.RadiusY, (a.TwistDeg + b.TwistDeg) * 0.5f);
+                peg = new BodyPeg(s.Center, s.RadiusX, s.RadiusY);
             }
             InsertClamped(index, peg);
             return true;
@@ -114,34 +140,55 @@ namespace DragonflyHunter.Core
             CheckIndex(index);
             if (pegs.Count <= MinPegs) return false;
             pegs.RemoveAt(index);
-            KeepSpacingAround(Mathf.Min(index, pegs.Count - 1));
+            Settle(Mathf.Min(index, pegs.Count - 1));
+            LiftRadii();
             return true;
         }
 
         /// <summary>
-        /// Moves peg <paramref name="index"/> to <paramref name="position"/>, clamped to the extent box. Neighbours that end
-        /// up too close or too far are dragged along like a chain, so spacing limits always hold.
+        /// Drags peg <paramref name="index"/> to <paramref name="position"/> as part of one chain: each next peg along the
+        /// spine takes <see cref="ChainFalloff"/> of the previous one's move, so the body curves smoothly, then a
+        /// relaxation pass out from the dragged peg (FABRIK's follow-the-leader step) puts every link back inside the
+        /// length, no-fold-back and bend limits. Finally the whole spine is shifted back inside the extent box if needed.
         /// </summary>
         public void MovePeg(int index, Vector3 position)
         {
             CheckIndex(index);
-            pegs[index].Position = ClampPosition(position);
-            KeepSpacingAround(index);
+            Vector3 target = ClampPosition(position);
+            Vector3 delta = target - pegs[index].Position;
+            float share = 1f;
+            for (int step = 1; step < pegs.Count; step++)
+            {
+                share *= ChainFalloff;
+                if (index + step < pegs.Count) pegs[index + step].Position += delta * share;
+                if (index - step >= 0) pegs[index - step].Position += delta * share;
+            }
+            pegs[index].Position = target;
+            Settle(index);
         }
 
-        /// <summary>Sets the cross-section radii of peg <paramref name="index"/>, clamped to the radius limits.</summary>
+        /// <summary>
+        /// Sets the cross-section radii of peg <paramref name="index"/>, clamped to the radius limits and to at least
+        /// <see cref="NeighborRadiusRatio"/> of its neighbours. Neighbours that would now look pinched next to it are
+        /// lifted, falling off along the chain, so inflating a peg makes a smooth bulb.
+        /// </summary>
         public void ResizePeg(int index, float radiusX, float radiusY)
         {
             CheckIndex(index);
-            pegs[index].RadiusX = ClampRadius(radiusX);
-            pegs[index].RadiusY = ClampRadius(radiusY);
-        }
-
-        /// <summary>Sets the roll of peg <paramref name="index"/>'s cross-section, clamped to ±<see cref="MaxTwistDeg"/>.</summary>
-        public void SetTwist(int index, float twistDeg)
-        {
-            CheckIndex(index);
-            pegs[index].TwistDeg = ClampTwist(twistDeg);
+            float floorX = 0f, floorY = 0f;
+            if (index > 0)
+            {
+                floorX = pegs[index - 1].RadiusX;
+                floorY = pegs[index - 1].RadiusY;
+            }
+            if (index < pegs.Count - 1)
+            {
+                floorX = Mathf.Max(floorX, pegs[index + 1].RadiusX);
+                floorY = Mathf.Max(floorY, pegs[index + 1].RadiusY);
+            }
+            pegs[index].RadiusX = Mathf.Max(ClampRadius(radiusX), floorX * NeighborRadiusRatio);
+            pegs[index].RadiusY = Mathf.Max(ClampRadius(radiusY), floorY * NeighborRadiusRatio);
+            LiftRadii();
         }
 
         /// <summary>
@@ -159,15 +206,17 @@ namespace DragonflyHunter.Core
                 peg.Position = ClampPosition(peg.Position);
                 peg.RadiusX = ClampRadius(peg.RadiusX);
                 peg.RadiusY = ClampRadius(peg.RadiusY);
-                peg.TwistDeg = ClampTwist(peg.TwistDeg);
             }
-            for (int i = 1; i < pegs.Count; i++) Constrain(i, i - 1, Vector3.forward);
+            if (!IsFinite(restLink) || restLink <= 0f) restLink = MeasureRestLink();
+            restLink = Mathf.Clamp(restLink, MinRestLink, MaxRestLink);
+            if (pegs.Count > 0) Settle(0);
+            LiftRadii();
             return IsValid;
         }
 
         public BodySpine Clone()
         {
-            var copy = new BodySpine();
+            var copy = new BodySpine { restLink = restLink };
             for (int i = 0; i < pegs.Count; i++) copy.pegs.Add(pegs[i].Clone());
             return copy;
         }
@@ -175,7 +224,7 @@ namespace DragonflyHunter.Core
         /// <summary>
         /// The body at <paramref name="t"/> (0 tail tip, 1 head tip, measured by length along the pegs): a Catmull-Rom
         /// centre through every peg, a twist-free frame that keeps up toward +Y (and toward the back when the spine
-        /// rears up), and smoothly blended radii and twist.
+        /// rears up), and smoothly blended radii. There is no twist, so the body never pinches or smears its UVs.
         /// </summary>
         public BodySpineSample Sample(float t)
         {
@@ -207,10 +256,8 @@ namespace DragonflyHunter.Core
             BodyPeg r0 = pegs[Mathf.Max(segment - 1, 0)], r1 = pegs[segment], r2 = pegs[segment + 1], r3 = pegs[Mathf.Min(segment + 2, last)];
             float radiusX = ClampRadius(CatmullRom(r0.RadiusX, r1.RadiusX, r2.RadiusX, r3.RadiusX, u));
             float radiusY = ClampRadius(CatmullRom(r0.RadiusY, r1.RadiusY, r2.RadiusY, r3.RadiusY, u));
-            float twist = ClampTwist(CatmullRom(r0.TwistDeg, r1.TwistDeg, r2.TwistDeg, r3.TwistDeg, u));
 
             Vector3 up = FrameUp(tangent);
-            if (Mathf.Abs(twist) > 1e-4f) up = Quaternion.AngleAxis(twist, tangent) * up;
             Vector3 right = Vector3.Cross(up, tangent).normalized;
             return new BodySpineSample(center, tangent, up, right, radiusX, radiusY);
         }
@@ -247,27 +294,93 @@ namespace DragonflyHunter.Core
             peg.Position = ClampPosition(peg.Position);
             peg.RadiusX = ClampRadius(peg.RadiusX);
             peg.RadiusY = ClampRadius(peg.RadiusY);
-            peg.TwistDeg = ClampTwist(peg.TwistDeg);
             pegs.Insert(index, peg);
-            KeepSpacingAround(index);
+            Settle(index);
+            LiftRadii();
         }
 
-        // Drags pegs out from the edited one in both directions until every neighbour gap is within the spacing limits.
-        private void KeepSpacingAround(int index)
+        // The relaxation pass: holding peg 'from' still, walk out to each end placing every peg inside the chain limits
+        // relative to the one before it, then shift the spine back into the extent box.
+        private void Settle(int from)
         {
-            if (pegs.Count < 2 || index < 0) return;
-            for (int i = index + 1; i < pegs.Count; i++) Constrain(i, i - 1, Vector3.forward);
-            for (int i = index - 1; i >= 0; i--) Constrain(i, i + 1, Vector3.back);
+            if (pegs.Count < 2 || from < 0) return;
+            float min = MinLink, max = MaxLink;
+            for (int i = from + 1; i < pegs.Count; i++)
+                Constrain(i, i - 1, i - 2 >= 0 ? pegs[i - 1].Position - pegs[i - 2].Position : Vector3.zero, 1f, min, max);
+            for (int i = from - 1; i >= 0; i--)
+                Constrain(i, i + 1, i + 2 < pegs.Count ? pegs[i + 1].Position - pegs[i + 2].Position : Vector3.zero, -1f, min, max);
+            KeepInsideExtent();
         }
 
-        private void Constrain(int index, int anchorIndex, Vector3 fallback)
+        // Places peg 'index' from 'anchorIndex' (its neighbour on the settled side). 'along' is +1 walking toward the
+        // head and -1 toward the tail: a link may never point the other way along Z, so the chain cannot fold back or
+        // cross. 'previous' is the last placed link, in walking direction, for the bend limit (zero at the chain's start).
+        private void Constrain(int index, int anchorIndex, Vector3 previous, float along, float min, float max)
         {
             Vector3 anchor = pegs[anchorIndex].Position;
             Vector3 offset = pegs[index].Position - anchor;
-            float distance = offset.magnitude;
-            Vector3 direction = distance > 1e-6f ? offset / distance : fallback;
-            if (distance < MinSpacing) pegs[index].Position = anchor + direction * MinSpacing;
-            else if (distance > MaxSpacing) pegs[index].Position = anchor + direction * MaxSpacing;
+            Vector3 forward = Vector3.forward * along;
+            // A peg that ended up on the wrong side of its neighbour is pushed back past it by as much, keeping the link's
+            // length, so a body shoved backward slides as one piece instead of folding up.
+            if (offset.z * along < 0f) offset.z = -offset.z;
+            Vector3 direction;
+            if (offset.sqrMagnitude > 1e-12f) direction = offset.normalized;
+            else if (previous.sqrMagnitude > 1e-12f) direction = previous.normalized;
+            else direction = forward;
+            if (direction.z * along < 0f) direction = forward;
+
+            if (previous.sqrMagnitude > 1e-12f)
+            {
+                Vector3 last = previous.normalized;
+                if (Vector3.Angle(last, direction) > MaxBendDeg)
+                    direction = Vector3.RotateTowards(last, direction, MaxBendDeg * Mathf.Deg2Rad, 0f).normalized;
+            }
+
+            float length = Mathf.Clamp(offset.magnitude, min, max);
+            pegs[index].Position = anchor + direction * length;
+        }
+
+        // Shifts the whole spine (which keeps every link and bend) back inside the extent box; clamps only if it is wider.
+        private void KeepInsideExtent()
+        {
+            Vector3 low = pegs[0].Position, high = low;
+            for (int i = 1; i < pegs.Count; i++)
+            {
+                low = Vector3.Min(low, pegs[i].Position);
+                high = Vector3.Max(high, pegs[i].Position);
+            }
+            var shift = new Vector3(Fit(low.x, high.x), Fit(low.y, high.y), Fit(low.z, high.z));
+            if (shift == Vector3.zero) return;
+            for (int i = 0; i < pegs.Count; i++) pegs[i].Position = ClampPosition(pegs[i].Position + shift);
+        }
+
+        private static float Fit(float low, float high)
+        {
+            if (low < -MaxExtent) return -MaxExtent - low;
+            if (high > MaxExtent) return MaxExtent - high;
+            return 0f;
+        }
+
+        // Every peg's radius is at least NeighborRadiusRatio of each neighbour's, per axis: lifting only, both ways.
+        private void LiftRadii()
+        {
+            for (int i = 1; i < pegs.Count; i++) Lift(pegs[i], pegs[i - 1]);
+            for (int i = pegs.Count - 2; i >= 0; i--) Lift(pegs[i], pegs[i + 1]);
+        }
+
+        private static void Lift(BodyPeg peg, BodyPeg neighbour)
+        {
+            peg.RadiusX = Mathf.Max(peg.RadiusX, ClampRadius(neighbour.RadiusX * NeighborRadiusRatio));
+            peg.RadiusY = Mathf.Max(peg.RadiusY, ClampRadius(neighbour.RadiusY * NeighborRadiusRatio));
+        }
+
+        private float MeasureRestLink()
+        {
+            if (pegs == null || pegs.Count < 2) return 0.15f;
+            float total = 0f;
+            for (int i = 1; i < pegs.Count; i++) total += Vector3.Distance(pegs[i - 1].Position, pegs[i].Position);
+            float mean = total / (pegs.Count - 1);
+            return IsFinite(mean) && mean > 0f ? Mathf.Clamp(mean, MinRestLink, MaxRestLink) : MinRestLink;
         }
 
         private Vector3 PointAt(int index)
@@ -303,8 +416,6 @@ namespace DragonflyHunter.Core
         private static float ClampAxis(float value) => IsFinite(value) ? Mathf.Clamp(value, -MaxExtent, MaxExtent) : 0f;
 
         private static float ClampRadius(float value) => IsFinite(value) ? Mathf.Clamp(value, MinRadius, MaxRadius) : DefaultRadius;
-
-        private static float ClampTwist(float value) => IsFinite(value) ? Mathf.Clamp(value, -MaxTwistDeg, MaxTwistDeg) : 0f;
 
         private static bool IsFinite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
 
