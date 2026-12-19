@@ -41,9 +41,12 @@ namespace DragonflyHunter.Adult
         public float HazardSpeedScale { get; set; } = 1f;
         /// <summary>Held fast by a hazard plant: no dashing until it lets go.</summary>
         public bool HazardHeld { get; set; }
-        /// <summary>Speed multiplier from dust and hazard plants right now.</summary>
+        /// <summary>Speed multiplier from carried Gene Samples (<see cref="AbdomenLoot.SpeedScale"/>), set by the extraction glue.</summary>
+        public float LootSpeedScale { get; set; } = 1f;
+        /// <summary>Speed multiplier from dust, hazard plants and carried samples right now.</summary>
         public float SpeedScale =>
-            DustExposure.SpeedScale(DustStrength, SpeciesCombatProfile.For(SpeciesId.Moth).DustSlow) * Mathf.Clamp01(HazardSpeedScale);
+            DustExposure.SpeedScale(DustStrength, SpeciesCombatProfile.For(SpeciesId.Moth).DustSlow) * Mathf.Clamp01(HazardSpeedScale)
+            * Mathf.Clamp01(LootSpeedScale);
 
         /// <summary>A dash started on this machine. The glue asks the host to confirm it.</summary>
         public event Action DashStarted;

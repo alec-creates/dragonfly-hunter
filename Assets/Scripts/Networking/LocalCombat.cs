@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using DragonflyHunter.Adult;
 using DragonflyHunter.Core;
@@ -51,6 +52,9 @@ namespace DragonflyHunter.Networking
 
         /// <summary>Spawned player bugs this machine can see, for the HUD's vitality bars.</summary>
         public IReadOnlyList<PlayerCombat> Players => players;
+
+        /// <summary>The local player took a hit (a bite, a shield spent, a hazard plant), which breaks an extraction channel.</summary>
+        public event Action Hurt;
 
         /// <summary>The life in progress, for tests and the HUD.</summary>
         public LifeStatsAccumulator Life => life;
@@ -185,6 +189,9 @@ namespace DragonflyHunter.Networking
             vitalsReportedAt = Time.unscaledTime;
         }
 
+        /// <summary>Damage from something other than a bite (a hazard plant) still counts as being hurt.</summary>
+        public void NotifyHurt() => Hurt?.Invoke();
+
         public void Say(string message, bool good)
         {
             if (string.IsNullOrEmpty(message)) return;
@@ -213,6 +220,7 @@ namespace DragonflyHunter.Networking
         {
             var result = new BugStrikeResult(outcome, damage, 0f, 0f, true, damage > 0f, default);
             if (damage > 0f) life.ObserveIncoming(result);
+            if (damage > 0f || outcome == StrikeOutcome.Absorbed) NotifyHurt();
             bool good = outcome == StrikeOutcome.Evaded || outcome == StrikeOutcome.Escaped || outcome == StrikeOutcome.Absorbed;
             Say(MarshStrikes.DescribeBiteTaken(outcome, damage, attacker), good);
             if (run == null) return;
