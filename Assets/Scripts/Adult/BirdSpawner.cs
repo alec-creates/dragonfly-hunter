@@ -13,6 +13,8 @@ namespace DragonflyHunter.Adult
     /// <see cref="BirdPacing.MothOnlyVisitRate"/> of the normal rate, so a marsh of moths is not bird-free.
     /// Offline the birds are local. In a network session only the host sends them, as networked objects every player
     /// sees; clients show the host's birds. Switching between the two clears the sky.
+    /// In a marsh run the day cycle's clock sets the pressure (<see cref="NightThreatRules"/>): from Dusk birds come far
+    /// more often, more of them at once, and rest less between players; at Night they are relentless.
     /// </summary>
     public class BirdSpawner : MonoBehaviour
     {
@@ -29,6 +31,7 @@ namespace DragonflyHunter.Adult
 
         private readonly List<BirdPredator> birds = new List<BirdPredator>();
         private readonly List<Cooldown> cooldowns = new List<Cooldown>();
+        private MarshDayCycle dayCycle;
         private WorldRole role;
         private float nextVisit;
         private bool started;
@@ -36,9 +39,13 @@ namespace DragonflyHunter.Adult
         public BirdPacing Pacing => pacing;
         public Vector2 ArenaHalfSize => arenaHalfSize;
 
+        /// <summary>How hard birds hunt right now: 0 by day (or with no run clock), climbing through Dusk to 1 in deep Night.</summary>
+        public float ThreatLevel => dayCycle != null ? dayCycle.ThreatLevel : 0f;
+
         private void Start()
         {
             role = NetSession.Role;
+            dayCycle = FindAnyObjectByType<MarshDayCycle>();
             nextVisit = pacing != null ? pacing.PickFirstVisitDelay() : 0f;
             started = true;
         }
@@ -62,9 +69,11 @@ namespace DragonflyHunter.Adult
             {
                 if (birds[i] == null) birds.RemoveAt(i);
             }
-            if (birds.Count >= pacing.MaxActiveBirds) return;
+            float level = ThreatLevel;
+            if (birds.Count >= pacing.MaxActiveBirds + NightThreatRules.ExtraBirds(level)) return;
 
-            nextVisit -= dt;
+            // Counting the wait down faster (rather than picking shorter waits) makes Dusk bite the moment it begins.
+            nextVisit -= dt / NightThreatRules.VisitIntervalScale(level);
             if (nextVisit > 0f) return;
             if (TryPickTarget(out DragonflyController target))
             {
@@ -75,7 +84,7 @@ namespace DragonflyHunter.Adult
             if (!AnyDragonflyFlying() && TryPickMoth(out IMarshBug moth))
             {
                 // Moths alone draw birds less often: a due visit goes ahead only at the moth-only rate.
-                if (Random.value < pacing.MothOnlyVisitRate) SendBird(moth.Body, null, moth);
+                if (Random.value < NightThreatRules.MothOnlyVisitRate(pacing.MothOnlyVisitRate, level)) SendBird(moth.Body, null, moth);
                 nextVisit = pacing.PickVisitInterval();
                 return;
             }
@@ -100,13 +109,14 @@ namespace DragonflyHunter.Adult
         public void NoteAttack(Transform player)
         {
             if (player == null || pacing == null) return;
+            float seconds = pacing.PlayerCooldownAfterAttack * NightThreatRules.CooldownScale(ThreatLevel);
             for (int i = 0; i < cooldowns.Count; i++)
             {
                 if (cooldowns[i].Player != player) continue;
-                cooldowns[i] = new Cooldown { Player = player, SecondsLeft = pacing.PlayerCooldownAfterAttack };
+                cooldowns[i] = new Cooldown { Player = player, SecondsLeft = seconds };
                 return;
             }
-            cooldowns.Add(new Cooldown { Player = player, SecondsLeft = pacing.PlayerCooldownAfterAttack });
+            cooldowns.Add(new Cooldown { Player = player, SecondsLeft = seconds });
         }
 
         /// <summary>A bird has flown off past the edge: take it out of the marsh.</summary>

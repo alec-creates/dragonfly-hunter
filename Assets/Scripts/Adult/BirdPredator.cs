@@ -22,6 +22,9 @@ namespace DragonflyHunter.Adult
     /// plain sight and clearly closer than any dragonfly. How far the bird spots its target is scaled by
     /// <see cref="MarshSight"/> (rain, cover, parts, stillness), and a target that slips into a hiding plant (a moth in a
     /// Broad Fern) is lost even mid-dive. A caught NPC moth is eaten; a caught player dies as before.
+    /// A spawned bird hunts harder as a marsh run gets late (<see cref="BirdSpawner.ThreatLevel"/>,
+    /// <see cref="NightThreatRules"/>): from Dusk it spots prey from further, circles less, warns for less time, dives
+    /// faster, tracks darts more sharply and dives more often per visit; at Night a dodge rarely saves you.
     /// </summary>
     public class BirdPredator : NetworkBehaviour
     {
@@ -83,6 +86,7 @@ namespace DragonflyHunter.Adult
         private float angle;
         private float timer;
         private float patienceLeft;
+        private float warningLength;
         private int divesLeft = int.MaxValue;
         private float threat;
         private bool hadSight;
@@ -151,7 +155,7 @@ namespace DragonflyHunter.Adult
             SetPrey(target);
             Vector3 flat = transform.position - centre;
             angle = Mathf.Atan2(flat.z, flat.x);
-            divesLeft = pacing != null ? pacing.MaxDivesPerVisit : int.MaxValue;
+            divesLeft = pacing != null ? pacing.MaxDivesPerVisit + NightThreatRules.ExtraDives(ThreatLevel) : int.MaxValue;
             state = Phase.Arriving;
             visitStarted = true;
         }
@@ -333,8 +337,8 @@ namespace DragonflyHunter.Adult
             MoveTowards(target, pacing != null ? pacing.TravelSpeed : circleSpeed * 1.5f, dt);
             if ((target - transform.position).sqrMagnitude > 4f) return;
             state = Phase.Circling;
-            timer = pacing != null ? pacing.PickHover() : restSeconds;
-            patienceLeft = pacing != null ? pacing.PatienceSeconds : float.MaxValue;
+            timer = pacing != null ? pacing.PickHover() * NightThreatRules.HoverScale(ThreatLevel) : restSeconds;
+            patienceLeft = Patience;
         }
 
         private void Circle(float dt)
@@ -351,8 +355,9 @@ namespace DragonflyHunter.Adult
             if (CanSeePrey())
             {
                 state = Phase.Warning;
+                warningLength = pacing != null ? pacing.WarningSeconds * NightThreatRules.WarningSecondsScale(ThreatLevel) : 0f;
                 // A shimmer or eyespots (Iridescent Veins, Luna Eyespots) make the bird hesitate before it commits.
-                timer = (pacing != null ? pacing.WarningSeconds : 0f) + PreyHesitation;
+                timer = warningLength + PreyHesitation;
                 return;
             }
             // Circled long enough and still nobody below: give up and go.
@@ -369,7 +374,7 @@ namespace DragonflyHunter.Adult
             {
                 // Lost them (hid, died, or a husk stun): back to circling for a short while.
                 state = Phase.Circling;
-                timer = pacing != null ? pacing.PickShortHover() : restSeconds;
+                timer = ShortHover;
                 return;
             }
             timer -= dt;
@@ -418,7 +423,8 @@ namespace DragonflyHunter.Adult
             float speed = ScaledDiveSpeed;
             Vector3 aim = InterceptAssist.PredictIntercept(transform.position, speed, TargetBody.position, PreyVelocity);
             Vector3 desired = (aim - transform.position).normalized * speed;
-            velocity = Vector3.RotateTowards(velocity, desired, diveTurnDegreesPerSecond * Mathf.Deg2Rad * dt, 0f);
+            float turn = diveTurnDegreesPerSecond * NightThreatRules.TurnRateScale(ThreatLevel);
+            velocity = Vector3.RotateTowards(velocity, desired, turn * Mathf.Deg2Rad * dt, 0f);
             transform.position += velocity * dt;
 
             Vector3 toPrey = TargetBody.position - transform.position;
@@ -452,8 +458,8 @@ namespace DragonflyHunter.Adult
                 return;
             }
             state = Phase.Circling;
-            timer = pacing != null ? pacing.PickShortHover() : restSeconds;
-            patienceLeft = pacing != null ? pacing.PatienceSeconds : float.MaxValue;
+            timer = ShortHover;
+            patienceLeft = Patience;
         }
 
         private void MoveTowards(Vector3 target, float speed, float dt)
@@ -481,8 +487,8 @@ namespace DragonflyHunter.Adult
             if ((state == Phase.Circling || state == Phase.Warning) && CanSeePrey())
             {
                 // The warning ramps the danger from the lock level up to where the dive starts.
-                float warned = state == Phase.Warning && pacing != null && pacing.WarningSeconds > 0f
-                    ? Mathf.Lerp(lockThreat, diveThreatFloor, 1f - Mathf.Clamp01(timer / pacing.WarningSeconds))
+                float warned = state == Phase.Warning && warningLength > 0f
+                    ? Mathf.Lerp(lockThreat, diveThreatFloor, 1f - Mathf.Clamp01(timer / warningLength))
                     : lockThreat;
                 threat = Mathf.Clamp01(Mathf.Max(warned, clutch));
                 if (!hadSight)
@@ -589,9 +595,18 @@ namespace DragonflyHunter.Adult
             }
         }
 
-        private float DetectScale => 1f + Mathf.Min(maxDetectBonus, ExtraFlies * detectBonusPerExtraFly);
+        private float DetectScale =>
+            (1f + Mathf.Min(maxDetectBonus, ExtraFlies * detectBonusPerExtraFly)) * NightThreatRules.DetectRangeScale(ThreatLevel);
 
-        private float ScaledDiveSpeed => diveSpeed * (1f + Mathf.Min(maxDiveSpeedBonus, ExtraFlies * diveSpeedBonusPerExtraFly));
+        private float ScaledDiveSpeed =>
+            diveSpeed * (1f + Mathf.Min(maxDiveSpeedBonus, ExtraFlies * diveSpeedBonusPerExtraFly)) * NightThreatRules.DiveSpeedScale(ThreatLevel);
+
+        /// <summary>The run's Dusk and Night pressure, through the spawner's day cycle. A hand-placed bird hunts as by day.</summary>
+        private float ThreatLevel => spawner != null ? spawner.ThreatLevel : 0f;
+
+        private float ShortHover => pacing != null ? pacing.PickShortHover() * NightThreatRules.HoverScale(ThreatLevel) : restSeconds;
+
+        private float Patience => pacing != null ? pacing.PatienceSeconds * NightThreatRules.PatienceScale(ThreatLevel) : float.MaxValue;
 
         private void OnDrawGizmosSelected()
         {

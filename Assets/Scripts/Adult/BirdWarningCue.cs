@@ -6,7 +6,9 @@ namespace DragonflyHunter.Adult
     /// <summary>
     /// The tell before a dive, on every machine: when the bird commits, its call rings out and a soft shadow appears
     /// on the ground below it, growing darker and tighter as it drops. Reads the shared phase, so clients see the same
-    /// warning the host decided on.
+    /// warning the host decided on. Late in a marsh run the cue grows with the danger (<see cref="NightThreatRules"/>): from
+    /// Dusk the shadow is wider, darker and redder and the call drops in pitch, and at Night it is at its starkest. Every
+    /// machine reads the same shared run clock, so clients see the same escalation.
     /// </summary>
     public class BirdWarningCue : MonoBehaviour
     {
@@ -25,11 +27,16 @@ namespace DragonflyHunter.Adult
         [SerializeField, Range(0f, 1f)] private float maxShadowAlpha = 0.6f;
         [Tooltip("Seconds for the shadow to fade in or out.")]
         [SerializeField] private float fadeSeconds = 0.35f;
+        [Tooltip("Shadow colour at full Night intensity; it blends toward this as the run's threat climbs.")]
+        [SerializeField] private Color nightShadowColor = new Color(0.35f, 0.02f, 0.02f, 1f);
+        [Tooltip("Call pitch at full Night intensity: lower sounds bigger and closer.")]
+        [SerializeField, Range(0.5f, 1f)] private float nightCallPitch = 0.82f;
 
         private MaterialPropertyBlock block;
         private Color shadowColor = Color.black;
         private float alpha;
         private BirdPredator.Phase lastPhase;
+        private MarshDayCycle dayCycle;
 
         private void Awake()
         {
@@ -42,14 +49,19 @@ namespace DragonflyHunter.Adult
                 shadow.enabled = false;
             }
             if (bird != null) lastPhase = bird.CurrentPhase;
+            dayCycle = FindAnyObjectByType<MarshDayCycle>();
         }
 
         private void LateUpdate()
         {
             if (bird == null) return;
             BirdPredator.Phase phase = bird.CurrentPhase;
+            float intensity = NightThreatRules.WarningIntensity(dayCycle != null ? dayCycle.ThreatLevel : 0f);
             if (phase == BirdPredator.Phase.Warning && lastPhase != BirdPredator.Phase.Warning && callSource != null && callClip != null)
+            {
+                callSource.pitch = Mathf.Lerp(1f, nightCallPitch, intensity);
                 callSource.PlayOneShot(callClip);
+            }
             lastPhase = phase;
 
             if (shadow == null) return;
@@ -61,13 +73,14 @@ namespace DragonflyHunter.Adult
 
             Vector3 p = bird.transform.position;
             float low = 1f - Mathf.Clamp01((p.y - groundHeight) / Mathf.Max(0.1f, highHeight));
-            float size = Mathf.Lerp(shadowSizeHighLow.x, shadowSizeHighLow.y, low);
+            float size = Mathf.Lerp(shadowSizeHighLow.x, shadowSizeHighLow.y, low) * (1f + 0.35f * intensity);
             Transform t = shadow.transform;
             t.SetPositionAndRotation(new Vector3(p.x, groundHeight, p.z), Quaternion.Euler(90f, 0f, 0f));
             t.localScale = Vector3.one * size; // the bird root is never scaled, so this is the world size
 
-            Color c = shadowColor;
-            c.a = maxShadowAlpha * alpha * Mathf.Lerp(0.55f, 1f, low);
+            Color c = Color.Lerp(shadowColor, nightShadowColor, intensity);
+            float strongest = Mathf.Lerp(maxShadowAlpha, Mathf.Max(maxShadowAlpha, 0.9f), intensity);
+            c.a = strongest * alpha * Mathf.Lerp(0.55f, 1f, low);
             shadow.GetPropertyBlock(block);
             block.SetColor(BaseColorId, c);
             shadow.SetPropertyBlock(block);
