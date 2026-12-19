@@ -59,6 +59,8 @@ namespace DragonflyHunter.Core
         public const float WalkStepsPerSecond = 1.6f;
         public const float FlapsPerSecond = 9f;
         public const float BiteSeconds = 1.1f;
+        /// <summary>How far the Fly clip lifts the body off the editor plinth, in body-scale units.</summary>
+        public const float FlyHoverLift = 0.35f;
 
         /// <summary>The whole creature's offset at <paramref name="time"/> seconds into <paramref name="clip"/>.</summary>
         public static CreaturePoseOffset Body(CreatureAnimationClip clip, float time)
@@ -82,7 +84,7 @@ namespace DragonflyHunter.Core
                 {
                     float hover = Mathf.Sin(t * Mathf.PI * 2f * 0.7f);
                     float buzz = Mathf.Sin(t * Mathf.PI * 2f * FlapsPerSecond);
-                    return new CreaturePoseOffset(new Vector3(0f, 0.35f + 0.06f * hover + 0.008f * buzz, 0f),
+                    return new CreaturePoseOffset(new Vector3(0f, FlyHoverLift + 0.06f * hover + 0.008f * buzz, 0f),
                         new Vector3(-6f + 2f * hover, 0f, 2.5f * Mathf.Sin(t * Mathf.PI * 2f * 0.35f)));
                 }
                 case CreatureAnimationClip.Bite:

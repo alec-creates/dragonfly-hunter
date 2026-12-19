@@ -230,6 +230,8 @@ namespace DragonflyHunter.UI
             {
                 string key = store.Save(state.Blueprint);
                 Say("Saved \"" + key + "\"");
+                // Re-saving the worn build changes the parts the next life plays with.
+                if (GameSession.Exists) GameSession.Instance.RefreshLocalBuild();
             }
             catch (System.Exception e)
             {
@@ -248,6 +250,8 @@ namespace DragonflyHunter.UI
                 wornKey = store.SetWorn(state.Species, state.Blueprint.Name);
                 wornSpecies = state.Species;
                 wornRead = true;
+                // Stats follow the worn build too.
+                if (GameSession.Exists) GameSession.Instance.RefreshLocalBuild();
                 Say(BlueprintPayload.TryEncode(state.Blueprint, out _, out string problem)
                     ? "Your " + SpeciesName() + " wears \"" + wornKey + "\" in the marsh"
                     : "Worn, but " + problem + ": online shows the default look");
@@ -265,6 +269,7 @@ namespace DragonflyHunter.UI
             {
                 store.ClearWorn(state.Species);
                 wornKey = "";
+                if (GameSession.Exists) GameSession.Instance.RefreshLocalBuild();
                 Say("Your " + SpeciesName() + " wears its default look");
             }
             catch (System.Exception e)

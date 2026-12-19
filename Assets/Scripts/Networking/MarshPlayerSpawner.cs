@@ -20,7 +20,9 @@ namespace DragonflyHunter.Networking
     /// Creature Editor blueprint the player wears for that species (<see cref="LocalBlueprint"/>, a
     /// <see cref="BlueprintPayload"/>, or empty for the default model): the host validates it, swaps anything it refuses
     /// for the default model, and stamps the re-encoded payload on the bug, which replicates it next to the build.
-    /// Blueprints change looks only; stats still come from the checked build.
+    /// Stats come from the build ids alone. When a blueprint is worn, the owner's ids already are its parts mapped and
+    /// checked exactly as the host checks them (<see cref="BlueprintRunLoadout.Resolve"/>, via
+    /// <see cref="GameSession.LocalBuild"/>), so the host's check keeps every part and all machines play the same stats.
     /// Plain C#: the connect panel owns one.
     /// </summary>
     public sealed class MarshPlayerSpawner
@@ -114,17 +116,9 @@ namespace DragonflyHunter.Networking
         /// </summary>
         public static string LocalBlueprint(SpeciesId species)
         {
-            CreatureBlueprint blueprint;
-            try
-            {
-                if (!CreatureBuildStore.AtPersistentData().TryLoadWorn(species, out blueprint)) return "";
-            }
-            catch (System.Exception)
-            {
-                return "";
-            }
-            if (BlueprintPayload.TryEncode(blueprint, out string payload, out string problem)) return payload;
-            Debug.LogWarning("Dragonfly Hunter: \"" + blueprint.Name + "\" shows the default model because " + problem + ".");
+            if (BlueprintRunLoadout.TryLoadWearable(CreatureBuildStore.AtPersistentData(), species, out _, out string payload, out string problem))
+                return payload;
+            if (problem.Length > 0) Debug.LogWarning("Dragonfly Hunter: " + problem + ".");
             return "";
         }
 

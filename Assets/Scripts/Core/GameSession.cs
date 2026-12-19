@@ -76,8 +76,10 @@ namespace DragonflyHunter.Core
         public PartsEvolutionService Parts => parts ??= new PartsEvolutionService(save.Account);
 
         /// <summary>
-        /// The parts the local player's lineage wears on its species: the last build chosen for that species,
-        /// re-checked against today's unlocks, or the species defaults. Gameplay reads stats and abilities from it.
+        /// The parts the local player's lineage wears on its species: the parts of the Creature Editor build picked as the
+        /// run loadout for that species, or else the last slot build chosen for it (the species defaults when none was),
+        /// either way checked exactly as the host checks a spawn request (<see cref="BlueprintRunLoadout.Resolve"/>), so the
+        /// owner's stats and the build the host replicates match. Gameplay reads stats and abilities from it.
         /// </summary>
         public PartBuild LocalBuild
         {
@@ -85,9 +87,22 @@ namespace DragonflyHunter.Core
             {
                 if (InArena) return arenaBuild ??= PartsEvolutionService.DefaultBuild(SpeciesId.Dragonfly);
                 if (localBuild == null || localBuild.Species != Lineage.SpeciesId)
-                    localBuild = Parts.LoadLoadout(Lineage, Lineage.SpeciesId).Build;
+                    localBuild = ResolveLocalBuild(Lineage.SpeciesId);
                 return localBuild;
             }
+        }
+
+        /// <summary>
+        /// The run loadout changed outside the slot screen (a build picked before hatching, or worn from the Creature
+        /// Editor): <see cref="LocalBuild"/> reads it again on its next use.
+        /// </summary>
+        public void RefreshLocalBuild() => localBuild = null;
+
+        private PartBuild ResolveLocalBuild(SpeciesId species)
+        {
+            var slotIds = new List<string>(PartCatalog.SlotCount);
+            Parts.LoadLoadout(Lineage, species).Build.CopyPartIds(slotIds);
+            return BlueprintRunLoadout.ResolveWorn(CreatureBuildStore.AtPersistentData(), species, slotIds, UnlockClaim.From(Parts));
         }
 
         /// <summary>
@@ -151,7 +166,7 @@ namespace DragonflyHunter.Core
         {
             PartBuildResult result = Parts.Resolve(Lineage.SpeciesId, partIds);
             PartsEvolutionService.SaveLoadout(Lineage, result.Build);
-            localBuild = result.Build;
+            localBuild = null;
             Persist();
             return result;
         }
