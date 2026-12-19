@@ -312,6 +312,7 @@ namespace DragonflyHunter.Core
         private bool sceneHooked;
         private bool firstSceneSeen;
         private bool recapAwaitsScore;
+        private bool loadoutPickOwed;
 
         private float fade;
         private string fadeText;
@@ -433,7 +434,27 @@ namespace DragonflyHunter.Core
         {
             if (liveMarsh != null) liveMarsh.BeginJuvenile();
             if (RunState.Instance != null) RunState.Instance.BeginNewLife();
-            if (NeedsSpecies) Screens.ShowSpeciesSelect();
+            if (TakeLoadoutPick()) Screens.ShowSpeciesSelect();
+        }
+
+        /// <summary>
+        /// Play on the main menu. A pending recap comes first; then Species Select and its loadout page open every time,
+        /// with the species and build played last focused, so a run never starts locked into the last pick but keeping
+        /// it is still two clicks. After a recap the pick opens with the life that follows it.
+        /// </summary>
+        public void PlayFromMenu()
+        {
+            bool recap = save.Recap.Pending || GenerationComplete;
+            loadoutPickOwed = recap;
+            Screens.Play(recap, true);
+        }
+
+        // A new juvenile opens Species Select when its lineage has no species yet, or when Play promised the pick.
+        private bool TakeLoadoutPick()
+        {
+            bool owed = loadoutPickOwed;
+            loadoutPickOwed = false;
+            return NeedsSpecies || owed;
         }
 
         /// <summary>
@@ -484,10 +505,8 @@ namespace DragonflyHunter.Core
             BankEvolutionPoints();
             FallenLineage = Lineage;
             PreviousLineageSpecies = Lineage.SpeciesId;
-            MemoryEarned = (Lineage.Generation - 1) * MemoryPerGeneration + Lineage.EvolutionPoints / 10;
-            save.GeneticMemory += MemoryEarned;
-            // Builds are remembered per species across lineages, so the next one starts from the last build.
-            save.Lineage = new LineageData { EvolutionPoints = StartingBonus, PartLoadouts = FallenLineage.PartLoadouts };
+            LineageEnd.Apply(save, MemoryPerGeneration, MaxStartingBonus, out int memoryEarned);
+            MemoryEarned = memoryEarned;
             localBuild = null;
             CloseMidRunChoice();
             Persist();
@@ -927,7 +946,7 @@ namespace DragonflyHunter.Core
             AsyncOperation load = SceneManager.LoadSceneAsync(scene);
             while (load != null && !load.isDone) yield return null;
             inAdultScene = scene == AdultScene;
-            if (NeedsSpecies) Screens.ShowSpeciesSelect();
+            if (TakeLoadoutPick()) Screens.ShowSpeciesSelect();
             yield return FadeIn();
         }
 

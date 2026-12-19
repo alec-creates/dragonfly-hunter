@@ -104,9 +104,14 @@ namespace DragonflyHunter.Core
             return windUpLeft <= 0f;
         }
 
-        /// <summary>True when prey at <paramref name="offset"/> from the head is inside the grab: in reach and roughly ahead.</summary>
+        /// <summary>
+        /// True when prey at <paramref name="offset"/> from the head is inside the grab: in reach and roughly ahead, both
+        /// measured flat (XZ), and within <see cref="MantisNymphTuning.VerticalReach"/> above or below.
+        /// </summary>
         public bool InGrab(Vector3 forward, Vector3 offset)
         {
+            float rise = offset.y;
+            if (float.IsNaN(rise) || Mathf.Abs(rise) > tuning.VerticalReach) return false;
             offset.y = 0f;
             float distance = offset.magnitude;
             if (float.IsNaN(distance) || distance > grabReach) return false;
@@ -115,6 +120,22 @@ namespace DragonflyHunter.Core
             if (forward.sqrMagnitude < 0.0001f) return true;
             return Vector3.Dot(forward.normalized, offset / distance) >= tuning.ConeDot;
         }
+
+        /// <summary>
+        /// Radius of the sphere to search for prey before <see cref="InGrab"/> filters it: it must hold every point the
+        /// grab accepts (full flat reach at full height difference) plus the prey's own <paramref name="preyRadius"/>.
+        /// </summary>
+        public float SearchRadius(float preyRadius)
+        {
+            float vertical = tuning.VerticalReach;
+            return Mathf.Sqrt(grabReach * grabReach + vertical * vertical) + MantisMath.AtLeast(preyRadius, 0f);
+        }
+
+        /// <summary>
+        /// How hard prey that has noticed the nymph scatters (hop speed; the startle delay grows by its inverse): 1 in
+        /// plain sight, easing down to <see cref="MantisNymphTuning.HiddenPreyScatter"/> as the camouflage fills.
+        /// </summary>
+        public float PreyScatter => Mathf.Lerp(1f, tuning.HiddenPreyScatter, stillness.Charge);
 
         /// <summary>Evolution Points on top of the prey's own for a catch from this grab.</summary>
         public int BonusEp => GrabIsAmbush ? tuning.AmbushBonusEp : 0;

@@ -8,7 +8,8 @@ namespace DragonflyHunter.UI
     /// <summary>
     /// The first scene: a softly blurred, darkened view of the marsh with a left-aligned menu. Play runs Quick Play and
     /// Browse Marshes opens the marsh browser; both load the marsh and hand the request to its online panel
-    /// (<see cref="MarshLaunch"/>), which runs it once sign-in finishes. Customize opens the sandbox Creature Editor
+    /// (<see cref="MarshLaunch"/>), which runs it once sign-in finishes. Either way the run opens on Species Select and
+    /// its loadout page (<see cref="GameSession.PlayFromMenu"/>), with the last pick focused. Customize opens the sandbox Creature Editor
     /// scene. Settings and Controls open in place.
     /// Which page is up is <see cref="ScreenFlow"/>'s call (owned by <see cref="GameSession"/>), not this component's.
     /// The build label sits in the bottom-right corner.
@@ -147,9 +148,8 @@ namespace DragonflyHunter.UI
                 SceneManager.LoadScene(GameSession.ArenaScene);
                 return;
             }
-            // Decided as the menu closes: a pending recap, then Species Select, then straight into the marsh.
-            GameSession session = GameSession.Instance;
-            session.Screens.Play(session.PendingRecap.Pending || session.GenerationComplete, session.NeedsSpecies);
+            // Decided as the menu closes: a pending recap, then Species Select and the loadout page, then the marsh.
+            GameSession.Instance.PlayFromMenu();
             MarshLaunch.Ask(leavingWith);
             SceneManager.LoadScene(marshScene);
         }

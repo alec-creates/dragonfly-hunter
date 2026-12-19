@@ -165,6 +165,57 @@ namespace DragonflyHunter.Tests.EditMode
         }
 
         [Test]
+        public void TheGrabMeasuresReachAndAngleFlatWithGenerousHeightTolerance()
+        {
+            var hunt = new MantisNymphHunt();
+            hunt.TryStartGrab();
+            Vector3 forward = Vector3.forward;
+            float reach = T.Reach * 0.9f;
+            Assert.AreEqual(0.6f, T.VerticalReach, 1e-5f);
+
+            Assert.IsTrue(hunt.InGrab(forward, new Vector3(0f, 0.55f, reach)), "Prey on a rise just in front is caught.");
+            Assert.IsTrue(hunt.InGrab(forward, new Vector3(0f, -0.55f, reach)), "Prey in a dip just in front is caught.");
+            Assert.IsFalse(hunt.InGrab(forward, new Vector3(0f, 0.7f, reach)), "Prey well above the head is out of reach.");
+            Assert.IsFalse(hunt.InGrab(forward, new Vector3(0f, -0.7f, reach)), "Prey well below the head is out of reach.");
+
+            // A height difference never shortens the flat reach or bends the cone.
+            Vector3 slant = new Vector3(0f, 0.5f, reach);
+            Assert.Greater(slant.magnitude, T.Reach, "Further than the reach in 3D...");
+            Assert.IsTrue(hunt.InGrab(forward, slant), "...but in reach measured flat.");
+            Assert.IsTrue(hunt.InGrab(new Vector3(0f, -0.8f, 1f), new Vector3(0f, 0f, reach)), "A tilted head still faces the prey flat.");
+            Assert.IsFalse(hunt.InGrab(forward, new Vector3(T.Reach * 0.7f, 0.3f, 0.05f)), "Off to the side, whatever the height.");
+            Assert.IsFalse(hunt.InGrab(forward, new Vector3(0f, float.NaN, reach)));
+        }
+
+        [Test]
+        public void ThePreySearchCoversEveryPointTheGrabAccepts()
+        {
+            var hunt = new MantisNymphHunt();
+            Settle(hunt, true);
+            hunt.TryStartGrab();
+            Vector3 corner = new Vector3(0f, T.VerticalReach, hunt.GrabReach);
+            Assert.IsTrue(hunt.InGrab(Vector3.forward, corner));
+            Assert.GreaterOrEqual(hunt.SearchRadius(0f), corner.magnitude - 1e-4f);
+            Assert.AreEqual(hunt.SearchRadius(0f) + 0.3f, hunt.SearchRadius(0.3f), 1e-5f);
+        }
+
+        [Test]
+        public void PreyScattersLessFromACamouflagedNymph()
+        {
+            var hunt = new MantisNymphHunt();
+            hunt.Tick(0.1f, 1.5f, true);
+            Assert.AreEqual(1f, hunt.PreyScatter, 1e-4f, "A moving nymph startles prey fully.");
+
+            Settle(hunt, true);
+            Assert.AreEqual(T.HiddenPreyScatter, hunt.PreyScatter, 1e-4f);
+            Assert.Less(hunt.PreyScatter, 1f);
+            Assert.Greater(hunt.PreyScatter, 0f, "Prey still flees once it notices; it just reacts later and hops slower.");
+
+            hunt.TryStartGrab();
+            Assert.AreEqual(1f, hunt.PreyScatter, 1e-4f, "A grab gives the cover away.");
+        }
+
+        [Test]
         public void AGrownNymphMoltsOnlyInTheReedsAndNotMidGrab()
         {
             var hunt = new MantisNymphHunt();

@@ -5,7 +5,8 @@ namespace DragonflyHunter.Nymph
 {
     /// <summary>
     /// Tilted top-down follow camera for the juvenile stages. On land it frames the juvenile from about 10 m
-    /// (<see cref="JuvenileView"/>: 9 m up, 4.5 m back) so food and rival juveniles read clearly. Under water (the dragonfly nymph's pond) it drops low and
+    /// (<see cref="JuvenileView"/>: 9 m up, 4.5 m back) so food and rival juveniles read clearly; a smaller juvenile (the
+    /// mantis nymph) asks for a closer framing when it takes the camera (<see cref="SetTarget(Transform, float, float)"/>). Under water (the dragonfly nymph's pond) it drops low and
     /// close, toward the side-on view of the style B concept (about 16 degrees down from 3.4 m), easing between
     /// the two as the target crosses <see cref="UnderwaterView.Below"/>. The camera never turns, so controls are unchanged.
     /// Kept dependency-free on purpose; can be swapped for a Cinemachine camera later.
@@ -47,6 +48,9 @@ namespace DragonflyHunter.Nymph
 
         private bool snapNext = true;
         private float tilt = -1f;
+        private bool framed;
+        private float framedHeight;
+        private float framedBehind;
 
         /// <summary>Whether the under-water tilt is on (a setting; on by default).</summary>
         public bool UnderwaterTilt
@@ -56,10 +60,28 @@ namespace DragonflyHunter.Nymph
         }
 
 
+        /// <summary>Metres above the target on land right now: the target's own framing, or the Inspector height.</summary>
+        public float Height => framed ? framedHeight : height;
+
+        /// <summary>Metres behind the target on land right now.</summary>
+        public float DistanceBehind => framed ? framedBehind : distanceBehind;
+
+        /// <summary>Follows <paramref name="newTarget"/> at the Inspector framing.</summary>
         public void SetTarget(Transform newTarget)
         {
             if (newTarget != target) snapNext = true;
             target = newTarget;
+            framed = false;
+        }
+
+        /// <summary>Follows <paramref name="newTarget"/> at its own land framing, until another target takes the camera.</summary>
+        public void SetTarget(Transform newTarget, float landHeight, float landDistanceBehind)
+        {
+            if (newTarget != target || !framed || landHeight != framedHeight || landDistanceBehind != framedBehind) snapNext = true;
+            target = newTarget;
+            framed = true;
+            framedHeight = landHeight;
+            framedBehind = landDistanceBehind;
         }
 
         private void OnEnable() => snapNext = true;
@@ -99,7 +121,7 @@ namespace DragonflyHunter.Nymph
             float goal = wet ? 1f : 0f;
             tilt = snapNext || tilt < 0f ? goal : Mathf.MoveTowards(tilt, goal, Time.deltaTime / tiltBlendSeconds);
             float t = Mathf.SmoothStep(0f, 1f, tilt);
-            Vector3 offset = Vector3.Lerp(JuvenileView.Offset(height, distanceBehind), UnderwaterView.Offset(underwaterPitch, underwaterDistance), t);
+            Vector3 offset = Vector3.Lerp(JuvenileView.Offset(Height, DistanceBehind), UnderwaterView.Offset(underwaterPitch, underwaterDistance), t);
             Vector3 aim = target.position + Vector3.up * (underwaterAimLift * t);
 
             Vector3 desired = aim + offset;

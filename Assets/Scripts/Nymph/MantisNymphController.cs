@@ -28,6 +28,9 @@ namespace DragonflyHunter.Nymph
         [SerializeField] private float grabSwingDegrees = 55f;
 
         private const float PreyRadius = 0.3f;
+        // The ground probe starts this far above the point and looks this far down, for the nymph and its prey alike.
+        private const float GroundProbeLift = 2f;
+        private const float GroundProbeDepth = 6f;
 
         private readonly MantisNymphHunt hunt = new MantisNymphHunt();
         private readonly RaycastHit[] groundHits = new RaycastHit[8];
@@ -52,6 +55,12 @@ namespace DragonflyHunter.Nymph
 
         /// <summary>How far small prey notices this nymph right now: reeds, stillness and rain (<see cref="MantisNymphHunt.NoticeRange"/>).</summary>
         public float PreyNoticeRange => hunt.NoticeRange(RainMultiplier != null ? RainMultiplier() : 1f);
+
+        /// <summary>How hard prey that has noticed this nymph scatters: 1 in plain sight, less while camouflaged (<see cref="MantisNymphHunt.PreyScatter"/>).</summary>
+        public float PreyScatter => hunt.PreyScatter;
+
+        /// <summary>Height of the ground the nymph walks on, without its walking offset.</summary>
+        public float FloorY => transform.position.y - groundHeight;
 
         /// <summary>The scene's mantis nymph, found even while it is switched off. Treat an inactive one as absent (<see cref="IsInPlay"/>).</summary>
         public static MantisNymphController FindInScene() => FindAnyObjectByType<MantisNymphController>(FindObjectsInactive.Include);
@@ -83,7 +92,8 @@ namespace DragonflyHunter.Nymph
             scuttleCooldownLeft = 0f;
             PoseForelegs(false);
             TopDownCamera follow = FindAnyObjectByType<TopDownCamera>(FindObjectsInactive.Include);
-            if (follow != null) follow.SetTarget(transform);
+            if (follow != null)
+                follow.SetTarget(transform, JuvenileView.HeightFor(SpeciesId.PrayingMantis), JuvenileView.DistanceBehindFor(SpeciesId.PrayingMantis));
         }
 
         private void Update()
@@ -146,7 +156,7 @@ namespace DragonflyHunter.Nymph
         {
             Vector3 here = transform.position;
             Vector3 forward = transform.forward;
-            int count = Physics.OverlapSphereNonAlloc(here, hunt.GrabReach + PreyRadius, hits, ~0, QueryTriggerInteraction.Collide);
+            int count = Physics.OverlapSphereNonAlloc(here, hunt.SearchRadius(PreyRadius), hits, ~0, QueryTriggerInteraction.Collide);
             Prey best = null;
             float bestSqr = float.MaxValue;
             for (int i = 0; i < count; i++)
@@ -178,18 +188,27 @@ namespace DragonflyHunter.Nymph
         }
 
         /// <summary>The ground's height under <paramref name="point"/>: the first solid surface below, skipping this nymph.</summary>
-        private float GroundUnder(Vector3 point)
+        private float GroundUnder(Vector3 point) => GroundAt(point, transform, null, point.y, groundHits);
+
+        /// <summary>
+        /// The reed ground's height under <paramref name="point"/>, probed the way the nymph probes its own: the highest
+        /// solid (non-trigger) surface from 2 m above to 4 m below, skipping <paramref name="self"/> and
+        /// <paramref name="alsoSkip"/> (either may be null). <paramref name="fallback"/> where nothing is there. Its prey
+        /// uses it too, so a springtail always walks on the same ground as the nymph.
+        /// </summary>
+        public static float GroundAt(Vector3 point, Transform self, Transform alsoSkip, float fallback, RaycastHit[] buffer)
         {
-            var origin = new Vector3(point.x, point.y + 2f, point.z);
-            int count = Physics.RaycastNonAlloc(origin, Vector3.down, groundHits, 6f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            var origin = new Vector3(point.x, point.y + GroundProbeLift, point.z);
+            int count = Physics.RaycastNonAlloc(origin, Vector3.down, buffer, GroundProbeDepth, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
             float best = float.NegativeInfinity;
             for (int i = 0; i < count; i++)
             {
-                Transform hit = groundHits[i].transform;
-                if (hit == transform || hit.IsChildOf(transform)) continue;
-                if (groundHits[i].point.y > best) best = groundHits[i].point.y;
+                Transform hit = buffer[i].transform;
+                if (self != null && hit.IsChildOf(self)) continue;
+                if (alsoSkip != null && hit.IsChildOf(alsoSkip)) continue;
+                if (buffer[i].point.y > best) best = buffer[i].point.y;
             }
-            return float.IsNegativeInfinity(best) ? point.y : best;
+            return float.IsNegativeInfinity(best) ? fallback : best;
         }
     }
 }

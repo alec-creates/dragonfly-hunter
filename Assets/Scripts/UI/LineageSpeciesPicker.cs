@@ -7,10 +7,10 @@ using UnityEngine.SceneManagement;
 namespace DragonflyHunter.UI
 {
     /// <summary>
-    /// Species Select for a new lineage, drawn only while <see cref="ScreenFlow"/> says it is the screen up (after Play,
-    /// or after a recap Continue), before the nymph can move. The pick is saved on the lineage and carries through
-    /// molting and every hatch. After a death the species just played is offered first ("Keep", or R), so swapping is a
-    /// choice and keeping is one key. Picking a species opens its loadout page (<see cref="BlueprintLoadoutPanel"/>): the
+    /// Species Select, drawn only while <see cref="ScreenFlow"/> says it is the screen up (after every Play from the main
+    /// menu, or after a recap Continue for a new lineage), before the juvenile can move. The pick is saved on the lineage
+    /// and carries through molting and every hatch. The species played last (the lineage's own, or after a death the one
+    /// that died) is marked and focused first ("Keep", or R), so swapping is a choice and keeping is one key. Picking a species opens its loadout page (<see cref="BlueprintLoadoutPanel"/>): the
     /// default model or any saved Creature Editor build of that species, so hatching takes two clicks. Picking a card saves
     /// the species, makes that build the species' run loadout (<see cref="BlueprintRunLoadout.Select"/>, which never
     /// touches the build's file) and hatches; stats then follow it through <see cref="GameSession.LocalBuild"/>. Choose
@@ -48,8 +48,22 @@ namespace DragonflyHunter.UI
         {
             get
             {
-                SpeciesId? previous = GameSession.Instance.PreviousLineageSpecies;
+                LineageData lineage = GameSession.Instance.Lineage;
+                SpeciesId? previous = lineage.SpeciesChosen ? lineage.SpeciesId : GameSession.Instance.PreviousLineageSpecies;
                 return previous.HasValue && HasJuvenile(previous.Value) ? previous : null;
+            }
+        }
+
+        // The species cards are the page's nav items in catalog order, so the last species' card is its catalog index.
+        private static int PreviousFocus
+        {
+            get
+            {
+                SpeciesId? previous = Previous;
+                SpeciesDefinition[] all = SpeciesCatalog.All;
+                for (int i = 0; previous.HasValue && i < all.Length; i++)
+                    if (all[i].Id == previous.Value) return i;
+                return 0;
             }
         }
 
@@ -60,7 +74,7 @@ namespace DragonflyHunter.UI
             {
                 wasUp = up;
                 page = Page.Species;
-                if (up) nav.Reset();
+                if (up) nav.Reset(PreviousFocus);
             }
             if (!up) return;
             nav.Poll();
@@ -131,7 +145,7 @@ namespace DragonflyHunter.UI
         private void ShowSpecies()
         {
             page = Page.Species;
-            nav.Reset();
+            nav.Reset(PreviousFocus);
         }
 
         /// <summary>The second click: <paramref name="key"/> (empty for the default model) becomes the run loadout, then hatch.</summary>

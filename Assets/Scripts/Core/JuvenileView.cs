@@ -15,6 +15,22 @@ namespace DragonflyHunter.Core
         /// <summary>Default metres the camera sits behind (-Z) the juvenile.</summary>
         public const float DefaultDistanceBehind = 4.5f;
 
+        /// <summary>
+        /// Metres above the mantis nymph. It is a few centimetres long and hunts springtails under a metre away, so the
+        /// 9 m pond framing left the nymph, the reeds and its prey as specks; about 3.6 m away they read clearly.
+        /// </summary>
+        public const float MantisNymphHeight = 3.2f;
+
+        /// <summary>Metres behind the mantis nymph.</summary>
+        public const float MantisNymphDistanceBehind = 1.6f;
+
+        /// <summary>Metres above <paramref name="species"/>' juvenile on land: the mantis nymph close, the others the default.</summary>
+        public static float HeightFor(SpeciesId species) => species == SpeciesId.PrayingMantis ? MantisNymphHeight : DefaultHeight;
+
+        /// <summary>Metres behind <paramref name="species"/>' juvenile on land.</summary>
+        public static float DistanceBehindFor(SpeciesId species) =>
+            species == SpeciesId.PrayingMantis ? MantisNymphDistanceBehind : DefaultDistanceBehind;
+
         /// <summary>The camera's offset from its target: up and behind, so it keeps facing +Z and controls stay put.</summary>
         public static Vector3 Offset(float height, float distanceBehind) => new Vector3(0f, height, -distanceBehind);
 
