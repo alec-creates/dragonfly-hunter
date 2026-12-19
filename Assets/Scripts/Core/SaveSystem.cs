@@ -186,6 +186,8 @@ namespace DragonflyHunter.Core
             NormalizeLineage(data.Lineage);
             if (data.Recap == null) data.Recap = new LifeRecap();
             if (data.Recap.Cause == null) data.Recap.Cause = "";
+            if (data.Recap.ExtractedVia == null) data.Recap.ExtractedVia = "";
+            if (data.Recap.NewGenes == null) data.Recap.NewGenes = "";
             LineageIdentity.Ensure(data.Lineage);
             if (found < CurrentVersion)
             {

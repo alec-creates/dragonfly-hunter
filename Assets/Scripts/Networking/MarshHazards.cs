@@ -371,7 +371,11 @@ namespace DragonflyHunter.Networking
             string name = index >= 0 && index < plants.Count ? plants[index].Tuning.Name : "plant";
             if (local == null) local = FindAnyObjectByType<LocalCombat>();
             if (local == null) return;
-            if (damage > 0f) local.Say($"{name}  -{Mathf.RoundToInt(damage)}", false);
+            if (damage > 0f)
+            {
+                local.Say($"{name}  -{Mathf.RoundToInt(damage)}", false);
+                local.NotifyHurt();
+            }
             else if (!wasHeld && own.IsHeld) local.Say($"Stuck in a {name.ToLowerInvariant()}", false);
         }
 

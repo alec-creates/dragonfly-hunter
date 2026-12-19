@@ -632,6 +632,34 @@ namespace DragonflyHunter.Core
             return true;
         }
 
+        // ---------- Extraction ----------
+
+        /// <summary>
+        /// Set by the marsh's extraction glue while this run has extraction zones: rare prey then fill the abdomen with
+        /// Gene Samples instead of unlocking genes on the spot.
+        /// </summary>
+        public bool CarriesGeneSamples { get; set; }
+
+        /// <summary>
+        /// The player held an extraction zone to the end: bank <paramref name="samples"/> into the Gene Vault (their EP
+        /// with them), end the run as a finished generation, and fill the recap with the extraction. Returns null when a
+        /// run end is already under way.
+        /// </summary>
+        public GeneBankResult Extract(ExtractionZoneKind zone, IReadOnlyList<GeneSample> samples)
+        {
+            if (GenerationComplete || IsTransitioning) return null;
+            GeneBankResult bank = GeneVault.Bank(save, samples);
+            CompleteGeneration(bank.BonusEp);
+            LifeRecap recap = save.Recap;
+            recap.Extracted = true;
+            recap.ExtractedVia = ExtractionZoneRules.Name(zone);
+            recap.SamplesBanked = bank.Banked;
+            recap.NewGenes = string.Join(", ", bank.NewGeneNames);
+            Persist();
+            for (int i = 0; i < bank.Discoveries.Count; i++) RaiseGeneDiscovered(bank.Discoveries[i]);
+            return bank;
+        }
+
         /// <summary>RarePreyGene calls this after a catch. Listeners draw the discovery toast.</summary>
         public void RaiseGeneDiscovered(GeneDiscovery discovery) => OnGeneDiscovered?.Invoke(discovery);
 

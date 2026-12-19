@@ -94,10 +94,12 @@ namespace DragonflyHunter.UI
             }
             if (catcher != null)
             {
-                string quota = goal != null ? $" / {goal.FliesNeeded}" : "";
+                // A marsh with extraction zones retires the pond's egg-laying, and its quota with it.
+                bool laying = goal != null && goal.enabled;
+                string quota = laying ? $" / {goal.FliesNeeded}" : "";
                 GUI.Label(new Rect(20, y, 400, 30), $"Flies caught: {catcher.CatchCount}{quota}", label);
                 y += 28;
-                if (goal != null && goal.WellFed)
+                if (laying && goal.WellFed)
                 {
                     GUI.Label(new Rect(20, y, 920, 30), ClutchLine(), label);
                     y += 28;
@@ -132,7 +134,7 @@ namespace DragonflyHunter.UI
 
         private void DrawGoal()
         {
-            if (goal == null || dragonfly == null || cam == null) return;
+            if (goal == null || !goal.enabled || dragonfly == null || cam == null) return;
 
             if (goal.PlayerInside && !goal.EggsLaid && !goal.WellFed)
             {

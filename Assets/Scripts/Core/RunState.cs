@@ -38,6 +38,12 @@ namespace DragonflyHunter.Core
         /// <summary>The juvenile HUD's molt bar label, such as "Molt 5/12" (food eaten of the food that fills the bar).</summary>
         public string MoltLabel => JuvenilePacing.ProgressLabel(Growth, GrowthToMolt, GrowthPerFood);
         public bool IsDead { get; private set; }
+
+        /// <summary>
+        /// Gene Samples carried this life. Kept through the molt, emptied by extracting or by dying (the marsh drops them
+        /// as Gene Pods before the next life starts), and cleared when a new life begins.
+        /// </summary>
+        public AbdomenLoot Abdomen { get; } = new AbdomenLoot();
         public string DeathCause { get; private set; }
 
         /// <summary>Predator hits this life stage can still survive (Thick Exoskeleton mutation).</summary>
@@ -175,6 +181,7 @@ namespace DragonflyHunter.Core
             IsDead = false;
             DeathCause = null;
             Growth = 0f;
+            Abdomen.Clear();
             EvolutionPoints = GameSession.Exists ? GameSession.Instance.EvolutionPoints : 0;
             ShieldsLeft = Traits.ShieldsPerStage;
             invulnerableUntil = 0f;

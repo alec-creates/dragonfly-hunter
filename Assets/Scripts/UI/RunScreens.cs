@@ -131,12 +131,15 @@ namespace DragonflyHunter.UI
             float shownAt = recapShownAt >= 0f ? recapShownAt : Time.unscaledTime;
             bool hasCause = recap.LineageEnded && !string.IsNullOrEmpty(recap.Cause);
             bool hasProgress = !string.IsNullOrEmpty(recap.Progress);
+            bool extracted = recap.Extracted && !recap.LineageEnded;
+            bool hasNewGenes = extracted && !string.IsNullOrEmpty(recap.NewGenes);
 
             float pad = UiTheme.S(40f);
             float buttonHeight = UiTheme.S(50f);
             float width = Mathf.Min(UiTheme.S(520f), Screen.width - UiTheme.S(80f));
             float height = pad * 2f + UiTheme.S(22f + 44f + 28f + 26f + 70f + 10f + 34f + 20f) + (hasCause ? UiTheme.S(30f) : 0f)
-                           + (hasProgress ? UiTheme.S(30f) : 0f) + buttonHeight;
+                           + (hasProgress ? UiTheme.S(30f) : 0f) + (extracted ? UiTheme.S(30f) : 0f) + (hasNewGenes ? UiTheme.S(30f) : 0f)
+                           + buttonHeight;
             var card = new Rect((Screen.width - width) * 0.5f, (Screen.height - height) * 0.5f, width, height);
 
             Color old = GUI.color;
@@ -148,11 +151,22 @@ namespace DragonflyHunter.UI
 
             GUI.Label(new Rect(x, y, w, UiTheme.S(20f)), "GENERATION " + recap.Generation, UiTheme.Small);
             y += UiTheme.S(22f);
-            GUI.Label(new Rect(x, y, w, UiTheme.S(40f)), recap.LineageEnded ? "Lineage ended" : "Generation complete", UiTheme.Heading);
+            GUI.Label(new Rect(x, y, w, UiTheme.S(40f)), recap.LineageEnded ? "Lineage ended" : extracted ? "Extracted" : "Generation complete", UiTheme.Heading);
             y += UiTheme.S(44f);
             if (hasCause)
             {
                 GUI.Label(new Rect(x, y, w, UiTheme.S(24f)), recap.Cause, UiTheme.Muted16);
+                y += UiTheme.S(30f);
+            }
+            if (extracted)
+            {
+                string banked = recap.SamplesBanked == 1 ? "1 Gene Sample banked" : $"{recap.SamplesBanked} Gene Samples banked";
+                GUI.Label(new Rect(x, y, w, UiTheme.S(24f)), $"Out through the {recap.ExtractedVia}  \u00b7  {banked}", UiTheme.Muted16);
+                y += UiTheme.S(30f);
+            }
+            if (hasNewGenes)
+            {
+                UiTheme.Label(new Rect(x, y, w, UiTheme.S(24f)), "New genes: " + recap.NewGenes, UiTheme.Muted16, UiTheme.Accent);
                 y += UiTheme.S(30f);
             }
             UiTheme.Divider(x, y + UiTheme.S(12f), w);
