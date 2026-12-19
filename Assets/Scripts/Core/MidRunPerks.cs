@@ -94,7 +94,10 @@ namespace DragonflyHunter.Core
         }
 
         /// <summary>Shuffles every perk of <paramref name="slot"/> into <paramref name="into"/>.</summary>
-        public static void FillOffer(Slot slot, List<string> into)
+        public static void FillOffer(Slot slot, List<string> into) => FillOffer(slot, into, null);
+
+        /// <summary>Same, shuffled by <paramref name="random"/> so tests can seed it (null uses Unity's random).</summary>
+        public static void FillOffer(Slot slot, List<string> into, System.Random random)
         {
             into.Clear();
             for (int i = 0; i < All.Length; i++)
@@ -102,7 +105,7 @@ namespace DragonflyHunter.Core
 
             for (int i = into.Count - 1; i > 0; i--)
             {
-                int j = Random.Range(0, i + 1);
+                int j = random != null ? random.Next(i + 1) : Random.Range(0, i + 1);
                 string swap = into[i];
                 into[i] = into[j];
                 into[j] = swap;
@@ -110,12 +113,15 @@ namespace DragonflyHunter.Core
         }
 
         /// <summary>Sum of temporary bonuses for one stat. Emergence perks apply only to the adult.</summary>
-        public static float StatBonus(LineageData lineage, Stat stat)
+        public static float StatBonus(LineageData lineage, Stat stat) =>
+            StatBonus(lineage, stat, GameSession.Exists && GameSession.Instance.InAdultStage);
+
+        /// <summary>The same sum for a given stage, without asking the session which one the player is in.</summary>
+        public static float StatBonus(LineageData lineage, Stat stat, bool adult)
         {
             if (lineage == null) return 0f;
             float bonus = Sum(lineage.InstarPerkId, stat);
-            if (GameSession.Exists && GameSession.Instance.InAdultStage)
-                bonus += Sum(lineage.EmergencePerkId, stat);
+            if (adult) bonus += Sum(lineage.EmergencePerkId, stat);
             return bonus;
         }
 
