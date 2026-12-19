@@ -1,5 +1,6 @@
 using DragonflyHunter.Adult;
 using DragonflyHunter.Core;
+using DragonflyHunter.UI;
 using Unity.Collections;
 using Unity.Netcode;
 using UnityEngine;
@@ -36,6 +37,8 @@ namespace DragonflyHunter.Networking
             new NetworkVariable<bool>(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
         private readonly NetworkVariable<int> sharedLineage = new NetworkVariable<int>(0);
         private readonly NetworkVariable<FixedString512Bytes> sharedBuild = new NetworkVariable<FixedString512Bytes>();
+        // The owner's worn Creature Editor blueprint (BlueprintPayload, checked by the host); empty = the default model.
+        private readonly NetworkVariable<FixedString4096Bytes> sharedBlueprint = new NetworkVariable<FixedString4096Bytes>();
         private WornBuild worn;
 
         private MantisController controller;
@@ -73,6 +76,9 @@ namespace DragonflyHunter.Networking
         /// <summary>Host only, before spawning: the owner's parts build, already checked by the host.</summary>
         public void SetBuild(string ids) => sharedBuild.Value = new FixedString512Bytes(ids ?? "");
 
+        /// <summary>Host only, before spawning: the owner's blueprint payload, already validated by the host (empty for the default model).</summary>
+        public void SetBlueprint(string payload) => sharedBlueprint.Value = new FixedString4096Bytes(payload ?? "");
+
         private void Awake()
         {
             controller = GetComponent<MantisController>();
@@ -85,6 +91,8 @@ namespace DragonflyHunter.Networking
             if (IsServer) MarshBugs.Register(this);
             controller.Configure(IsServer, IsOwner);
             sharedBuild.OnValueChanged += OnBuildChanged;
+            sharedBlueprint.OnValueChanged += OnBlueprintChanged;
+            ShowBlueprint();
             ShowBuild();
             if (IsOwner)
             {
@@ -108,11 +116,16 @@ namespace DragonflyHunter.Networking
             MarshBugs.Unregister(this);
             sharedHuntable.OnValueChanged -= OnHuntableChanged;
             sharedBuild.OnValueChanged -= OnBuildChanged;
+            sharedBlueprint.OnValueChanged -= OnBlueprintChanged;
         }
 
         private void OnHuntableChanged(bool previous, bool current) => SetVisible(current);
 
         private void OnBuildChanged(FixedString512Bytes previous, FixedString512Bytes current) => ShowBuild();
+
+        private void OnBlueprintChanged(FixedString4096Bytes previous, FixedString4096Bytes current) => ShowBlueprint();
+
+        private void ShowBlueprint() => WornBlueprintLook.Ensure(gameObject).Show(sharedBlueprint.Value.ToString(), SpeciesId.PrayingMantis);
 
         private void ShowBuild()
         {

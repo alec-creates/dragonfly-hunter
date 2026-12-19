@@ -171,7 +171,7 @@ namespace DragonflyHunter.UI
             if (newCreature)
             {
                 shownBlueprint = blueprint;
-                BodyScale = MeasureScale(blueprint.Spine);
+                BodyScale = BodyScaleFor(blueprint.Spine);
                 seenStructure = -1;
             }
             if (state.StructureRevision != seenStructure)
@@ -701,7 +701,8 @@ namespace DragonflyHunter.UI
             return Mathf.Clamp01(walked / total);
         }
 
-        private static float MeasureScale(BodySpine spine)
+        /// <summary>The part size unit for <paramref name="spine"/>: its thickest peg over 0.15, held to 0.35-2.5.</summary>
+        public static float BodyScaleFor(BodySpine spine)
         {
             float thickest = 0f;
             for (int i = 0; i < spine.PegCount; i++)

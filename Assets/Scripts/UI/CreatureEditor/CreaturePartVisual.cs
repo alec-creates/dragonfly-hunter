@@ -46,6 +46,7 @@ namespace DragonflyHunter.UI
         private Color primary;
         private Color accent;
         private float highlight = -1f;
+        private bool pickable = true;
 
         /// <summary>Index of the attachment in the blueprint this visual shows.</summary>
         public int SourceIndex { get; private set; }
@@ -56,7 +57,11 @@ namespace DragonflyHunter.UI
         /// <summary>The catalog slot the part fills (drives its animation in the Animate tab).</summary>
         public PartSlot Slot { get; private set; }
 
-        public static CreaturePartVisual Create(Transform parent, in PartPlacement placement, Material material, float bodyScale)
+        /// <summary>
+        /// Builds the part under <paramref name="parent"/>. <paramref name="pickable"/> gives every piece a collider for the
+        /// editor's picking; leave it false on a bug in play, where a collider would join the bug's own physics.
+        /// </summary>
+        public static CreaturePartVisual Create(Transform parent, in PartPlacement placement, Material material, float bodyScale, bool pickable = true)
         {
             CatalogPart part = PartCatalog.Get(placement.PartId);
             var go = new GameObject(part != null ? part.Name : placement.PartId);
@@ -64,6 +69,7 @@ namespace DragonflyHunter.UI
             var visual = go.AddComponent<CreaturePartVisual>();
             visual.SourceIndex = placement.SourceIndex;
             visual.IsMirrorCopy = placement.IsMirrorCopy;
+            visual.pickable = pickable;
             visual.style = PartLookStyles.For(part?.LookId);
             visual.Slot = part != null ? part.Slot : PartSlot.Coloration;
             visual.Build(part != null ? part.Slot : PartSlot.Coloration, material, bodyScale);
@@ -384,7 +390,14 @@ namespace DragonflyHunter.UI
                 position.x = -position.x;
                 rotation = new Quaternion(rotation.x, -rotation.y, -rotation.z, rotation.w);
             }
-            GameObject go = GameObject.CreatePrimitive(type);
+            GameObject go;
+            if (pickable) go = GameObject.CreatePrimitive(type);
+            else
+            {
+                go = new GameObject();
+                go.AddComponent<MeshFilter>();
+                go.AddComponent<MeshRenderer>();
+            }
             go.name = isAccent ? "Accent" : "Piece";
             go.GetComponent<MeshFilter>().sharedMesh = LowPolyMesh.Primitive(type);
             go.transform.SetParent(parent, false);
@@ -393,7 +406,7 @@ namespace DragonflyHunter.UI
             go.layer = gameObject.layer;
             Renderer renderer = go.GetComponent<Renderer>();
             renderer.sharedMaterial = material;
-            // The collider stays for picking in the editor only; nothing here has a rigidbody or touches gameplay.
+            // A pickable part keeps its collider for picking in the editor only; nothing there has a rigidbody or touches gameplay.
             pieces.Add(new Piece { Renderer = renderer, Collider = go.GetComponent<Collider>(), Accent = isAccent });
             return go.transform;
         }

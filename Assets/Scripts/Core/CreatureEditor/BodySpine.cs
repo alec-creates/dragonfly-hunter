@@ -214,6 +214,19 @@ namespace DragonflyHunter.Core
             return IsValid;
         }
 
+        /// <summary>
+        /// A spine from copies of <paramref name="source"/> that keeps a known <paramref name="restLink"/> (so the chain
+        /// limits match the spine it was copied from), clamped. Null when fewer than <see cref="MinPegs"/> remain.
+        /// </summary>
+        internal static BodySpine FromPegs(IEnumerable<BodyPeg> source, float restLink)
+        {
+            var spine = new BodySpine { restLink = restLink };
+            if (source != null)
+                foreach (BodyPeg peg in source)
+                    if (peg != null) spine.pegs.Add(peg.Clone());
+            return spine.Sanitize() ? spine : null;
+        }
+
         public BodySpine Clone()
         {
             var copy = new BodySpine { restLink = restLink };

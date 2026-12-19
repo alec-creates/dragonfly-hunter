@@ -1,5 +1,6 @@
 using DragonflyHunter.Adult;
 using DragonflyHunter.Core;
+using DragonflyHunter.UI;
 using UnityEngine;
 
 namespace DragonflyHunter.Networking
@@ -13,7 +14,8 @@ namespace DragonflyHunter.Networking
     /// them, and its own bite input resolves here with <see cref="MarshStrikes"/>, the same as on a host.
     /// It wears the lineage's parts build; Razor Wings cut whatever it dashes through. Snapping Jaws, bite reach and Scale Dust Legs
     /// work here as on the host (see <see cref="PlayerCombat"/>). A moth's Dust Burst is released
-    /// here too, and slows and blinds the NPCs inside the cloud.
+    /// here too, and slows and blinds the NPCs inside the cloud. It shows the Creature Editor build the player wears for its
+    /// species (<see cref="WornBlueprintLook"/>), as the networked bugs do online.
     /// </summary>
     public class LocalPlayerBug : MonoBehaviour, IMarshBug, ICombatBug, IPartBuildCarrier
     {
@@ -58,6 +60,8 @@ namespace DragonflyHunter.Networking
         private void OnEnable()
         {
             MarshBugs.Register(this);
+            // Offline the adult wears the player's saved creature too (read again each life, so editor changes show).
+            WornBlueprintLook.Ensure(gameObject).Show(MarshPlayerSpawner.LocalBlueprint(Species), Species);
             if (flyer == null) return;
             flyer.Abilities.DashStarted += OnDash;
             flyer.Abilities.BurstUsed += OnBurst;

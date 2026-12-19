@@ -72,6 +72,10 @@ namespace DragonflyHunter.UI
         private Vector2 rightScroll;
         private Vector2 paletteScroll;
         private string buildName = "";
+        // The saved build the current species wears in the marsh (CreatureBuildStore.SetWorn), or empty for its default model.
+        private string wornKey = "";
+        private SpeciesId wornSpecies;
+        private bool wornRead;
         private string status = "";
         private float statusAt = -10f;
         private CreatureBlueprint framed;
@@ -234,6 +238,55 @@ namespace DragonflyHunter.UI
             RefreshBuilds();
         }
 
+        /// <summary>Saves the creature and makes it what this species wears in the marsh, offline and online.</summary>
+        public void WearBuild()
+        {
+            SaveBuild();
+            if (!store.Exists(state.Blueprint.Name)) return;
+            try
+            {
+                wornKey = store.SetWorn(state.Species, state.Blueprint.Name);
+                wornSpecies = state.Species;
+                wornRead = true;
+                Say(BlueprintPayload.TryEncode(state.Blueprint, out _, out string problem)
+                    ? "Your " + SpeciesName() + " wears \"" + wornKey + "\" in the marsh"
+                    : "Worn, but " + problem + ": online shows the default look");
+            }
+            catch (System.Exception e)
+            {
+                Say("Could not wear: " + e.Message);
+            }
+        }
+
+        /// <summary>Puts this species back in its default model in the marsh.</summary>
+        public void WearDefault()
+        {
+            try
+            {
+                store.ClearWorn(state.Species);
+                wornKey = "";
+                Say("Your " + SpeciesName() + " wears its default look");
+            }
+            catch (System.Exception e)
+            {
+                Say("Could not change: " + e.Message);
+            }
+        }
+
+        // Read from disk only when the species changes or the builds are refreshed, never every frame.
+        private string WornKey()
+        {
+            if (!wornRead || wornSpecies != state.Species)
+            {
+                wornSpecies = state.Species;
+                wornKey = store.WornKey(state.Species);
+                wornRead = true;
+            }
+            return wornKey;
+        }
+
+        private string SpeciesName() => SpeciesCatalog.Get(state.Species)?.Name ?? state.Species.ToString();
+
         public bool LoadBuild(string key)
         {
             if (!store.TryLoad(key, out CreatureBlueprint blueprint))
@@ -271,6 +324,7 @@ namespace DragonflyHunter.UI
         private void RefreshBuilds()
         {
             builds.Clear();
+            wornRead = false;
             try
             {
                 builds.AddRange(store.ListNames());
@@ -1002,6 +1056,12 @@ namespace DragonflyHunter.UI
             if (UiWidgets.Button(nav, new Rect(0f, y, half, UiTheme.S(38f)), "Save", true, true)) SaveBuild();
             if (UiWidgets.Button(nav, new Rect(half + UiTheme.S(8f), y, half, UiTheme.S(38f)), "Start Over")) SwitchSpecies(state.Species);
             y += UiTheme.S(46f);
+            string worn = WornKey();
+            if (UiWidgets.Button(nav, new Rect(0f, y, half, UiTheme.S(38f)), "Wear in Marsh")) WearBuild();
+            if (UiWidgets.Button(nav, new Rect(half + UiTheme.S(8f), y, half, UiTheme.S(38f)), "Default Look", worn.Length > 0)) WearDefault();
+            y += UiTheme.S(42f);
+            UiTheme.Label(new Rect(0f, y, width, UiTheme.S(20f)), worn.Length > 0 ? "Worn: " + worn : "Worn: default look", UiTheme.Small, UiTheme.Faint);
+            y += UiTheme.S(26f);
             bool fresh = Time.unscaledTime - statusAt < 4f;
             UiTheme.Label(new Rect(0f, y, width, UiTheme.S(20f)), fresh ? status : builds.Count + " saved builds", UiTheme.Small, fresh ? UiTheme.Accent : UiTheme.Faint);
             y += UiTheme.S(30f);

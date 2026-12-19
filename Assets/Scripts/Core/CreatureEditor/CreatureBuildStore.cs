@@ -86,6 +86,54 @@ namespace DragonflyHunter.Core
             return true;
         }
 
+        /// <summary>
+        /// Marks the build saved as <paramref name="name"/> as the one <paramref name="species"/> wears in the marsh
+        /// (a small text file beside the builds, so <see cref="ListNames"/> never shows it). Returns the key stored.
+        /// </summary>
+        public string SetWorn(SpeciesId species, string name)
+        {
+            Directory.CreateDirectory(Root);
+            string key = KeyFor(name);
+            File.WriteAllText(WornPath(species), key);
+            return key;
+        }
+
+        /// <summary>Goes back to the default species model for <paramref name="species"/>.</summary>
+        public void ClearWorn(SpeciesId species)
+        {
+            string path = WornPath(species);
+            if (File.Exists(path)) File.Delete(path);
+        }
+
+        /// <summary>The key of the build <paramref name="species"/> wears, or empty for the default model.</summary>
+        public string WornKey(SpeciesId species)
+        {
+            try
+            {
+                string path = WornPath(species);
+                return File.Exists(path) ? KeyFor(File.ReadAllText(path)) : "";
+            }
+            catch (Exception)
+            {
+                return "";
+            }
+        }
+
+        /// <summary>
+        /// The build <paramref name="species"/> wears. False (and null) for the default model: none chosen, the file is
+        /// gone or unreadable, or it holds a creature of another species.
+        /// </summary>
+        public bool TryLoadWorn(SpeciesId species, out CreatureBlueprint blueprint)
+        {
+            blueprint = null;
+            string key = WornKey(species);
+            if (key.Length == 0 || !TryLoad(key, out CreatureBlueprint loaded) || loaded.Species != species) return false;
+            blueprint = loaded;
+            return true;
+        }
+
+        private string WornPath(SpeciesId species) => Path.Combine(Root, "worn-" + species + ".txt");
+
         public bool Delete(string name)
         {
             string path = PathFor(name);

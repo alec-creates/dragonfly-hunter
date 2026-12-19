@@ -1,5 +1,6 @@
 using DragonflyHunter.Adult;
 using DragonflyHunter.Core;
+using DragonflyHunter.UI;
 using Unity.Collections;
 using Unity.Netcode;
 using Unity.Netcode.Components;
@@ -58,6 +59,8 @@ namespace DragonflyHunter.Networking
         private readonly NetworkVariable<SpeciesId> sharedSpecies = new NetworkVariable<SpeciesId>(SpeciesId.Dragonfly);
         private readonly NetworkVariable<int> sharedLineage = new NetworkVariable<int>(0);
         private readonly NetworkVariable<FixedString512Bytes> sharedBuild = new NetworkVariable<FixedString512Bytes>();
+        // The owner's worn Creature Editor blueprint (BlueprintPayload, checked by the host); empty = the default model.
+        private readonly NetworkVariable<FixedString4096Bytes> sharedBlueprint = new NetworkVariable<FixedString4096Bytes>();
         private WornBuild worn;
 
         private DragonflyController controller;
@@ -122,11 +125,16 @@ namespace DragonflyHunter.Networking
         /// <summary>Host only, before spawning: the owner's parts build, already checked by the host.</summary>
         public void SetBuild(string ids) => sharedBuild.Value = new FixedString512Bytes(ids ?? "");
 
+        /// <summary>Host only, before spawning: the owner's blueprint payload, already validated by the host (empty for the default model).</summary>
+        public void SetBlueprint(string payload) => sharedBlueprint.Value = new FixedString4096Bytes(payload ?? "");
+
         public override void OnNetworkSpawn()
         {
             if (IsServer) MarshBugs.Register(this);
             sharedPlayerId.OnValueChanged += OnPlayerIdChanged;
             sharedBuild.OnValueChanged += OnBuildChanged;
+            sharedBlueprint.OnValueChanged += OnBlueprintChanged;
+            ShowBlueprint();
             playerId = sharedPlayerId.Value.ToString();
             ShowBuild();
             if (IsOwner)
@@ -143,9 +151,14 @@ namespace DragonflyHunter.Networking
             sharedState.OnValueChanged -= OnRemoteStateChanged;
             sharedPlayerId.OnValueChanged -= OnPlayerIdChanged;
             sharedBuild.OnValueChanged -= OnBuildChanged;
+            sharedBlueprint.OnValueChanged -= OnBlueprintChanged;
         }
 
         private void OnBuildChanged(FixedString512Bytes previous, FixedString512Bytes current) => ShowBuild();
+
+        private void OnBlueprintChanged(FixedString4096Bytes previous, FixedString4096Bytes current) => ShowBlueprint();
+
+        private void ShowBlueprint() => WornBlueprintLook.Ensure(gameObject).Show(sharedBlueprint.Value.ToString(), Species);
 
         private void ShowBuild()
         {
