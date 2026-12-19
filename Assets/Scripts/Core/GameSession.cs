@@ -33,6 +33,10 @@ namespace DragonflyHunter.Core
         public const int RerollEpCost = 8;
 
         private const float FadeSeconds = 0.6f;
+        /// <summary>The live marsh's molt is a quick dip, not a full fade: online the world keeps moving during it.</summary>
+        private const float FastMoltFadeSeconds = 0.25f;
+        /// <summary>4 skips the snap, so a flyer with the mouse locked to steering never has to free it.</summary>
+        private const int FastMoltSkipKeyIndex = 3;
 
         private static GameSession instance;
 
@@ -263,6 +267,11 @@ namespace DragonflyHunter.Core
         public bool MidRunChoiceOpen => ChoosingInstar || ChoosingEmergence;
         public IReadOnlyList<string> MidRunOffer => midRunOffer;
         /// <summary>
+        /// The open Mutation Snap after a molt in the live marsh, or null. Unlike <see cref="MidRunChoiceOpen"/> it never
+        /// pauses gameplay: the adult keeps flying while the player picks, skips, or lets it time out.
+        /// </summary>
+        public FastMoltOffer FastMolt => fastMolt != null && fastMolt.IsOpen ? fastMolt : null;
+        /// <summary>
         /// True while the local player is an adult: after molting in the live marsh, or anywhere in an
         /// adult-only scene. Emergence perks and the flight HUD key off this.
         /// </summary>
@@ -297,6 +306,8 @@ namespace DragonflyHunter.Core
         }
 
         private readonly List<string> midRunOffer = new List<string>(3);
+        private FastMoltOffer fastMolt;
+        private System.Random fastMoltRandom;
         private bool inAdultScene;
         private bool sceneHooked;
         private bool firstSceneSeen;
@@ -403,7 +414,7 @@ namespace DragonflyHunter.Core
             Persist();
             if (liveMarsh != null)
             {
-                StartCoroutine(FadeInPlace("Molting...", StartAdultStage));
+                StartCoroutine(FadeInPlace("Molting...", StartAdultStage, FastMoltFadeSeconds, 0f));
                 return;
             }
             arriveAsAdult = true;
@@ -699,6 +710,38 @@ namespace DragonflyHunter.Core
             Persist();
         }
 
+        /// <summary>Takes card <paramref name="index"/> of the open Mutation Snap. Its perk applies at once.</summary>
+        public void PickFastMolt(int index)
+        {
+            if (fastMolt != null && fastMolt.Pick(index)) ResolveFastMolt();
+        }
+
+        /// <summary>Closes the open Mutation Snap with no perk.</summary>
+        public void SkipFastMolt()
+        {
+            if (fastMolt != null && fastMolt.Skip()) ResolveFastMolt();
+        }
+
+        private void ResolveFastMolt()
+        {
+            fastMolt.ApplyTo(Lineage);
+            fastMolt = null;
+            Persist();
+        }
+
+        /// <summary>
+        /// Counts the open Mutation Snap down (game time, so the offline pause menu holds it) and closes it if the life
+        /// moved on under it. Timing out resolves with no perk, so an online player is never left waiting on it.
+        /// </summary>
+        private void TickFastMolt()
+        {
+            if (fastMolt == null) return;
+            bool lifeMovedOn = GenerationComplete || !InAdultStage || RunState.Instance == null || RunState.Instance.IsDead;
+            if (lifeMovedOn) fastMolt.Skip();
+            else fastMolt.Tick(Time.deltaTime);
+            if (!fastMolt.IsOpen) ResolveFastMolt();
+        }
+
         /// <summary>Writes this generation into the history. Called when hatching so late part purchases count.</summary>
         private void RecordGeneration()
         {
@@ -780,13 +823,22 @@ namespace DragonflyHunter.Core
             ChoosingInstar = false;
             ChoosingEmergence = false;
             midRunOffer.Clear();
+            fastMolt = null;
         }
 
         private void TryOfferEmergence()
         {
-            if (InArena || Lineage.EmergenceChosen || ChoosingEmergence || ChoosingInstar) return;
+            if (InArena || Lineage.EmergenceChosen || ChoosingEmergence || ChoosingInstar || fastMolt != null) return;
             if (IsTransitioning || GenerationComplete || !InAdultStage) return;
             if (RunState.Instance == null || RunState.Instance.IsDead) return;
+            if (liveMarsh != null)
+            {
+                // The live marsh may be online: the snap runs beside play instead of holding everyone on a card.
+                fastMoltRandom ??= new System.Random(UnityEngine.Random.Range(int.MinValue, int.MaxValue));
+                fastMolt = FastMoltOffer.Roll(fastMoltRandom);
+                if (!fastMolt.IsOpen) ResolveFastMolt();
+                return;
+            }
             MidRunPerks.FillOffer(MidRunPerks.Slot.Emergence, midRunOffer);
             if (midRunOffer.Count == 0)
             {
@@ -799,12 +851,28 @@ namespace DragonflyHunter.Core
 
         private void PickMidRunByKey()
         {
-            if (!MidRunChoiceOpen || IsTransitioning || Keyboard.current == null) return;
+            bool snapOpen = FastMolt != null;
+            if ((!MidRunChoiceOpen && !snapOpen) || IsTransitioning || Keyboard.current == null) return;
+            // The snap sits behind any full-screen menu (pause included) and takes no keys there.
+            if (snapOpen && !MidRunChoiceOpen && Screens.Current != MenuScreen.None) return;
             int index = -1;
             if (Keyboard.current.digit1Key.wasPressedThisFrame || Keyboard.current.numpad1Key.wasPressedThisFrame) index = 0;
             else if (Keyboard.current.digit2Key.wasPressedThisFrame || Keyboard.current.numpad2Key.wasPressedThisFrame) index = 1;
             else if (Keyboard.current.digit3Key.wasPressedThisFrame || Keyboard.current.numpad3Key.wasPressedThisFrame) index = 2;
-            if (index >= 0 && index < midRunOffer.Count) PickMidRunPerk(midRunOffer[index]);
+            else if (snapOpen && (Keyboard.current.digit4Key.wasPressedThisFrame || Keyboard.current.numpad4Key.wasPressedThisFrame)) index = FastMoltSkipKeyIndex;
+            if (index < 0) return;
+            if (MidRunChoiceOpen)
+            {
+                if (index < midRunOffer.Count) PickMidRunPerk(midRunOffer[index]);
+            }
+            else if (index == FastMoltSkipKeyIndex)
+            {
+                SkipFastMolt();
+            }
+            else
+            {
+                PickFastMolt(index);
+            }
         }
 
         private static void UnlockCursor()
@@ -844,6 +912,7 @@ namespace DragonflyHunter.Core
         {
             TryOfferEmergence();
             PickMidRunByKey();
+            TickFastMolt();
 
             if (IsTransitioning || MidRunChoiceOpen || !CommonInput.RestartPressed) return;
             if (Screens.Current == MenuScreen.Recap) ContinueFromRecap();
@@ -863,32 +932,34 @@ namespace DragonflyHunter.Core
         }
 
         /// <summary>Fades out, changes the stage in the live marsh (no load, so an online session carries on), fades in.</summary>
-        private IEnumerator FadeInPlace(string text, Action change)
+        private IEnumerator FadeInPlace(string text, Action change) => FadeInPlace(text, change, FadeSeconds, 0.5f);
+
+        private IEnumerator FadeInPlace(string text, Action change, float seconds, float hold)
         {
-            yield return FadeOut(text);
+            yield return FadeOut(text, seconds);
             change();
-            yield return FadeIn();
+            yield return FadeIn(seconds, hold);
         }
 
-        private IEnumerator FadeOut(string text)
+        private IEnumerator FadeOut(string text, float seconds = FadeSeconds)
         {
             IsTransitioning = true;
             fadeText = text;
             Time.timeScale = 1f;
-            for (float t = 0f; t < FadeSeconds; t += Time.unscaledDeltaTime)
+            for (float t = 0f; t < seconds; t += Time.unscaledDeltaTime)
             {
-                fade = t / FadeSeconds;
+                fade = t / seconds;
                 yield return null;
             }
             fade = 1f;
         }
 
-        private IEnumerator FadeIn()
+        private IEnumerator FadeIn(float seconds = FadeSeconds, float hold = 0.5f)
         {
-            yield return new WaitForSecondsRealtime(0.5f);
-            for (float t = 0f; t < FadeSeconds; t += Time.unscaledDeltaTime)
+            if (hold > 0f) yield return new WaitForSecondsRealtime(hold);
+            for (float t = 0f; t < seconds; t += Time.unscaledDeltaTime)
             {
-                fade = 1f - t / FadeSeconds;
+                fade = 1f - t / seconds;
                 yield return null;
             }
             fade = 0f;
