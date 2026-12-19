@@ -124,6 +124,19 @@ namespace DragonflyHunter.Core
             return false;
         }
 
+        /// <summary>
+        /// This machine's local juvenile body for a species, switched on or not, or null when the marsh has none. The
+        /// network copy of another player's juvenile is drawn from it, since every machine builds the same bodies.
+        /// </summary>
+        public GameObject JuvenileBodyFor(SpeciesId id)
+        {
+            for (int i = 0; i < species.Length; i++)
+            {
+                if (species[i] != null && species[i].species == id && species[i].juvenileBody != null) return species[i].juvenileBody;
+            }
+            return null;
+        }
+
         /// <summary>True when a lineage of this species can start here: it has a juvenile body.</summary>
         public bool HasJuvenileFor(SpeciesId id)
         {

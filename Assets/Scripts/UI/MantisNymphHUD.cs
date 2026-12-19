@@ -55,7 +55,7 @@ namespace DragonflyHunter.UI
             GUI.Label(new Rect(20, 44, 400, 30), $"Evolution points: {run.EvolutionPoints}", label);
 
             MantisNymphHunt hunt = nymph.Hunt;
-            DrawBar(new Rect(20, 78, 260, 18), run.GrowthNormalized, GrowthColor, "Growth");
+            DrawBar(new Rect(20, 78, 260, 18), run.GrowthNormalized, GrowthColor, run.MoltLabel);
             DrawBar(new Rect(20, 104, 260, 12), hunt.Camouflage, CamouflageColor, hunt.IsHidden ? "Hidden" : "Camouflage");
             DrawBar(new Rect(20, 124, 125, 8), hunt.GrabReadiness, ReadyColor, null);
             DrawBar(new Rect(155, 124, 125, 8), nymph.ScuttleReadiness, ReadyColor, null);

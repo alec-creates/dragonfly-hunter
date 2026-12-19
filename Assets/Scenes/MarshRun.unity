@@ -48830,8 +48830,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DragonflyHunter.Nymph.TopDownCamera
   target: {fileID: 512627131}
-  height: 14
-  distanceBehind: 8
+  height: 9
+  distanceBehind: 4.5
   smoothTime: 0.15
   snapDistance: 5
   punchSharpness: 14

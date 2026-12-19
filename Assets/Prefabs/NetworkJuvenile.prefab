@@ -14,7 +14,7 @@ GameObject:
   - component: {fileID: 64870311997391019}
   - component: {fileID: 3285964087456099576}
   m_Layer: 0
-  m_Name: NetworkMantisNymph
+  m_Name: NetworkJuvenile
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -134,5 +134,5 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 456e12580ac7616408df50e1cd679a55, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DragonflyHunter.Networking.NetworkMantisNymph
+  m_EditorClassIdentifier: Assembly-CSharp::DragonflyHunter.Networking.NetworkJuvenile
   ShowTopMostFoldoutHeaderGroup: 1

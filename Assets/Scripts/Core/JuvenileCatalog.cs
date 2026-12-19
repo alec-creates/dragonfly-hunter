@@ -4,8 +4,9 @@ namespace DragonflyHunter.Core
 {
     /// <summary>
     /// The juveniles a lineage can start as, one row per species that has a playable juvenile body. Species Select
-    /// offers only these species; the marsh and the network glue read <see cref="JuvenileDefinition.SharedOnline"/>.
-    /// Adding a juvenile is a row here plus its body in the live marsh.
+    /// offers only these species; the marsh and the network glue read <see cref="JuvenileDefinition.SharedOnline"/> (every
+    /// juvenile is seen by the other players in an online marsh), and <see cref="JuvenilePacing"/> reads each row's food
+    /// budget for the roughly two-minute opening feeding frenzy. Adding a juvenile is a row here plus its body in the live marsh.
     /// </summary>
     public static class JuvenileCatalog
     {
@@ -17,8 +18,11 @@ namespace DragonflyHunter.Core
                 Stage = LifeStageId.Nymph,
                 Name = "Dragonfly nymph",
                 Habitat = "the birth pond",
-                SharedOnline = false,
+                SharedOnline = true,
                 MoltsInCover = true,
+                // Tadpoles flee, so each takes a short chase.
+                FoodToMolt = 12,
+                SecondsPerFood = 8.5f,
             },
             new JuvenileDefinition
             {
@@ -26,8 +30,11 @@ namespace DragonflyHunter.Core
                 Stage = LifeStageId.Larva,
                 Name = "Moth larva",
                 Habitat = "the meadow grass",
-                SharedOnline = false,
+                SharedOnline = true,
                 MoltsInCover = false,
+                // Leaves stand still but the larva crawls slowly between them.
+                FoodToMolt = 10,
+                SecondsPerFood = 10f,
             },
             new JuvenileDefinition
             {
@@ -37,6 +44,9 @@ namespace DragonflyHunter.Core
                 Habitat = "the reeds",
                 SharedOnline = true,
                 MoltsInCover = true,
+                // An ambush hunter: fewer, slower catches, each worth more.
+                FoodToMolt = 8,
+                SecondsPerFood = 13f,
             },
         };
 
@@ -49,6 +59,8 @@ namespace DragonflyHunter.Core
                     throw new InvalidOperationException("JuvenileCatalog rows need a name.");
                 if (!SpeciesCatalog.TryGetFirstStage(row.Species, out LifeStageId first) || first != row.Stage)
                     throw new InvalidOperationException("The " + row.Name + " must be its species' first life stage.");
+                if (row.FoodToMolt < 1 || !(row.SecondsPerFood > 0f))
+                    throw new InvalidOperationException("The " + row.Name + " needs a food budget to molt.");
                 for (int j = 0; j < i; j++)
                 {
                     if (All[j].Species == row.Species)

@@ -36,13 +36,20 @@ namespace DragonflyHunter.Tests.EditMode
             Assert.IsTrue(nymph.MoltsInCover);
         }
 
-        [Test]
-        public void OnlyTheMantisNymphIsSeenByOthersOnline()
+        [TestCase(SpeciesId.Dragonfly)]
+        [TestCase(SpeciesId.Moth)]
+        [TestCase(SpeciesId.PrayingMantis)]
+        public void EveryJuvenileIsSeenByOthersOnline(SpeciesId species)
         {
-            Assert.IsTrue(JuvenileCatalog.IsSharedOnline(SpeciesId.PrayingMantis));
-            // The dragonfly nymph swims in a pond under the marsh and the moth larva crawls in its grass, each on its own machine.
-            Assert.IsFalse(JuvenileCatalog.IsSharedOnline(SpeciesId.Dragonfly));
-            Assert.IsFalse(JuvenileCatalog.IsSharedOnline(SpeciesId.Moth));
+            // The opening feeding frenzy is shared: rivals see each other's nymph, larva or nymph in the nursery.
+            Assert.IsTrue(JuvenileCatalog.Get(species).SharedOnline, species.ToString());
+            Assert.IsTrue(JuvenileCatalog.IsSharedOnline(species), species.ToString());
+        }
+
+        [Test]
+        public void NoCatalogJuvenileIsLocalOnly()
+        {
+            foreach (JuvenileDefinition juvenile in JuvenileCatalog.All) Assert.IsTrue(juvenile.SharedOnline, juvenile.Name);
         }
 
         [Test]

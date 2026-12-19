@@ -11,14 +11,15 @@ namespace DragonflyHunter.Networking
     /// Connection approval admits up to <see cref="MarshSessionConfig.MaxPlayers"/> players on the host's game
     /// version (sent as the connection payload) and never creates a player object. In the live marsh a new life
     /// starts as a local juvenile, so a client asks for its adult when it molts (at its emergence point) and asks
-    /// for it to be removed when its next life starts. A juvenile others can see (<see cref="JuvenileCatalog"/>: the
-    /// mantis nymph) is asked for too, as the player object until the molt replaces it. All of these go through one
+    /// for it to be removed when its next life starts. Every juvenile is seen by the others (<see cref="JuvenileCatalog"/>:
+    /// the dragonfly nymph, the moth larva and the mantis nymph), so a new life asks for its shared copy, a
+    /// <see cref="NetworkJuvenile"/> stamped with the species, as the player object until the molt replaces it. All of these go through one
     /// named message to the host, which owns every spawn; <see cref="PrefabFor"/> picks the body. A spawn request carries the
     /// player's parts build as ids and the species levels it claims (<see cref="UnlockClaim"/>); the host checks both
     /// with Core's <see cref="LoadoutCheck"/>, logs anything it strips, and stamps the checked build on the bug, which
-    /// replicates it to everyone. Rejoining sends the saved build again, so it is kept. An adult request also carries the
-    /// Creature Editor blueprint the player wears for that species (<see cref="LocalBlueprint"/>, a
-    /// <see cref="BlueprintPayload"/>, or empty for the default model): the host validates it, swaps anything it refuses
+    /// replicates it to everyone. Rejoining sends the saved build again, so it is kept. An adult request is made from the
+    /// life's <see cref="MoltHandoff"/>, so it also carries the Adult Blueprint the player picked for that species (a
+    /// <see cref="BlueprintPayload"/>, or empty for the default model) next to that build: the host validates it, swaps anything it refuses
     /// for the default model, and stamps the re-encoded payload on the bug, which replicates it next to the build.
     /// Stats come from the build ids alone. When a blueprint is worn, the owner's ids already are its parts mapped and
     /// checked exactly as the host checks them (<see cref="BlueprintRunLoadout.Resolve"/>, via
@@ -36,7 +37,7 @@ namespace DragonflyHunter.Networking
         private readonly GameObject dragonflyPrefab;
         private readonly GameObject mothPrefab;
         private GameObject mantisPrefab;
-        private GameObject mantisNymphPrefab;
+        private GameObject juvenilePrefab;
         private readonly string version;
         private bool handlerRegistered;
 
@@ -59,7 +60,7 @@ namespace DragonflyHunter.Networking
         /// <summary>True for species whose adult has a shared marsh body: the Dragonfly, the Moth and the Praying Mantis.</summary>
         public bool IsPlayable(SpeciesId species) => PrefabFor(species, LifeStageId.Adult) != null;
 
-        /// <summary>True when other players see this species' juvenile, so it gets a shared body too (the mantis nymph).</summary>
+        /// <summary>True when other players see this species' juvenile, so it gets a shared body too (every juvenile).</summary>
         public bool HasSharedJuvenile(SpeciesId species) =>
             JuvenileCatalog.IsSharedOnline(species) && PrefabFor(species, JuvenileCatalog.Get(species).Stage) != null;
 
@@ -73,7 +74,18 @@ namespace DragonflyHunter.Networking
             {
                 if (!manager.IsListening || manager.SpawnManager == null) return false;
                 NetworkObject player = manager.SpawnManager.GetLocalPlayerObject();
-                return player != null && player.GetComponent<NetworkMantisNymph>() != null;
+                return player != null && player.GetComponent<NetworkJuvenile>() != null;
+            }
+        }
+
+        /// <summary>The species of this machine's shared juvenile, or null while its player bug is an adult or missing.</summary>
+        public SpeciesId? LocalJuvenileSpecies
+        {
+            get
+            {
+                if (!manager.IsListening || manager.SpawnManager == null) return null;
+                NetworkObject player = manager.SpawnManager.GetLocalPlayerObject();
+                return player != null && player.TryGetComponent(out NetworkJuvenile juvenile) ? juvenile.Species : (SpeciesId?)null;
             }
         }
 
@@ -89,12 +101,13 @@ namespace DragonflyHunter.Networking
         }
 
         /// <summary>
-        /// Asks the host to spawn this machine's adult of the given species at this pose, replacing any bug it
-        /// already has. Called when the local juvenile molts, or on joining a marsh as an adult.
-        /// <paramref name="buildIds"/> is the player's parts build (<see cref="PartBuildSync.Write"/>).
+        /// Asks the host to spawn this machine's adult at this pose, replacing any bug it already has (its shared juvenile).
+        /// Called when the local juvenile molts, or on joining a marsh as an adult. <paramref name="handoff"/> is what the
+        /// juvenile carries into the molt: its species, checked build and picked Adult Blueprint.
         /// </summary>
-        public void RequestSpawn(SpeciesId species, Vector3 position, Quaternion rotation, string buildIds) =>
-            Send((int)species, LifeStageId.Adult, position, rotation.eulerAngles.y, PlayerLineage.Local, buildIds ?? "", LocalClaim(), LocalBlueprint(species));
+        public void RequestSpawn(MoltHandoff handoff, Vector3 position, Quaternion rotation) =>
+            Send((int)handoff.Species, LifeStageId.Adult, position, rotation.eulerAngles.y, PlayerLineage.Local,
+                PartBuildSync.Write(handoff.Build), LocalClaim(), handoff.Payload);
 
         /// <summary>Asks the host for the shared copy of this machine's juvenile (<see cref="HasSharedJuvenile"/>) at this pose.</summary>
         public void RequestJuvenile(SpeciesId species, Vector3 position, Quaternion rotation)
@@ -108,19 +121,6 @@ namespace DragonflyHunter.Networking
         public void RequestRemove() => Send(RemoveRequest, LifeStageId.Adult, Vector3.zero, 0f, 0, "", "", "");
 
         private static string LocalClaim() => GameSession.Exists ? UnlockClaim.From(GameSession.Instance.Parts).Write() : "";
-
-        /// <summary>
-        /// The payload of the saved Creature Editor build this machine's player wears as <paramref name="species"/>
-        /// (<see cref="CreatureBuildStore.TryLoadWorn"/>), or empty for the default model: none worn, unreadable, or too big
-        /// to send (logged). Read once per spawn.
-        /// </summary>
-        public static string LocalBlueprint(SpeciesId species)
-        {
-            if (BlueprintRunLoadout.TryLoadWearable(CreatureBuildStore.AtPersistentData(), species, out _, out string payload, out string problem))
-                return payload;
-            if (problem.Length > 0) Debug.LogWarning("Dragonfly Hunter: " + problem + ".");
-            return "";
-        }
 
         // lineage: the sender's save lineage id (PlayerLineage.Local), stamped on the bug so every machine sees one family.
         private void Send(int request, LifeStageId stage, Vector3 position, float yaw, int lineage, string buildIds, string claim, string blueprint)
@@ -157,16 +157,18 @@ namespace DragonflyHunter.Networking
         }
 
         /// <summary>
-        /// The shared body for a species at a stage: every adult, and the juveniles others can see. Other juveniles are
-        /// local to each player. The mantis bodies are found among the registered network prefabs.
+        /// The shared body for a species at a stage: every adult, and the juveniles others can see (one
+        /// <see cref="NetworkJuvenile"/> prefab for every species). The mantis and juvenile bodies are found among the
+        /// registered network prefabs.
         /// </summary>
         private GameObject PrefabFor(SpeciesId species, LifeStageId stage)
         {
             if (stage != LifeStageId.Adult)
             {
-                if (species != SpeciesId.PrayingMantis || !JuvenileCatalog.IsSharedOnline(species)) return null;
-                if (mantisNymphPrefab == null) mantisNymphPrefab = NetworkPrefabLookup.Find<NetworkMantisNymph>(manager);
-                return mantisNymphPrefab;
+                JuvenileDefinition juvenile = JuvenileCatalog.Get(species);
+                if (juvenile == null || !juvenile.SharedOnline || juvenile.Stage != stage) return null;
+                if (juvenilePrefab == null) juvenilePrefab = NetworkPrefabLookup.Find<NetworkJuvenile>(manager);
+                return juvenilePrefab;
             }
             switch (species)
             {
@@ -294,7 +296,7 @@ namespace DragonflyHunter.Networking
             instance.GetComponent<NetworkObject>().SpawnAsPlayerObject(clientId, true);
         }
 
-        /// <summary>Host only: the shared copy of a juvenile others can see, as the player object until its molt.</summary>
+        /// <summary>Host only: the shared copy of a juvenile, stamped with its species, as the player object until its molt.</summary>
         private void SpawnJuvenile(ulong clientId, SpeciesId species, LifeStageId stage, Vector3 position, float yaw)
         {
             GameObject prefab = PrefabFor(species, stage);
@@ -303,6 +305,7 @@ namespace DragonflyHunter.Networking
             if (current != null) current.Despawn(true);
             float facing = float.IsNaN(yaw) || float.IsInfinity(yaw) ? 0f : yaw;
             GameObject instance = Object.Instantiate(prefab, SpawnPosition(clientId, position, prefab), Quaternion.Euler(0f, facing, 0f));
+            if (instance.TryGetComponent(out NetworkJuvenile juvenile)) juvenile.SetSpecies(species);
             instance.GetComponent<NetworkObject>().SpawnAsPlayerObject(clientId, true);
         }
     }

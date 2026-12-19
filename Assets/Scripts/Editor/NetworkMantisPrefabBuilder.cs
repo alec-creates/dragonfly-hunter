@@ -13,13 +13,14 @@ namespace DragonflyHunter.EditorTools
     /// server-authoritative NetworkTransform), with a walking collider, the controller, the primitive placeholder body (built
     /// at run time until a "Model" child is added), and the mantis network glue and combat. Registers it in the shared
     /// network prefab list so the Arena finds it. Safe to run again: it overwrites the prefab and never lists it twice.
-    /// It also builds <c>NetworkMantisNymph</c>, the copy of a player's mantis nymph that others see in an online marsh:
-    /// an owner-authoritative NetworkTransform and the primitive nymph body, listed the same way.
+    /// It also builds <c>NetworkJuvenile</c>, the copy of a player's juvenile (any species) that others see in an online
+    /// marsh: an owner-authoritative NetworkTransform and the primitive mantis nymph body (other species swap in a copy of
+    /// their local juvenile's meshes at run time), listed the same way.
     /// </summary>
     public static class NetworkMantisPrefabBuilder
     {
         public const string PrefabPath = PrefabFolder + "/NetworkMantis.prefab";
-        public const string NymphPrefabPath = PrefabFolder + "/NetworkMantisNymph.prefab";
+        public const string NymphPrefabPath = PrefabFolder + "/NetworkJuvenile.prefab";
         private const string PrefabListPath = "Assets/DefaultNetworkPrefabs.asset";
 
         [MenuItem("Dragonfly Hunter/Build Network Mantis Prefab")]
@@ -31,10 +32,10 @@ namespace DragonflyHunter.EditorTools
             Debug.Log("Dragonfly Hunter: built " + PrefabPath + " and " + NymphPrefabPath + " and listed them in " + PrefabListPath + ".");
         }
 
-        /// <summary>The mantis nymph others see online. The owner's local nymph moves it; the owner's own copy stays hidden.</summary>
+        /// <summary>The juvenile others see online. The owner's local juvenile moves it; the owner's own copy stays hidden.</summary>
         public static GameObject BuildNymph()
         {
-            var root = new GameObject("NetworkMantisNymph");
+            var root = new GameObject("NetworkJuvenile");
             var placeholder = root.AddComponent<MantisPlaceholderBody>();
             SetRef(placeholder, "bodyMaterial", MantisBuilder.BodyMaterial);
             SetRef(placeholder, "wingMaterial", MantisBuilder.BodyMaterial);
@@ -46,7 +47,7 @@ namespace DragonflyHunter.EditorTools
             var sync = root.AddComponent<NetworkTransform>();
             sync.AuthorityMode = NetworkTransform.AuthorityModes.Owner;
             sync.SyncScaleX = sync.SyncScaleY = sync.SyncScaleZ = false;
-            root.AddComponent<NetworkMantisNymph>();
+            root.AddComponent<NetworkJuvenile>();
 
             GameObject saved = PrefabUtility.SaveAsPrefabAsset(root, NymphPrefabPath);
             Object.DestroyImmediate(root);

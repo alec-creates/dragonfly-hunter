@@ -60,8 +60,8 @@ namespace DragonflyHunter.Networking
         private void OnEnable()
         {
             MarshBugs.Register(this);
-            // Offline the adult wears the player's saved creature too (read again each life, so editor changes show).
-            WornBlueprintLook.Ensure(gameObject).Show(MarshPlayerSpawner.LocalBlueprint(Species), Species);
+            // Offline the adult wears the Adult Blueprint its juvenile was tinted from (the molt handoff, re-read when the loadout changes).
+            WornBlueprintLook.Ensure(gameObject).Show(JuvenileBlueprintTint.For(Species).Payload, Species);
             if (flyer == null) return;
             flyer.Abilities.DashStarted += OnDash;
             flyer.Abilities.BurstUsed += OnBurst;

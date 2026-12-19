@@ -50,6 +50,7 @@ namespace DragonflyHunter.Networking
         private MarshPlayerSpawner spawner;
         private bool adultRequested;
         private bool juvenileRequested;
+        private SpeciesId juvenileRequestedSpecies;
         private bool removeRequested;
         private bool soloHost;
         private bool soloHostFailed;
@@ -372,7 +373,7 @@ namespace DragonflyHunter.Networking
 
         /// <summary>
         /// This player's shared bug follows the live marsh: it exists while the player is an adult in a connected
-        /// session, or a juvenile others can see (the mantis nymph). Molting (or joining as an adult) asks the host for
+        /// session, or a juvenile (every species' is seen by the others). Molting (or joining as an adult) asks the host for
         /// the adult at the adult's spot; a new life, which starts as a local juvenile, asks for the juvenile's shared
         /// copy or for the adult to be removed. A dead adult stays until then, as before. Offline, an adult with no local
         /// body (the mantis) gets a private host first.
@@ -402,8 +403,8 @@ namespace DragonflyHunter.Networking
                 juvenileRequested = false;
                 if (adultRequested || (spawner.HasLocalBug && !spawner.LocalBugIsJuvenile)) return;
                 if (!spawner.IsPlayable(species)) return;
-                spawner.RequestSpawn(species, liveMarsh.AdultPosition, liveMarsh.AdultRotation,
-                    PartBuildSync.Write(GameSession.Instance.LocalBuild));
+                // The juvenile's handoff: the adult wears exactly the Adult Blueprint and build the juvenile was tinted from.
+                spawner.RequestSpawn(JuvenileBlueprintTint.For(species), liveMarsh.AdultPosition, liveMarsh.AdultRotation);
                 adultRequested = true;
                 return;
             }
@@ -413,9 +414,12 @@ namespace DragonflyHunter.Networking
             if (liveMarsh.CurrentSpecies == species && juvenile != null && spawner.HasSharedJuvenile(species))
             {
                 removeRequested = false;
-                if (juvenileRequested || spawner.LocalBugIsJuvenile) return;
+                // A species picked over the fresh juvenile swaps its shared copy for the new species'.
+                if (spawner.LocalJuvenileSpecies == species) return;
+                if (juvenileRequested && juvenileRequestedSpecies == species) return;
                 spawner.RequestJuvenile(species, juvenile.transform.position, juvenile.transform.rotation);
                 juvenileRequested = true;
+                juvenileRequestedSpecies = species;
                 return;
             }
 

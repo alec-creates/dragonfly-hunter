@@ -23,7 +23,20 @@ namespace DragonflyHunter.Core
         public float Growth { get; private set; }
         public float GrowthToMolt => QuickTest.Enabled ? growthPerTadpole * QuickTest.TadpolesToMolt : growthToMolt;
         public float GrowthNormalized => Mathf.Clamp01(Growth / GrowthToMolt);
-        public bool ReadyToMolt => Growth >= GrowthToMolt;
+        // Food pays a fraction of the bar (100 / 12), and float sums of it land a hair short of a whole bar.
+        private const float GrowthSlack = 0.001f;
+        public bool ReadyToMolt => Growth >= GrowthToMolt - GrowthSlack;
+
+        /// <summary>
+        /// Growth one standard food pays (<see cref="JuvenilePacing"/>): the lineage's juvenile fills the bar after its
+        /// catalog food budget. Quick Test Mode keeps a tadpole's growth so it still molts after a few catches.
+        /// </summary>
+        public float GrowthPerFood => QuickTest.Enabled
+            ? growthPerTadpole
+            : JuvenilePacing.GrowthPerFood(GameSession.Exists ? GameSession.Instance.Lineage.SpeciesId : SpeciesId.Dragonfly, growthToMolt);
+
+        /// <summary>The juvenile HUD's molt bar label, such as "Molt 5/12" (food eaten of the food that fills the bar).</summary>
+        public string MoltLabel => JuvenilePacing.ProgressLabel(Growth, GrowthToMolt, GrowthPerFood);
         public bool IsDead { get; private set; }
         public string DeathCause { get; private set; }
 
@@ -96,7 +109,7 @@ namespace DragonflyHunter.Core
 
             // Halfway growth is an instar molt. OfferInstar ignores repeats, and a catch that
             // jumps past the mark still opens it, including in Quick Test Mode.
-            if (GrowthToMolt > 0f && GrowthNormalized >= 0.5f && GameSession.Exists && !GameSession.Instance.InAdultStage)
+            if (GrowthToMolt > 0f && Growth >= GrowthToMolt * 0.5f - GrowthSlack && GameSession.Exists && !GameSession.Instance.InAdultStage)
                 GameSession.Instance.OfferInstar();
 
             if (!wasReady && ReadyToMolt) MoltReady?.Invoke();

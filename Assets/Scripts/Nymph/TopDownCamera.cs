@@ -4,7 +4,8 @@ using UnityEngine;
 namespace DragonflyHunter.Nymph
 {
     /// <summary>
-    /// Tilted top-down follow camera for the juvenile stages. Under water (the dragonfly nymph's pond) it drops low and
+    /// Tilted top-down follow camera for the juvenile stages. On land it frames the juvenile from about 10 m
+    /// (<see cref="JuvenileView"/>: 9 m up, 4.5 m back) so food and rival juveniles read clearly. Under water (the dragonfly nymph's pond) it drops low and
     /// close, toward the side-on view of the style B concept (about 16 degrees down from 3.4 m), easing between
     /// the two as the target crosses <see cref="UnderwaterView.Below"/>. The camera never turns, so controls are unchanged.
     /// Kept dependency-free on purpose; can be swapped for a Cinemachine camera later.
@@ -12,8 +13,9 @@ namespace DragonflyHunter.Nymph
     public class TopDownCamera : MonoBehaviour
     {
         [SerializeField] private Transform target;
-        [SerializeField] private float height = 14f;
-        [SerializeField] private float distanceBehind = 8f;
+        [Tooltip("Metres above the juvenile on land: close enough to read it, the food around it and rival juveniles.")]
+        [SerializeField] private float height = JuvenileView.DefaultHeight;
+        [SerializeField] private float distanceBehind = JuvenileView.DefaultDistanceBehind;
         [SerializeField] private float smoothTime = 0.15f;
         [Tooltip("Further than this from where it should be (a new life, a new target, the camera handed over from the " +
                  "adult), the camera jumps instead of gliding, so it never sweeps through the marsh floor and water above the pond.")]
@@ -97,7 +99,7 @@ namespace DragonflyHunter.Nymph
             float goal = wet ? 1f : 0f;
             tilt = snapNext || tilt < 0f ? goal : Mathf.MoveTowards(tilt, goal, Time.deltaTime / tiltBlendSeconds);
             float t = Mathf.SmoothStep(0f, 1f, tilt);
-            Vector3 offset = Vector3.Lerp(new Vector3(0f, height, -distanceBehind), UnderwaterView.Offset(underwaterPitch, underwaterDistance), t);
+            Vector3 offset = Vector3.Lerp(JuvenileView.Offset(height, distanceBehind), UnderwaterView.Offset(underwaterPitch, underwaterDistance), t);
             Vector3 aim = target.position + Vector3.up * (underwaterAimLift * t);
 
             Vector3 desired = aim + offset;

@@ -65,7 +65,7 @@ namespace DragonflyHunter.UI
 
         private void DrawLarva(RunState run)
         {
-            DrawBar(new Rect(20, 78, 260, 18), run.GrowthNormalized, new Color(0.45f, 0.8f, 0.3f), "Growth");
+            DrawBar(new Rect(20, 78, 260, 18), run.GrowthNormalized, new Color(0.45f, 0.8f, 0.3f), run.MoltLabel);
             if (larva != null) DrawBar(new Rect(20, 104, 260, 10), larva.ScurryReadiness, new Color(0.3f, 0.6f, 1f), null);
             GUI.Label(new Rect(20, 118, 420, 30), "Crawl over leaves to eat", label);
 

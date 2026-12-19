@@ -45,7 +45,7 @@ namespace DragonflyHunter.UI
             int generation = GameSession.Exists ? GameSession.Instance.Generation : 1;
             GUI.Label(new Rect(20, 16, 400, 30), $"Generation {generation}", label);
             GUI.Label(new Rect(20, 44, 400, 30), $"Evolution points: {run.EvolutionPoints}", label);
-            DrawBar(new Rect(20, 78, 260, 18), run.GrowthNormalized, new Color(0.35f, 0.8f, 0.35f), "Growth");
+            DrawBar(new Rect(20, 78, 260, 18), run.GrowthNormalized, new Color(0.35f, 0.8f, 0.35f), run.MoltLabel);
             DrawInstarMark();
             DrawInstarPerk();
 
