@@ -35,11 +35,18 @@ namespace DragonflyHunter.UI
         [SerializeField] private Color pitchRingColor = new Color(0.92f, 0.32f, 0.3f);
         [SerializeField] private Color yawRingColor = new Color(0.42f, 0.84f, 0.36f);
         [SerializeField] private Color rollRingColor = new Color(0.36f, 0.56f, 0.96f);
+        [Tooltip("World height of the studio floor that legs reach down to.")]
+        [SerializeField] private float groundY = 0f;
 
         private readonly List<CreaturePartVisual> parts = new List<CreaturePartVisual>();
         private readonly List<PartPlacement> placements = new List<PartPlacement>();
         private readonly List<Transform> pegHandles = new List<Transform>();
         private readonly List<float> pegTs = new List<float>();
+        // Per part visual: its front-to-back leg pair rank for the walk gait, or -1 when it is not a leg.
+        private readonly List<int> legRanks = new List<int>();
+        private readonly List<float> legTs = new List<float>();
+        private readonly List<int> legParts = new List<int>();
+        private readonly List<int> rankScratch = new List<int>();
         private Transform partRoot;
         private Transform animRoot;
         private readonly List<Pose> restPoses = new List<Pose>();
@@ -82,6 +89,12 @@ namespace DragonflyHunter.UI
 
         /// <summary>How far above the body surface each peg handle floats, in body space.</summary>
         public float HandleLift => 0.05f * BodyScale;
+
+        /// <summary>Leg size unit per body scale: the walk stride and leg reach limits are multiples of this.</summary>
+        public const float LegSizePerBodyScale = 0.5f;
+
+        /// <summary>World height of the studio floor that every leg reaches down to.</summary>
+        public float GroundY => groundY;
 
         /// <summary>World-space bounds of the body and parts.</summary>
         public Bounds WorldBounds
@@ -559,6 +572,73 @@ namespace DragonflyHunter.UI
                 restPoses.Add(pose);
                 parts[i].Place(pose, placements[i].Scale);
             }
+            RankLegs(count);
+        }
+
+        // ---------- Legs ----------
+
+        private void RankLegs(int count)
+        {
+            legRanks.Clear();
+            legTs.Clear();
+            legParts.Clear();
+            for (int i = 0; i < count; i++)
+            {
+                legRanks.Add(-1);
+                if (!parts[i].IsLeg) continue;
+                legParts.Add(i);
+                legTs.Add(placements[i].SpineT);
+            }
+            CreatureWalkGait.RankFrontToBack(legTs, rankScratch);
+            for (int k = 0; k < legParts.Count; k++) legRanks[legParts[k]] = rankScratch[k];
+        }
+
+        /// <summary>
+        /// Reaches every leg (and any leg in the drag-in preview) from its attachment point down to the floor at
+        /// <see cref="GroundY"/> through <see cref="CreatureLegGrounding"/>, and drives the feet for
+        /// <paramref name="clip"/>: Walk steps them forward in the alternating <see cref="CreatureWalkGait"/>, Fly tucks
+        /// them under the body, Bite reaches the front pair forward. Call every frame after <see cref="Sync"/> and
+        /// <see cref="Animate"/>.
+        /// </summary>
+        public void UpdateLegs(CreatureAnimationClip clip, float time)
+        {
+            int count = Mathf.Min(parts.Count, Mathf.Min(placements.Count, legRanks.Count));
+            for (int i = 0; i < count; i++)
+                if (legRanks[i] >= 0 && parts[i] != null) GroundLeg(parts[i], legRanks[i], placements[i].Scale, clip, time);
+            for (int i = 0; i < previewParts.Count && i < previewPlacements.Count; i++)
+                if (previewParts[i] != null && previewParts[i].IsLeg && previewParts[i].gameObject.activeSelf)
+                    GroundLeg(previewParts[i], 0, previewPlacements[i].Scale, CreatureAnimationClip.None, 0f);
+        }
+
+        private void GroundLeg(CreaturePartVisual leg, int rank, float partScale, CreatureAnimationClip clip, float time)
+        {
+            Transform t = leg.transform;
+            Vector3 hip = t.position;
+            float size = LegSizePerBodyScale * BodyScale * Mathf.Max(0.05f, partScale) * Mathf.Abs(transform.lossyScale.y);
+            float sideSign = transform.InverseTransformPoint(hip).x;
+            Vector3 side = transform.right * (Mathf.Abs(sideSign) > 1e-4f ? Mathf.Sign(sideSign) : leg.IsMirrorCopy ? -1f : 1f);
+            float ground = groundY, step = 0f, lift = 0f;
+            switch (clip)
+            {
+                case CreatureAnimationClip.Walk:
+                    CreatureFootStep foot = CreatureWalkGait.Foot(time, rank, leg.IsMirrorCopy);
+                    step = foot.Forward;
+                    lift = foot.Lift;
+                    break;
+                case CreatureAnimationClip.Fly:
+                    // Airborne: legs hang tucked under the body instead of reaching for the floor.
+                    ground = hip.y - 0.55f * size;
+                    break;
+                case CreatureAnimationClip.Bite:
+                    if (rank == 0)
+                    {
+                        float lunge = CreatureAnimationPose.BiteLunge(time);
+                        step = 0.5f * lunge;
+                        lift = 0.35f * Mathf.Max(0f, lunge);
+                    }
+                    break;
+            }
+            leg.PoseLeg(CreatureLegGrounding.Solve(hip, t.up, transform.forward, ground, size, step, lift, side));
         }
 
         private void UpdatePegs(CreatureEditorState state, bool show)

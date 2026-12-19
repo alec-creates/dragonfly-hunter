@@ -37,6 +37,18 @@ namespace DragonflyHunter.Core
         }
 
         /// <summary>
+        /// As <see cref="Route(float, bool, bool, bool)"/>, with the sticky peg-wheel lock: while
+        /// <paramref name="pegWheelLocked"/> (a peg was scrolled a moment ago and the cursor has not wandered off), the
+        /// wheel stays on that peg even if the cursor is no longer over its handle. A peg target always keeps the scroll,
+        /// including when the peg is already at its smallest or largest size: the peg just stops changing and the camera
+        /// never zooms.
+        /// </summary>
+        public static CreatureScrollTarget Route(float scrollDelta, bool pointerOverUi, bool pointerOverPeg, bool pegsEditable, bool pegWheelLocked)
+        {
+            return Route(scrollDelta, pointerOverUi, pointerOverPeg || pegWheelLocked, pegsEditable);
+        }
+
+        /// <summary>
         /// True when a peg scrolled a moment ago should keep the wheel even though the cursor slipped off its (now
         /// smaller) handle: within <paramref name="holdSeconds"/> of the last peg scroll and within
         /// <paramref name="holdPixels"/> of the peg on screen.

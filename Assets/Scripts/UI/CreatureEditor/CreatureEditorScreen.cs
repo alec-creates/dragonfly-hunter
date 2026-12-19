@@ -18,7 +18,13 @@ namespace DragonflyHunter.UI
     /// pointer, else the camera. The Animate tab hides every handle and plays procedural test-drive clips
     /// (<see cref="CreatureAnimationPose"/>); returning to Build restores the exact blueprint pose. The palette shows a 3D
     /// thumbnail tile per part (<see cref="CreaturePartThumbnails"/>, rendered once on start).
-    /// Keys: Delete removes the selection, Esc cancels a drag or deselects, M mirror, H pegs, F reset view.
+    /// Legs reach down to the studio floor at any body height (<see cref="CreatureEditorRig.UpdateLegs"/>). Every completed
+    /// action is one undo step (<see cref="CreatureUndoHistory"/>): a left-button gesture (peg, part or ring drag, a
+    /// slider, a button) is captured on press and committed after release if the creature changed; a scroll-wheel peg
+    /// resize burst is committed once the wheel rests for <see cref="ScrollSettleSeconds"/> or leaves the peg; keyboard
+    /// actions are recorded on the spot.
+    /// Keys: Ctrl+Z undo, Ctrl+Y / Ctrl+Shift+Z redo, Delete removes the selection, Esc cancels a drag or deselects,
+    /// M Symmetry (paired / single), H pegs, F reset view.
     /// </summary>
     public sealed class CreatureEditorScreen : MonoBehaviour
     {
@@ -41,7 +47,9 @@ namespace DragonflyHunter.UI
         private static readonly string[] ModeNames = { "Build", "Animate" };
         private static readonly CreatureAnimationClip[] Clips =
             { CreatureAnimationClip.Idle, CreatureAnimationClip.Walk, CreatureAnimationClip.Fly, CreatureAnimationClip.Bite };
-        private const float PegScrollHoldSeconds = 0.45f;
+        private const float PegScrollHoldSeconds = 0.6f;
+        /// <summary>A scroll-wheel peg resize burst becomes one undo step once the wheel has rested this long.</summary>
+        public const float ScrollSettleSeconds = 0.4f;
 
         private readonly UiNav nav = new UiNav();
         private readonly List<CatalogPart> paletteParts = new List<CatalogPart>();
@@ -85,6 +93,12 @@ namespace DragonflyHunter.UI
         // Scroll stickiness: the peg last resized keeps the wheel briefly while it shrinks under the cursor.
         private int scrollPeg = -1;
         private float scrollPegAt = -10f;
+        private Vector2 scrollPegMouse;
+        // Undo: one step per completed gesture or instant action.
+        private readonly CreatureUndoHistory undo = new CreatureUndoHistory();
+        private bool mouseGesture;
+        private int mouseReleaseFrame = -1;
+        private bool scrollGesture;
         // Animate tab.
         private Mode mode = Mode.Build;
         private CreatureAnimationClip clip = CreatureAnimationClip.None;
@@ -104,6 +118,8 @@ namespace DragonflyHunter.UI
         public CreatureScrollTarget LastScrollTarget { get; private set; }
 
         public CreaturePartThumbnails Thumbnails => thumbnails;
+
+        public CreatureUndoHistory Undo => undo;
 
         private void Awake()
         {
@@ -141,8 +157,59 @@ namespace DragonflyHunter.UI
 
         public void SwitchSpecies(SpeciesId species)
         {
-            state.SwitchSpecies(species);
+            undo.Do(state, () =>
+            {
+                state.SwitchSpecies(species);
+                return true;
+            });
             buildName = state.Blueprint.Name;
+        }
+
+        /// <summary>Steps back one action (Ctrl+Z). False when there is nothing to undo.</summary>
+        public bool UndoStep()
+        {
+            CloseGestures();
+            if (!undo.Undo(state)) return false;
+            AfterHistoryJump("Undo");
+            return true;
+        }
+
+        /// <summary>Re-applies the last undone action (Ctrl+Y). False when there is nothing to redo.</summary>
+        public bool RedoStep()
+        {
+            CloseGestures();
+            if (!undo.Redo(state)) return false;
+            AfterHistoryJump("Redo");
+            return true;
+        }
+
+        /// <summary>Flips Symmetry: new parts go on as a mirrored pair (Paired) or one at a time (Single). One undo step.</summary>
+        public void ToggleSymmetry()
+        {
+            undo.Do(state, () =>
+            {
+                state.MirrorNewParts = !state.MirrorNewParts;
+                return true;
+            });
+            Say(state.MirrorNewParts ? "Symmetry ON: new parts go on as pairs" : "Symmetry OFF: new parts go on singly");
+        }
+
+        private void AfterHistoryJump(string what)
+        {
+            CancelPaletteDrag();
+            drag = Drag.None;
+            // Same creature, earlier version: keep the camera where it is.
+            framed = state.Blueprint;
+            buildName = state.Blueprint.Name;
+            Say(what + "  ·  " + undo.UndoCount + " back, " + undo.RedoCount + " forward");
+        }
+
+        // Commits whatever gesture is in flight (an instant action or a history jump must not split or lose it).
+        private void CloseGestures()
+        {
+            if (undo.GestureOpen) undo.CommitGesture(state);
+            mouseGesture = false;
+            scrollGesture = false;
         }
 
         public void BackToMenu()
@@ -175,14 +242,14 @@ namespace DragonflyHunter.UI
                 RefreshBuilds();
                 return false;
             }
-            state.Load(blueprint);
+            undo.Do(state, () => state.Load(blueprint));
             buildName = state.Blueprint.Name;
             Say("Loaded \"" + key + "\"");
             return true;
         }
 
         /// <summary>Paints a body pattern (a Coloration part id, or empty for plain) across the body.</summary>
-        public bool SetBodyPattern(string patternId) => state.SetBodyPattern(patternId);
+        public bool SetBodyPattern(string patternId) => undo.Do(state, () => state.SetBodyPattern(patternId));
 
         /// <summary>
         /// Drops <paramref name="partId"/> at (<paramref name="spineT"/>, <paramref name="angleDeg"/>) as a palette drag
@@ -190,7 +257,8 @@ namespace DragonflyHunter.UI
         /// </summary>
         public int DropPart(string partId, float spineT, float angleDeg)
         {
-            int index = state.PlacePart(partId, spineT, angleDeg);
+            int index = -1;
+            undo.Do(state, () => (index = state.PlacePart(partId, spineT, angleDeg)) >= 0);
             if (index >= 0)
             {
                 if (rig != null) rig.SetRingTarget(false);
@@ -234,6 +302,20 @@ namespace DragonflyHunter.UI
                 Vector2 delta = mouse.delta.ReadValue();
                 bool overUi = OverPanel(position) || GUIUtility.hotControl != 0;
 
+                // Undo: a left-button gesture is captured on press (before IMGUI or a drag changes anything) and
+                // committed a frame after release, once IMGUI has handled the matching MouseUp.
+                if (mouse.leftButton.wasPressedThisFrame)
+                {
+                    if (scrollGesture) CommitScrollGesture();
+                    mouseGesture = undo.BeginGesture(state) || mouseGesture;
+                }
+                if (mouse.leftButton.wasReleasedThisFrame) mouseReleaseFrame = Time.frameCount;
+                if (mouseGesture && !mouse.leftButton.isPressed && Time.frameCount > mouseReleaseFrame)
+                {
+                    undo.CommitGesture(state);
+                    mouseGesture = false;
+                }
+
                 Ray ray = cam.ScreenPointToRay(position);
                 bool paletteDragging = paletteDragId != null;
                 bool building = mode == Mode.Build;
@@ -241,12 +323,22 @@ namespace DragonflyHunter.UI
 
                 // Hover feedback: the peg or rotation ring under the mouse lights up. Peg picking is forgiving, and the
                 // peg just scrolled keeps the wheel for a moment so it cannot slip off the cursor as it shrinks.
+                // The sticky peg-wheel lock holds while the cursor stays near the peg's handle (which moves as the peg
+                // grows) or near where it last scrolled, so a peg at its size limit keeps the wheel instead of letting it
+                // fall through to the camera.
                 int pegUnder = -1;
+                bool pegLocked = false;
                 if (!overUi && pegsEditable && (drag == Drag.None || drag == Drag.Peg) && rig != null)
                 {
+                    float since = Time.unscaledTime - scrollPegAt;
+                    float hold = UiTheme.S(48f);
                     if (scrollPeg >= 0 && scrollPeg < state.Blueprint.Spine.PegCount
-                        && CreatureScrollRouter.KeepsPeg(Time.unscaledTime - scrollPegAt, rig.PegScreenDistance(cam, scrollPeg, position), PegScrollHoldSeconds, UiTheme.S(48f)))
+                        && (CreatureScrollRouter.KeepsPeg(since, rig.PegScreenDistance(cam, scrollPeg, position), PegScrollHoldSeconds, hold)
+                            || CreatureScrollRouter.KeepsPeg(since, Vector2.Distance(scrollPegMouse, position), PegScrollHoldSeconds, hold)))
+                    {
                         pegUnder = scrollPeg;
+                        pegLocked = true;
+                    }
                     else if (rig.FindPeg(cam, ray, position, UiTheme.S(14f), out int peg)) pegUnder = peg;
                 }
                 if (rig != null) rig.SetHoveredPeg(drag == Drag.Peg ? state.SelectedIndex : pegUnder, state);
@@ -262,18 +354,26 @@ namespace DragonflyHunter.UI
                 }
                 // One decision per frame: a panel, else the peg, else the camera. Never two.
                 float scroll = mouse.scroll.ReadValue().y;
-                LastScrollTarget = CreatureScrollRouter.Route(scroll, overUi, pegUnder >= 0, pegsEditable);
+                LastScrollTarget = CreatureScrollRouter.Route(scroll, overUi, pegUnder >= 0, pegsEditable, pegLocked);
                 switch (LastScrollTarget)
                 {
                     case CreatureScrollTarget.Peg:
+                        // A new burst (or another peg) starts one undo step; the wheel is spent on the peg even at
+                        // its smallest or largest size.
+                        if (scrollGesture && pegUnder != scrollPeg) CommitScrollGesture();
+                        if (!undo.GestureOpen) scrollGesture = undo.BeginGesture(state);
                         state.ScrollPeg(pegUnder, Mathf.Sign(scroll) * Mathf.Clamp(Mathf.Abs(scroll) / 120f, 0.25f, 3f));
                         scrollPeg = pegUnder;
                         scrollPegAt = Time.unscaledTime;
+                        scrollPegMouse = position;
                         break;
                     case CreatureScrollTarget.Camera:
                         if (studioCamera != null) studioCamera.Zoom(Mathf.Sign(scroll) * Mathf.Min(3f, Mathf.Abs(scroll) / 120f + 0.5f));
                         break;
                 }
+
+                // The burst ends when the wheel settles or the pointer leaves the peg.
+                if (scrollGesture && (Time.unscaledTime - scrollPegAt >= ScrollSettleSeconds || pegUnder != scrollPeg)) CommitScrollGesture();
 
                 if (paletteDragging) UpdatePaletteDrag(mouse, ray, position);
                 else if (building)
@@ -294,6 +394,8 @@ namespace DragonflyHunter.UI
                     clipTime += Time.unscaledDeltaTime * clipSpeed;
                     rig.Animate(clip, clipTime);
                 }
+                // Feet reach the floor (and walk, tuck or reach) after the body and parts are posed.
+                rig.UpdateLegs(mode == Mode.Animate ? clip : CreatureAnimationClip.None, clipTime);
                 // A new creature (species switch, load, start over) gets framed once.
                 if (state.Blueprint != framed && studioCamera != null)
                 {
@@ -309,6 +411,12 @@ namespace DragonflyHunter.UI
                 lastSelection = state.Selection;
                 lastSelectedIndex = state.SelectedIndex;
             }
+        }
+
+        private void CommitScrollGesture()
+        {
+            if (scrollGesture) undo.CommitGesture(state);
+            scrollGesture = false;
         }
 
         // ---------- Animate tab ----------
@@ -495,13 +603,25 @@ namespace DragonflyHunter.UI
                 if (keys.fKey.wasPressedThisFrame && studioCamera != null) studioCamera.ResetView();
                 return;
             }
-            if (keys.deleteKey.wasPressedThisFrame || keys.backspaceKey.wasPressedThisFrame) state.DeleteSelected();
+            bool ctrl = keys.ctrlKey.isPressed || keys.leftCommandKey.isPressed || keys.rightCommandKey.isPressed;
+            bool held = Mouse.current != null && Mouse.current.leftButton.isPressed;
+            if (ctrl && !held)
+            {
+                if (keys.zKey.wasPressedThisFrame)
+                {
+                    if (keys.shiftKey.isPressed) RedoStep();
+                    else UndoStep();
+                }
+                else if (keys.yKey.wasPressedThisFrame) RedoStep();
+                return;
+            }
+            if (keys.deleteKey.wasPressedThisFrame || keys.backspaceKey.wasPressedThisFrame) undo.Do(state, state.DeleteSelected);
             if (keys.escapeKey.wasPressedThisFrame)
             {
                 if (paletteDragId != null) CancelPaletteDrag();
                 else state.ClearSelection();
             }
-            if (keys.mKey.wasPressedThisFrame) state.MirrorNewParts = !state.MirrorNewParts;
+            if (keys.mKey.wasPressedThisFrame) ToggleSymmetry();
             if (keys.hKey.wasPressedThisFrame) showPegs = !showPegs;
             if (keys.fKey.wasPressedThisFrame && studioCamera != null) studioCamera.ResetView();
         }
@@ -574,12 +694,56 @@ namespace DragonflyHunter.UI
             }
 
             float rightX = bar.xMax - pad;
-            float w = UiTheme.S(130f);
+            float w = UiTheme.S(112f);
             rightX -= w;
             if (UiWidgets.Button(nav, new Rect(rightX, bar.y + pad, w, buttonHeight), "Reset View") && studioCamera != null) studioCamera.ResetView();
             rightX -= w + UiTheme.S(8f);
             if (UiWidgets.Button(nav, new Rect(rightX, bar.y + pad, w, buttonHeight), showPegs ? "Pegs: On" : "Pegs: Off", mode == Mode.Build)) showPegs = !showPegs;
+            float pillWidth = UiTheme.S(250f);
+            rightX -= pillWidth + UiTheme.S(12f);
+            DrawSymmetryPill(new Rect(rightX, bar.y + pad, pillWidth, buttonHeight));
+            float small = UiTheme.S(76f);
+            rightX -= small + UiTheme.S(12f);
+            if (UiWidgets.Button(nav, new Rect(rightX, bar.y + pad, small, buttonHeight), "Redo", mode == Mode.Build && undo.CanRedo)) RedoStep();
+            rightX -= small + UiTheme.S(6f);
+            if (UiWidgets.Button(nav, new Rect(rightX, bar.y + pad, small, buttonHeight), "Undo", mode == Mode.Build && undo.CanUndo)) UndoStep();
             return bar.yMax;
+        }
+
+        // The Symmetry toggle as a pill whose state reads at a glance: a bright accent pill with two linked dots when
+        // pairing is on, a muted outline with one dot when off. M toggles it too.
+        private void DrawSymmetryPill(Rect r)
+        {
+            bool on = state.MirrorNewParts;
+            bool enabled = mode == Mode.Build;
+            bool pressed = UiWidgets.Button(nav, r, "", enabled, on);
+            bool hover = enabled && r.Contains(Event.current.mousePosition);
+            float radius = r.height * 0.5f;
+            Color fill = on ? UiTheme.Accent : hover ? UiTheme.Hover : UiTheme.Raised;
+            if (!enabled) fill.a *= 0.45f;
+            UiTheme.Fill(r, fill, radius, on ? Color.Lerp(UiTheme.Accent, Color.white, hover ? 0.5f : 0.25f) : hover ? UiTheme.Accent : UiTheme.LineStrong);
+
+            Color ink = on ? UiTheme.Ink : enabled ? UiTheme.Muted : UiTheme.Faint;
+            float dot = r.height * 0.26f;
+            float cy = r.center.y;
+            float x = r.x + radius * 0.75f;
+            if (on)
+            {
+                // Two mirrored dots joined across the midline: a pair.
+                UiTheme.Fill(new Rect(x, cy - dot * 0.5f, dot, dot), ink, dot * 0.5f);
+                UiTheme.Fill(new Rect(x + dot * 0.9f, cy - UiTheme.S(1f), dot * 0.6f, UiTheme.S(2f)), ink);
+                UiTheme.Fill(new Rect(x + dot * 1.4f, cy - dot * 0.5f, dot, dot), ink, dot * 0.5f);
+            }
+            else UiTheme.Fill(new Rect(x + dot * 0.7f, cy - dot * 0.5f, dot, dot), UiTheme.Line, dot * 0.5f, ink);
+
+            float textX = x + dot * 2.8f;
+            float keyWidth = UiTheme.S(24f);
+            var text = new Rect(textX, r.y, r.xMax - textX - keyWidth - radius * 0.6f, r.height);
+            UiTheme.Label(text, on ? "Paired (Symmetry ON)" : "Single (Symmetry OFF)", PillText(), ink);
+            var key = new Rect(r.xMax - radius * 0.6f - keyWidth, cy - UiTheme.S(11f), keyWidth, UiTheme.S(22f));
+            UiTheme.Fill(key, on ? new Color(0f, 0f, 0f, 0.16f) : UiTheme.Line, UiTheme.S(4f), on ? new Color(0f, 0f, 0f, 0.3f) : UiTheme.LineStrong);
+            UiTheme.Label(key, "M", Center(UiTheme.Small), ink);
+            if (pressed) ToggleSymmetry();
         }
 
         private void DrawPalette(Rect area)
@@ -652,8 +816,11 @@ namespace DragonflyHunter.UI
             if (hoveredTile != null && Event.current.type == EventType.Repaint) DrawTileTooltip(hoveredTile, tooltipAt);
 
             float fy = area.yMax - pad - footer + UiTheme.S(8f);
-            if (UiWidgets.Button(nav, new Rect(x, fy, width, UiTheme.S(38f)), state.MirrorNewParts ? "Mirror: On (pairs)" : "Mirror: Off (single)", true, state.MirrorNewParts))
-                state.MirrorNewParts = !state.MirrorNewParts;
+            var mirrorNote = new Rect(x, fy, width, UiTheme.S(38f));
+            UiTheme.Fill(mirrorNote, state.MirrorNewParts ? new Color(UiTheme.Accent.r, UiTheme.Accent.g, UiTheme.Accent.b, 0.14f) : UiTheme.Raised, UiTheme.S(6f),
+                state.MirrorNewParts ? UiTheme.Accent : UiTheme.Line);
+            UiTheme.Label(mirrorNote, state.MirrorNewParts ? "New parts go on as mirrored pairs" : "New parts go on one at a time", Center(UiTheme.Small),
+                state.MirrorNewParts ? UiTheme.Accent : UiTheme.Muted);
             UiTheme.Label(new Rect(x, fy + UiTheme.S(44f), width, UiTheme.S(36f)),
                 paletteDragId != null ? "Release on the body to place, off it to cancel." : "Drag a part onto the body to place it.", UiTheme.Small, UiTheme.Muted);
         }
@@ -907,7 +1074,7 @@ namespace DragonflyHunter.UI
                 ? "Animate  ·  pick a clip  ·  Right-drag orbit  ·  Middle-drag pan  ·  Scroll zoom  ·  Esc back to Build"
                 : placing
                 ? "Placing " + (PartCatalog.Get(paletteDragId)?.Name ?? "") + (state.MirrorNewParts ? " (mirrored)" : "") + "  ·  release on the body  ·  off the body or Esc cancels"
-                : "Drag parts onto the body  ·  Drag to slide  ·  Rings turn  ·  Scroll peg: size  ·  Scroll: zoom  ·  Right orbit  ·  Middle pan  ·  Del  ·  M  ·  H  ·  F";
+                : "Drag parts onto the body  ·  Drag to slide  ·  Rings turn  ·  Scroll peg: size  ·  Scroll: zoom  ·  Right orbit  ·  Middle pan  ·  Ctrl+Z undo  ·  Del  ·  M  ·  H  ·  F";
             float width = Mathf.Min(UiTheme.S(900f), Screen.width - UiTheme.S(mode == Mode.Animate ? 360f : 720f));
             if (width < UiTheme.S(200f)) return;
             var r = new Rect((Screen.width - width) * 0.5f, Screen.height - margin - UiTheme.S(34f), width, UiTheme.S(34f));
@@ -930,6 +1097,16 @@ namespace DragonflyHunter.UI
 
         private static GUIStyle middleCache;
         private static GUIStyle centerCache;
+
+        private static GUIStyle pillCache;
+
+        private static GUIStyle PillText()
+        {
+            GUIStyle source = UiTheme.ButtonText;
+            if (pillCache == null || pillCache.font != source.font || pillCache.fontSize != source.fontSize)
+                pillCache = new GUIStyle(source) { alignment = TextAnchor.MiddleLeft, wordWrap = false, clipping = TextClipping.Clip };
+            return pillCache;
+        }
 
         private static GUIStyle Middle(GUIStyle style)
         {

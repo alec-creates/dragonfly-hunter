@@ -17,6 +17,9 @@ namespace DragonflyHunter.EditorTools
     {
         public const string ScenePath = "Assets/Scenes/CreatureEditor.unity";
 
+        /// <summary>Height of the creature's body space above the studio floor (world y = 0) its legs stand on.</summary>
+        public const float StandHeight = 0.3f;
+
         private static readonly Color Backdrop = new Color32(0x1B, 0x26, 0x25, 0xFF);
 
         [MenuItem("Dragonfly Hunter/Build Creature Editor Scene")]
@@ -59,7 +62,9 @@ namespace DragonflyHunter.EditorTools
             camGo.AddComponent<AudioListener>();
             CreatureEditorCamera orbit = camGo.AddComponent<CreatureEditorCamera>();
 
+            // The creature stands above the studio floor (world y = 0, the plinth's top) that its legs reach down to.
             var rigGo = new GameObject("Creature");
+            rigGo.transform.position = new Vector3(0f, StandHeight, 0f);
             CreatureEditorRig rig = rigGo.AddComponent<CreatureEditorRig>();
             SetRef(rig, "bodyMaterial", body);
             SetRef(rig, "partMaterial", part);
@@ -69,7 +74,7 @@ namespace DragonflyHunter.EditorTools
             var plinthGo = new GameObject("Plinth");
             plinthGo.AddComponent<MeshFilter>().sharedMesh = AssetMesh();
             plinthGo.AddComponent<MeshRenderer>().sharedMaterial = plinth;
-            plinthGo.transform.position = new Vector3(0f, -0.45f, -0.2f);
+            plinthGo.transform.position = new Vector3(0f, -0.12f, -0.2f);
             plinthGo.transform.localScale = new Vector3(2.6f, 0.12f, 2.6f);
 
             var screenGo = new GameObject("CreatureEditor");

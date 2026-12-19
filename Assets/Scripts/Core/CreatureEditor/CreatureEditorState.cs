@@ -80,6 +80,21 @@ namespace DragonflyHunter.Core
             return true;
         }
 
+        /// <summary>
+        /// Puts back an undo / redo snapshot: edits <paramref name="blueprint"/> (taken as is, not copied) with the given
+        /// Symmetry setting. The selection survives when it still points at something; the armed part is kept.
+        /// </summary>
+        public void Restore(CreatureBlueprint blueprint, bool mirrorNewParts)
+        {
+            if (blueprint == null) return;
+            Blueprint = blueprint;
+            MirrorNewParts = mirrorNewParts;
+            bool keep = Selection == CreatureEditorSelection.Peg ? SelectedIndex < Blueprint.Spine.PegCount
+                : Selection == CreatureEditorSelection.Part && SelectedIndex < Blueprint.AttachmentCount;
+            if (!keep) ClearSelectionQuietly();
+            Structure();
+        }
+
         public void SetName(string name)
         {
             string before = Blueprint.Name;
@@ -327,8 +342,27 @@ namespace DragonflyHunter.Core
             return true;
         }
 
-        /// <summary>Scales peg <paramref name="index"/> by <paramref name="notches"/> scroll-wheel notches (negative shrinks).</summary>
-        public bool ScrollPeg(int index, float notches) => ScalePeg(index, Mathf.Pow(PegScrollStep, Mathf.Clamp(notches, -10f, 10f)));
+        /// <summary>
+        /// Scales peg <paramref name="index"/> by <paramref name="notches"/> scroll-wheel notches (negative shrinks). True
+        /// whenever the peg exists, even when it is already at <see cref="BodySpine.MinRadius"/> or
+        /// <see cref="BodySpine.MaxRadius"/> and nothing changes: the notch is still spent on the peg, so the caller must
+        /// never pass it on to the camera.
+        /// </summary>
+        public bool ScrollPeg(int index, float notches) => ScrollPeg(index, notches, out _);
+
+        /// <summary>As <see cref="ScrollPeg(int, float)"/>; <paramref name="resized"/> says whether the peg's size actually changed.</summary>
+        public bool ScrollPeg(int index, float notches, out bool resized)
+        {
+            resized = false;
+            if (index < 0 || index >= Blueprint.Spine.PegCount) return false;
+            BodyPeg peg = Blueprint.Spine.GetPeg(index);
+            float rx = peg.RadiusX, ry = peg.RadiusY;
+            if (float.IsNaN(notches)) notches = 0f;
+            ScalePeg(index, Mathf.Pow(PegScrollStep, Mathf.Clamp(notches, -10f, 10f)));
+            peg = Blueprint.Spine.GetPeg(index);
+            resized = !Mathf.Approximately(rx, peg.RadiusX) || !Mathf.Approximately(ry, peg.RadiusY);
+            return true;
+        }
 
         /// <summary>
         /// Adds a peg after the selected one (between it and the next, or past the head), or at the head when no peg is
