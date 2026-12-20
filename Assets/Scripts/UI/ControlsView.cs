@@ -27,7 +27,7 @@ namespace DragonflyHunter.UI
         {
             new Binding("Move", new[] { "W", "A", "S", "D" }, "Left stick"),
             new Binding("Look · orbit camera", new[] { "Mouse" }, "Right stick"),
-            new Binding("Orbit camera (juvenile)", new[] { "Q", "E", "Right drag" }, "Right stick"),
+            new Binding("Orbit camera (juvenile)", new[] { "Mouse", "Right drag" }, "Right stick"),
             new Binding("Bite", new[] { "Click", "F" }, "X / Square"),
             new Binding("Strike (nymph)", new[] { "Space", "Click" }, "A / Cross"),
             new Binding("Dash (tap) · Flee (hold)", new[] { "Shift" }, "A / Cross · RT"),

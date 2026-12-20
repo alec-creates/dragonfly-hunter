@@ -10,7 +10,7 @@ namespace DragonflyHunter.Nymph
     /// close, toward the side-on view of the style B concept (about 16 degrees down from 3.4 m), easing between
     /// the two as the target crosses <see cref="UnderwaterView.Below"/>. The player orbits the camera round the juvenile
     /// (<see cref="JuvenileOrbit"/>): horizontal mouse while the cursor is locked (a left click takes it, Esc and every
-    /// menu let it go) or the right button is held, or Q / E. The juvenile controllers read <see cref="Yaw"/> so W always
+    /// menu let it go) or the right button is held, or the gamepad right stick. The juvenile controllers read <see cref="Yaw"/> so W always
     /// moves where the camera looks. Kept dependency-free on purpose; can be swapped for a Cinemachine camera later.
     /// </summary>
     public class TopDownCamera : MonoBehaviour
@@ -39,7 +39,7 @@ namespace DragonflyHunter.Nymph
         [Header("Orbit")]
         [Tooltip("Degrees of orbit per pixel of horizontal mouse movement (cursor locked or right button held).")]
         [SerializeField] private float mouseOrbitDegreesPerPixel = JuvenileOrbit.DefaultMouseDegreesPerPixel;
-        [Tooltip("Degrees per second Q / E (or the right stick) orbit the camera.")]
+        [Tooltip("Degrees per second the gamepad right stick orbits the camera.")]
         [SerializeField] private float keyOrbitDegreesPerSecond = JuvenileOrbit.DefaultKeyDegreesPerSecond;
         [Tooltip("How fast the camera swings to the wanted angle. Higher is snappier.")]
         [SerializeField] private float orbitSharpness = JuvenileOrbit.DefaultSharpness;

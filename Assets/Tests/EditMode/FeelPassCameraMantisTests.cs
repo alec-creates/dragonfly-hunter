@@ -28,12 +28,12 @@ namespace DragonflyHunter.Tests.EditMode
         public void MouseAndKeysOrbitTheYawAndWrapIt()
         {
             Assert.AreEqual(12f, JuvenileOrbit.Step(0f, 100f, 0f, 0.12f, 120f, 0.1f), 1e-4f, "100 px at 0.12 deg/px.");
-            Assert.AreEqual(12f, JuvenileOrbit.Step(0f, 0f, 1f, 0.12f, 120f, 0.1f), 1e-4f, "E for 0.1 s at 120 deg/s.");
-            Assert.AreEqual(348f, JuvenileOrbit.Step(0f, 0f, -1f, 0.12f, 120f, 0.1f), 1e-4f, "Q turns left and wraps below 0.");
+            Assert.AreEqual(12f, JuvenileOrbit.Step(0f, 0f, 1f, 0.12f, 120f, 0.1f), 1e-4f, "Full right stick for 0.1 s at 120 deg/s.");
+            Assert.AreEqual(348f, JuvenileOrbit.Step(0f, 0f, -1f, 0.12f, 120f, 0.1f), 1e-4f, "Left stick turns left and wraps below 0.");
             Assert.AreEqual(10f, JuvenileOrbit.Step(350f, 0f, 1f, 0.12f, 200f, 0.1f), 1e-4f, "Past 360 wraps.");
             Assert.AreEqual(20f, JuvenileOrbit.Step(20f, float.NaN, float.PositiveInfinity, 0.12f, 120f, 0.1f), 1e-4f,
                 "Broken input is ignored.");
-            Assert.AreEqual(12f, JuvenileOrbit.Step(0f, 0f, 5f, 0.12f, 120f, 0.1f), 1e-4f, "The key axis is clamped to 1.");
+            Assert.AreEqual(12f, JuvenileOrbit.Step(0f, 0f, 5f, 0.12f, 120f, 0.1f), 1e-4f, "The stick axis is clamped to 1.");
         }
 
         [Test]

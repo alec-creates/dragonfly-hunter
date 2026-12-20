@@ -8,7 +8,7 @@ namespace DragonflyHunter.Nymph
     /// Kept in one place so it is easy to swap for an Input Actions asset later.
     ///
     /// Keyboard/mouse: W/A/S/D (or the arrows) move relative to the camera, mouse (cursor locked, or right button held)
-    /// or Q / E orbit the camera, Shift to dash, Space or left click to strike.
+    /// orbits the camera (E stays on Molt), Shift to dash, Space or left click to strike.
     /// Gamepad: left stick to move, right stick to orbit, B/Circle to dash, A/Cross to strike.
     /// Interact (molt) and restart live in <see cref="DragonflyHunter.Core.CommonInput"/>.
     /// </summary>
@@ -44,22 +44,14 @@ namespace DragonflyHunter.Nymph
             }
         }
 
-        /// <summary>Q / E (and the right stick's x) as -1..1: which way to orbit the juvenile camera.</summary>
+        /// <summary>The gamepad right stick's x as -1..1: which way to orbit the juvenile camera. No keys: E stays on Molt.</summary>
         public static float OrbitAxis
         {
             get
             {
                 if (Suppressed) return 0f;
-                float axis = 0f;
-                Keyboard k = Keyboard.current;
-                if (k != null)
-                {
-                    if (k.eKey.isPressed) axis += 1f;
-                    if (k.qKey.isPressed) axis -= 1f;
-                }
                 Gamepad g = Gamepad.current;
-                if (g != null) axis += g.rightStick.ReadValue().x;
-                return Mathf.Clamp(axis, -1f, 1f);
+                return g != null ? Mathf.Clamp(g.rightStick.ReadValue().x, -1f, 1f) : 0f;
             }
         }
 

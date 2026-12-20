@@ -4,7 +4,7 @@ namespace DragonflyHunter.Core
 {
     /// <summary>
     /// The juvenile camera's orbit and the camera-relative controls that go with it: the player swings the top-down
-    /// camera round the juvenile (mouse or Q / E), and W always walks the way the camera looks, A / D strafe across it.
+    /// camera round the juvenile (mouse, or the gamepad right stick), and W always walks the way the camera looks, A / D strafe across it.
     /// Yaw is in degrees, Unity's convention: 0 looks along +Z, 90 along +X. Plain maths, so it is tested without a scene.
     /// </summary>
     public static class JuvenileOrbit
@@ -12,7 +12,7 @@ namespace DragonflyHunter.Core
         /// <summary>Degrees of orbit per pixel of horizontal mouse movement.</summary>
         public const float DefaultMouseDegreesPerPixel = 0.12f;
 
-        /// <summary>Degrees per second Q / E (or the right stick) swing the camera.</summary>
+        /// <summary>Degrees per second the gamepad right stick swings the camera at full tilt.</summary>
         public const float DefaultKeyDegreesPerSecond = 120f;
 
         /// <summary>How fast the camera's yaw catches up with the player's (higher is snappier).</summary>
@@ -21,7 +21,7 @@ namespace DragonflyHunter.Core
         /// <summary>
         /// The player's wanted yaw after this frame's input: <paramref name="mouseDeltaX"/> pixels of mouse (already
         /// filtered to "cursor locked or right button held" by the caller) and a -1..1 <paramref name="keyAxis"/>
-        /// (Q = -1, E = +1). Non-finite input is ignored. Wrapped to 0..360.
+        /// (the right stick: -1 left, +1 right). Non-finite input is ignored. Wrapped to 0..360.
         /// </summary>
         public static float Step(float yaw, float mouseDeltaX, float keyAxis, float degreesPerPixel, float keyDegreesPerSecond, float deltaTime)
         {
