@@ -10,8 +10,8 @@ namespace DragonflyHunter.Adult
     /// Shift to dash, right click to flutter (moth), Q for Dust Burst (moth), Esc to free the cursor.
     /// Gamepad: right stick to look, left stick to fly, RB climb, LB drop, A/Cross or RT to dash, B/Circle to flutter,
     /// LT for Dust Burst.
-    /// The mantis walks with the same move and look, hops with Space (A/Cross; hold it in the air to glide with gliding
-    /// wings) and grabs with right click or Q (LT). A grabbed bug mashes Space (RB) to break free, or dashes out.
+    /// The mantis walks with the same move and look, sprints with Shift (left stick press), pounces with Space (A/Cross;
+    /// hold it in the air to glide with gliding wings) and grabs with right click or Q (LT). A grabbed bug mashes Space (RB) to break free, or dashes out.
     /// Interact (lay eggs) and restart live in <see cref="DragonflyHunter.Core.CommonInput"/>.
     /// </summary>
     public static class FlightInput
@@ -112,10 +112,15 @@ namespace DragonflyHunter.Adult
             (Keyboard.current != null && Keyboard.current.leftShiftKey.isPressed) ||
             (Gamepad.current != null && (Gamepad.current.buttonSouth.isPressed || Gamepad.current.rightTrigger.isPressed)));
 
-        /// <summary>Mantis hop: Space, or A/Cross. Only the press counts.</summary>
+        /// <summary>Mantis pounce: Space, or A/Cross. Only the press counts.</summary>
         public static bool HopPressed => !Suppressed && (
             (Keyboard.current != null && Keyboard.current.spaceKey.wasPressedThisFrame) ||
             (Gamepad.current != null && Gamepad.current.buttonSouth.wasPressedThisFrame));
+
+        /// <summary>Mantis sprint: Shift held, or the gamepad's left stick pressed in.</summary>
+        public static bool SprintHeld => !Suppressed && (
+            (Keyboard.current != null && Keyboard.current.leftShiftKey.isPressed) ||
+            (Gamepad.current != null && Gamepad.current.leftStickButton.isPressed));
 
         /// <summary>Mantis glide: the hop button held while airborne (only with gliding wings).</summary>
         public static bool GlideHeld => !Suppressed && (

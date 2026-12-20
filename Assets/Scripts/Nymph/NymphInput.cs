@@ -7,8 +7,9 @@ namespace DragonflyHunter.Nymph
     /// Reads nymph controls straight from keyboard, mouse and gamepad (Input System package).
     /// Kept in one place so it is easy to swap for an Input Actions asset later.
     ///
-    /// Keyboard/mouse: W/S (or up/down) to swim forward and back, A/D (or left/right) to turn, Shift to dash, Space or left click to strike.
-    /// Gamepad: left stick up/down to swim, left/right to turn, B/Circle to dash, A/Cross to strike.
+    /// Keyboard/mouse: W/A/S/D (or the arrows) move relative to the camera, mouse (cursor locked, or right button held)
+    /// or Q / E orbit the camera, Shift to dash, Space or left click to strike.
+    /// Gamepad: left stick to move, right stick to orbit, B/Circle to dash, A/Cross to strike.
     /// Interact (molt) and restart live in <see cref="DragonflyHunter.Core.CommonInput"/>.
     /// </summary>
     public static class NymphInput
@@ -42,6 +43,43 @@ namespace DragonflyHunter.Nymph
                 return Vector2.ClampMagnitude(move, 1f);
             }
         }
+
+        /// <summary>Q / E (and the right stick's x) as -1..1: which way to orbit the juvenile camera.</summary>
+        public static float OrbitAxis
+        {
+            get
+            {
+                if (Suppressed) return 0f;
+                float axis = 0f;
+                Keyboard k = Keyboard.current;
+                if (k != null)
+                {
+                    if (k.eKey.isPressed) axis += 1f;
+                    if (k.qKey.isPressed) axis -= 1f;
+                }
+                Gamepad g = Gamepad.current;
+                if (g != null) axis += g.rightStick.ReadValue().x;
+                return Mathf.Clamp(axis, -1f, 1f);
+            }
+        }
+
+        /// <summary>Horizontal mouse movement this frame, in pixels, while the cursor is locked or the right button is held; 0 otherwise.</summary>
+        public static float OrbitMouseDelta
+        {
+            get
+            {
+                Mouse m = Mouse.current;
+                if (Suppressed || m == null) return 0f;
+                if (Cursor.lockState != CursorLockMode.Locked && !m.rightButton.isPressed) return 0f;
+                return m.delta.ReadValue().x;
+            }
+        }
+
+        /// <summary>Esc: let go of the cursor.</summary>
+        public static bool ReleaseCursorPressed => Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame;
+
+        /// <summary>A left click, which takes the cursor while it is free.</summary>
+        public static bool ClickPressed => !Suppressed && Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame;
 
         public static bool DashPressed => !Suppressed && (
             (Keyboard.current != null && Keyboard.current.leftShiftKey.wasPressedThisFrame) ||

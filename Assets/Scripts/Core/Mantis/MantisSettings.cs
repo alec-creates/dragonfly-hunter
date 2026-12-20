@@ -18,10 +18,14 @@ namespace DragonflyHunter.Core
         private sealed class MoveBlock
         {
             [SerializeField] private float walkSpeed = MantisMoveTuning.Default.WalkSpeed;
+            [Tooltip("Ground speed while sprint (Shift) is held.")]
+            [SerializeField] private float sprintSpeed = MantisMoveTuning.Default.SprintSpeed;
             [SerializeField] private float turnRateDegrees = MantisMoveTuning.Default.TurnRateDegrees;
-            [Tooltip("Upward speed at take-off, in m/s.")]
+            [Tooltip("Pounce: upward speed at take-off, in m/s.")]
             [SerializeField] private float hopImpulse = MantisMoveTuning.Default.HopImpulse;
+            [Tooltip("Pounce: horizontal burst speed through the leap, in m/s.")]
             [SerializeField] private float hopForwardSpeed = MantisMoveTuning.Default.HopForwardSpeed;
+            [Tooltip("Pounce: seconds between pounces.")]
             [SerializeField] private float hopCooldown = MantisMoveTuning.Default.HopCooldown;
             [Tooltip("Seconds airborne after which any upward speed is cut, so a hop cannot become a climb.")]
             [SerializeField] private float hopAirTimeCap = MantisMoveTuning.Default.HopAirTimeCap;
@@ -33,7 +37,7 @@ namespace DragonflyHunter.Core
 
             public MantisMoveTuning Tuning => new MantisMoveTuning(
                 walkSpeed, turnRateDegrees, hopImpulse, hopForwardSpeed, hopCooldown,
-                hopAirTimeCap, gravity, hopLiftOffSeconds, glideForwardSpeed, glideSinkRate);
+                hopAirTimeCap, gravity, hopLiftOffSeconds, glideForwardSpeed, glideSinkRate, sprintSpeed);
         }
 
         [System.Serializable]

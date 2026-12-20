@@ -4,15 +4,17 @@ using UnityEngine;
 namespace DragonflyHunter.Nymph
 {
     /// <summary>
-    /// The moth larva: a caterpillar crawling through the grass on tank controls (W/S to crawl, A/D to turn,
-    /// Shift for a short scurry). It eats <see cref="LeafFood"/> to grow; once grown, pupating (Interact, from the
+    /// The moth larva: a caterpillar crawling through the grass on camera-relative controls (W/A/S/D move relative to
+    /// the orbiting <see cref="TopDownCamera"/> and it turns to face where it crawls, Shift for a short scurry). It eats <see cref="LeafFood"/> to grow; once grown, pupating (Interact, from the
     /// moth HUD) molts it in place into the adult moth. A life body, so the live marsh places it in the grass.
     /// </summary>
     public class MothLarvaController : MonoBehaviour, ILifeBody
     {
         [SerializeField] private float crawlSpeed = 2.2f;
-        [SerializeField] private float turnDegreesPerSecond = 160f;
-        [SerializeField] private float backwardMultiplier = 0.5f;
+        [Tooltip("Degrees per second the larva turns to face the way it crawls.")]
+        [SerializeField] private float steerDegreesPerSecond = 420f;
+        [Tooltip("Metres per second squared it speeds up and slows down by.")]
+        [SerializeField] private float acceleration = 14f;
         [SerializeField] private float scurrySpeed = 4.5f;
         [SerializeField] private float scurryDuration = 0.5f;
         [SerializeField] private float scurryCooldown = 2f;
@@ -26,7 +28,9 @@ namespace DragonflyHunter.Nymph
         private Vector3 areaCentre;
         private float scurryLeft;
         private float scurryCooldownLeft;
+        private Vector3 scurryDirection;
         private bool hasArea;
+        private TopDownCamera follow;
 
         public Vector3 Velocity { get; private set; }
         public float ScurryReadiness => 1f - Mathf.Clamp01(scurryCooldownLeft / scurryCooldown);
@@ -43,7 +47,7 @@ namespace DragonflyHunter.Nymph
             Velocity = Vector3.zero;
             scurryLeft = 0f;
             scurryCooldownLeft = 0f;
-            TopDownCamera follow = FindAnyObjectByType<TopDownCamera>(FindObjectsInactive.Include);
+            follow = FindAnyObjectByType<TopDownCamera>(FindObjectsInactive.Include);
             if (follow != null) follow.SetTarget(transform);
         }
 
@@ -62,8 +66,8 @@ namespace DragonflyHunter.Nymph
             }
 
             float dt = Time.deltaTime;
-            Vector2 move = NymphInput.Move;
-            transform.Rotate(0f, move.x * turnDegreesPerSecond * dt, 0f);
+            // W crawls where the camera looks and A / D strafe across it; the larva turns to face its travel.
+            Vector3 wish = JuvenileOrbit.MoveDirection(NymphInput.Move, TopDownCamera.MoveYaw(follow));
 
             scurryLeft = Mathf.Max(0f, scurryLeft - dt);
             scurryCooldownLeft = Mathf.Max(0f, scurryCooldownLeft - dt);
@@ -71,11 +75,14 @@ namespace DragonflyHunter.Nymph
             {
                 scurryLeft = scurryDuration;
                 scurryCooldownLeft = scurryCooldown;
+                scurryDirection = wish.sqrMagnitude > 0.01f ? wish.normalized : transform.forward;
             }
 
-            float speed = scurryLeft > 0f ? scurrySpeed : crawlSpeed * Traits.Get(Stat.NymphSwimSpeed);
-            float forward = scurryLeft > 0f ? 1f : (move.y >= 0f ? move.y : move.y * backwardMultiplier);
-            Velocity = transform.forward * (forward * speed);
+            Velocity = scurryLeft > 0f
+                ? scurryDirection * scurrySpeed
+                : Vector3.MoveTowards(Velocity, wish * (crawlSpeed * Traits.Get(Stat.NymphSwimSpeed)), acceleration * dt);
+            if (Velocity.sqrMagnitude > 0.0025f)
+                transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(Velocity, Vector3.up), steerDegreesPerSecond * dt);
             Vector3 p = transform.position + Velocity * dt;
             if (hasArea)
             {

@@ -5,8 +5,11 @@ namespace DragonflyHunter.Adult
 {
     /// <summary>
     /// Third-person chase camera that sits behind and slightly above where the dragonfly is aiming.
-    /// Widens the field of view while darting so speed reads on screen. A target with its own rig (<see cref="IChaseRig"/>,
+    /// Widens the field of view while darting so speed reads on screen, and a few degrees while a walker sprints or
+    /// pounces (<see cref="IChaseBurst"/>, <see cref="ChaseFovKick"/>). A target with its own rig (<see cref="IChaseRig"/>,
     /// the walking mantis) gets a closer, lower, slower camera that pulls in against anything solid and stays above the ground.
+    /// Distance, height and look-ahead grow with the followed bug's measured size (<see cref="CreatureSize"/>), so a large
+    /// worn blueprint never crowds the lens.
     /// </summary>
     [RequireComponent(typeof(Camera))]
     public class ChaseCamera : MonoBehaviour
@@ -23,6 +26,10 @@ namespace DragonflyHunter.Adult
         [SerializeField] private float baseFov = 70f;
         [SerializeField] private float dartFov = 88f;
         [SerializeField] private float fovLerpSpeed = 8f;
+        [Tooltip("Degrees the view opens while the followed bug sprints.")]
+        [SerializeField, Range(0f, 15f)] private float sprintFovKick = ChaseFovKick.DefaultSprintDegrees;
+        [Tooltip("Degrees the view opens through a pounce.")]
+        [SerializeField, Range(0f, 15f)] private float pounceFovKick = ChaseFovKick.DefaultPounceDegrees;
 
         [Header("Feel")]
         [Tooltip("How fast punches, fov kicks, and pitch kicks return. Higher is snappier.")]
@@ -46,6 +53,8 @@ namespace DragonflyHunter.Adult
         private static readonly int ReedFromId = Shader.PropertyToID("_DH_ReedFrom");
         private static readonly int ReedToId = Shader.PropertyToID("_DH_ReedTo");
         private readonly RaycastHit[] hits = new RaycastHit[16];
+        private CreatureSize followedSize;
+        private Transform sizedTarget;
 
         public void SetTarget(DragonflyController newTarget)
         {
@@ -165,6 +174,7 @@ namespace DragonflyHunter.Adult
 
             Quaternion look = followed.LookRotation;
             Vector3 pivot = followed.transform.position;
+            float scale = FramingScale(followed.transform);
             Quaternion follow;
             float restingFov = baseFov;
             if (followed is IChaseRig rigged && rigged.TryGetRig(out ChaseRig rig))
@@ -176,9 +186,9 @@ namespace DragonflyHunter.Adult
             {
                 rigActive = false;
                 ClearReedPart();
-                Vector3 desired = pivot - look * Vector3.forward * distance + Vector3.up * height;
+                Vector3 desired = pivot - look * Vector3.forward * (distance * scale) + Vector3.up * (height * scale);
                 transform.position = Vector3.SmoothDamp(transform.position, desired, ref velocity, positionSmoothTime);
-                Vector3 aimPoint = pivot + look * Vector3.forward * lookAhead;
+                Vector3 aimPoint = pivot + look * Vector3.forward * (lookAhead * scale);
                 follow = Quaternion.LookRotation(aimPoint - transform.position, Vector3.up)
                          * Quaternion.Euler(0f, 0f, followed.Bank * bankFollow);
             }
@@ -188,7 +198,11 @@ namespace DragonflyHunter.Adult
             transform.rotation = follow * Quaternion.Euler(pitchKick, 0f, 0f);
             pitchKick = Decay(pitchKick);
 
-            float targetFov = followed.IsDarting ? dartFov : restingFov;
+            float targetFov = followed.IsDarting
+                ? dartFov
+                : followed is IChaseBurst burst
+                    ? ChaseFovKick.Target(restingFov, burst.IsSprinting, burst.IsPouncing, sprintFovKick, pounceFovKick)
+                    : restingFov;
             unshakenFov = Mathf.Lerp(unshakenFov, targetFov, fovLerpSpeed * Time.deltaTime);
             appliedFovKick = fovKick;
             cam.fieldOfView = unshakenFov + appliedFovKick;
@@ -233,6 +247,17 @@ namespace DragonflyHunter.Adult
             Vector3 aim = rig.Aim(root, rigLook);
             Vector3 forward = aim - transform.position;
             return forward.sqrMagnitude > 1e-6f ? Quaternion.LookRotation(forward, Vector3.up) : transform.rotation;
+        }
+
+        // The followed bug's size against its species model; looked up again only when the target changes.
+        private float FramingScale(Transform followedTransform)
+        {
+            if (followedTransform != sizedTarget)
+            {
+                sizedTarget = followedTransform;
+                followedSize = CreatureSize.Ensure(followedTransform.gameObject);
+            }
+            return followedSize != null ? followedSize.FramingScale : 1f;
         }
 
         // The nearest solid surface along the line from the target out to the camera, ignoring the target's own colliders.

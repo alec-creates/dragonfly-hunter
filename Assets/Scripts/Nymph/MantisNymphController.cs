@@ -5,8 +5,9 @@ using UnityEngine;
 namespace DragonflyHunter.Nymph
 {
     /// <summary>
-    /// The mantis nymph: a wingless ambush hunter on the ground of the reeds, on tank controls like the moth larva
-    /// (W/S to creep, A/D to turn, Shift for a short scuttle). Standing still fills its camouflage, faster to hide in the
+    /// The mantis nymph: a wingless ambush hunter on the ground of the reeds, on camera-relative controls like the moth
+    /// larva (W/A/S/D move relative to the orbiting <see cref="TopDownCamera"/> and it turns to face where it walks, Shift
+    /// for a short scuttle). Standing still fills its camouflage, faster to hide in the
     /// reeds; Strike snaps the forelegs shut on small prey in front of the head (<see cref="MantisNymphHunt"/>). Prey that
     /// notices it scatters, so the way to eat is to freeze in the reeds and let prey wander close. Once grown it molts in
     /// the reeds (Interact, from the nymph HUD) into the adult mantis. A life body, so the live marsh places it.
@@ -14,8 +15,10 @@ namespace DragonflyHunter.Nymph
     public class MantisNymphController : MonoBehaviour, ILifeBody
     {
         [SerializeField] private float crawlSpeed = 1.8f;
-        [SerializeField] private float turnDegreesPerSecond = 170f;
-        [SerializeField] private float backwardMultiplier = 0.5f;
+        [Tooltip("Degrees per second the nymph turns to face the way it walks.")]
+        [SerializeField] private float steerDegreesPerSecond = 540f;
+        [Tooltip("Metres per second squared it speeds up and slows down by: high, so it creeps and stops crisply.")]
+        [SerializeField] private float acceleration = 18f;
         [SerializeField] private float scuttleSpeed = 4f;
         [SerializeField] private float scuttleDuration = 0.4f;
         [SerializeField] private float scuttleCooldown = 2.5f;
@@ -43,6 +46,9 @@ namespace DragonflyHunter.Nymph
         private Vector3 lastPosition;
         private float scuttleLeft;
         private float scuttleCooldownLeft;
+        private Vector3 scuttleDirection;
+        private Vector3 planarVelocity;
+        private TopDownCamera follow;
 
         public MantisNymphHunt Hunt => hunt;
         public HabitatZone Reeds => reeds;
@@ -90,8 +96,9 @@ namespace DragonflyHunter.Nymph
             Velocity = Vector3.zero;
             scuttleLeft = 0f;
             scuttleCooldownLeft = 0f;
+            planarVelocity = Vector3.zero;
             PoseForelegs(false);
-            TopDownCamera follow = FindAnyObjectByType<TopDownCamera>(FindObjectsInactive.Include);
+            follow = FindAnyObjectByType<TopDownCamera>(FindObjectsInactive.Include);
             if (follow != null)
                 follow.SetTarget(transform, JuvenileView.HeightFor(SpeciesId.PrayingMantis), JuvenileView.DistanceBehindFor(SpeciesId.PrayingMantis));
         }
@@ -121,22 +128,27 @@ namespace DragonflyHunter.Nymph
             PoseForelegs(hunt.IsGrabbing);
         }
 
+        // W walks where the camera looks and A / D strafe across it; the nymph turns to face its travel. A grab stops it dead.
         private void Move(float dt)
         {
-            Vector2 move = hunt.IsGrabbing ? Vector2.zero : NymphInput.Move;
-            transform.Rotate(0f, move.x * turnDegreesPerSecond * dt, 0f);
+            Vector3 wish = hunt.IsGrabbing ? Vector3.zero : JuvenileOrbit.MoveDirection(NymphInput.Move, TopDownCamera.MoveYaw(follow));
 
             scuttleLeft = Mathf.Max(0f, scuttleLeft - dt);
             scuttleCooldownLeft = Mathf.Max(0f, scuttleCooldownLeft - dt);
-            if (scuttleCooldownLeft <= 0f && NymphInput.DashPressed)
+            if (scuttleCooldownLeft <= 0f && !hunt.IsGrabbing && NymphInput.DashPressed)
             {
                 scuttleLeft = scuttleDuration;
                 scuttleCooldownLeft = scuttleCooldown;
+                scuttleDirection = wish.sqrMagnitude > 0.01f ? wish.normalized : transform.forward;
             }
 
-            float speed = scuttleLeft > 0f ? scuttleSpeed : crawlSpeed * Traits.Get(Stat.NymphSwimSpeed);
-            float forward = scuttleLeft > 0f ? 1f : (move.y >= 0f ? move.y : move.y * backwardMultiplier);
-            Vector3 p = transform.position + transform.forward * (forward * speed * dt);
+            if (hunt.IsGrabbing) planarVelocity = Vector3.zero;
+            else if (scuttleLeft > 0f) planarVelocity = scuttleDirection * scuttleSpeed;
+            else planarVelocity = Vector3.MoveTowards(planarVelocity, wish * (crawlSpeed * Traits.Get(Stat.NymphSwimSpeed)), acceleration * dt);
+            if (planarVelocity.sqrMagnitude > 0.0025f)
+                transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(planarVelocity, Vector3.up), steerDegreesPerSecond * dt);
+
+            Vector3 p = transform.position + planarVelocity * dt;
             if (reeds != null)
             {
                 Vector3 centre = reeds.transform.position;

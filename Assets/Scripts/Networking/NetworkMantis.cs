@@ -10,9 +10,8 @@ namespace DragonflyHunter.Networking
     /// <summary>
     /// Network glue for the player mantis, the walking counterpart of <see cref="NetworkMoth"/>. Host-authoritative: the
     /// host's <see cref="MantisController"/> moves the body (the prefab's NetworkTransform is server-authoritative) from the
-    /// intent the owner sends (stick, facing, glide held, and each hop as an RPC), which the host sanitizes first. The
-    /// owner keeps the camera's look locally and sees its body follow the host; a mantis is slow, so the round trip reads
-    /// as weight, not lag. Every other machine just shows the pose. The grab and camouflage live on
+    /// intent the owner sends (stick, facing, glide and sprint held, and each pounce as an RPC), which the host sanitizes first. The
+    /// owner keeps the camera's look locally and sees its body follow the host. Every other machine just shows the pose. The grab and camouflage live on
     /// <see cref="MantisGrabber"/>, bites and vitals on <see cref="PlayerCombat"/>. Listed in <see cref="MarshBugs"/> on
     /// the host and wears the owner's parts build that the host checked and replicated, like the flyers. Others see it
     /// through <see cref="MarshSight"/> with the host's camouflage (stillness and parts) from the grabber.
@@ -34,6 +33,8 @@ namespace DragonflyHunter.Networking
         private readonly NetworkVariable<float> sharedYaw =
             new NetworkVariable<float>(0f, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
         private readonly NetworkVariable<bool> sharedGlide =
+            new NetworkVariable<bool>(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+        private readonly NetworkVariable<bool> sharedSprint =
             new NetworkVariable<bool>(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
         private readonly NetworkVariable<int> sharedLineage = new NetworkVariable<int>(0);
         private readonly NetworkVariable<FixedString512Bytes> sharedBuild = new NetworkVariable<FixedString512Bytes>();
@@ -146,7 +147,7 @@ namespace DragonflyHunter.Networking
         {
             if (!IsSpawned) return;
             if (IsOwner) OwnerTick();
-            else if (IsServer) controller.Drive(new MantisIntent(sharedMove.Value, sharedYaw.Value, false, sharedGlide.Value));
+            else if (IsServer) controller.Drive(new MantisIntent(sharedMove.Value, sharedYaw.Value, false, sharedGlide.Value, sharedSprint.Value));
         }
 
         private void OwnerTick()
@@ -164,15 +165,16 @@ namespace DragonflyHunter.Networking
                 sharedMove.Value = intent.Move;
             if (Mathf.Abs(Mathf.DeltaAngle(sharedYaw.Value, intent.Yaw)) > yawSendThreshold) sharedYaw.Value = intent.Yaw;
             if (sharedGlide.Value != intent.GlideHeld) sharedGlide.Value = intent.GlideHeld;
+            if (sharedSprint.Value != intent.SprintHeld) sharedSprint.Value = intent.SprintHeld;
             if (intent.HopPressed) HopRpc(intent.Yaw);
         }
 
-        /// <summary>The owner pressed hop. The facing rides along so the hop goes where the owner was looking.</summary>
+        /// <summary>The owner pressed pounce. The facing rides along so the pounce goes where the owner was looking.</summary>
         [Rpc(SendTo.Server)]
         private void HopRpc(float yaw, RpcParams rpcParams = default)
         {
             if (rpcParams.Receive.SenderClientId != OwnerClientId) return;
-            controller.Drive(new MantisIntent(sharedMove.Value, yaw, true, sharedGlide.Value));
+            controller.Drive(new MantisIntent(sharedMove.Value, yaw, true, sharedGlide.Value, sharedSprint.Value));
         }
 
         public override void OnDestroy()

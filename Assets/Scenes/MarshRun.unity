@@ -30248,7 +30248,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e41cb3732b540bc4e9c9a95279d8255d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DragonflyHunter.Nymph.NymphController
-  controlScheme: 0
+  controlScheme: 1
   nurseries:
   - {fileID: 965390898}
   - {fileID: 506371898}

@@ -13,13 +13,14 @@ MonoBehaviour:
   m_Name: MantisSettings
   m_EditorClassIdentifier: DragonflyHunter.Core::DragonflyHunter.Core.MantisSettings
   move:
-    walkSpeed: 3.2
-    turnRateDegrees: 220
-    hopImpulse: 7
-    hopForwardSpeed: 5.5
-    hopCooldown: 1.2
+    walkSpeed: 5.4
+    sprintSpeed: 7.6
+    turnRateDegrees: 540
+    hopImpulse: 8
+    hopForwardSpeed: 12
+    hopCooldown: 1.8
     hopAirTimeCap: 1
-    gravity: 20
+    gravity: 26
     hopLiftOffSeconds: 0.1
     glideForwardSpeed: 4.5
     glideSinkRate: 2
