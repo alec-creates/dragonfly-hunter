@@ -8,8 +8,10 @@ namespace DragonflyHunter.Nymph
     /// (<see cref="JuvenileView"/>: 9 m up, 4.5 m back) so food and rival juveniles read clearly; a smaller juvenile (the
     /// mantis nymph) asks for a closer framing when it takes the camera (<see cref="SetTarget(Transform, float, float)"/>). Under water (the dragonfly nymph's pond) it drops low and
     /// close, toward the side-on view of the style B concept (about 16 degrees down from 3.4 m), easing between
-    /// the two as the target crosses <see cref="UnderwaterView.Below"/>. The camera never turns, so controls are unchanged.
-    /// Kept dependency-free on purpose; can be swapped for a Cinemachine camera later.
+    /// the two as the target crosses <see cref="UnderwaterView.Below"/>. The player orbits the camera round the juvenile
+    /// (<see cref="JuvenileOrbit"/>): horizontal mouse while the cursor is locked (a left click takes it, Esc and every
+    /// menu let it go) or the right button is held, or the gamepad right stick. The juvenile controllers read <see cref="Yaw"/> so W always
+    /// moves where the camera looks. Kept dependency-free on purpose; can be swapped for a Cinemachine camera later.
     /// </summary>
     public class TopDownCamera : MonoBehaviour
     {
@@ -34,6 +36,16 @@ namespace DragonflyHunter.Nymph
         [Tooltip("Seconds to ease between the land and water views.")]
         [SerializeField, Min(0.01f)] private float tiltBlendSeconds = 0.6f;
 
+        [Header("Orbit")]
+        [Tooltip("Degrees of orbit per pixel of horizontal mouse movement (cursor locked or right button held).")]
+        [SerializeField] private float mouseOrbitDegreesPerPixel = JuvenileOrbit.DefaultMouseDegreesPerPixel;
+        [Tooltip("Degrees per second the gamepad right stick orbits the camera.")]
+        [SerializeField] private float keyOrbitDegreesPerSecond = JuvenileOrbit.DefaultKeyDegreesPerSecond;
+        [Tooltip("How fast the camera swings to the wanted angle. Higher is snappier.")]
+        [SerializeField] private float orbitSharpness = JuvenileOrbit.DefaultSharpness;
+        [Tooltip("A left click locks the cursor for mouse orbit; Esc or any menu frees it.")]
+        [SerializeField] private bool lockCursorOnClick = true;
+
         [Header("Feel")]
         [Tooltip("How fast a punch returns to the follow. Higher is snappier.")]
         [SerializeField] private float punchSharpness = 14f;
@@ -51,6 +63,15 @@ namespace DragonflyHunter.Nymph
         private bool framed;
         private float framedHeight;
         private float framedBehind;
+        private float yaw;
+        private float wantedYaw;
+        private bool ownsCursor;
+
+        /// <summary>The camera's horizontal facing in degrees (0 looks along +Z): the way W moves a juvenile.</summary>
+        public float Yaw => yaw;
+
+        /// <summary>The horizontal facing W should move a juvenile along: this camera's <see cref="Yaw"/>, or world forward (0) without one.</summary>
+        public static float MoveYaw(TopDownCamera follow) => follow != null && follow.isActiveAndEnabled ? follow.yaw : 0f;
 
         /// <summary>Whether the under-water tilt is on (a setting; on by default).</summary>
         public bool UnderwaterTilt
@@ -69,7 +90,7 @@ namespace DragonflyHunter.Nymph
         /// <summary>Follows <paramref name="newTarget"/> at the Inspector framing.</summary>
         public void SetTarget(Transform newTarget)
         {
-            if (newTarget != target) snapNext = true;
+            if (newTarget != target) FaceBehind(newTarget);
             target = newTarget;
             framed = false;
         }
@@ -77,7 +98,8 @@ namespace DragonflyHunter.Nymph
         /// <summary>Follows <paramref name="newTarget"/> at its own land framing, until another target takes the camera.</summary>
         public void SetTarget(Transform newTarget, float landHeight, float landDistanceBehind)
         {
-            if (newTarget != target || !framed || landHeight != framedHeight || landDistanceBehind != framedBehind) snapNext = true;
+            if (newTarget != target) FaceBehind(newTarget);
+            else if (!framed || landHeight != framedHeight || landDistanceBehind != framedBehind) snapNext = true;
             target = newTarget;
             framed = true;
             framedHeight = landHeight;
@@ -85,6 +107,14 @@ namespace DragonflyHunter.Nymph
         }
 
         private void OnEnable() => snapNext = true;
+
+        // A new juvenile: the camera starts straight behind it, looking the way it faces.
+        private void FaceBehind(Transform newTarget)
+        {
+            snapNext = true;
+            if (newTarget == null) return;
+            yaw = wantedYaw = JuvenileOrbit.YawOf(newTarget.forward);
+        }
 
         /// <summary>World-unit rumble added after the follow. Call every frame; amplitude 0 clears it.</summary>
         public void SetRumble(float amplitude, float frequency)
@@ -104,7 +134,12 @@ namespace DragonflyHunter.Nymph
                 impulse *= cap / impulse.magnitude;
         }
 
-        private void OnDisable() => ClearFeel();
+        private void OnDisable()
+        {
+            ClearFeel();
+            // The adult's own controller takes the cursor when it hatches; just forget this camera held it.
+            ownsCursor = false;
+        }
 
         private void LateUpdate()
         {
@@ -116,12 +151,14 @@ namespace DragonflyHunter.Nymph
 
             // SmoothDamp has to see the unshaken position, or the rumble is absorbed into the follow.
             transform.position -= appliedOffset;
+            Orbit();
 
             bool wet = underwaterTilt && UnderwaterView.IsUnder(target.position.y);
             float goal = wet ? 1f : 0f;
             tilt = snapNext || tilt < 0f ? goal : Mathf.MoveTowards(tilt, goal, Time.deltaTime / tiltBlendSeconds);
             float t = Mathf.SmoothStep(0f, 1f, tilt);
-            Vector3 offset = Vector3.Lerp(JuvenileView.Offset(Height, DistanceBehind), UnderwaterView.Offset(underwaterPitch, underwaterDistance), t);
+            Vector3 offset = JuvenileOrbit.Offset(
+                Vector3.Lerp(JuvenileView.Offset(Height, DistanceBehind), UnderwaterView.Offset(underwaterPitch, underwaterDistance), t), yaw);
             Vector3 aim = target.position + Vector3.up * (underwaterAimLift * t);
 
             Vector3 desired = aim + offset;
@@ -139,6 +176,39 @@ namespace DragonflyHunter.Nymph
 
             appliedOffset = FeelOffset();
             transform.position += appliedOffset;
+        }
+
+        // Reads the orbit input and keeps the cursor: menus and pauses free it, Esc frees it, a click takes it back.
+        private void Orbit()
+        {
+            float dt = Time.unscaledDeltaTime;
+            bool blocked = GameSession.GameplayPaused || NymphInput.Suppressed;
+            if (blocked || NymphInput.ReleaseCursorPressed) SetCursorLocked(false);
+            else if (lockCursorOnClick && NymphInput.ClickPressed && Cursor.lockState != CursorLockMode.Locked) SetCursorLocked(true);
+
+            if (!blocked)
+                wantedYaw = JuvenileOrbit.Step(wantedYaw, NymphInput.OrbitMouseDelta, NymphInput.OrbitAxis,
+                    mouseOrbitDegreesPerPixel, keyOrbitDegreesPerSecond, dt);
+            yaw = snapNext ? wantedYaw : JuvenileOrbit.Smooth(yaw, wantedYaw, orbitSharpness, dt);
+        }
+
+        private void SetCursorLocked(bool locked)
+        {
+            if (locked)
+            {
+                Cursor.lockState = CursorLockMode.Locked;
+                Cursor.visible = false;
+                ownsCursor = true;
+                return;
+            }
+            // Only free a cursor this camera took, so it never fights another screen's cursor.
+            if (!ownsCursor) return;
+            ownsCursor = false;
+            if (Cursor.lockState == CursorLockMode.Locked)
+            {
+                Cursor.lockState = CursorLockMode.None;
+                Cursor.visible = true;
+            }
         }
 
         private void ClearFeel()

@@ -121,7 +121,11 @@ namespace DragonflyHunter.Networking
             if (rpcParams.Receive.SenderClientId != OwnerClientId || grab == null) return;
             if (!mantis.IsHuntable || !combat.Vitals.IsAlive) return;
             // Read the ambush before the strike breaks cover: a hidden mantis strikes faster.
-            if (grab.TryBegin(camouflage.IsFullyCamouflaged)) camouflage.BreakCover();
+            if (!grab.TryBegin(camouflage.IsFullyCamouflaged)) return;
+            camouflage.BreakCover();
+            // Prey already in reach: snap the body toward it through the wind-up, so the strike closes on it.
+            ICombatBug prey = FindTarget(out float distance);
+            if (prey != null) controller.Lunge(prey.Bug.Body.position, distance, tuning.Grab.GrabRange * reachScale);
         }
 
         private void ServerTick(float dt)

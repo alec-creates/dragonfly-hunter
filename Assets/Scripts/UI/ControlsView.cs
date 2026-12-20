@@ -26,13 +26,15 @@ namespace DragonflyHunter.UI
         private static readonly Binding[] Bindings =
         {
             new Binding("Move", new[] { "W", "A", "S", "D" }, "Left stick"),
-            new Binding("Look (in flight)", new[] { "Mouse" }, "Right stick"),
+            new Binding("Look · orbit camera", new[] { "Mouse" }, "Right stick"),
+            new Binding("Orbit camera (juvenile)", new[] { "Mouse", "Right drag" }, "Right stick"),
             new Binding("Bite", new[] { "Click", "F" }, "X / Square"),
             new Binding("Strike (nymph)", new[] { "Space", "Click" }, "A / Cross"),
             new Binding("Dash (tap) · Flee (hold)", new[] { "Shift" }, "A / Cross · RT"),
             new Binding("Flutter (moth)", new[] { "Right click" }, "B / Circle"),
             new Binding("Dust Burst (moth)", new[] { "Q" }, "LT"),
-            new Binding("Hop · hold to glide (mantis)", new[] { "Space" }, "A / Cross"),
+            new Binding("Pounce · hold to glide (mantis)", new[] { "Space" }, "A / Cross"),
+            new Binding("Sprint (mantis)", new[] { "Shift" }, "L3"),
             new Binding("Grab (mantis)", new[] { "Right click", "Q" }, "LT"),
             new Binding("Molt · Lay eggs (hold)", new[] { "E" }, "Y / Triangle"),
             new Binding("Respawn · New life", new[] { "R" }, "Start"),

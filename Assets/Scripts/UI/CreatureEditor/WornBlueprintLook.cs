@@ -73,6 +73,8 @@ namespace DragonflyHunter.UI
             if (payload == shown) return;
             shown = payload;
             Clear();
+            // Whatever is shown next, the bug's size changed: its follow camera measures it again.
+            CreatureSize.Invalidate(gameObject);
             if (payload.Length == 0) return;
             if (!BlueprintPayload.TryDecode(payload, out CreatureBlueprint blueprint, out _) || blueprint.Species != species) return;
             canFly = species == SpeciesId.Dragonfly || species == SpeciesId.Moth;
@@ -148,7 +150,7 @@ namespace DragonflyHunter.UI
         {
             Transform model = Model;
             bool visible = DefaultVisible(model);
-            root = new GameObject("Blueprint").transform;
+            root = new GameObject(CreatureMeasure.BlueprintRootName).transform;
             root.SetParent(model, false);
             if (model != transform)
             {

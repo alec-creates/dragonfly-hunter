@@ -56,7 +56,7 @@ namespace DragonflyHunter.Tests.EditMode
             Assert.AreEqual(MantisMoveState.Falling, walk.State);
             Vector3 falling = MantisBodyMotion.Velocity(walk, Push(0f, 1f), true);
             Assert.Less(falling.y, 0f, "Rooting never holds a mantis up in the air.");
-            Assert.AreEqual(Tuning.Move.HopForwardSpeed, falling.z, 1e-4f, "Air control is kept, like a hop.");
+            Assert.AreEqual(Tuning.Move.WalkSpeed, falling.z, 1e-4f, "Air control keeps the ground speed it walked off with.");
         }
 
         [Test]

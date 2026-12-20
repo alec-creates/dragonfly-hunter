@@ -1,9 +1,11 @@
 namespace DragonflyHunter.Core
 {
     /// <summary>
-    /// Mantis movement rules: a slow walk, a cooldown-gated hop, and a glide that exists only with a part granting
-    /// <see cref="PartAbility.Glide"/>. There is no flight and no sustained climb: upward speed comes from a hop
-    /// alone, is cut at <see cref="MantisMoveTuning.HopAirTimeCap"/>, and a glide always sinks. The caller (host or owner)
+    /// Mantis movement rules: a quick walk, a sprint, a cooldown-gated pounce (a fast forward-and-up burst, the "hop"
+    /// of the tuning), and a glide that exists only with a part granting <see cref="PartAbility.Glide"/>. There is no
+    /// flight and no sustained climb: upward speed comes from a pounce alone, is cut at
+    /// <see cref="MantisMoveTuning.HopAirTimeCap"/>, and a glide always sinks. Walking off an edge keeps the ground speed
+    /// it left with; only a pounce carries the burst speed. The caller (host or owner)
     /// feeds input and the grounded flag from its physics and applies the outputs. Deterministic: no clock, no scene reads.
     /// Glide speed is scaled by the build's <see cref="Stat.FlySpeed"/> multiplier (which already holds the wing parts and
     /// the 20% floor); only the ability flag matters for whether a glide happens, so a foreign 0.75x strength is irrelevant.
@@ -15,6 +17,7 @@ namespace DragonflyHunter.Core
         private float turnRate;
         private float hopCooldown;
         private bool hopped;
+        private float groundSpeed;
 
         public MantisLocomotion(MantisMoveTuning tuning, PartBuild build)
         {
@@ -32,6 +35,10 @@ namespace DragonflyHunter.Core
         public bool CanGlide { get; private set; }
         public float TurnRateDegrees => turnRate;
         public bool IsAirborne => State == MantisMoveState.Hopping || State == MantisMoveState.Falling || State == MantisMoveState.Gliding;
+        /// <summary>True through a pounce's flight (not a glide or a fall): the body bursts forward even with the stick idle.</summary>
+        public bool IsPouncing => State == MantisMoveState.Hopping && hopped;
+        /// <summary>True while grounded and sprinting this tick.</summary>
+        public bool IsSprinting { get; private set; }
 
         /// <summary>Swaps the worn parts (a new life or a rebuilt loadout) and returns the body to the ground.</summary>
         public void SetBuild(PartBuild build)
@@ -42,17 +49,23 @@ namespace DragonflyHunter.Core
             turnRate = tuning.TurnRateDegrees * (build != null ? build.StatMultiplier(Stat.TurnSpeed) : 1f);
             State = MantisMoveState.Grounded;
             HorizontalSpeedCap = tuning.WalkSpeed;
+            groundSpeed = tuning.WalkSpeed;
             VerticalVelocity = 0f;
             AirTime = 0f;
             hopCooldown = 0f;
             hopped = false;
+            IsSprinting = false;
         }
 
         /// <param name="moveMagnitude">0 to 1, how hard the player pushes the stick.</param>
         /// <param name="jumpPressed">True only on the tick the jump was pressed.</param>
         /// <param name="glideHeld">True while the glide input is down.</param>
         /// <param name="grounded">The caller's physics report of floor contact.</param>
-        public void Tick(float deltaTime, float moveMagnitude, bool jumpPressed, bool glideHeld, bool grounded)
+        public void Tick(float deltaTime, float moveMagnitude, bool jumpPressed, bool glideHeld, bool grounded) =>
+            Tick(deltaTime, moveMagnitude, jumpPressed, glideHeld, grounded, false);
+
+        /// <param name="sprintHeld">True while the sprint input is down. Only counts on the ground while moving.</param>
+        public void Tick(float deltaTime, float moveMagnitude, bool jumpPressed, bool glideHeld, bool grounded, bool sprintHeld)
         {
             if (!MantisMath.IsValidDelta(deltaTime)) return;
 
@@ -65,18 +78,20 @@ namespace DragonflyHunter.Core
             bool inLiftOff = IsAirborne && AirTime < tuning.HopLiftOffSeconds;
             if (grounded && !inLiftOff)
             {
-                TickGrounded(MantisMath.Clamp01(moveMagnitude), jumpPressed);
+                TickGrounded(MantisMath.Clamp01(moveMagnitude), jumpPressed, sprintHeld);
                 return;
             }
 
+            IsSprinting = false;
             TickAirborne(deltaTime, glideHeld);
         }
 
-        private void TickGrounded(float move, bool jumpPressed)
+        private void TickGrounded(float move, bool jumpPressed, bool sprintHeld)
         {
             AirTime = 0f;
             VerticalVelocity = 0f;
             hopped = false;
+            IsSprinting = false;
             if (jumpPressed && hopCooldown <= 0f)
             {
                 State = MantisMoveState.Hopping;
@@ -88,7 +103,9 @@ namespace DragonflyHunter.Core
             }
 
             State = move > 0f ? MantisMoveState.Walking : MantisMoveState.Grounded;
-            HorizontalSpeedCap = tuning.WalkSpeed;
+            IsSprinting = sprintHeld && move > 0f;
+            HorizontalSpeedCap = IsSprinting ? tuning.SprintSpeed : tuning.WalkSpeed;
+            groundSpeed = HorizontalSpeedCap;
         }
 
         private void TickAirborne(float deltaTime, bool glideHeld)
@@ -121,7 +138,7 @@ namespace DragonflyHunter.Core
 
             VerticalVelocity -= tuning.Gravity * deltaTime;
             if (AirTime >= tuning.HopAirTimeCap && VerticalVelocity > 0f) VerticalVelocity = 0f;
-            HorizontalSpeedCap = tuning.HopForwardSpeed;
+            HorizontalSpeedCap = hopped ? tuning.HopForwardSpeed : groundSpeed;
         }
     }
 }

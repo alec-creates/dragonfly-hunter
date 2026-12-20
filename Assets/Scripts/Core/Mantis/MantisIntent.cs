@@ -3,7 +3,7 @@ using UnityEngine;
 namespace DragonflyHunter.Core
 {
     /// <summary>
-    /// What a mantis player wants this tick: the stick, the facing the camera chose, and the hop/glide buttons. The owner
+    /// What a mantis player wants this tick: the stick, the facing the camera chose, and the pounce/glide/sprint buttons. The owner
     /// reads it from input and sends it; the host (or an offline game) feeds it to <see cref="MantisLocomotion"/>.
     /// <see cref="Sanitized"/> is the host's guard against a bad or hostile client: it never trusts the raw values.
     /// </summary>
@@ -15,13 +15,16 @@ namespace DragonflyHunter.Core
         public readonly float Yaw;
         public readonly bool HopPressed;
         public readonly bool GlideHeld;
+        /// <summary>True while the sprint input is down.</summary>
+        public readonly bool SprintHeld;
 
-        public MantisIntent(Vector2 move, float yaw, bool hopPressed, bool glideHeld)
+        public MantisIntent(Vector2 move, float yaw, bool hopPressed, bool glideHeld, bool sprintHeld = false)
         {
             Move = move;
             Yaw = yaw;
             HopPressed = hopPressed;
             GlideHeld = glideHeld;
+            SprintHeld = sprintHeld;
         }
 
         /// <summary>The magnitude <see cref="MantisLocomotion.Tick"/> takes.</summary>
@@ -40,11 +43,11 @@ namespace DragonflyHunter.Core
             }
             float yaw = Finite(Yaw) % 360f;
             if (yaw < 0f) yaw += 360f;
-            return new MantisIntent(new Vector2(x, y), yaw, HopPressed, GlideHeld);
+            return new MantisIntent(new Vector2(x, y), yaw, HopPressed, GlideHeld, SprintHeld);
         }
 
         /// <summary>This intent with the one-shot hop spent, so a held frame never hops twice.</summary>
-        public MantisIntent WithoutHop() => new MantisIntent(Move, Yaw, false, GlideHeld);
+        public MantisIntent WithoutHop() => new MantisIntent(Move, Yaw, false, GlideHeld, SprintHeld);
 
         private static float Finite(float value) => float.IsNaN(value) || float.IsInfinity(value) ? 0f : value;
     }

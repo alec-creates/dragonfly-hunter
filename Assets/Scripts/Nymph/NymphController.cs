@@ -9,8 +9,9 @@ namespace DragonflyHunter.Nymph
     /// (real nymphs jet water out of their abdomen to escape).
     ///
     /// Two control schemes:
-    /// - Tank (default): W/S swim forward and back along the way the nymph faces, A/D turn it.
-    /// - CameraRelative: the stick or WASD points the direction to swim on screen.
+    /// - CameraRelative (default): W swims where the orbiting <see cref="TopDownCamera"/> looks, A/D strafe across it,
+    ///   and the nymph turns to face where it swims.
+    /// - Tank: W/S swim forward and back along the way the nymph faces, A/D turn it.
     /// </summary>
     [RequireComponent(typeof(Rigidbody))]
     public class NymphController : MonoBehaviour, ILifeBody
@@ -18,7 +19,7 @@ namespace DragonflyHunter.Nymph
         public enum ControlScheme { Tank, CameraRelative }
 
         [Header("Controls")]
-        [SerializeField] private ControlScheme controlScheme = ControlScheme.Tank;
+        [SerializeField] private ControlScheme controlScheme = ControlScheme.CameraRelative;
         [Tooltip("Safe spawn patches on the pond floor. A new life starts in the one furthest from every fish.")]
         [SerializeField] private NymphNursery[] nurseries;
         [Tooltip("Tank controls: how fast A/D turn the nymph.")]
@@ -54,6 +55,8 @@ namespace DragonflyHunter.Nymph
         private float dashCooldownLeft;
         private float coverGraceLeft;
         private int coverCount;
+        private TopDownCamera follow;
+        private bool followSearched;
 
         /// <summary>True while the nymph is inside at least one cover zone (reeds, weeds).</summary>
         public bool IsHidden => coverCount > 0;
@@ -89,7 +92,7 @@ namespace DragonflyHunter.Nymph
             if (dashCooldownLeft <= 0f && NymphInput.DashPressed)
             {
                 // Tank: dash where the nymph faces. Camera-relative: toward the input, or ahead if none.
-                Vector3 input = new Vector3(moveInput.x, 0f, moveInput.y);
+                Vector3 input = CameraRelativeInput();
                 dashDirection = controlScheme == ControlScheme.CameraRelative && input.sqrMagnitude > 0.01f
                     ? input.normalized
                     : transform.forward;
@@ -150,7 +153,7 @@ namespace DragonflyHunter.Nymph
             }
             else
             {
-                Vector3 target = new Vector3(moveInput.x, 0f, moveInput.y) * SwimSpeed;
+                Vector3 target = CameraRelativeInput() * SwimSpeed;
                 body.linearVelocity = Vector3.MoveTowards(body.linearVelocity, target, acceleration * Time.fixedDeltaTime);
             }
 
@@ -161,6 +164,18 @@ namespace DragonflyHunter.Nymph
                 Quaternion facing = Quaternion.LookRotation(flat.normalized, Vector3.up);
                 body.MoveRotation(Quaternion.RotateTowards(body.rotation, facing, turnSpeedDegrees * Time.fixedDeltaTime));
             }
+        }
+
+        // The stick turned to the camera's facing: W swims the way the camera looks.
+        private Vector3 CameraRelativeInput()
+        {
+            if (follow == null && !followSearched)
+            {
+                // A sandbox nymph placed in the scene never had BeginLife hand it the camera: look once.
+                follow = FindAnyObjectByType<TopDownCamera>(FindObjectsInactive.Include);
+                followSearched = true;
+            }
+            return JuvenileOrbit.MoveDirection(moveInput, TopDownCamera.MoveYaw(follow));
         }
 
         /// <summary>
@@ -192,7 +207,7 @@ namespace DragonflyHunter.Nymph
             coverGraceLeft = 0f;
             coverCount = 0;
             // The top-down camera may have followed a moth larva in an earlier lineage.
-            TopDownCamera follow = FindAnyObjectByType<TopDownCamera>(FindObjectsInactive.Include);
+            follow = FindAnyObjectByType<TopDownCamera>(FindObjectsInactive.Include);
             if (follow != null) follow.SetTarget(transform);
         }
 

@@ -6,7 +6,7 @@ namespace DragonflyHunter.Networking
 {
     /// <summary>
     /// The parts build a networked player bug wears, from the ids the host replicated: resolved once per change and shown
-    /// with <see cref="PartLooks"/>. Shared by <see cref="NetworkDragonfly"/> and <see cref="NetworkMoth"/>, whose
+    /// with <see cref="PartLooks"/> (and the body's <see cref="CreatureSize"/> re-measured). Shared by the networked bugs, whose
     /// NetworkVariables carry the ids. Plain C#.
     /// </summary>
     public sealed class WornBuild
@@ -34,6 +34,8 @@ namespace DragonflyHunter.Networking
                 ? ArenaMatch.BuildFromIds(species, PartBuildSync.Split(ids))
                 : PartBuildSync.Validate(species, ids, out _);
             PartLooks.Ensure(body).Apply(species, PartBuildSync.Split(PartBuildSync.Write(build)));
+            // New part pieces can change the body's size: the follow camera measures it again.
+            CreatureSize.Invalidate(body);
         }
 
         /// <summary>Owner: says which of its chosen parts the host swapped back to the default, if any.</summary>
