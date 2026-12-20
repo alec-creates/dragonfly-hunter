@@ -35,13 +35,27 @@ namespace DragonflyHunter.Nymph
 
         public bool UsesCustomMovement => useCustomMovement;
 
-        /// <summary>For prey made at run time: another component moves it. Call before its first frame.</summary>
-        public void UseCustomMovement() => useCustomMovement = true;
+        /// <summary>
+        /// For prey made at run time: another component moves it. Call before its first frame. With
+        /// <paramref name="setsOwnHeight"/> the mover also sets the height (a springtail on uneven reed ground), so the
+        /// body is not held on the plane pond prey swims on.
+        /// </summary>
+        public void UseCustomMovement(bool setsOwnHeight = false)
+        {
+            useCustomMovement = true;
+            ownsHeight = setsOwnHeight;
+            if (body != null) body.constraints = Constraints;
+        }
+
+        private RigidbodyConstraints Constraints => ownsHeight
+            ? RigidbodyConstraints.FreezeRotation
+            : RigidbodyConstraints.FreezePositionY | RigidbodyConstraints.FreezeRotation;
 
         /// <summary>Centre of the pond this prey keeps to. Set by its spawner; the origin for prey placed by hand.</summary>
         public Vector3 ArenaCentre { get; set; }
 
         private Rigidbody body;
+        private bool ownsHeight;
         private NymphController threat;
         private RarePreyGene rareGene;
         private Vector3 wanderDirection;
@@ -51,7 +65,7 @@ namespace DragonflyHunter.Nymph
         {
             body = GetComponent<Rigidbody>();
             body.useGravity = false;
-            body.constraints = RigidbodyConstraints.FreezePositionY | RigidbodyConstraints.FreezeRotation;
+            body.constraints = Constraints;
             rareGene = GetComponentInChildren<RarePreyGene>(true);
             PickWanderDirection();
         }

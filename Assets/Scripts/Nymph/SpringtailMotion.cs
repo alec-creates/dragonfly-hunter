@@ -7,8 +7,10 @@ namespace DragonflyHunter.Nymph
     /// A springtail, the mantis nymph's small prey: it potters about on the ground of the reeds and, once it notices the
     /// nymph, springs away in short hops. It notices the nymph at <see cref="MantisNymphController.PreyNoticeRange"/>, so a nymph
     /// frozen in the reeds lets it wander into reach. It springs off a moment after noticing, so a grab already in reach
-    /// lands. Custom movement for its <see cref="Prey"/>, which pays the catch.
-    /// Keeps to the reeds it was spawned for (plus a margin) and follows the ground.
+    /// lands. A camouflaged nymph startles it less: it waits longer and hops slower (<see cref="MantisNymphController.PreyScatter"/>).
+    /// Custom movement for its <see cref="Prey"/>, which pays the catch.
+    /// Keeps to the reeds it was spawned for (plus a margin) and walks on the same ground the nymph does
+    /// (<see cref="MantisNymphController.GroundAt"/>), so it never floats above the nymph.
     /// </summary>
     [RequireComponent(typeof(Prey))]
     public class SpringtailMotion : MonoBehaviour
@@ -21,7 +23,7 @@ namespace DragonflyHunter.Nymph
         [Tooltip("Seconds between noticing the nymph and springing away. Longer than the nymph's wind-up, so a grab already in reach lands.")]
         [SerializeField] private float startleSeconds = 0.2f;
         [Tooltip("Height above the ground it walks at.")]
-        [SerializeField] private float groundHeight = 0.05f;
+        [SerializeField] private float groundHeight = 0.01f;
         [Tooltip("How high a hop arcs, in metres.")]
         [SerializeField] private float hopHeight = 0.25f;
 
@@ -36,6 +38,7 @@ namespace DragonflyHunter.Nymph
         private float hopLeft;
         private float restLeft;
         private float noticedFor;
+        private float scatter = 1f;
 
         /// <summary>The area to keep to, and the nymph to keep away from. Called by the spawner right after it makes this.</summary>
         public void Configure(HabitatZone zone, float extraMetres, MantisNymphController hunter)
@@ -58,7 +61,8 @@ namespace DragonflyHunter.Nymph
             Vector3 p = body.position;
 
             Vector3 away = Vector3.zero;
-            if (MantisNymphController.IsInPlay(nymph))
+            bool hunted = MantisNymphController.IsInPlay(nymph);
+            if (hunted)
             {
                 away = p - nymph.transform.position;
                 away.y = 0f;
@@ -68,11 +72,13 @@ namespace DragonflyHunter.Nymph
 
             noticedFor = away.sqrMagnitude > 0f ? noticedFor + dt : 0f;
             restLeft = Mathf.Max(0f, restLeft - dt);
-            if (hopLeft <= 0f && restLeft <= 0f && noticedFor >= startleSeconds)
+            float calm = hunted ? Mathf.Max(0.05f, nymph.PreyScatter) : 1f;
+            if (hopLeft <= 0f && restLeft <= 0f && noticedFor >= startleSeconds / calm)
             {
                 // Spring off away from the nymph, a little to one side so a chase is not a straight line.
                 heading = Quaternion.Euler(0f, Random.Range(-35f, 35f), 0f) * away.normalized;
                 hopLeft = hopSeconds;
+                scatter = calm;
             }
 
             float speed;
@@ -80,7 +86,7 @@ namespace DragonflyHunter.Nymph
             if (hopLeft > 0f)
             {
                 hopLeft -= dt;
-                speed = hopSpeed;
+                speed = hopSpeed * scatter;
                 float t = 1f - Mathf.Clamp01(hopLeft / hopSeconds);
                 lift = Mathf.Sin(t * Mathf.PI) * hopHeight;
                 if (hopLeft <= 0f) restLeft = hopRestSeconds;
@@ -105,7 +111,7 @@ namespace DragonflyHunter.Nymph
             }
 
             p += heading * (speed * dt);
-            p.y = GroundUnder(p) + groundHeight + lift;
+            p.y = GroundUnder(p, hunted) + groundHeight + lift;
             body.position = p;
             body.linearVelocity = Vector3.zero;
             if (heading.sqrMagnitude > 0.01f) body.rotation = Quaternion.LookRotation(heading, Vector3.up);
@@ -118,17 +124,11 @@ namespace DragonflyHunter.Nymph
             turnLeft = wanderTurnSeconds * Random.Range(0.6f, 1.4f);
         }
 
-        private float GroundUnder(Vector3 point)
+        // Where no ground is found (it strayed far above or below it), the nymph's own floor stands in, never the old height.
+        private float GroundUnder(Vector3 point, bool hunted)
         {
-            var origin = new Vector3(point.x, point.y + 2f, point.z);
-            int count = Physics.RaycastNonAlloc(origin, Vector3.down, groundHits, 6f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
-            float best = float.NegativeInfinity;
-            for (int i = 0; i < count; i++)
-            {
-                if (groundHits[i].rigidbody == body) continue;
-                if (groundHits[i].point.y > best) best = groundHits[i].point.y;
-            }
-            return float.IsNegativeInfinity(best) ? point.y - groundHeight : best;
+            float fallback = hunted ? nymph.FloorY : point.y - groundHeight;
+            return MantisNymphController.GroundAt(point, transform, hunted ? nymph.transform : null, fallback, groundHits);
         }
     }
 }

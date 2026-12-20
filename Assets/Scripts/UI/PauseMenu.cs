@@ -9,8 +9,10 @@ using UnityEngine.SceneManagement;
 namespace DragonflyHunter.UI
 {
     /// <summary>
-    /// The in-game menu on Esc (or gamepad Start while playing): Resume, Settings, Controls, Report a bug, Leave Marsh.
+    /// The in-game menu on Esc (or gamepad Start while playing): Resume, Settings, Controls, Report a bug, Abandon Run
+    /// (marsh only, <see cref="RunAbandon"/>), Leave Marsh.
     /// Report a bug bundles the playtest logs (<see cref="PlaytestProbe.CreateReport"/>) and opens the folder.
+    /// Abandon Run ends the life like a death without dropping Gene Pods; the recap then replaces this menu.
     /// Offline it pauses time; in an online marsh the world keeps running, so it only takes over the controls.
     /// It opens only when <see cref="ScreenFlow"/> has no other screen up, so never over the recap, perk cards or Species Select.
     /// Leaving loads the main menu; the marsh's online panel leaves the session as it unloads.
@@ -126,6 +128,24 @@ namespace DragonflyHunter.UI
             leavingAt = Time.unscaledTime;
         }
 
+        /// <summary>True when the menu lists Abandon Run: the live marsh, not the Arena.</summary>
+        public static bool OffersAbandon =>
+            GameSession.Exists && RunAbandon.IsOffered(SceneManager.GetActiveScene().name, GameSession.Instance.InArena);
+
+        /// <summary>
+        /// Abandon Run: drops unbanked samples and ends the life (<see cref="RunState.Abandon"/>). The recap takes over from
+        /// this menu, then Species Select. Banked genes and saved blueprints stay. Returns false when nothing was ended.
+        /// </summary>
+        public bool AbandonRun()
+        {
+            if (leavingAt >= 0f || !Flow.InPause || !GameSession.Exists) return false;
+            GameSession session = GameSession.Instance;
+            RunState run = RunState.Instance;
+            if (run == null || !RunAbandon.CanAbandon(SceneManager.GetActiveScene().name, session.InArena, run.IsDead, session.GenerationComplete))
+                return false;
+            return run.Abandon();
+        }
+
         // Settings and Controls sit on top of Pause, so backing out twice resumes play.
         private static void ClosePause()
         {
@@ -230,7 +250,9 @@ namespace DragonflyHunter.UI
             float itemHeight = UiTheme.S(54f);
             float gap = UiTheme.S(4f);
             bool showReport = reportStatus.Length > 0 && Time.unscaledTime - reportAt < 8f;
-            float height = UiTheme.S(40f + 44f + (online ? 34f : 0f) + 32f + 40f + (showReport ? 34f : 0f)) + 5 * (itemHeight + gap);
+            bool abandon = OffersAbandon;
+            int items = abandon ? 6 : 5;
+            float height = UiTheme.S(40f + 44f + (online ? 34f : 0f) + 32f + 40f + (showReport ? 34f : 0f)) + items * (itemHeight + gap);
             Rect panel = LeftPanel(height);
             float pad = UiTheme.S(40f);
             float x = panel.x + pad;
@@ -254,6 +276,11 @@ namespace DragonflyHunter.UI
             item.y += itemHeight + gap;
             if (UiWidgets.MenuItem(nav, item, "Report a bug")) ReportBug();
             item.y += itemHeight + gap;
+            if (abandon)
+            {
+                if (UiWidgets.MenuItem(nav, item, "Abandon Run")) AbandonRun();
+                item.y += itemHeight + gap;
+            }
             bool arena = GameSession.Instance.InArena;
             if (UiWidgets.MenuItem(nav, item, arena ? "Leave Arena" : "Leave Marsh")) LeaveMarsh();
             if (showReport)

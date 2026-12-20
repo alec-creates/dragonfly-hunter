@@ -135,6 +135,18 @@ namespace DragonflyHunter.Core
         /// </summary>
         public void Kill(string cause, bool shieldable = true) => ResolveKill(cause, shieldable, Vector3.zero, false);
 
+        /// <summary>
+        /// Abandon Run: unbanked Gene Samples are dropped (no pods left behind), then the life ends like a death that no
+        /// shield stops, so the recap and Species Select follow. Returns false when the life is already over.
+        /// </summary>
+        public bool Abandon()
+        {
+            if (IsDead) return false;
+            RunAbandon.DropUnbankedSamples(Abdomen);
+            ResolveKill(RunAbandon.Cause, false, Vector3.zero, false);
+            return true;
+        }
+
         /// <summary>Predator hit. The positions let Molt Husk throw the player away from the attacker.</summary>
         public void KillFromThreat(string cause, Vector3 threatPosition, Vector3 victimPosition)
         {

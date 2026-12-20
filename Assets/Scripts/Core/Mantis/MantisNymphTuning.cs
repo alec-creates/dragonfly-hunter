@@ -12,7 +12,8 @@ namespace DragonflyHunter.Core
         public static readonly MantisNymphTuning Default = new MantisNymphTuning(
             windUpSeconds: 0.12f, cooldownSeconds: 0.9f, reach: 0.8f, coneDot: 0.3f,
             ambushReachScale: 1.35f, ambushCooldownScale: 0.5f, ambushBonusEp: 3,
-            reedCamouflage: 0.6f, preyNoticeRange: 2.5f, camouflage: MantisCamouflageTuning.Default);
+            reedCamouflage: 0.6f, preyNoticeRange: 2.5f, camouflage: MantisCamouflageTuning.Default,
+            verticalReach: 0.6f, hiddenPreyScatter: 0.5f);
 
         /// <summary>Seconds from the press to the forelegs snapping shut.</summary>
         public readonly float WindUpSeconds;
@@ -34,10 +35,17 @@ namespace DragonflyHunter.Core
         public readonly float PreyNoticeRange;
         /// <summary>The still speed, fill and break times, and how much a full charge hides.</summary>
         public readonly MantisCamouflageTuning Camouflage;
+        /// <summary>
+        /// Metres above or below the head prey may sit and still be grabbed. Reach and facing are measured flat, so uneven
+        /// reed ground (or a springtail mid-hop) never turns a grab into a miss.
+        /// </summary>
+        public readonly float VerticalReach;
+        /// <summary>How hard prey that has noticed a fully camouflaged nymph scatters, against 1 for one in plain sight (0 to 1).</summary>
+        public readonly float HiddenPreyScatter;
 
         public MantisNymphTuning(float windUpSeconds, float cooldownSeconds, float reach, float coneDot,
             float ambushReachScale, float ambushCooldownScale, int ambushBonusEp, float reedCamouflage,
-            float preyNoticeRange, MantisCamouflageTuning camouflage)
+            float preyNoticeRange, MantisCamouflageTuning camouflage, float verticalReach = 0.6f, float hiddenPreyScatter = 0.5f)
         {
             WindUpSeconds = MantisMath.AtLeast(windUpSeconds, 0f);
             CooldownSeconds = MantisMath.AtLeast(cooldownSeconds, 0f);
@@ -49,6 +57,8 @@ namespace DragonflyHunter.Core
             ReedCamouflage = MantisMath.Clamp01(reedCamouflage);
             PreyNoticeRange = MantisMath.AtLeast(preyNoticeRange, 0f);
             Camouflage = camouflage;
+            VerticalReach = MantisMath.AtLeast(verticalReach, 0f);
+            HiddenPreyScatter = float.IsNaN(hiddenPreyScatter) ? 1f : MantisMath.Clamp01(hiddenPreyScatter);
         }
     }
 }
