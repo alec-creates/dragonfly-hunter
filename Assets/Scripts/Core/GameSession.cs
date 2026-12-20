@@ -33,8 +33,6 @@ namespace DragonflyHunter.Core
         public const int RerollEpCost = 8;
 
         private const float FadeSeconds = 0.6f;
-        /// <summary>The live marsh's molt is a quick dip, not a full fade: online the world keeps moving during it.</summary>
-        private const float FastMoltFadeSeconds = 0.25f;
         /// <summary>4 skips the snap, so a flyer with the mouse locked to steering never has to free it.</summary>
         private const int FastMoltSkipKeyIndex = 3;
 
@@ -394,7 +392,29 @@ namespace DragonflyHunter.Core
 
         public void DetachLiveMarsh(LiveMarsh marsh)
         {
-            if (liveMarsh == marsh) liveMarsh = null;
+            if (liveMarsh != marsh) return;
+            liveMarsh = null;
+            // A quirk belongs to one life in the marsh; the sandbox and the Arena play without one.
+            HatchQuirk = null;
+            moltBeat = null;
+        }
+
+        // ---------- Hatch quirk ----------
+
+        private System.Random quirkRandom;
+
+        /// <summary>This life's rolled <see cref="Core.HatchQuirk"/>, or null outside the live marsh. Read through <see cref="Traits"/>.</summary>
+        public HatchQuirk HatchQuirk { get; private set; }
+
+        /// <summary>Counts rolls, so the HUD badge flashes once for each new hatch.</summary>
+        public int HatchQuirkRolls { get; private set; }
+
+        /// <summary>A new juvenile hatched in the live marsh: roll its quirk for this life.</summary>
+        public void RollHatchQuirk()
+        {
+            quirkRandom ??= new System.Random(UnityEngine.Random.Range(int.MinValue, int.MaxValue));
+            HatchQuirk = HatchQuirk.Roll(quirkRandom);
+            HatchQuirkRolls++;
         }
 
         /// <summary>True once, after a sandbox molt loaded the marsh: the live marsh then starts with the adult.</summary>
@@ -407,19 +427,52 @@ namespace DragonflyHunter.Core
 
         // ---------- Phase changes ----------
 
+        private MoltTransition moltBeat;
+
+        /// <summary>
+        /// The live marsh's metamorphosis beat while it plays, or null. It never pauses or fades: the camera, the chrysalis
+        /// and the adult's pop read it, and the stage swaps at its burst.
+        /// </summary>
+        public MoltTransition MoltBeat => moltBeat;
+
+        /// <summary>Raised the moment the metamorphosis beat bursts, right after the adult stage started (before any camera moves).</summary>
+        public event Action MoltBurst;
+
         /// <summary>Nymph is grown and in the reeds: climb out and become an adult.</summary>
         public void Molt()
         {
-            if (IsTransitioning || MidRunChoiceOpen) return;
+            if (IsTransitioning || MidRunChoiceOpen || moltBeat != null) return;
             BankEvolutionPoints();
             Persist();
             if (liveMarsh != null)
             {
-                StartCoroutine(FadeInPlace("Molting...", StartAdultStage, FastMoltFadeSeconds, 0f));
+                // Online the world keeps moving, so the molt is a short beat in place instead of a fade.
+                moltBeat = new MoltTransition();
                 return;
             }
             arriveAsAdult = true;
             StartCoroutine(LoadWithFade(AdultScene, "Molting..."));
+        }
+
+        /// <summary>
+        /// Plays the metamorphosis beat on game time (the offline pause menu holds it). A juvenile that dies or a life that
+        /// ends before the burst never molts; after the burst the adult is in play and the beat just finishes.
+        /// </summary>
+        private void TickMolt()
+        {
+            if (moltBeat == null) return;
+            bool lifeOver = liveMarsh == null || GenerationComplete || RunState.Instance == null || RunState.Instance.IsDead;
+            if (!moltBeat.HasBurst && lifeOver)
+            {
+                moltBeat = null;
+                return;
+            }
+            if (moltBeat.Tick(Time.deltaTime))
+            {
+                StartAdultStage();
+                MoltBurst?.Invoke();
+            }
+            if (moltBeat.IsDone) moltBeat = null;
         }
 
         private void StartAdultStage()
@@ -695,9 +748,13 @@ namespace DragonflyHunter.Core
 
         // ---------- Mid-run perks ----------
 
-        /// <summary>Halfway nymph growth. Pauses like the evolution screen until one temporary perk is picked.</summary>
+        /// <summary>
+        /// Halfway nymph growth. Pauses like the evolution screen until one temporary perk is picked. Not in the live marsh,
+        /// where the feeding frenzy runs straight through (<see cref="JuvenilePacing.PausesForInstar"/>).
+        /// </summary>
         public void OfferInstar()
         {
+            if (!JuvenilePacing.PausesForInstar(liveMarsh != null)) return;
             if (Lineage.InstarChosen || ChoosingInstar || ChoosingEmergence) return;
             if (IsTransitioning || GenerationComplete || InAdultStage) return;
             if (RunState.Instance != null && RunState.Instance.IsDead) return;
@@ -847,7 +904,7 @@ namespace DragonflyHunter.Core
 
         private void TryOfferEmergence()
         {
-            if (InArena || Lineage.EmergenceChosen || ChoosingEmergence || ChoosingInstar || fastMolt != null) return;
+            if (InArena || Lineage.EmergenceChosen || ChoosingEmergence || ChoosingInstar || fastMolt != null || moltBeat != null) return;
             if (IsTransitioning || GenerationComplete || !InAdultStage) return;
             if (RunState.Instance == null || RunState.Instance.IsDead) return;
             if (liveMarsh != null)
@@ -929,6 +986,7 @@ namespace DragonflyHunter.Core
 
         private void Update()
         {
+            TickMolt();
             TryOfferEmergence();
             PickMidRunByKey();
             TickFastMolt();

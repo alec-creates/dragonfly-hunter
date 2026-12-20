@@ -355,6 +355,8 @@ namespace DragonflyHunter.Core
             }
 
             bonus += MidRunPerks.StatBonus(lineage, stat);
+            // This life's hatch quirk (live marsh only), in the same additive layer as mutations and perks.
+            bonus += HatchQuirk.StatBonus(GameSession.Instance.HatchQuirk, stat, state);
 
             // Never let stacked penalties reach zero or flip sign. The parts build is its own floored layer on top,
             // like the species base stats it includes.
@@ -372,6 +374,15 @@ namespace DragonflyHunter.Core
         /// parts build makes the bug (<see cref="Stat.Visibility"/>), combined by <see cref="PartsEvolutionRules.SpotRange"/>.
         /// </summary>
         public static float BirdSpotScale => PartsEvolutionRules.SpotRange(Get(Stat.BirdDetect), Get(Stat.Visibility));
+
+        /// <summary>The adult's vitality scale from this life's <see cref="HatchQuirk"/>: 1 with none, and always 1 in the Arena.</summary>
+        public static float VitalityScale => CurrentQuirk?.VitalityScale ?? 1f;
+
+        /// <summary>How far this life senses things it does not target (Gene Pods), from its <see cref="HatchQuirk"/>.</summary>
+        public static float SenseScale => CurrentQuirk?.SenseScale ?? 1f;
+
+        private static HatchQuirk CurrentQuirk =>
+            GameSession.Exists && !GameSession.Instance.InArena ? GameSession.Instance.HatchQuirk : null;
 
         public static bool HasHook(MutationHook hook)
         {

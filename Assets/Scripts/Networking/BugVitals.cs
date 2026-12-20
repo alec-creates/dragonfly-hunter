@@ -1,4 +1,5 @@
 using DragonflyHunter.Core;
+using UnityEngine;
 
 namespace DragonflyHunter.Networking
 {
@@ -16,11 +17,19 @@ namespace DragonflyHunter.Networking
         public bool IsAlive => Hatched && State.IsAlive;
 
         public float MaxVitality =>
-            Hatched && PvpStrikeRules.TryGetMaxVitality(MarshStrikes.Combat, State.Species, State.Stage, out float max) ? max : 0f;
+            Hatched && PvpStrikeRules.TryGetMaxVitality(MarshStrikes.Combat, State.Species, State.Stage, out float max) ? max * vitalityScale : 0f;
 
-        public void Hatch(int id, int lineageId, SpeciesId species, LifeStageId stage, bool isPlayer)
+        private float vitalityScale = 1f;
+
+        /// <summary>
+        /// A new life at full vitality. <paramref name="vitalityScale"/> is the life's <see cref="HatchQuirk.VitalityScale"/>:
+        /// it scales both the vitality it hatches with and its maximum.
+        /// </summary>
+        public void Hatch(int id, int lineageId, SpeciesId species, LifeStageId stage, bool isPlayer, float vitalityScale = 1f)
         {
             State = BugCombatant.Hatch(id < 0 ? 0 : id, lineageId < 0 ? 0 : lineageId, species, stage, isPlayer, MarshStrikes.Combat);
+            this.vitalityScale = vitalityScale > 0f && !float.IsInfinity(vitalityScale) ? vitalityScale : 1f;
+            if (!Mathf.Approximately(this.vitalityScale, 1f)) State = State.WithVitality(State.Vitality * this.vitalityScale);
             Hatched = true;
         }
 

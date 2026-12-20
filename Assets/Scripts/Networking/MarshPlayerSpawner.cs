@@ -30,7 +30,7 @@ namespace DragonflyHunter.Networking
     {
         private const string SpawnMessage = "marsh-spawn";
         private const int RemoveRequest = -1;
-        private const int RequestBytes = sizeof(int) * 3 + sizeof(float) * 4;
+        private const int RequestBytes = sizeof(int) * 4 + sizeof(float) * 4;
         private const int MaxRequestBytes = 4096;
 
         private readonly NetworkManager manager;
@@ -107,28 +107,31 @@ namespace DragonflyHunter.Networking
         /// </summary>
         public void RequestSpawn(MoltHandoff handoff, Vector3 position, Quaternion rotation) =>
             Send((int)handoff.Species, LifeStageId.Adult, position, rotation.eulerAngles.y, PlayerLineage.Local,
-                PartBuildSync.Write(handoff.Build), LocalClaim(), handoff.Payload);
+                PartBuildSync.Write(handoff.Build), LocalClaim(), handoff.Payload, LocalQuirk());
 
         /// <summary>Asks the host for the shared copy of this machine's juvenile (<see cref="HasSharedJuvenile"/>) at this pose.</summary>
         public void RequestJuvenile(SpeciesId species, Vector3 position, Quaternion rotation)
         {
             JuvenileDefinition juvenile = JuvenileCatalog.Get(species);
             if (juvenile == null) return;
-            Send((int)species, juvenile.Stage, position, rotation.eulerAngles.y, PlayerLineage.Local, "", "", "");
+            Send((int)species, juvenile.Stage, position, rotation.eulerAngles.y, PlayerLineage.Local, "", "", "", -1);
         }
 
         /// <summary>Asks the host to remove this machine's bug: a new life starts as a local juvenile.</summary>
-        public void RequestRemove() => Send(RemoveRequest, LifeStageId.Adult, Vector3.zero, 0f, 0, "", "", "");
+        public void RequestRemove() => Send(RemoveRequest, LifeStageId.Adult, Vector3.zero, 0f, 0, "", "", "", -1);
+
+        // This life's hatch quirk as its index in HatchQuirk.All (-1 none), so the host hatches the adult's vitality to match.
+        private static int LocalQuirk() => GameSession.Exists ? HatchQuirk.IndexOf(GameSession.Instance.HatchQuirk) : -1;
 
         private static string LocalClaim() => GameSession.Exists ? UnlockClaim.From(GameSession.Instance.Parts).Write() : "";
 
         // lineage: the sender's save lineage id (PlayerLineage.Local), stamped on the bug so every machine sees one family.
-        private void Send(int request, LifeStageId stage, Vector3 position, float yaw, int lineage, string buildIds, string claim, string blueprint)
+        private void Send(int request, LifeStageId stage, Vector3 position, float yaw, int lineage, string buildIds, string claim, string blueprint, int quirk)
         {
             if (!manager.IsListening) return;
             if (manager.IsServer)
             {
-                Handle(manager.LocalClientId, request, stage, position, yaw, lineage, buildIds, claim, blueprint);
+                Handle(manager.LocalClientId, request, stage, position, yaw, lineage, buildIds, claim, blueprint, quirk);
                 return;
             }
 
@@ -144,6 +147,7 @@ namespace DragonflyHunter.Networking
             writer.WriteValueSafe(buildIds);
             writer.WriteValueSafe(claim);
             writer.WriteValueSafe(blueprint, true);
+            writer.WriteValueSafe(quirk);
             manager.CustomMessagingManager.SendNamedMessage(SpawnMessage, NetworkManager.ServerClientId, writer, NetworkDelivery.Reliable);
         }
 
@@ -236,13 +240,14 @@ namespace DragonflyHunter.Networking
             reader.ReadValueSafe(out string buildIds);
             reader.ReadValueSafe(out string claim);
             reader.ReadValueSafe(out string blueprint, true);
-            Handle(senderId, request, (LifeStageId)stage, position, yaw, lineage, buildIds, claim, blueprint);
+            reader.ReadValueSafe(out int quirk);
+            Handle(senderId, request, (LifeStageId)stage, position, yaw, lineage, buildIds, claim, blueprint, quirk);
         }
 
-        private void Handle(ulong clientId, int request, LifeStageId stage, Vector3 position, float yaw, int lineage, string buildIds, string claim, string blueprint)
+        private void Handle(ulong clientId, int request, LifeStageId stage, Vector3 position, float yaw, int lineage, string buildIds, string claim, string blueprint, int quirk)
         {
             if (request == RemoveRequest) Remove(clientId);
-            else if (stage == LifeStageId.Adult) Spawn(clientId, (SpeciesId)request, position, yaw, lineage, buildIds, claim, blueprint);
+            else if (stage == LifeStageId.Adult) Spawn(clientId, (SpeciesId)request, position, yaw, lineage, buildIds, claim, blueprint, quirk);
             else SpawnJuvenile(clientId, (SpeciesId)request, stage, position, yaw);
         }
 
@@ -255,7 +260,7 @@ namespace DragonflyHunter.Networking
         }
 
         /// <summary>Host only. A new adult is always a fresh body: any old one (a dead bug) is despawned first.</summary>
-        private void Spawn(ulong clientId, SpeciesId species, Vector3 position, float yaw, int lineage, string buildIds, string claim, string blueprint)
+        private void Spawn(ulong clientId, SpeciesId species, Vector3 position, float yaw, int lineage, string buildIds, string claim, string blueprint, int quirk)
         {
             GameObject prefab = PrefabFor(species, LifeStageId.Adult);
             if (prefab == null || !manager.ConnectedClients.TryGetValue(clientId, out NetworkClient client)) return;
@@ -293,6 +298,9 @@ namespace DragonflyHunter.Networking
                 MarshSpawner marsh = Object.FindAnyObjectByType<MarshSpawner>();
                 if (marsh != null && marsh.Layout != null) mantis.Controller.SetArenaHalfSize(marsh.Layout.PlayableBounds.size * 0.5f);
             }
+            // An unknown index (a newer or tampered client) hatches at plain vitality.
+            HatchQuirk hatchQuirk = HatchQuirk.At(quirk);
+            if (instance.TryGetComponent(out PlayerCombat combat)) combat.SetHatchVitality(hatchQuirk != null ? hatchQuirk.VitalityScale : 1f);
             instance.GetComponent<NetworkObject>().SpawnAsPlayerObject(clientId, true);
         }
 

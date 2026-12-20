@@ -15,6 +15,8 @@ namespace DragonflyHunter.Networking
     /// zone, starts at its habitat's height above the ground there, and roams a box of its habitat's size centred on
     /// that zone and kept inside the glass (<see cref="MarshLayoutQueries.NpcArea"/>). The box's centre is the home its
     /// <see cref="NpcAiDriver"/> hands the <see cref="NpcAiBrain"/>, so each NPC patrols and holds territory in its zone.
+    /// Most of them (<see cref="MarshHotspots.SpawnShare"/>) appear round the marsh's hotspots instead (pond banks, the big
+    /// logs and rocks) and patrol there, so an adult flying between landmarks keeps running into prey and threats.
     /// </summary>
     public class MarshNpcSpawner : MonoBehaviour, INpcSpawner
     {
@@ -43,6 +45,7 @@ namespace DragonflyHunter.Networking
         private readonly int[] pendingDeaths = new int[SpeciesCatalog.Count];
         private Action<NpcBug> onRemoved;
         private MarshLayout layout;
+        private readonly List<Vector2> hotspots = new List<Vector2>();
         private WorldRole role;
         private int spawned;
 
@@ -53,6 +56,7 @@ namespace DragonflyHunter.Networking
         public void UseSpawnZones(MarshLayout generated)
         {
             layout = generated;
+            MarshHotspots.Collect(layout, hotspots);
             Clear();
         }
 
@@ -174,10 +178,21 @@ namespace DragonflyHunter.Networking
             float lift = home.y - MarshLayoutQueries.GroundAt(layout, new Vector2(home.x, home.z));
             MarshSpawnZone zone = zones[0];
             Vector2 point = zone.Center;
+            bool nearHotspot = MarshHotspots.GoesToHotspot(UnityEngine.Random.value, hotspots.Count);
             for (int attempt = 0; attempt < 10; attempt++)
             {
-                zone = zones[UnityEngine.Random.Range(0, zones.Count)];
-                point = MarshLayoutQueries.PointInZone(zone, UnityEngine.Random.value, UnityEngine.Random.value);
+                if (nearHotspot)
+                {
+                    // The NPC roams round the hotspot itself, so the action stays where the landmarks are.
+                    Vector2 spot = hotspots[MarshHotspots.Pick(UnityEngine.Random.value, hotspots.Count)];
+                    zone = new MarshSpawnZone(spot, MarshHotspots.SpawnRadius);
+                    point = MarshHotspots.PointNear(spot, UnityEngine.Random.value, UnityEngine.Random.value, layout.PlayableBounds);
+                }
+                else
+                {
+                    zone = zones[UnityEngine.Random.Range(0, zones.Count)];
+                    point = MarshLayoutQueries.PointInZone(zone, UnityEngine.Random.value, UnityEngine.Random.value);
+                }
                 var candidate = new Vector3(point.x, MarshLayoutQueries.GroundAt(layout, point) + lift, point.y);
                 if (FarFromPlayers(candidate)) break;
             }

@@ -81,6 +81,18 @@ namespace DragonflyHunter.Nymph
         }
 
 
+        /// <summary>
+        /// Scales the camera's distance from the target (1 is the usual framing). The molt's chrysalis beat eases it in;
+        /// whoever sets it puts it back to 1.
+        /// </summary>
+        public float ZoomScale
+        {
+            get => zoomScale;
+            set => zoomScale = Mathf.Clamp(value, 0.2f, 2f);
+        }
+
+        private float zoomScale = 1f;
+
         /// <summary>Metres above the target on land right now: the target's own framing, or the Inspector height.</summary>
         public float Height => framed ? framedHeight : height;
 
@@ -158,7 +170,7 @@ namespace DragonflyHunter.Nymph
             tilt = snapNext || tilt < 0f ? goal : Mathf.MoveTowards(tilt, goal, Time.deltaTime / tiltBlendSeconds);
             float t = Mathf.SmoothStep(0f, 1f, tilt);
             Vector3 offset = JuvenileOrbit.Offset(
-                Vector3.Lerp(JuvenileView.Offset(Height, DistanceBehind), UnderwaterView.Offset(underwaterPitch, underwaterDistance), t), yaw);
+                Vector3.Lerp(JuvenileView.Offset(Height, DistanceBehind), UnderwaterView.Offset(underwaterPitch, underwaterDistance), t), yaw) * zoomScale;
             Vector3 aim = target.position + Vector3.up * (underwaterAimLift * t);
 
             Vector3 desired = aim + offset;

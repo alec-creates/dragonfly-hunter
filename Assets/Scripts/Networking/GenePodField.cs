@@ -115,13 +115,13 @@ namespace DragonflyHunter.Networking
             Animate();
             if (!hasPlayer || carried == null || !carried.HasRoom) return;
 
-            if (localOnly.TryFindNearest(player, GenePodRules.PickupRadius, out GenePodRecord own) && localOnly.TryTake(own.Id, out own))
+            if (localOnly.TryFindNearest(player, GenePodRules.PickupRadius * Traits.SenseScale, out GenePodRecord own) && localOnly.TryTake(own.Id, out own))
             {
                 RemoveView(localViews, own.Id);
                 Granted(own.Sample);
                 return;
             }
-            if (!shared.TryFindNearest(player, GenePodRules.PickupRadius, out GenePodRecord pod)) return;
+            if (!shared.TryFindNearest(player, GenePodRules.PickupRadius * Traits.SenseScale, out GenePodRecord pod)) return;
             if (!NetSession.IsActive)
             {
                 if (HostTake(pod.Id, out pod)) Granted(pod.Sample);

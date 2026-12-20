@@ -12,8 +12,8 @@ namespace DragonflyHunter.Core
     /// </summary>
     public static class JuvenilePacing
     {
-        public const float TargetMinSeconds = 90f;
-        public const float TargetMaxSeconds = 120f;
+        public const float TargetMinSeconds = 35f;
+        public const float TargetMaxSeconds = 45f;
 
         /// <summary>
         /// The growth a standard food item is tuned around (a tadpole, a springtail). Prey worth more (a rare beetle larva
@@ -53,6 +53,12 @@ namespace DragonflyHunter.Core
         /// <summary>The HUD's molt bar label, such as "Molt 5/12".</summary>
         public static string ProgressLabel(float growth, float growthToMolt, float growthPerFood) =>
             "Molt " + FoodEaten(growth, growthToMolt, growthPerFood) + "/" + FoodNeeded(growthToMolt, growthPerFood);
+
+        /// <summary>
+        /// Whether halfway growth stops play for the instar perk card. Never in the live marsh: the feeding frenzy is a
+        /// sprint that must not freeze (and online nobody else would wait). The nymph sandbox keeps the card.
+        /// </summary>
+        public static bool PausesForInstar(bool inLiveMarsh) => !inLiveMarsh;
 
         private static JuvenileDefinition Row(SpeciesId species) => JuvenileCatalog.Get(species) ?? JuvenileCatalog.Get(SpeciesId.Dragonfly);
     }
