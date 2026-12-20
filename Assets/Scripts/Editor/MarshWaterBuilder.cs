@@ -7,29 +7,38 @@ using static DragonflyHunter.EditorTools.MarshSceneLayout;
 namespace DragonflyHunter.EditorTools
 {
     /// <summary>
-    /// The marsh's open water: see-through discs whose rims fade into the painted mud, with a ripple normal map that
-    /// <see cref="WaterSurface"/> slides along so light glints drift. Each pond gets lily pads, and most get a few
-    /// <see cref="WaterStriders"/>. Every disc sits at its own height so overlaps can never flicker.
+    /// The marsh's open water: see-through discs (a clipped planar grid, <see cref="WaterGridMesh"/>) on the MarshWater
+    /// shader, whose rims fade into the painted mud and whose two ripple layers glint in the day cycle's key light.
+    /// Each pond gets lily pads, and most get a few <see cref="WaterStriders"/>. Every disc sits at its own height so
+    /// overlaps can never flicker. "Rebuild Water Assets" refreshes the disc mesh and water materials in place, without
+    /// rebuilding the scene.
     /// </summary>
     internal static class MarshWaterBuilder
     {
         private const float WaterHeight = 0.03f;
+        // Grid cells across the unit disc: about 0.85 m cells on the biggest hand-placed pond (34 m).
+        internal const int DiscCells = 40;
+        private const string ShaderName = "DragonflyHunter/MarshWater";
+        private static readonly Color PondTint = new Color(0.20f, 0.38f, 0.40f, 0.86f);
+        private static readonly Color GoalTint = new Color(0.16f, 0.50f, 0.56f, 0.86f);
 
         public sealed class Result
         {
             public readonly List<Renderer> Surfaces = new List<Renderer>();
         }
 
-        public static Result Build(Transform parent)
+        /// <summary>The disc mesh, ripple normal map and both water materials, written over the existing assets.</summary>
+        [UnityEditor.MenuItem("Dragonfly Hunter/Rebuild Water Assets")]
+        public static void RebuildAssets()
         {
-            var result = new Result();
-            Mesh disc = ProceduralAssets.SaveMesh(BuildDiscMesh(48), "WaterDisc");
-            Texture2D rim = ProceduralAssets.SaveTexture("WaterRim", 128, 128, (u, v) =>
-            {
-                float d = new Vector2(u - 0.5f, v - 0.5f).magnitude * 2f;
-                float a = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.72f, 1f, d));
-                return new Color(1f, 1f, 1f, a);
-            }, alpha: true);
+            BuildAssets(out _, out _, out _);
+            UnityEditor.AssetDatabase.SaveAssets();
+            Debug.Log("[MarshWaterBuilder] Rebuilt WaterDisc, WaterRipples, MarshWater and MarshGoalWater.");
+        }
+
+        private static void BuildAssets(out Mesh disc, out Material pondMat, out Material goalMat)
+        {
+            disc = ProceduralAssets.SaveMeshInPlace(WaterGridMesh.Disc(DiscCells), "WaterDisc");
             Texture2D ripples = ProceduralAssets.SaveTexture("WaterRipples", 256, 256, (u, v) =>
             {
                 // Whole-number wave counts across the tile keep it seamless.
@@ -40,9 +49,14 @@ namespace DragonflyHunter.EditorTools
                     + 0.08f * Mathf.Sin((u * 3f + v * 11f) * Mathf.PI * 2f + 0.4f);
                 return new Color(h, h, h, 1f);
             }, ProceduralAssets.TextureKind.NormalFromHeight, repeat: true);
+            pondMat = WaterMaterial("MarshWater", PondTint, ripples);
+            goalMat = WaterMaterial("MarshGoalWater", GoalTint, ripples);
+        }
 
-            Material pondMat = WaterMaterial("MarshWater", new Color(0.20f, 0.38f, 0.40f, 0.86f), rim, ripples);
-            Material goalMat = WaterMaterial("MarshGoalWater", new Color(0.16f, 0.50f, 0.56f, 0.86f), rim, ripples);
+        public static Result Build(Transform parent)
+        {
+            var result = new Result();
+            BuildAssets(out Mesh disc, out Material pondMat, out Material goalMat);
 
             var root = new GameObject("Water").transform;
             root.SetParent(parent, false);
@@ -216,60 +230,34 @@ namespace DragonflyHunter.EditorTools
             return renderer;
         }
 
-        /// <summary>A flat disc of diameter 1 facing up, UVs mapped straight across it so the rim mask lines up.</summary>
-        private static Mesh BuildDiscMesh(int segments)
+        /// <summary>
+        /// The MarshWater shader on a material asset (created or reused, so references to it hold): transparent, no
+        /// shadows, ripples from <paramref name="ripples"/>.
+        /// </summary>
+        private static Material WaterMaterial(string name, Color color, Texture2D ripples)
         {
-            var vertices = new Vector3[segments + 1];
-            var uv = new Vector2[segments + 1];
-            var normals = new Vector3[segments + 1];
-            var triangles = new int[segments * 3];
-            vertices[0] = Vector3.zero;
-            uv[0] = new Vector2(0.5f, 0.5f);
-            for (int i = 0; i < segments; i++)
+            Shader shader = Shader.Find(ShaderName);
+            if (shader == null)
             {
-                float a = i * Mathf.PI * 2f / segments;
-                vertices[i + 1] = new Vector3(Mathf.Cos(a) * 0.5f, 0f, Mathf.Sin(a) * 0.5f);
-                uv[i + 1] = new Vector2(0.5f + Mathf.Cos(a) * 0.5f, 0.5f + Mathf.Sin(a) * 0.5f);
-                triangles[i * 3] = 0;
-                triangles[i * 3 + 1] = 1 + (i + 1) % segments;
-                triangles[i * 3 + 2] = 1 + i;
+                Debug.LogError($"[MarshWaterBuilder] Shader {ShaderName} not found; is Assets/Art/Shaders/MarshWater.shader imported?");
+                return SceneBuildUtils.MakeMaterial(name, color);
             }
-            for (int i = 0; i < normals.Length; i++) normals[i] = Vector3.up;
-            var mesh = new Mesh { name = "WaterDisc", vertices = vertices, uv = uv, normals = normals, triangles = triangles };
-            mesh.RecalculateTangents();
-            mesh.RecalculateBounds();
-            return mesh;
-        }
-
-        /// <summary>URP Lit, transparent, glossy, with a static ripple normal and a sliding detail ripple on top.</summary>
-        private static Material WaterMaterial(string name, Color color, Texture2D rim, Texture2D ripples)
-        {
-            Material mat = SceneBuildUtils.MakeMaterial(name, color);
-            mat.SetTexture("_BaseMap", rim);
+            SceneBuildUtils.EnsureFolder(SceneBuildUtils.MaterialFolder);
+            string path = $"{SceneBuildUtils.MaterialFolder}/{name}.mat";
+            Material mat = UnityEditor.AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (mat == null)
+            {
+                mat = new Material(shader);
+                UnityEditor.AssetDatabase.CreateAsset(mat, path);
+            }
+            // Start clean: the old URP Lit keywords, tags and saved properties mean nothing to this shader.
+            var clean = new Material(shader);
+            UnityEditor.EditorUtility.CopySerialized(clean, mat);
+            Object.DestroyImmediate(clean);
+            mat.name = name;
             mat.SetColor("_BaseColor", color);
-            mat.SetFloat("_Smoothness", 0.88f);
-            mat.SetFloat("_Metallic", 0f);
-            mat.SetTexture("_BumpMap", ripples);
-            mat.SetFloat("_BumpScale", 0.25f);
-            mat.EnableKeyword("_NORMALMAP");
-            mat.SetTextureScale("_BaseMap", Vector2.one);
-            mat.SetTexture("_DetailNormalMap", ripples);
-            mat.SetFloat("_DetailNormalMapScale", 0.55f);
-            mat.SetTextureScale("_DetailAlbedoMap", new Vector2(5f, 5f));
-            mat.EnableKeyword("_DETAIL_MULX2");
-
-            mat.SetFloat("_Surface", 1f);
-            mat.SetFloat("_Blend", 0f);
-            mat.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
-            mat.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
-            mat.SetFloat("_SrcBlendAlpha", (float)BlendMode.One);
-            mat.SetFloat("_DstBlendAlpha", (float)BlendMode.OneMinusSrcAlpha);
-            mat.SetFloat("_ZWrite", 0f);
-            mat.SetOverrideTag("RenderType", "Transparent");
-            mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-            mat.renderQueue = (int)RenderQueue.Transparent;
-            mat.SetShaderPassEnabled("ShadowCaster", false);
-            mat.SetShaderPassEnabled("DepthOnly", false);
+            mat.SetTexture("_RippleMap", ripples);
+            mat.renderQueue = -1; // the shader's own Transparent queue
             UnityEditor.EditorUtility.SetDirty(mat);
             return mat;
         }

@@ -4,24 +4,21 @@ using UnityEngine;
 namespace DragonflyHunter.Core
 {
     /// <summary>
-    /// Keeps the marsh's water moving: slowly slides the ripple detail map across every water surface, so light
-    /// glints drift over the ponds. Works on runtime copies of the water materials, never the assets. The ripple
-    /// detail dims with the sun (<see cref="RippleScale"/>), so the ponds don't glow at night.
+    /// Calms the marsh's water as the light drains: the MarshWater shader scrolls its own two ripple layers, and this
+    /// sets their strength (<c>_RippleStrength</c>) from the key light every frame (<see cref="RippleScale"/>), so the
+    /// ponds shimmer in full sun and only faintly under the moon. Works on runtime copies of the water materials,
+    /// never the assets.
     /// </summary>
     public class WaterSurface : MonoBehaviour
     {
-        private static readonly int DetailMapId = Shader.PropertyToID("_DetailAlbedoMap");
-        private static readonly int DetailAlbedoScaleId = Shader.PropertyToID("_DetailAlbedoMapScale");
-        private static readonly int DetailNormalScaleId = Shader.PropertyToID("_DetailNormalMapScale");
+        private static readonly int RippleStrengthId = Shader.PropertyToID("_RippleStrength");
 
         [SerializeField] private Renderer[] surfaces = new Renderer[0];
-        [Tooltip("How fast the ripples slide, in texture tiles per second.")]
-        [SerializeField] private Vector2 rippleDrift = new Vector2(0.012f, 0.007f);
         [Tooltip("How much of the ripple detail is left with no sun at all (night).")]
         [SerializeField, Range(0f, 1f)] private float nightRipple = 0.2f;
 
         private readonly List<Material> instances = new List<Material>();
-        private readonly List<Vector2> detailScales = new List<Vector2>();
+        private readonly List<float> fullStrength = new List<float>();
         private MarshDayCycle cycle;
         private float dayKeyIntensity = 1f;
 
@@ -49,9 +46,7 @@ namespace DragonflyHunter.Core
                     copy = new Material(surface.sharedMaterial);
                     copies.Add(surface.sharedMaterial, copy);
                     instances.Add(copy);
-                    detailScales.Add(new Vector2(
-                        copy.HasProperty(DetailAlbedoScaleId) ? copy.GetFloat(DetailAlbedoScaleId) : 0f,
-                        copy.HasProperty(DetailNormalScaleId) ? copy.GetFloat(DetailNormalScaleId) : 0f));
+                    fullStrength.Add(copy.HasProperty(RippleStrengthId) ? copy.GetFloat(RippleStrengthId) : 0f);
                 }
                 surface.sharedMaterial = copy;
             }
@@ -71,17 +66,10 @@ namespace DragonflyHunter.Core
 
         private void Update()
         {
-            Vector2 offset = rippleDrift * Time.time;
-            offset.x = Mathf.Repeat(offset.x, 1f);
-            offset.y = Mathf.Repeat(offset.y, 1f);
             float ripple = cycle != null && cycle.KeyLight != null ? RippleScale(cycle.KeyLight.intensity, dayKeyIntensity, nightRipple) : 1f;
             for (int i = 0; i < instances.Count; i++)
             {
-                Material m = instances[i];
-                m.SetTextureOffset(DetailMapId, offset);
-                Vector2 full = detailScales[i];
-                if (full.x > 0f) m.SetFloat(DetailAlbedoScaleId, full.x * ripple);
-                if (full.y > 0f) m.SetFloat(DetailNormalScaleId, full.y * ripple);
+                if (fullStrength[i] > 0f) instances[i].SetFloat(RippleStrengthId, fullStrength[i] * ripple);
             }
         }
     }
