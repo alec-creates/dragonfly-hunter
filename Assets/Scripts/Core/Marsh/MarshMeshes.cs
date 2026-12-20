@@ -6,8 +6,8 @@ namespace DragonflyHunter.Core
 {
     /// <summary>
     /// Meshes for a generated marsh, built at runtime from its <see cref="MarshLayout"/>: the ground with a soil skirt
-    /// down the glass, flat pond water from each shoreline, swaying reed blades (the WindFoliage contract: uv.y 0 at the
-    /// base to 1 at the tip, uv.x a per-blade phase), and the four glass walls. Also paints the ground's colour map.
+    /// down the glass, swaying reed blades (the WindFoliage contract: uv.y 0 at the
+    /// base to 1 at the tip, uv.x a per-blade phase), and the four glass walls (pond water is <see cref="WaterGridMesh"/>). Also paints the ground's colour map.
     /// </summary>
     public static class MarshMeshes
     {
@@ -91,93 +91,9 @@ namespace DragonflyHunter.Core
             }
         }
 
-        /// <summary>
-        /// A pond's flat water at height <paramref name="y"/>: a fan from the centre to every shoreline point. UVs put the
-        /// shoreline on the unit circle, so a round rim mask fades the edge like the hand-made ponds.
-        /// </summary>
-        public static Mesh Pond(MarshPond pond, float y)
-        {
-            IReadOnlyList<Vector2> outline = pond.Outline;
-            int n = outline.Count;
-            var vertices = new Vector3[n + 1];
-            var uv = new Vector2[n + 1];
-            var normals = new Vector3[n + 1];
-            var triangles = new int[n * 3];
-            vertices[0] = new Vector3(pond.Center.x, y, pond.Center.y);
-            uv[0] = new Vector2(0.5f, 0.5f);
-            for (int i = 0; i < n; i++)
-            {
-                Vector2 p = outline[i];
-                vertices[i + 1] = new Vector3(p.x, y, p.y);
-                Vector2 d = p - pond.Center;
-                Vector2 dir = d.sqrMagnitude > 1e-6f ? d.normalized : Vector2.right;
-                uv[i + 1] = new Vector2(0.5f + dir.x * 0.5f, 0.5f + dir.y * 0.5f);
-                // The outline runs counter-clockwise seen from above; this winding faces up.
-                triangles[i * 3] = 0;
-                triangles[i * 3 + 1] = 1 + (i + 1) % n;
-                triangles[i * 3 + 2] = 1 + i;
-            }
-            for (int i = 0; i < normals.Length; i++) normals[i] = Vector3.up;
-            var mesh = new Mesh { name = "GeneratedPond", vertices = vertices, uv = uv, normals = normals, triangles = triangles };
-            mesh.RecalculateTangents();
-            mesh.RecalculateBounds();
-            return mesh;
-        }
-
         // A folded blade's rows: height fraction and width fraction at each.
         private static readonly float[] FoldRows = { 0f, 0.45f, 0.8f };
         private static readonly float[] FoldWidths = { 1f, 0.85f, 0.5f };
-
-        /// <summary>
-        /// Style B pond water: the shoreline fan split into <paramref name="rings"/> rings, the inner corners nudged along their spokes by a
-        /// seeded jitter and every face flat shaded with its normal tilted by <paramref name="tilt"/>, so the still,
-        /// flat surface glints facet by facet. UVs keep the round rim mask of <see cref="Pond"/>.
-        /// </summary>
-        public static Mesh FacetedPond(MarshPond pond, float y, int rings, float tilt, int seed)
-        {
-            IReadOnlyList<Vector2> outline = pond.Outline;
-            int n = outline.Count;
-            rings = Mathf.Max(1, rings);
-            var vertices = new List<Vector3>(n * rings + 1);
-            var uv = new List<Vector2>(vertices.Capacity);
-            var triangles = new List<int>(n * 3 * (2 * rings - 1));
-            vertices.Add(new Vector3(pond.Center.x, y, pond.Center.y));
-            uv.Add(new Vector2(0.5f, 0.5f));
-            for (int r = 1; r <= rings; r++)
-            {
-                float f = r / (float)rings;
-                for (int i = 0; i < n; i++)
-                {
-                    Vector2 d = outline[i] - pond.Center;
-                    // Inner rings wobble in and out along their spoke only, never past half a ring, so no face folds over.
-                    float along = r < rings ? f + (LowPolyMesh.Hash(seed, r * n + i, 1) - 0.5f) * (0.5f / rings) : f;
-                    Vector2 p = pond.Center + d * along;
-                    vertices.Add(new Vector3(p.x, y, p.y));
-                    Vector2 dir = d.sqrMagnitude > 1e-6f ? d.normalized : Vector2.right;
-                    uv.Add(new Vector2(0.5f + dir.x * 0.5f * f, 0.5f + dir.y * 0.5f * f));
-                }
-            }
-            for (int i = 0; i < n; i++)
-            {
-                triangles.Add(0); triangles.Add(1 + (i + 1) % n); triangles.Add(1 + i);
-            }
-            for (int r = 1; r < rings; r++)
-            {
-                int inner = 1 + (r - 1) * n;
-                int outer = 1 + r * n;
-                for (int i = 0; i < n; i++)
-                {
-                    int i1 = (i + 1) % n;
-                    triangles.Add(inner + i); triangles.Add(inner + i1); triangles.Add(outer + i);
-                    triangles.Add(inner + i1); triangles.Add(outer + i1); triangles.Add(outer + i);
-                }
-            }
-            var mesh = new Mesh { name = "GeneratedPond" };
-            mesh.SetVertices(vertices);
-            mesh.SetUVs(0, uv);
-            mesh.SetTriangles(triangles, 0);
-            return LowPolyMesh.Facet(mesh, tilt, seed);
-        }
 
         /// <summary>Collects reed blades and turns them into one mesh.</summary>
         public sealed class ReedBatch

@@ -47,13 +47,13 @@ namespace DragonflyHunter.Networking
         // Style B: a few faceted log and rock shapes, shared by every log and rock of a marsh.
         private const int PropVariants = 4;
         private const float GroundNormalTilt = 0.16f;
-        private const float WaterNormalTilt = 0.22f;
-        private const int WaterRings = 4;
         // Reed bases sink into shade like ambient occlusion inside a clump.
         private const float ReedBaseShade = 0.35f;
         // MothLarvaController keeps to a box this size round its habitat's centre.
         private static readonly Vector2 LarvaReach = new Vector2(10f, 14f);
         private static readonly Vector2 MeadowReach = new Vector2(11f, 15f);
+        // Pond smoothness: how tight MarshWater's sun and moon glints are (1 a pin-point, 0 a broad sheen).
+        private const float WaterGlint = 0.88f;
         // The scene's hand-made scenery under the "Marsh" root that the generated marsh replaces.
         private static readonly string[] ReplacedScenery = { "Water", "LilyPads", "WaterStriders", "Foliage", "Landmarks" };
 
@@ -436,15 +436,15 @@ namespace DragonflyHunter.Networking
             water.SetActive(false); // WaterSurface takes its renderers on Awake
             water.transform.SetParent(root, false);
             var surfaces = new Renderer[Layout.Ponds.Count];
-            Material murky = Own(Recolored(look.Water, palette.water, 0.6f));
-            Material goalMurky = Own(Recolored(look.GoalWater, palette.goalWater, 0.6f));
+            Material murky = Own(Recolored(look.Water, palette.water, WaterGlint));
+            Material goalMurky = Own(Recolored(look.GoalWater, palette.goalWater, WaterGlint));
             for (int i = 0; i < Layout.Ponds.Count; i++)
             {
                 MarshPond pond = Layout.Ponds[i];
                 // A hair apart in height, so two surfaces can never flicker.
                 float y = MarshLayoutQueries.WaterLevel(Layout, pond) + i * 0.002f;
                 GameObject surface = MeshObject(i == goal ? "BetterPondWater" : "Pond", water.transform,
-                    Own(MarshMeshes.FacetedPond(pond, y, WaterRings, WaterNormalTilt, unchecked(Layout.Seed * 17 + i))),
+                    Own(WaterGridMesh.Pond(pond, y)),
                     i == goal ? goalMurky : murky);
                 var renderer = surface.GetComponent<MeshRenderer>();
                 renderer.shadowCastingMode = ShadowCastingMode.Off;

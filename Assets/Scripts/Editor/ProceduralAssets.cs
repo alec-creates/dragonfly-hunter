@@ -67,6 +67,28 @@ namespace DragonflyHunter.EditorTools
         }
 
         /// <summary>
+        /// Saves a generated mesh as an asset, overwriting the one of that name in place when it exists, so scenes and
+        /// prefabs that already use it keep their reference (its GUID stays). Returns the saved asset.
+        /// </summary>
+        public static Mesh SaveMeshInPlace(Mesh mesh, string name)
+        {
+            SceneBuildUtils.EnsureFolder(MeshFolder);
+            string path = $"{MeshFolder}/{name}.asset";
+            Mesh existing = AssetDatabase.LoadAssetAtPath<Mesh>(path);
+            if (existing == null)
+            {
+                AssetDatabase.CreateAsset(mesh, path);
+                return mesh;
+            }
+            existing.Clear();
+            EditorUtility.CopySerialized(mesh, existing);
+            existing.name = name;
+            UnityEngine.Object.DestroyImmediate(mesh);
+            EditorUtility.SetDirty(existing);
+            return existing;
+        }
+
+        /// <summary>
         /// Writes a mono 16-bit WAV, unless one is already there: a sound someone has replaced by hand is kept.
         /// Returns the imported clip.
         /// </summary>

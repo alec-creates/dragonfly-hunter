@@ -63,32 +63,6 @@ namespace DragonflyHunter.Tests.EditMode
         }
 
         [Test]
-        public void PondWaterIsAFlatFanOverTheShorelineFacingUp()
-        {
-            MarshLayout layout = Generate(1337);
-            MarshPond pond = layout.Ponds[0];
-            Mesh mesh = MarshMeshes.Pond(pond, 0.25f);
-            try
-            {
-                Assert.AreEqual(pond.Outline.Count + 1, mesh.vertexCount);
-                Assert.AreEqual(pond.Outline.Count * 3, mesh.triangles.Length);
-                foreach (Vector3 v in mesh.vertices) Assert.AreEqual(0.25f, v.y, 1e-5f);
-                int[] t = mesh.triangles;
-                Vector3[] p = mesh.vertices;
-                for (int i = 0; i < t.Length; i += 3)
-                {
-                    Vector3 n = Vector3.Cross(p[t[i + 1]] - p[t[i]], p[t[i + 2]] - p[t[i]]);
-                    Assert.Greater(n.y, 0f, "triangle " + i / 3 + " faces up");
-                }
-                foreach (Vector2 uv in mesh.uv) Assert.LessOrEqual((uv - new Vector2(0.5f, 0.5f)).magnitude, 0.5f + 1e-4f);
-            }
-            finally
-            {
-                Object.DestroyImmediate(mesh);
-            }
-        }
-
-        [Test]
         public void ReedBladesFollowTheWindFoliageContract()
         {
             var batch = new MarshMeshes.ReedBatch();
@@ -152,38 +126,6 @@ namespace DragonflyHunter.Tests.EditMode
                 Assert.AreEqual(Mathf.RoundToInt(layout.Bounds.width), a.width);
                 Assert.AreEqual(Mathf.RoundToInt(layout.Bounds.height), a.height);
                 CollectionAssert.AreEqual(a.GetPixels32(), b.GetPixels32());
-            }
-            finally
-            {
-                Object.DestroyImmediate(a);
-                Object.DestroyImmediate(b);
-            }
-        }
-
-        [Test]
-        public void FacetedPondWaterIsSeededFlatShadedAndFacesUp()
-        {
-            MarshLayout layout = Generate(1337);
-            MarshPond pond = layout.Ponds[0];
-            Mesh a = MarshMeshes.FacetedPond(pond, 0.25f, 4, 0.2f, 11);
-            Mesh b = MarshMeshes.FacetedPond(pond, 0.25f, 4, 0.2f, 11);
-            try
-            {
-                CollectionAssert.AreEqual(a.vertices, b.vertices);
-                CollectionAssert.AreEqual(a.normals, b.normals);
-                int n = pond.Outline.Count;
-                Assert.AreEqual(n * (2 * 4 - 1) * 3, a.triangles.Length);
-                Assert.AreEqual(a.triangles.Length, a.vertexCount, "flat shaded");
-                int[] t = a.triangles;
-                Vector3[] p = a.vertices;
-                for (int i = 0; i < t.Length; i += 3)
-                {
-                    Assert.AreEqual(0.25f, p[t[i]].y, 1e-5f);
-                    Vector3 face = Vector3.Cross(p[t[i + 1]] - p[t[i]], p[t[i + 2]] - p[t[i]]);
-                    Assert.Greater(face.y, 0f, "triangle " + i / 3 + " faces up");
-                    Assert.Greater(a.normals[t[i]].y, 0.9f, "the tilt only glints");
-                }
-                foreach (Vector2 uv in a.uv) Assert.LessOrEqual((uv - new Vector2(0.5f, 0.5f)).magnitude, 0.5f + 1e-4f);
             }
             finally
             {
