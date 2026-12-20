@@ -61,6 +61,7 @@ namespace DragonflyHunter.Networking
         // Palette-coloured copies of the hand-placed scene's grass and reed materials; they outlive marsh rebuilds.
         private readonly Dictionary<Material, Material> sceneFoliage = new Dictionary<Material, Material>();
         private readonly List<Vector2> items = new List<Vector2>();
+        private readonly List<Vector2> hotspots = new List<Vector2>();
         // Each habitat's height above the ground, from the hand-made scene, kept when it moves.
         private readonly Dictionary<HabitatZone, float> habitatLift = new Dictionary<HabitatZone, float>();
         private readonly MarshAmbientLife ambient = new MarshAmbientLife();
@@ -271,6 +272,9 @@ namespace DragonflyHunter.Networking
             live.AdjustAdultStart = safeAdultStart;
             MarshNpcSpawner npcs = FindInScene<MarshNpcSpawner>();
             if (npcs != null) npcs.UseSpawnZones(Layout);
+            MarshHotspots.Collect(Layout, hotspots);
+            FlySpawner[] flySpawners = FindObjectsByType<FlySpawner>(FindObjectsInactive.Exclude);
+            for (int i = 0; i < flySpawners.Length; i++) flySpawners[i].UseHotspots(hotspots);
             RestartLarva();
             hazardsPlanted = false;
             foodScanned = false;

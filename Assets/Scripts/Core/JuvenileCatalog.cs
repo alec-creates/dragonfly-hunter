@@ -6,7 +6,7 @@ namespace DragonflyHunter.Core
     /// The juveniles a lineage can start as, one row per species that has a playable juvenile body. Species Select
     /// offers only these species; the marsh and the network glue read <see cref="JuvenileDefinition.SharedOnline"/> (every
     /// juvenile is seen by the other players in an online marsh), and <see cref="JuvenilePacing"/> reads each row's food
-    /// budget for the roughly two-minute opening feeding frenzy. Adding a juvenile is a row here plus its body in the live marsh.
+    /// budget for the 35 to 45 second opening feeding frenzy. Adding a juvenile is a row here plus its body in the live marsh.
     /// </summary>
     public static class JuvenileCatalog
     {
@@ -20,9 +20,9 @@ namespace DragonflyHunter.Core
                 Habitat = "the birth pond",
                 SharedOnline = true,
                 MoltsInCover = true,
-                // Tadpoles flee, so each takes a short chase.
-                FoodToMolt = 12,
-                SecondsPerFood = 8.5f,
+                // Tadpoles flee, but they school round the nymph, so each is a short chase.
+                FoodToMolt = 8,
+                SecondsPerFood = 5f,
             },
             new JuvenileDefinition
             {
@@ -33,8 +33,8 @@ namespace DragonflyHunter.Core
                 SharedOnline = true,
                 MoltsInCover = false,
                 // Leaves stand still but the larva crawls slowly between them.
-                FoodToMolt = 10,
-                SecondsPerFood = 10f,
+                FoodToMolt = 7,
+                SecondsPerFood = 5.5f,
             },
             new JuvenileDefinition
             {
@@ -45,8 +45,8 @@ namespace DragonflyHunter.Core
                 SharedOnline = true,
                 MoltsInCover = true,
                 // An ambush hunter: fewer, slower catches, each worth more.
-                FoodToMolt = 8,
-                SecondsPerFood = 13f,
+                FoodToMolt = 6,
+                SecondsPerFood = 6.5f,
             },
         };
 

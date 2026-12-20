@@ -8,18 +8,29 @@ namespace DragonflyHunter.Nymph
     /// Keeps the mantis nymph's prey alive on the ground of its reeds: a few springtails (<see cref="SpringtailMotion"/>)
     /// made from primitives, so no prefab is needed. Each is set on the reed ground the nymph walks on
     /// (<see cref="MantisNymphController.GroundAt"/>) and drawn large and warm-coloured so it reads against reeds and mud. Each is a <see cref="Prey"/>, so a catch pays growth and Evolution
-    /// Points like a tadpole. Runs only while it is enabled (the live marsh switches it on for the mantis nymph stage)
+    /// Points like a tadpole. While the nymph is in play they appear in small clusters on a ring round it
+    /// (<see cref="FeedingFrenzyPlacement"/>) and any that hop far off are moved back near it, so the feeding frenzy is
+    /// always a few steps from the next bite. Runs only while it is enabled (the live marsh switches it on for the mantis nymph stage)
     /// and clears its springtails when switched off. Like the pond's prey, they exist only on this player's machine.
     /// </summary>
     public class ReedCritterSpawner : MonoBehaviour
     {
         [SerializeField] private HabitatZone reeds;
         [SerializeField] private MantisNymphController nymph;
-        [SerializeField] private int targetCount = 7;
-        [SerializeField] private float respawnDelay = 2f;
+        [SerializeField] private int targetCount = 8;
+        [SerializeField] private float respawnDelay = 1.2f;
         [Tooltip("Springtails also wander this many metres past the reeds.")]
         [SerializeField] private float margin = 3f;
-        [SerializeField] private float minDistanceFromNymph = 4f;
+        [SerializeField] private float minDistanceFromNymph = 2.5f;
+        [Header("Feeding frenzy")]
+        [Tooltip("Farthest a cluster's centre spawns from the nymph.")]
+        [SerializeField] private float clusterRingMax = 5.5f;
+        [Tooltip("Springtails in one cluster spawn within this many metres of its centre.")]
+        [SerializeField] private float clusterSpread = 1f;
+        [SerializeField, Min(1)] private int clusterSize = 3;
+        [Tooltip("Springtails farther than this from the nymph are moved back to a cluster near it.")]
+        [SerializeField] private float strandedDistance = 9f;
+        [SerializeField] private float strandedCheckSeconds = 1f;
         [Tooltip("Body colour: warm and bright, so it stands out from the green reeds and brown mud.")]
         [SerializeField] private Color color = new Color(1f, 0.72f, 0.16f);
         [SerializeField] private Color headColor = new Color(0.16f, 0.1f, 0.06f);
@@ -31,6 +42,9 @@ namespace DragonflyHunter.Nymph
         private Material material;
         private Material headMaterial;
         private float respawnLeft;
+        private float strandedLeft;
+        private Vector2 clusterCentre;
+        private int clusterLeft;
 
         public int AliveCount => alive.Count;
 
@@ -65,6 +79,7 @@ namespace DragonflyHunter.Nymph
 
         private void Update()
         {
+            ReturnStranded();
             if (alive.Count >= targetCount) return;
             respawnLeft -= Time.deltaTime;
             if (respawnLeft > 0f) return;
@@ -77,22 +92,58 @@ namespace DragonflyHunter.Nymph
         private void Spawn()
         {
             if (reeds == null) return;
-            Vector3 centre = reeds.transform.position;
-            Vector3 half = HalfSize;
-            Vector3 position = centre;
             bool avoid = MantisNymphController.IsInPlay(nymph);
-            for (int attempt = 0; attempt < 10; attempt++)
-            {
-                position = centre + new Vector3(Random.Range(-half.x, half.x), 0f, Random.Range(-half.z, half.z));
-                if (!avoid) break;
-                Vector3 to = position - nymph.transform.position;
-                to.y = 0f;
-                if (to.sqrMagnitude >= minDistanceFromNymph * minDistanceFromNymph) break;
-            }
-
-            Prey prey = Make(Grounded(position, avoid));
+            Prey prey = Make(Grounded(avoid ? NextClusterPoint() : ScatterPoint(), avoid));
             prey.Caught += OnCaught;
             alive.Add(prey);
+        }
+
+        private Vector3 ScatterPoint()
+        {
+            Vector3 centre = reeds.transform.position;
+            Vector3 half = HalfSize;
+            return centre + new Vector3(Random.Range(-half.x, half.x), 0f, Random.Range(-half.z, half.z));
+        }
+
+        // The next member of the current cluster round the nymph, inside the reeds (plus margin).
+        private Vector3 NextClusterPoint()
+        {
+            Vector3 at = nymph.transform.position;
+            if (clusterLeft <= 0)
+            {
+                float ringMin = Mathf.Min(minDistanceFromNymph, clusterRingMax);
+                clusterCentre = FeedingFrenzyPlacement.ClusterCentre(new Vector2(at.x, at.z), ringMin, clusterRingMax, Random.value, Random.value);
+                clusterLeft = clusterSize;
+            }
+            clusterLeft--;
+            Vector2 point = FeedingFrenzyPlacement.Member(clusterCentre, clusterSpread, Random.value, Random.value);
+            Vector3 c = reeds.transform.position;
+            Vector3 half = HalfSize;
+            point = FeedingFrenzyPlacement.ClampToBox(point, new Vector2(c.x, c.z), new Vector2(half.x, half.z));
+            return new Vector3(point.x, 0f, point.y);
+        }
+
+        // Springtails that hopped far from the nymph rejoin a cluster near it, out of view.
+        private void ReturnStranded()
+        {
+            if (reeds == null || !MantisNymphController.IsInPlay(nymph)) return;
+            strandedLeft -= Time.deltaTime;
+            if (strandedLeft > 0f) return;
+            strandedLeft = strandedCheckSeconds;
+            Vector3 at = nymph.transform.position;
+            var hunter = new Vector2(at.x, at.z);
+            for (int i = alive.Count - 1; i >= 0; i--)
+            {
+                Prey prey = alive[i];
+                if (prey == null)
+                {
+                    alive.RemoveAt(i);
+                    continue;
+                }
+                Vector3 p = prey.transform.position;
+                if (FeedingFrenzyPlacement.IsStranded(new Vector2(p.x, p.z), hunter, strandedDistance))
+                    prey.Relocate(Grounded(NextClusterPoint(), true));
+            }
         }
 
         /// <summary>

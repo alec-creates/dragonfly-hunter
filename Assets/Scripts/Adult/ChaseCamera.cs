@@ -55,6 +55,15 @@ namespace DragonflyHunter.Adult
         private readonly RaycastHit[] hits = new RaycastHit[16];
         private CreatureSize followedSize;
         private Transform sizedTarget;
+        // Molt handoff: the pose the camera had when the adult first appeared, eased out over blendSeconds.
+        private float blendPending;
+        private float blendSeconds;
+        private float blendElapsed;
+        private Vector3 blendFromPosition;
+        private Quaternion blendFromRotation;
+        private float blendFromFov;
+        private Vector3 appliedBlendOffset;
+        private float appliedBlendFov;
 
         public void SetTarget(DragonflyController newTarget)
         {
@@ -116,6 +125,20 @@ namespace DragonflyHunter.Adult
             if (seconds > 0f) holdUntil = Mathf.Max(holdUntil, Time.unscaledTime + seconds);
         }
 
+        /// <summary>
+        /// Eases in from wherever the camera is now (the juvenile camera's last view at a molt) to the follow over
+        /// <paramref name="seconds"/>, instead of cutting. The blend starts on the first frame there is a bug to follow,
+        /// so a networked adult that arrives a moment later still gets the whole glide.
+        /// </summary>
+        public void BlendFromCurrent(float seconds)
+        {
+            blendPending = Mathf.Max(0f, seconds);
+            blendSeconds = 0f;
+        }
+
+        /// <summary>True while a <see cref="BlendFromCurrent"/> glide is waiting for its bug or still easing.</summary>
+        public bool IsBlending => blendPending > 0f || blendSeconds > 0f;
+
         /// <summary>Widens fov and pitches the camera. The larger request wins until it decays.</summary>
         public void KickFov(float degrees, float pitchDegrees)
         {
@@ -131,6 +154,7 @@ namespace DragonflyHunter.Adult
 
         private void OnDisable()
         {
+            ClearBlend();
             ClearFeel();
             ClearReedPart();
         }
@@ -168,9 +192,12 @@ namespace DragonflyHunter.Adult
                 return;
             }
 
-            // Pull last frame's shake off before the follow, or SmoothDamp treats it as real movement.
-            transform.position -= appliedOffset;
-            float unshakenFov = cam.fieldOfView - appliedFovKick;
+            // Pull last frame's shake and handoff blend off before the follow, or SmoothDamp treats them as real movement.
+            transform.position -= appliedOffset + appliedBlendOffset;
+            float unshakenFov = cam.fieldOfView - appliedFovKick - appliedBlendFov;
+            appliedBlendOffset = Vector3.zero;
+            appliedBlendFov = 0f;
+            StartPendingBlend(unshakenFov);
 
             Quaternion look = followed.LookRotation;
             Vector3 pivot = followed.transform.position;
@@ -207,6 +234,50 @@ namespace DragonflyHunter.Adult
             appliedFovKick = fovKick;
             cam.fieldOfView = unshakenFov + appliedFovKick;
             fovKick = Decay(fovKick);
+            ApplyBlend();
+        }
+
+        private void StartPendingBlend(float fov)
+        {
+            if (!(blendPending > 0f)) return;
+            blendSeconds = blendPending;
+            blendPending = 0f;
+            blendElapsed = 0f;
+            blendFromPosition = transform.position;
+            blendFromRotation = transform.rotation;
+            blendFromFov = fov;
+        }
+
+        // Lays the remaining part of the handoff over the finished follow pose; LateUpdate takes it off next frame.
+        private void ApplyBlend()
+        {
+            if (!(blendSeconds > 0f)) return;
+            blendElapsed += Time.deltaTime;
+            float t = MoltTransition.Ease(blendElapsed / blendSeconds);
+            if (t >= 1f)
+            {
+                blendSeconds = 0f;
+                return;
+            }
+            Vector3 followed = transform.position;
+            Vector3 blended = Vector3.Lerp(blendFromPosition, followed, t);
+            appliedBlendOffset = blended - followed;
+            transform.position = blended;
+            transform.rotation = Quaternion.Slerp(blendFromRotation, transform.rotation, t);
+            float fov = cam.fieldOfView;
+            float blendedFov = Mathf.Lerp(blendFromFov, fov, t);
+            appliedBlendFov = blendedFov - fov;
+            cam.fieldOfView = blendedFov;
+        }
+
+        private void ClearBlend()
+        {
+            transform.position -= appliedBlendOffset;
+            if (cam != null) cam.fieldOfView -= appliedBlendFov;
+            appliedBlendOffset = Vector3.zero;
+            appliedBlendFov = 0f;
+            blendPending = 0f;
+            blendSeconds = 0f;
         }
 
         // The rig camera: the look turns slowly, the camera eases toward its spot behind, is pulled in by anything solid

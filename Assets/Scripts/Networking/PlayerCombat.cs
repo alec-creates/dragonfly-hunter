@@ -65,6 +65,11 @@ namespace DragonflyHunter.Networking
         private const float CutGraceSeconds = 0.4f;
 
         private readonly BugVitals vitals = new BugVitals();
+        // Host only: the owner's hatch quirk vitality, sent with its spawn request.
+        private float hatchVitalityScale = 1f;
+
+        /// <summary>Host only, before spawning: the vitality scale of the owner's <see cref="HatchQuirk"/> for this life.</summary>
+        public void SetHatchVitality(float scale) => hatchVitalityScale = scale > 0f ? scale : 1f;
         private IMarshBug bug;
         private IPartBuildCarrier wearer;
         private IChaseTarget mover;
@@ -234,7 +239,7 @@ namespace DragonflyHunter.Networking
             if (!vitals.Hatched)
             {
                 if (!bug.IsHuntable) return;
-                vitals.Hatch(MarshStrikes.IdOf(transform), bug.LineageId, bug.Species, LifeStageId.Adult, true);
+                vitals.Hatch(MarshStrikes.IdOf(transform), bug.LineageId, bug.Species, LifeStageId.Adult, true, hatchVitalityScale);
             }
             float dt = Time.deltaTime;
             vitals.Tick(dt, sharedFleeing.Value, sharedAbsorbs.Value);

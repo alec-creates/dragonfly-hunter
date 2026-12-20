@@ -94,7 +94,7 @@ namespace DragonflyHunter.Networking
             if (!vitals.Hatched)
             {
                 if (!IsHuntable) return;
-                vitals.Hatch(MarshStrikes.IdOf(transform), LineageId, Species, LifeStageId.Adult, true);
+                vitals.Hatch(MarshStrikes.IdOf(transform), LineageId, Species, LifeStageId.Adult, true, Traits.VitalityScale);
             }
             // A death ends this body's life; the next one hatches fresh.
             if (RunState.Instance != null && RunState.Instance.IsDead)

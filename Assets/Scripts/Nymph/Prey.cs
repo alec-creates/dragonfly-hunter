@@ -54,6 +54,13 @@ namespace DragonflyHunter.Nymph
         /// <summary>Centre of the pond this prey keeps to. Set by its spawner; the origin for prey placed by hand.</summary>
         public Vector3 ArenaCentre { get; set; }
 
+        /// <summary>Moves the prey somewhere new at once, such as back near the juvenile from far off.</summary>
+        public void Relocate(Vector3 position)
+        {
+            transform.position = position;
+            if (body != null) body.position = position;
+        }
+
         private Rigidbody body;
         private bool ownsHeight;
         private NymphController threat;

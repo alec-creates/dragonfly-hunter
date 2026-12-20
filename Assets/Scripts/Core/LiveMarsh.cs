@@ -239,6 +239,7 @@ namespace DragonflyHunter.Core
             Quaternion facing = Quaternion.Euler(0f, UnityEngine.Random.Range(0f, 360f), 0f);
 
             Stage = first;
+            if (GameSession.Exists) GameSession.Instance.RollHatchQuirk();
             ApplyStage();
             current?.juvenileLife?.BeginLife(start, facing);
 

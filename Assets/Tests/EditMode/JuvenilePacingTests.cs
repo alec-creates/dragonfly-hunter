@@ -12,12 +12,12 @@ namespace DragonflyHunter.Tests.EditMode
         [TestCase(SpeciesId.Dragonfly)]
         [TestCase(SpeciesId.Moth)]
         [TestCase(SpeciesId.PrayingMantis)]
-        public void AnActiveFeedingFrenzyMoltsInNinetyToOneHundredTwentySeconds(SpeciesId species)
+        public void AnActiveFeedingFrenzyMoltsInThirtyFiveToFortyFiveSeconds(SpeciesId species)
         {
             float seconds = JuvenilePacing.SecondsToMolt(species);
             Assert.That(seconds, Is.InRange(JuvenilePacing.TargetMinSeconds, JuvenilePacing.TargetMaxSeconds), species.ToString());
-            Assert.AreEqual(90f, JuvenilePacing.TargetMinSeconds);
-            Assert.AreEqual(120f, JuvenilePacing.TargetMaxSeconds);
+            Assert.AreEqual(35f, JuvenilePacing.TargetMinSeconds);
+            Assert.AreEqual(45f, JuvenilePacing.TargetMaxSeconds);
         }
 
         [TestCase(SpeciesId.Dragonfly)]
@@ -60,9 +60,9 @@ namespace DragonflyHunter.Tests.EditMode
         public void TheHudLabelCountsFoodTowardTheMolt()
         {
             float perFood = JuvenilePacing.GrowthPerFood(SpeciesId.Dragonfly, SceneGrowthToMolt);
-            Assert.AreEqual("Molt 0/12", JuvenilePacing.ProgressLabel(0f, SceneGrowthToMolt, perFood));
-            Assert.AreEqual("Molt 5/12", JuvenilePacing.ProgressLabel(perFood * 5f, SceneGrowthToMolt, perFood));
-            Assert.AreEqual("Molt 12/12", JuvenilePacing.ProgressLabel(SceneGrowthToMolt * 3f, SceneGrowthToMolt, perFood), "capped at a full bar");
+            Assert.AreEqual("Molt 0/8", JuvenilePacing.ProgressLabel(0f, SceneGrowthToMolt, perFood));
+            Assert.AreEqual("Molt 5/8", JuvenilePacing.ProgressLabel(perFood * 5f, SceneGrowthToMolt, perFood));
+            Assert.AreEqual("Molt 8/8", JuvenilePacing.ProgressLabel(SceneGrowthToMolt * 3f, SceneGrowthToMolt, perFood), "capped at a full bar");
             // Quick Test Mode pays a tadpole's growth toward a three-tadpole bar.
             Assert.AreEqual("Molt 1/3", JuvenilePacing.ProgressLabel(10f, 30f, 10f));
         }
