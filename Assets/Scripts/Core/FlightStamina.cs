@@ -49,7 +49,8 @@ namespace DragonflyHunter.Core
         /// <summary>A dart takes what is there: it has its own charges, so tiredness never refuses one.</summary>
         public void SpendDart() => Spend(dartCost);
 
-        public void Tick(float deltaTime, bool perched)
+        /// <param name="perchRegenScale">Multiplies the perch recovery only (<see cref="InstinctId.SunWarmUp"/>).</param>
+        public void Tick(float deltaTime, bool perched, float perchRegenScale = 1f)
         {
             if (!(deltaTime > 0f) || float.IsInfinity(deltaTime)) return;
             if (delayLeft > 0f)
@@ -58,7 +59,7 @@ namespace DragonflyHunter.Core
                 delayLeft -= waited;
                 deltaTime -= waited;
             }
-            Level = Math.Min(1f, Level + (perched ? perchRegen : airRegen) * deltaTime);
+            Level = Math.Min(1f, Level + (perched ? perchRegen * perchRegenScale : airRegen) * deltaTime);
         }
 
         /// <summary>Rested again: a new life.</summary>

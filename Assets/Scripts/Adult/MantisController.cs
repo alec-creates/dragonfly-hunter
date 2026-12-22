@@ -114,6 +114,7 @@ namespace DragonflyHunter.Adult
             facing = lookYaw = transform.eulerAngles.y;
             lastPosition = transform.position;
             LifeGrowth.Ensure(gameObject);
+            MorphLook.Ensure(gameObject);
         }
 
         private void OnEnable()

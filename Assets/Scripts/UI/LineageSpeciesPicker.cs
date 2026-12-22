@@ -108,7 +108,7 @@ namespace DragonflyHunter.UI
             }
             if (page == Page.Loadout)
             {
-                switch (loadouts.Draw(nav))
+                switch (loadouts.Draw(nav, session.Bloodline, session.SaveBloodline))
                 {
                     case BlueprintLoadoutPanel.Result.Back: ShowSpecies(); break;
                     case BlueprintLoadoutPanel.Result.Hatch: Hatch(loadouts.Species, loadouts.PickedKey); break;
@@ -127,7 +127,7 @@ namespace DragonflyHunter.UI
             session.Parts.LoadLoadout(session.Lineage, species).Build.CopyPartIds(slotIds);
             CreatureBuildStore store = CreatureBuildStore.AtPersistentData();
             loadouts.Open(species, BlueprintRunLoadout.Options(store, species, slotIds, UnlockClaim.From(session.Parts)),
-                BlueprintRunLoadout.SelectedKey(store, species));
+                BlueprintRunLoadout.SelectedKey(store, species), session.Bloodline);
             page = Page.Loadout;
             nav.Reset(loadouts.FirstFocus);
         }

@@ -55,6 +55,9 @@ namespace DragonflyHunter.Networking
         // Gene Samples in the owner's abdomen, so every machine can light up a loaded bug.
         private readonly NetworkVariable<byte> sharedSamples =
             new NetworkVariable<byte>(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+        // The owner wears the marsh's apex crown (MarshTerritory), so nobody else claims it meanwhile.
+        private readonly NetworkVariable<bool> sharedCrown =
+            new NetworkVariable<bool>(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
 
         private const ulong NoHolder = ulong.MaxValue;
 
@@ -97,6 +100,9 @@ namespace DragonflyHunter.Networking
 
         /// <summary>Gene Samples the owner carries, readable on every machine.</summary>
         public int CarriedSamples => sharedSamples.Value;
+
+        /// <summary>True while the owner holds the apex territory, readable on every machine.</summary>
+        public bool WearsApexCrown => sharedCrown.Value;
 
         /// <summary>Synced vitality, readable on every machine. Zero before the host hatches the vitals.</summary>
         public float Vitality => sharedVitality.Value;
@@ -186,6 +192,13 @@ namespace DragonflyHunter.Networking
             if (!IsSpawned || !IsOwner) return;
             byte value = (byte)Mathf.Clamp(count, 0, byte.MaxValue);
             if (sharedSamples.Value != value) sharedSamples.Value = value;
+        }
+
+        /// <summary>Owner: shares whether this player holds the apex territory. Repeats cost nothing.</summary>
+        public void SetApexCrown(bool worn)
+        {
+            if (!IsSpawned || !IsOwner) return;
+            if (sharedCrown.Value != worn) sharedCrown.Value = worn;
         }
 
         /// <summary>Owner: asks the host to drop <paramref name="sample"/> as a Gene Pod at <paramref name="position"/>.</summary>

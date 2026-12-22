@@ -74,15 +74,19 @@ namespace DragonflyHunter.UI
             return Mathf.Clamp(value, min, max);
         }
 
-        /// <summary>A labelled row of mutually exclusive choices. Left/right switch it while focused.</summary>
-        public static int Choice(UiNav nav, Rect row, string label, string[] options, int selected)
+        /// <summary>
+        /// A labelled row of mutually exclusive choices. Left/right switch it while focused. Options marked in
+        /// <paramref name="locked"/> are greyed, cannot be clicked, and are stepped over.
+        /// </summary>
+        public static int Choice(UiNav nav, Rect row, string label, string[] options, int selected,
+                                 bool[] locked = null, float labelShare = 0.36f)
         {
             int id = nav.Item(row);
             bool focused = nav.IsFocused(id);
             if (focused) UiTheme.Fill(row, UiTheme.Hover, UiTheme.S(6f));
 
             float pad = UiTheme.S(16f);
-            float labelWidth = row.width * 0.36f;
+            float labelWidth = row.width * labelShare;
             UiTheme.Label(new Rect(row.x + pad, row.y, labelWidth, row.height), label, Middle(UiTheme.Body), UiTheme.Text);
 
             float x = row.x + pad + labelWidth;
@@ -94,9 +98,10 @@ namespace DragonflyHunter.UI
             {
                 var cell = new Rect(x + i * width, y, width, height);
                 bool on = i == selected;
+                bool open = locked == null || !locked[i];
                 if (on) UiTheme.Fill(cell, focused ? UiTheme.Accent : UiTheme.Text, UiTheme.S(6f));
-                UiTheme.Label(cell, options[i], UiTheme.ButtonText, on ? UiTheme.Ink : UiTheme.Muted);
-                if (GUI.Button(cell, GUIContent.none, GUIStyle.none) && i != selected)
+                UiTheme.Label(cell, options[i], UiTheme.ButtonText, on ? UiTheme.Ink : open ? UiTheme.Muted : UiTheme.Faint);
+                if (GUI.Button(cell, GUIContent.none, GUIStyle.none) && i != selected && open)
                 {
                     nav.SetFocus(id);
                     selected = i;
@@ -106,7 +111,9 @@ namespace DragonflyHunter.UI
             int side = nav.Horizontal(id);
             if (side != 0)
             {
-                int next = Mathf.Clamp(selected + side, 0, options.Length - 1);
+                int next = selected + side;
+                while (next >= 0 && next < options.Length && locked != null && locked[next]) next += side;
+                if (next < 0 || next >= options.Length) next = selected;
                 if (next != selected) UiSound.Click();
                 selected = next;
             }

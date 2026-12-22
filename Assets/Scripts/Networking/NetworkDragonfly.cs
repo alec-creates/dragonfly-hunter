@@ -84,8 +84,8 @@ namespace DragonflyHunter.Networking
         /// <summary>The owner's real velocity. Puppets have a kinematic body, so their own velocity reads zero.</summary>
         public Vector3 Velocity => IsOwner ? controller.Velocity : sharedVelocity.Value;
 
-        /// <summary>How far birds can spot this player, from its own camouflage and parts visibility. Birds run on the host, whose lineage differs.</summary>
-        public float BirdDetectScale => IsOwner ? Traits.BirdSpotScale : sharedBirdDetect.Value;
+        /// <summary>How far birds can spot this player, from its own camouflage, parts visibility and Silent Perch. Birds run on the host, whose lineage differs.</summary>
+        public float BirdDetectScale => IsOwner ? LocalInstincts.BirdSpotScale(controller.IsPerched) : sharedBirdDetect.Value;
 
         /// <summary>True while this player's Molt Husk burst is stunning the predators hunting it.</summary>
         public bool StunsPredators => IsOwner ? LocalStun : sharedStun.Value;
@@ -222,7 +222,7 @@ namespace DragonflyHunter.Networking
             bool stun = LocalStun;
             if (sharedStun.Value != stun) sharedStun.Value = stun;
 
-            float detect = Traits.BirdSpotScale;
+            float detect = BirdDetectScale;
             if (!Mathf.Approximately(sharedBirdDetect.Value, detect)) sharedBirdDetect.Value = detect;
 
             bool perched = controller.IsPerched;

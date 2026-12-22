@@ -42,7 +42,7 @@ namespace DragonflyHunter.Adult
         {
             if (controller == null || !controller.IsFlownHere) return;
             if (GameSession.GameplayPaused || FlightInput.Suppressed) return;
-            stamina.Tick(Time.deltaTime, controller.IsPerched);
+            stamina.Tick(Time.deltaTime, controller.IsPerched, LocalInstincts.PerchRegenScale);
         }
 
         private void OnDashStarted() => stamina.SpendDart();

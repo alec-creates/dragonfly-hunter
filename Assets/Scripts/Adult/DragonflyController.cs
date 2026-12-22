@@ -131,6 +131,7 @@ namespace DragonflyHunter.Adult
             stamina = DragonflyStamina.Ensure(gameObject);
             focus = CompoundEyeFocus.Ensure(gameObject);
             LifeGrowth.Ensure(gameObject);
+            MorphLook.Ensure(gameObject);
         }
 
         /// <summary>

@@ -59,8 +59,11 @@ namespace DragonflyHunter.Tests.EditMode
         [Test]
         public void TheRecapSurvivesASave()
         {
-            var recap = new LifeRecap { Pending = true, LineageEnded = true, Cause = "Caught by a bird", TerritoryHeld = true };
-            HuntingLife().WriteTo(recap, SpeciesId.PrayingMantis);
+            var recap = new LifeRecap { Pending = true, LineageEnded = true, Cause = "Caught by a bird" };
+            LifeProgress life = HuntingLife();
+            life.Territory.Tick(ApexTerritory.ClaimSeconds, GrowthStage.ApexElder, true, false);
+            life.Territory.Tick(ApexTerritory.DefenseGoalSeconds, GrowthStage.ApexElder, true, false);
+            life.WriteTo(recap, SpeciesId.PrayingMantis);
             LifeRecap loaded = JsonUtility.FromJson<LifeRecap>(JsonUtility.ToJson(recap));
             Assert.AreEqual(SpeciesCatalog.Get(SpeciesId.PrayingMantis).Name, loaded.Species);
             Assert.AreEqual("Prime", loaded.PeakStage);

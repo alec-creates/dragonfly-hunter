@@ -436,6 +436,46 @@ namespace DragonflyHunter.Core
             RollHatchQuirk();
         }
 
+        // ---------- Bloodline ----------
+
+        private BloodlineStore bloodlineStore;
+        private BloodlineProgress bloodline;
+
+        /// <summary>Morphs, instinct and bloodline count, kept in their own file so they outlive every lineage. Read on first use.</summary>
+        public BloodlineProgress Bloodline
+        {
+            get
+            {
+                if (bloodline != null) return bloodline;
+                bloodlineStore = BloodlineStore.AtPersistentData();
+                return bloodline = bloodlineStore.Load();
+            }
+        }
+
+        /// <summary>The instinct in play. None in the Arena, where everyone fights on equal terms.</summary>
+        public InstinctId ActiveInstinct => InArena ? InstinctId.None : Bloodline.ActiveInstinct;
+
+        public void SaveBloodline()
+        {
+            BloodlineProgress current = Bloodline; // Opens the store on first use.
+            bloodlineStore.Save(current);
+        }
+
+        /// <summary>
+        /// The life in play finished something worth remembering: its eggs, an extraction, or the apex territory's defense.
+        /// Counts once per life and only as an Apex Elder. A death never calls this. <paramref name="unlocked"/> is the new
+        /// morph, or null when there was none left to unlock.
+        /// </summary>
+        public bool TryEarnBloodline(out MorphDefinition unlocked)
+        {
+            unlocked = null;
+            if (InArena || Life.BloodlineEarned) return false;
+            if (!Bloodline.CompleteLife(Lineage.SpeciesId, Life.Growth.Stage, out unlocked)) return false;
+            Life.MarkBloodlineEarned();
+            SaveBloodline();
+            return true;
+        }
+
         // ---------- Phase changes ----------
 
         private MoltTransition moltBeat;
@@ -534,6 +574,7 @@ namespace DragonflyHunter.Core
         public void CompleteGeneration(in LifeCompletion completion, int clutchBonusEp = 0, int clutchRerolls = 0)
         {
             if (GenerationComplete) return;
+            TryEarnBloodline(out _);
             BeginRecap(false, "");
             if (clutchBonusEp > 0 && RunState.Instance != null) RunState.Instance.AddEvolutionPoints(clutchBonusEp);
             BankEvolutionPoints();
@@ -982,7 +1023,7 @@ namespace DragonflyHunter.Core
 
         private void Persist() => SaveSystem.Save(save);
 
-        /// <summary>Wipes everything, including genetic memory and discovered genes. Used by the editor menu.</summary>
+        /// <summary>Wipes the whole lineage save, including genetic memory and discovered genes. The bloodline has its own file and stays. Used by the editor menu.</summary>
         public void ResetAllProgress()
         {
             save = new SaveData();

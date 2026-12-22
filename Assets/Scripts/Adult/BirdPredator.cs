@@ -552,9 +552,10 @@ namespace DragonflyHunter.Adult
             get
             {
                 if (moth != null) return MothAlive ? MarshSight.Of(moth) : 1f;
-                float camouflage = PreyIsNetworked ? preyNetwork.BirdDetectScale : Traits.BirdSpotScale;
+                PerchExposure perch = MarshSight.PerchOf(preyBug);
+                float camouflage = PreyIsNetworked ? preyNetwork.BirdDetectScale : LocalInstincts.BirdSpotScale(perch != PerchExposure.None);
                 float seen = preyBug != null ? MarshSight.Of(preyBug, camouflage) : camouflage * MarshSight.RainMultiplier;
-                return seen * PerchVulnerability.DetectScale(MarshSight.PerchOf(preyBug));
+                return seen * PerchVulnerability.DetectScale(perch);
             }
         }
 

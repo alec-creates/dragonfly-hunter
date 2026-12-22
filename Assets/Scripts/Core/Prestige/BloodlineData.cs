@@ -1,0 +1,23 @@
+using System;
+using System.Collections.Generic;
+
+namespace DragonflyHunter.Core
+{
+    /// <summary>
+    /// The bloodline file's contents. Plain fields so <c>JsonUtility</c> writes them. Read and changed only through
+    /// <see cref="BloodlineProgress"/>, which cleans up whatever a file held.
+    /// </summary>
+    [Serializable]
+    public class BloodlineData
+    {
+        public int Version = 1;
+        /// <summary>Lives completed as an Apex Elder.</summary>
+        public int BloodlineCount;
+        /// <summary><see cref="MorphDefinition.Id"/>s. The default look is never listed.</summary>
+        public List<string> UnlockedMorphs = new List<string>();
+        /// <summary>The morph worn by each species that wears one: at most one id per species.</summary>
+        public List<string> WornMorphs = new List<string>();
+        /// <summary>An <see cref="InstinctId"/> by name.</summary>
+        public string Instinct = "";
+    }
+}

@@ -1,7 +1,8 @@
 namespace DragonflyHunter.Core
 {
     /// <summary>
-    /// What the local player has made of the life in progress: how grown it is and its hunting highlights. Owned by
+    /// What the local player has made of the life in progress: how grown it is, its hunting highlights and its hold on the
+    /// apex territory. Owned by
     /// <see cref="GameSession"/> rather than by the body, because an online adult is spawned and removed under the player
     /// and the recap is written after it has gone. Only an adult earns anything.
     /// </summary>
@@ -9,13 +10,21 @@ namespace DragonflyHunter.Core
     {
         public GrowthLifecycle Growth { get; } = new GrowthLifecycle();
         public LifeRecapTracker Highlights { get; } = new LifeRecapTracker();
+        public ApexTerritory Territory { get; } = new ApexTerritory();
+
+        /// <summary>True once this life has counted toward the bloodline: one life counts once, however it earned it.</summary>
+        public bool BloodlineEarned { get; private set; }
 
         /// <summary>A new life hatched: nothing carries over.</summary>
         public void Reset()
         {
             Growth.Reset();
             Highlights.Reset();
+            Territory.Reset();
+            BloodlineEarned = false;
         }
+
+        public void MarkBloodlineEarned() => BloodlineEarned = true;
 
         public void BecomeAdult() => Growth.BecomeAdult();
 
@@ -48,6 +57,7 @@ namespace DragonflyHunter.Core
             recap.PeakStage = GrowthLifecycle.NameOf(Growth.Stage);
             recap.InterceptKills = Highlights.InterceptKills;
             recap.LongestStreak = Highlights.LongestStreak;
+            recap.TerritoryHeld = Territory.IsDefended;
         }
     }
 }

@@ -160,7 +160,7 @@ namespace DragonflyHunter.Adult
             Vector3 to = fly.transform.position - transform.position;
             float keepRange = targetRange * Traits.Get(Stat.TargetRange) * keepRangeMultiplier;
             if (to.sqrMagnitude > keepRange * keepRange) return false;
-            return Vector3.Angle(dragonfly.LookRotation * Vector3.forward, to) <= (IsFocused ? focusKeepConeDegrees : keepConeDegrees);
+            return Vector3.Angle(dragonfly.LookRotation * Vector3.forward, to) <= (IsFocused ? focusKeepConeDegrees * LocalInstincts.FocusConeScale : keepConeDegrees);
         }
 
         private void UpdateMarker()
@@ -230,6 +230,7 @@ namespace DragonflyHunter.Adult
             float bestScore = float.PositiveInfinity;
 
             float baseRange = targetRange * Traits.Get(Stat.TargetRange);
+            float cone = IsFocused ? targetConeDegrees * LocalInstincts.FocusConeScale : targetConeDegrees;
             float openAir = MarshSight.OpenAir;
             for (int i = 0; i < candidates.Length; i++)
             {
@@ -241,7 +242,7 @@ namespace DragonflyHunter.Adult
                 float range = BugVisibility.SpotRange(baseRange, bugAlive ? MarshSight.Of(bug) : openAir);
                 if (to.sqrMagnitude > range * range) continue;
 
-                float score = InterceptSolver.FocusScore(Vector3.Angle(aim, to), to.magnitude, targetConeDegrees, range);
+                float score = InterceptSolver.FocusScore(Vector3.Angle(aim, to), to.magnitude, cone, range);
                 if (score < bestScore)
                 {
                     bestScore = score;

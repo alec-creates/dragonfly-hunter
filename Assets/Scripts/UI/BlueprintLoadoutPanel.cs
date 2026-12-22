@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Text;
 using DragonflyHunter.Core;
@@ -9,7 +10,8 @@ namespace DragonflyHunter.UI
     /// The loadout page that follows the species cards: the species' default model plus every saved Creature Editor build
     /// of that species (<see cref="BlueprintRunLoadout.Options"/>), as cards showing the parts each plays with. Clicking a
     /// card is the second click: it becomes the run loadout (remembered per species) and the bug hatches. The build the
-    /// species hatched with last is marked and focused first. Below the cards, Back returns to the species cards
+    /// species hatched with last is marked and focused first. Below the cards sit the species'
+    /// morphs and the instinct (<see cref="PrestigeStrip"/>); then Back returns to the species cards
     /// and Choose Parts opens the slot screen on the default model. Plain C#: <see cref="LineageSpeciesPicker"/> owns one.
     /// </summary>
     public sealed class BlueprintLoadoutPanel
@@ -23,6 +25,7 @@ namespace DragonflyHunter.UI
         private const int VisibleRows = 3;
 
         private readonly StringBuilder text = new StringBuilder(128);
+        private readonly PrestigeStrip prestige = new PrestigeStrip();
         private List<BlueprintLoadoutOption> options = new List<BlueprintLoadoutOption>();
         private SpeciesId species;
         private string selectedKey = "";
@@ -34,9 +37,13 @@ namespace DragonflyHunter.UI
         /// <summary>The key of the card clicked on the frame <see cref="Draw"/> returned <see cref="Result.Hatch"/> (empty for the default model).</summary>
         public string PickedKey => pickedKey;
 
-        /// <summary>Lists <paramref name="choices"/> for <paramref name="forSpecies"/>; <paramref name="lastKey"/> is the build it hatched with last.</summary>
-        public void Open(SpeciesId forSpecies, List<BlueprintLoadoutOption> choices, string lastKey)
+        /// <summary>
+        /// Lists <paramref name="choices"/> for <paramref name="forSpecies"/>; <paramref name="lastKey"/> is the build it
+        /// hatched with last, and <paramref name="bloodline"/> has the morphs and instinct offered below the cards.
+        /// </summary>
+        public void Open(SpeciesId forSpecies, List<BlueprintLoadoutOption> choices, string lastKey, BloodlineProgress bloodline)
         {
+            prestige.Open(forSpecies, bloodline);
             species = forSpecies;
             options = choices ?? new List<BlueprintLoadoutOption>();
             selectedKey = lastKey ?? "";
@@ -55,8 +62,11 @@ namespace DragonflyHunter.UI
             }
         }
 
-        /// <summary>Draws the page. Returns what was picked on the frame it was picked.</summary>
-        public Result Draw(UiNav nav)
+        /// <summary>
+        /// Draws the page. Returns what was picked on the frame it was picked. A changed morph or instinct goes into
+        /// <paramref name="bloodline"/> at once and is saved through <paramref name="saveBloodline"/>.
+        /// </summary>
+        public Result Draw(UiNav nav, BloodlineProgress bloodline, Action saveBloodline)
         {
             Result result = Result.None;
             float width = Mathf.Min(UiTheme.S(PanelWidth), Screen.width - UiTheme.S(40f));
@@ -65,7 +75,7 @@ namespace DragonflyHunter.UI
             float cardHeight = UiTheme.S(CardHeight);
             int rows = Mathf.Max(1, (options.Count + Columns - 1) / Columns);
             float listHeight = Mathf.Min(rows, VisibleRows) * (cardHeight + gap) - gap;
-            float height = pad + UiTheme.S(84f) + listHeight + UiTheme.S(24f) + UiTheme.S(48f) + pad;
+            float height = pad + UiTheme.S(84f) + listHeight + UiTheme.S(24f) + prestige.Height + UiTheme.S(48f) + pad;
             var panel = new Rect((Screen.width - width) * 0.5f, Mathf.Max(UiTheme.S(20f), (Screen.height - height) * 0.5f), width, height);
             UiWidgets.Panel(panel);
 
@@ -95,6 +105,7 @@ namespace DragonflyHunter.UI
                 result = Result.Hatch;
             }
             if (scrolls) GUI.EndScrollView();
+            if (prestige.Draw(nav, new Rect(x, y + listHeight + UiTheme.S(14f), inner, prestige.Height), bloodline)) saveBloodline();
 
             float buttonHeight = UiTheme.S(48f);
             float buttonWidth = UiTheme.S(200f);
