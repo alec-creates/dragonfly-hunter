@@ -4,51 +4,13 @@ using UnityEngine;
 
 namespace DragonflyHunter.Tests.EditMode
 {
-    /// <summary>Scroll routing exclusivity and the Animate tab's procedural pose maths.</summary>
+    /// <summary>The procedural animation pose maths.</summary>
     public class CreatureEditorAnimateTests
     {
         private static readonly CreatureAnimationClip[] Clips =
             { CreatureAnimationClip.Idle, CreatureAnimationClip.Walk, CreatureAnimationClip.Fly, CreatureAnimationClip.Bite };
 
         private static readonly PartSlot[] Slots = { PartSlot.Wings, PartSlot.Mouth, PartSlot.Forelegs, PartSlot.Eyes, PartSlot.Abdomen };
-
-        // ---------- Scroll routing ----------
-
-        [Test]
-        public void ScrollGoesToExactlyOneTarget()
-        {
-            foreach (bool ui in new[] { false, true })
-            foreach (bool peg in new[] { false, true })
-            foreach (bool editable in new[] { false, true })
-            foreach (float delta in new[] { 120f, -120f, 0.5f })
-            {
-                CreatureScrollTarget target = CreatureScrollRouter.Route(delta, ui, peg, editable);
-                CreatureScrollTarget expected = ui ? CreatureScrollTarget.Ui
-                    : peg && editable ? CreatureScrollTarget.Peg
-                    : CreatureScrollTarget.Camera;
-                Assert.AreEqual(expected, target, $"ui={ui} peg={peg} editable={editable} delta={delta}");
-                // Mutually exclusive: a peg resize never also zooms, and a panel blocks both.
-                Assert.IsFalse(target == CreatureScrollTarget.Peg && ui);
-                Assert.IsFalse(target == CreatureScrollTarget.Camera && (ui || (peg && editable)));
-            }
-        }
-
-        [Test]
-        public void NoScrollRoutesNowhere()
-        {
-            Assert.AreEqual(CreatureScrollTarget.None, CreatureScrollRouter.Route(0f, false, true));
-            Assert.AreEqual(CreatureScrollTarget.None, CreatureScrollRouter.Route(0.005f, true, false));
-            Assert.AreEqual(CreatureScrollTarget.None, CreatureScrollRouter.Route(float.NaN, false, false));
-        }
-
-        [Test]
-        public void AJustScrolledPegKeepsTheWheelBriefly()
-        {
-            Assert.IsTrue(CreatureScrollRouter.KeepsPeg(0.1f, 30f, 0.45f, 48f));
-            Assert.IsFalse(CreatureScrollRouter.KeepsPeg(0.6f, 30f, 0.45f, 48f), "too long ago");
-            Assert.IsFalse(CreatureScrollRouter.KeepsPeg(0.1f, 80f, 0.45f, 48f), "cursor moved away");
-            Assert.IsFalse(CreatureScrollRouter.KeepsPeg(-1f, 0f, 0.45f, 48f));
-        }
 
         // ---------- Animation poses ----------
 

@@ -9,13 +9,12 @@ namespace DragonflyHunter.UI
     /// The loadout page that follows the species cards: the species' default model plus every saved Creature Editor build
     /// of that species (<see cref="BlueprintRunLoadout.Options"/>), as cards showing the parts each plays with. Clicking a
     /// card is the second click: it becomes the run loadout (remembered per species) and the bug hatches. The build the
-    /// species hatched with last is marked and focused first. Below the cards, Back returns to the species cards,
-    /// Choose Parts opens the slot screen on the default model, and Customize opens the Creature Editor (offline only,
-    /// since it leaves the marsh). Plain C#: <see cref="LineageSpeciesPicker"/> owns one.
+    /// species hatched with last is marked and focused first. Below the cards, Back returns to the species cards
+    /// and Choose Parts opens the slot screen on the default model. Plain C#: <see cref="LineageSpeciesPicker"/> owns one.
     /// </summary>
     public sealed class BlueprintLoadoutPanel
     {
-        public enum Result { None, Back, Hatch, ChooseParts, Customize }
+        public enum Result { None, Back, Hatch, ChooseParts }
 
         private const float PanelWidth = 1120f;
         private const float CardHeight = 132f;
@@ -57,7 +56,7 @@ namespace DragonflyHunter.UI
         }
 
         /// <summary>Draws the page. Returns what was picked on the frame it was picked.</summary>
-        public Result Draw(UiNav nav, bool canCustomize)
+        public Result Draw(UiNav nav)
         {
             Result result = Result.None;
             float width = Mathf.Min(UiTheme.S(PanelWidth), Screen.width - UiTheme.S(40f));
@@ -103,8 +102,6 @@ namespace DragonflyHunter.UI
             if (UiWidgets.Button(nav, new Rect(x, by, buttonWidth, buttonHeight), "Back")) result = Result.Back;
             if (UiWidgets.Button(nav, new Rect(panel.xMax - pad - buttonWidth * 2f - UiTheme.S(12f), by, buttonWidth, buttonHeight), "Choose Parts"))
                 result = Result.ChooseParts;
-            if (UiWidgets.Button(nav, new Rect(panel.xMax - pad - buttonWidth, by, buttonWidth, buttonHeight), canCustomize ? "Customize" : "Customize (offline)", canCustomize))
-                result = Result.Customize;
             nav.EndPass();
             return result;
         }

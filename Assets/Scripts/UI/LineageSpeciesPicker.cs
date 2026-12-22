@@ -2,7 +2,6 @@ using System.Collections.Generic;
 using DragonflyHunter.Core;
 using DragonflyHunter.Networking;
 using UnityEngine;
-using UnityEngine.SceneManagement;
 
 namespace DragonflyHunter.UI
 {
@@ -109,12 +108,11 @@ namespace DragonflyHunter.UI
             }
             if (page == Page.Loadout)
             {
-                switch (loadouts.Draw(nav, !NetSession.IsActive))
+                switch (loadouts.Draw(nav))
                 {
                     case BlueprintLoadoutPanel.Result.Back: ShowSpecies(); break;
                     case BlueprintLoadoutPanel.Result.Hatch: Hatch(loadouts.Species, loadouts.PickedKey); break;
                     case BlueprintLoadoutPanel.Result.ChooseParts: ShowParts(loadouts.Species); break;
-                    case BlueprintLoadoutPanel.Result.Customize: Customize(); break;
                 }
                 return;
             }
@@ -172,14 +170,6 @@ namespace DragonflyHunter.UI
             session.Lineage.ChooseSpecies(slots.Species);
             session.ChooseBuild(slots.Chosen);
             session.Screens.SpeciesPicked();
-        }
-
-        /// <summary>Opens the Creature Editor. Offline only: the marsh is left, and Play from the menu comes back here.</summary>
-        private static void Customize()
-        {
-            if (NetSession.IsActive) return;
-            GameSession.Instance.Screens.ShowMainMenu();
-            SceneManager.LoadScene(CreatureEditorScreen.SceneName);
         }
     }
 }

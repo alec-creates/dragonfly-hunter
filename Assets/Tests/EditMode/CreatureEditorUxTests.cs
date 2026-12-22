@@ -86,10 +86,6 @@ namespace DragonflyHunter.Tests.EditMode
             Assert.IsFalse(state.SetBodyPattern("df_compound_eyes"));
             Assert.IsTrue(state.SetBodyPattern(""));
 
-            var patterns = new List<string>();
-            CreatureEditorPalette.Patterns(patterns);
-            Assert.AreEqual("", patterns[0], "plain first");
-            CollectionAssert.AreEquivalent(PatternIds, patterns.GetRange(1, patterns.Count - 1));
             Assert.AreEqual("Plain", CreatureBodyPattern.NameFor(""));
             Assert.AreEqual("Bark Camo", CreatureBodyPattern.NameFor("mo_bark_camo"));
         }

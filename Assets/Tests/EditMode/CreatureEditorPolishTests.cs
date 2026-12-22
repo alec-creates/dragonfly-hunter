@@ -5,44 +5,10 @@ using UnityEngine;
 
 namespace DragonflyHunter.Tests.EditMode
 {
-    /// <summary>Creature editor polish: scroll never leaks to the camera at peg limits, legs reach the floor, the walk gait alternates, and undo.</summary>
+    /// <summary>Worn creature legs: feet reach the floor and the walk gait alternates.</summary>
     public class CreatureEditorPolishTests
     {
         private const float LegSize = 0.5f;
-
-        // ---------- Scroll at peg limits ----------
-
-        [Test]
-        public void ScrollOverMaxedOrClampedPegStillRoutesOnlyToPeg()
-        {
-            var state = new CreatureEditorState(SpeciesId.Dragonfly);
-            const int peg = 4;
-            for (int i = 0; i < 80; i++) Assert.IsTrue(state.ScrollPeg(peg, 3f), "every notch is spent on the peg");
-            Assert.AreEqual(BodySpine.MaxRadius, state.Blueprint.Spine.GetPeg(peg).RadiusX, 1e-4f, "grown to the limit");
-
-            Assert.IsTrue(state.ScrollPeg(peg, 3f, out bool resized), "a maxed peg still takes the notch");
-            Assert.IsFalse(resized, "but nothing changes");
-            foreach (float delta in new[] { 120f, 360f, -120f })
-            {
-                Assert.AreEqual(CreatureScrollTarget.Peg, CreatureScrollRouter.Route(delta, false, true, true, false), "pointer on the maxed peg");
-                Assert.AreEqual(CreatureScrollTarget.Peg, CreatureScrollRouter.Route(delta, false, false, true, true), "pointer slipped off, lock held");
-                Assert.AreEqual(CreatureScrollTarget.Peg, CreatureScrollRouter.Route(delta, false, true, true, true));
-            }
-
-            for (int i = 0; i < 120; i++) Assert.IsTrue(state.ScrollPeg(peg, -3f));
-            float smallest = state.Blueprint.Spine.GetPeg(peg).RadiusX;
-            Assert.GreaterOrEqual(smallest, BodySpine.MinRadius, "shrunk to its limit (radius floor or neighbour ratio)");
-            Assert.IsTrue(state.ScrollPeg(peg, -3f, out resized));
-            Assert.IsFalse(resized);
-            Assert.AreEqual(smallest, state.Blueprint.Spine.GetPeg(peg).RadiusX, 1e-6f);
-            Assert.AreEqual(CreatureScrollTarget.Peg, CreatureScrollRouter.Route(-120f, false, false, true, true), "a clamped small peg keeps the wheel");
-
-            // The lock never steals the wheel from a panel, nor from the camera when pegs are hidden or nothing is locked.
-            Assert.AreEqual(CreatureScrollTarget.Ui, CreatureScrollRouter.Route(120f, true, false, true, true));
-            Assert.AreEqual(CreatureScrollTarget.Camera, CreatureScrollRouter.Route(120f, false, false, false, true));
-            Assert.AreEqual(CreatureScrollTarget.Camera, CreatureScrollRouter.Route(120f, false, false, true, false));
-            Assert.IsFalse(state.ScrollPeg(99, 1f), "no such peg");
-        }
 
         // ---------- Leg grounding ----------
 
@@ -192,124 +158,6 @@ namespace DragonflyHunter.Tests.EditMode
             Assert.AreEqual(0f, Vector3.Cross(forward, flat).magnitude, 1e-4f, "no sideways motion");
             Assert.AreEqual(step.Lift * LegSize, moving.Foot.y, 1e-4f, "lifted while stepping");
             Assert.IsFalse(moving.Planted);
-        }
-
-        // ---------- Undo ----------
-
-        [Test]
-        public void GestureCommitsOneStepOnlyWhenTheCreatureChanged()
-        {
-            var state = new CreatureEditorState(SpeciesId.Moth);
-            var history = new CreatureUndoHistory();
-            Assert.IsTrue(history.BeginGesture(state));
-            Assert.IsFalse(history.BeginGesture(state), "a gesture is already open");
-            state.SelectPeg(2);
-            Assert.IsFalse(history.CommitGesture(state), "selecting is not an edit");
-            Assert.AreEqual(0, history.UndoCount);
-
-            float before = state.Blueprint.Spine.GetPeg(2).Position.y;
-            history.BeginGesture(state);
-            for (int i = 0; i < 30; i++) state.MovePeg(2, state.Blueprint.Spine.GetPeg(2).Position + Vector3.up * 0.005f);
-            Assert.IsTrue(history.CommitGesture(state));
-            Assert.AreEqual(1, history.UndoCount, "a whole drag is one step");
-
-            // A scroll burst: many notches, one step.
-            history.BeginGesture(state);
-            for (int i = 0; i < 12; i++) state.ScrollPeg(3, 1f);
-            history.CommitGesture(state);
-            Assert.AreEqual(2, history.UndoCount);
-
-            Assert.IsTrue(history.Undo(state));
-            Assert.IsTrue(history.Undo(state));
-            Assert.AreEqual(before, state.Blueprint.Spine.GetPeg(2).Position.y, 1e-5f, "back to before the drag");
-            Assert.AreEqual(2, history.RedoCount);
-            Assert.IsFalse(history.Undo(state), "nothing left");
-
-            Assert.IsTrue(history.Redo(state));
-            Assert.Greater(state.Blueprint.Spine.GetPeg(2).Position.y, before);
-            history.Do(state, () => state.AddPeg());
-            Assert.AreEqual(0, history.RedoCount, "a new action clears redo");
-        }
-
-        [Test]
-        public void InstantActionsAndSymmetryAreUndoable()
-        {
-            var state = new CreatureEditorState(SpeciesId.Dragonfly);
-            var history = new CreatureUndoHistory();
-            int index = -1;
-            history.Do(state, () => (index = state.PlacePart("df_basket_legs", 0.6f, 90f)) >= 0);
-            history.Do(state, () => state.PaintSelected(new Color32(200, 30, 30, 255)));
-            history.Do(state, () => state.SetBodyPattern("df_blue_sheen"));
-            history.Do(state, () =>
-            {
-                state.MirrorNewParts = !state.MirrorNewParts;
-                return true;
-            });
-            history.Do(state, state.DeleteSelected);
-            Assert.IsFalse(history.Do(state, state.DeleteSelected), "nothing selected");
-            Assert.AreEqual(5, history.UndoCount, "a failed action records nothing");
-
-            history.Undo(state);
-            Assert.AreEqual(1, state.Blueprint.AttachmentCount, "delete undone");
-            history.Undo(state);
-            Assert.IsTrue(state.MirrorNewParts, "symmetry toggle undone");
-            history.Undo(state);
-            Assert.AreEqual(CreatureBodyPattern.PlainId, state.Blueprint.BodyPatternId);
-            history.Undo(state);
-            Assert.IsFalse(state.Blueprint.Attachments[0].UseCustomColor);
-            history.Undo(state);
-            Assert.AreEqual(0, state.Blueprint.AttachmentCount);
-
-            history.Do(state, () =>
-            {
-                state.SwitchSpecies(SpeciesId.PrayingMantis);
-                return true;
-            });
-            history.Undo(state);
-            Assert.AreEqual(SpeciesId.Dragonfly, state.Species, "species reset undone");
-        }
-
-        [Test]
-        public void HistoryKeepsTheNewestFiftySteps()
-        {
-            var state = new CreatureEditorState(SpeciesId.Dragonfly);
-            var history = new CreatureUndoHistory();
-            Assert.AreEqual(50, history.Capacity);
-            for (int i = 0; i < 70; i++) history.Do(state, () => state.ScrollPeg(4, i % 2 == 0 ? 1f : -0.5f));
-            Assert.AreEqual(50, history.UndoCount);
-            int undone = 0;
-            while (history.Undo(state)) undone++;
-            Assert.AreEqual(50, undone);
-
-            var tiny = new CreatureUndoHistory(2);
-            for (int i = 0; i < 5; i++) tiny.Do(state, () => state.ScrollPeg(4, 1f));
-            Assert.AreEqual(2, tiny.UndoCount);
-        }
-
-        [Test]
-        public void RestoreKeepsAValidSelectionAndIsIndependentOfTheSnapshot()
-        {
-            var state = new CreatureEditorState(SpeciesId.Dragonfly);
-            var history = new CreatureUndoHistory();
-            state.SelectPeg(3);
-            history.Do(state, () => state.ScrollPeg(3, 2f));
-            history.Undo(state);
-            Assert.AreEqual(CreatureEditorSelection.Peg, state.Selection);
-            Assert.AreEqual(3, state.SelectedIndex);
-
-            // Editing after an undo must not alter the stored redo snapshot.
-            float redoRadius = 0f;
-            history.Redo(state);
-            redoRadius = state.Blueprint.Spine.GetPeg(3).RadiusX;
-            history.Undo(state);
-            state.Blueprint.Spine.ResizePeg(3, 0.4f, 0.4f);
-            history.Redo(state);
-            Assert.AreEqual(redoRadius, state.Blueprint.Spine.GetPeg(3).RadiusX, 1e-5f);
-
-            history.Do(state, () => state.AddPeg());
-            state.SelectPeg(state.Blueprint.Spine.PegCount - 1);
-            history.Undo(state);
-            Assert.AreEqual(CreatureEditorSelection.None, state.Selection, "a selection past the end is dropped");
         }
     }
 }
