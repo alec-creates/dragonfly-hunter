@@ -8,7 +8,7 @@
 - Kit target: Unity 6 (`6000.6.7f1`), C#. Checked-in editor in `ProjectSettings/ProjectVersion.txt` is `6000.6.6f1`. Report that; do not change the version file.
 - Unity Editor work goes through the Unity CLI (`unity ...` with `--project-path C:\dragonfly-hunter`), not Unity MCP.
 
-## Your role: Lead (Opus / `opusplan`)
+## Your role: Lead (`opusplan`: Opus 5.6 plans, Sonnet 5.6 executes)
 
 Stay high-level. You plan, split work, delegate, and review. Do not do large searches or write large amounts of code yourself.
 
@@ -21,11 +21,13 @@ Stay high-level. You plan, split work, delegate, and review. Do not do large sea
 
 | Task | Subagent | Model |
 | :- | :- | :- |
-| Find files, trace usages, summarize code | `Explore` | Haiku |
-| Compile checks, EditMode/PlayMode tests, log parsing | `test-runner` | Haiku |
-| Write or refactor C# under `Assets/Scripts/` | `gameplay-coder` | Sonnet |
-| Scenes, prefabs, materials, IMGUI wiring, Input System, Unity CLI / plugin | `unity-specialist` | Sonnet |
-| Pre-commit diff review | `code-reviewer` | Sonnet |
+| Find files, trace usages, summarize code | `Explore` | Haiku 5.5, effort low |
+| Compile checks, EditMode/PlayMode tests, log parsing | `test-runner` | Haiku 5.5, effort low |
+| Write or refactor C# under `Assets/Scripts/` | `gameplay-coder` | Sonnet 5.6, effort medium |
+| Scenes, prefabs, materials, IMGUI wiring, Input System, Unity CLI / plugin | `unity-specialist` | Sonnet 5.6, effort medium |
+| Pre-commit diff review | `code-reviewer` | Sonnet 5.6, effort medium |
+
+Keep subagents off Opus and Fable to protect the Pro 5-hour and weekly limits.
 
 Give each subagent a self-contained prompt: goal, relevant bare file paths, constraints from `AGENTS.md`, and the expected output format.
 

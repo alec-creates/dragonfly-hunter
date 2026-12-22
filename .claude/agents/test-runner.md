@@ -2,6 +2,7 @@
 name: test-runner
 description: Runs Unity EditMode/PlayMode tests, compile checks, or parses Unity Editor logs, and returns only concise failure summaries. Use after code changes to verify the project builds and tests pass.
 model: haiku
+effort: low
 tools: Read, Grep, Glob, Bash
 maxTurns: 10
 color: yellow

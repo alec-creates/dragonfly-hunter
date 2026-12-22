@@ -2,6 +2,7 @@
 name: Explore
 description: Read-only codebase explorer. Use to find files, locate classes and usages, and summarize how a system works, returning exact file paths and line numbers.
 model: haiku
+effort: low
 tools: Read, Grep, Glob
 maxTurns: 12
 omitClaudeMd: true
