@@ -26,6 +26,8 @@ namespace DragonflyHunter.Adult
         [SerializeField] private float baseFov = 70f;
         [SerializeField] private float dartFov = 88f;
         [SerializeField] private float fovLerpSpeed = 8f;
+        [Tooltip("Degrees the view narrows while the followed bug focuses on prey.")]
+        [SerializeField, Range(0f, 15f)] private float focusFovTighten = 7f;
         [Tooltip("Degrees the view opens while the followed bug sprints.")]
         [SerializeField, Range(0f, 15f)] private float sprintFovKick = ChaseFovKick.DefaultSprintDegrees;
         [Tooltip("Degrees the view opens through a pounce.")]
@@ -225,11 +227,14 @@ namespace DragonflyHunter.Adult
             transform.rotation = follow * Quaternion.Euler(pitchKick, 0f, 0f);
             pitchKick = Decay(pitchKick);
 
-            float targetFov = followed.IsDarting
+            DragonflyController flyer = followed as DragonflyController;
+            float targetFov = followed.IsDarting || (flyer != null && flyer.IsIntercepting)
                 ? dartFov
-                : followed is IChaseBurst burst
-                    ? ChaseFovKick.Target(restingFov, burst.IsSprinting, burst.IsPouncing, sprintFovKick, pounceFovKick)
-                    : restingFov;
+                : flyer != null && flyer.IsFocusing
+                    ? restingFov - focusFovTighten
+                    : followed is IChaseBurst burst
+                        ? ChaseFovKick.Target(restingFov, burst.IsSprinting, burst.IsPouncing, sprintFovKick, pounceFovKick)
+                        : restingFov;
             unshakenFov = Mathf.Lerp(unshakenFov, targetFov, fovLerpSpeed * Time.deltaTime);
             appliedFovKick = fovKick;
             cam.fieldOfView = unshakenFov + appliedFovKick;

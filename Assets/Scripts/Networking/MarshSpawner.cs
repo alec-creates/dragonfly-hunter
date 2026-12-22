@@ -62,6 +62,7 @@ namespace DragonflyHunter.Networking
         private readonly Dictionary<Material, Material> sceneFoliage = new Dictionary<Material, Material>();
         private readonly List<Vector2> items = new List<Vector2>();
         private readonly List<Vector2> hotspots = new List<Vector2>();
+        private readonly List<Vector3> reedTops = new List<Vector3>();
         // Each habitat's height above the ground, from the hand-made scene, kept when it moves.
         private readonly Dictionary<HabitatZone, float> habitatLift = new Dictionary<HabitatZone, float>();
         private readonly MarshAmbientLife ambient = new MarshAmbientLife();
@@ -86,6 +87,8 @@ namespace DragonflyHunter.Networking
 
         /// <summary>The marsh being played, or null outside a live marsh scene.</summary>
         public MarshLayout Layout { get; private set; }
+        /// <summary>The tip of every drawn reed blade, to perch on: reeds have no colliders.</summary>
+        public IReadOnlyList<Vector3> ReedTops => reedTops;
         public int Seed => Layout != null ? Layout.Seed : chosenSeed;
         /// <summary>The seed as the 7-character code players share.</summary>
         public string SeedCode => MarshSeed.ToCode(Seed);
@@ -288,6 +291,7 @@ namespace DragonflyHunter.Networking
             if (root != null) DestroyImmediate(root.gameObject);
             root = null;
             ambient.Clear();
+            reedTops.Clear();
             for (int i = 0; i < owned.Count; i++)
                 if (owned[i] != null) Destroy(owned[i]);
             owned.Clear();
@@ -487,8 +491,10 @@ namespace DragonflyHunter.Networking
                     float middle = 1f - r / Mathf.Max(0.01f, bed.Radius);
                     float height = Mathf.Lerp(1.1f, 1.7f, rng.NextUnitFloat()) + middle * 1.1f;
                     var foot = new Vector3(p.x, MarshLayoutQueries.GroundAt(Layout, p) - 0.05f, p.y);
-                    batch.AddFoldedBlade(foot, height, Mathf.Lerp(0.08f, 0.14f, rng.NextUnitFloat()), rng.NextUnitFloat() * 360f,
+                    Vector3 tip = batch.AddFoldedBlade(foot, height, Mathf.Lerp(0.08f, 0.14f, rng.NextUnitFloat()), rng.NextUnitFloat() * 360f,
                         Mathf.Lerp(0.08f, 0.35f, rng.NextUnitFloat()), rng.NextUnitFloat());
+                    // A batch with no material is never drawn, so nothing is there to stand on.
+                    if (materials[b % materials.Length] != null) reedTops.Add(tip);
                 }
             }
 

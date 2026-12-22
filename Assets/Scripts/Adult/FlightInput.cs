@@ -10,6 +10,7 @@ namespace DragonflyHunter.Adult
     /// Shift to dash, right click to flutter (moth), Q for Dust Burst (moth), Esc to free the cursor.
     /// Gamepad: right stick to look, left stick to fly, RB climb, LB drop, A/Cross or RT to dash, B/Circle to flutter,
     /// LT for Dust Burst.
+    /// The dragonfly holds right click (or B/Circle) to focus on prey and lets go to intercept it.
     /// The mantis walks with the same move and look, sprints with Shift (left stick press), pounces with Space (A/Cross;
     /// hold it in the air to glide with gliding wings) and grabs with right click or Q (LT). A grabbed bug mashes Space (RB) to break free, or dashes out.
     /// Interact (lay eggs) and restart live in <see cref="DragonflyHunter.Core.CommonInput"/>.
@@ -95,6 +96,16 @@ namespace DragonflyHunter.Adult
         public static bool FlutterPressed => !Suppressed && (
             (Mouse.current != null && Cursor.lockState == CursorLockMode.Locked && Mouse.current.rightButton.wasPressedThisFrame) ||
             (Gamepad.current != null && Gamepad.current.buttonEast.wasPressedThisFrame));
+
+        /// <summary>The dragonfly's focus, held: right button while flying (cursor locked), or B/Circle.</summary>
+        public static bool FocusHeld => !Suppressed && (
+            (Mouse.current != null && Cursor.lockState == CursorLockMode.Locked && Mouse.current.rightButton.isPressed) ||
+            (Gamepad.current != null && Gamepad.current.buttonEast.isPressed));
+
+        /// <summary>The focus button was let go this frame: the dragonfly strikes.</summary>
+        public static bool FocusReleased => !Suppressed && (
+            (Mouse.current != null && Cursor.lockState == CursorLockMode.Locked && Mouse.current.rightButton.wasReleasedThisFrame) ||
+            (Gamepad.current != null && Gamepad.current.buttonEast.wasReleasedThisFrame));
 
         /// <summary>The species' signature ability (the moth's Dust Burst): Q, or the left trigger.</summary>
         public static bool AbilityPressed => !Suppressed && (

@@ -9,6 +9,8 @@ namespace DragonflyHunter.Adult
     /// moves relative to where they look: forward, back, strafe, climb and drop. With no input the
     /// dragonfly brakes to a hover, like the real thing. Double Dash: two quick dashes along the aim line that come
     /// back one at a time, so it can dash in and dash out (numbers in the dragonfly's <see cref="SpeciesCombatProfile"/>).
+    /// A focused strike (<see cref="CompoundEyeFocus"/>) flies a straight line to an intercept point, and hanging still
+    /// over a surface perches it (<see cref="DragonflyPerch"/>) to rest.
     /// </summary>
     [RequireComponent(typeof(Rigidbody))]
     public class DragonflyController : MonoBehaviour, IChaseTarget, IAbilityFlyer
@@ -26,6 +28,13 @@ namespace DragonflyHunter.Adult
         [SerializeField] private float glideSpeed = 3.5f;
         [Tooltip("How much faster dash charges come back while Thermal Glide is gliding.")]
         [SerializeField] private float glideDartRechargeScale = 2.2f;
+
+        [Header("Intercept dash")]
+        [SerializeField] private float interceptDashSpeed = 34f;
+        [Tooltip("Metres flown past the intercept point, so the legs sweep through it.")]
+        [SerializeField] private float interceptOvershoot = 2f;
+        [SerializeField] private float maxInterceptDistance = 26f;
+        [SerializeField] private float maxInterceptSeconds = 0.8f;
 
         [Header("Molt husk")]
         [Tooltip("Speed of the burst away from a bird when Molt Husk spends a shield.")]
@@ -60,6 +69,15 @@ namespace DragonflyHunter.Adult
         private FlightAbilities abilities;
         private bool wasDashing;
         private readonly WeatherLookup weather = new WeatherLookup();
+        private const float LiftOffSpeed = 3f;
+        private DragonflyPerch perch;
+        private DragonflyStamina stamina;
+        private CompoundEyeFocus focus;
+        private GrabbedPin pin;
+        private float interceptLeft;
+        private Vector3 interceptDirection;
+        private bool liftingOff;
+        private float perchLevel;
 
         /// <summary>Where the player is aiming. The camera and aim assist use this.</summary>
         public Quaternion LookRotation => Quaternion.Euler(pitch, yaw, 0f);
@@ -71,6 +89,33 @@ namespace DragonflyHunter.Adult
         public bool IsGliding => !IsDarting && body != null && body.linearVelocity.sqrMagnitude <= glideSpeed * glideSpeed;
         /// <summary>The speed used to work out intercept points for the lead indicator.</summary>
         public float InterceptSpeed => cruiseSpeed * SpeedScale;
+        /// <summary>How fast an intercept dash flies right now.</summary>
+        public float InterceptDashSpeed => interceptDashSpeed * SpeedScale * Abilities.SpeedScale;
+        /// <summary>True when an intercept dash from here gets as far as <paramref name="point"/> before it runs out.</summary>
+        public bool InInterceptReach(Vector3 point)
+        {
+            float reach = Mathf.Min(maxInterceptDistance, InterceptDashSpeed * maxInterceptSeconds);
+            return (point - body.position).sqrMagnitude <= reach * reach;
+        }
+        public bool IsIntercepting => interceptLeft > 0f;
+        public bool IsPerched => perch != null && perch.IsPerched;
+        public bool IsFocusing => focus != null && focus.IsFocused;
+        /// <summary>True when an intercept dash would start now.</summary>
+        public bool CanIntercept =>
+            !IsIntercepting && !Abilities.IsDashing && !InputBlocked && !HuskBursting && !IsHeldFast && InterceptDashSpeed > 1f;
+        private static bool HuskBursting => RunState.Instance != null && RunState.Instance.HuskBurstActive;
+
+        // Stuck in a hazard plant, or pinned in another bug's grip.
+        private bool IsHeldFast
+        {
+            get
+            {
+                if (Abilities.HazardHeld) return true;
+                if (pin == null) TryGetComponent(out pin);
+                return pin != null && pin.IsHolding;
+            }
+        }
+
         /// <summary>Current visual bank in degrees (negative = rolling right). The camera leans with it.</summary>
         public float Bank => bank;
 
@@ -82,6 +127,25 @@ namespace DragonflyHunter.Adult
             body.constraints = RigidbodyConstraints.FreezeRotation;
             yaw = transform.eulerAngles.y;
             WingBuzz.Ensure(gameObject);
+            perch = new DragonflyPerch(transform);
+            stamina = DragonflyStamina.Ensure(gameObject);
+            focus = CompoundEyeFocus.Ensure(gameObject);
+        }
+
+        /// <summary>
+        /// Dashes straight at <paramref name="point"/>. The direction is fixed now, so the flight meets what was predicted.
+        /// Not a dart: it spends no dash charge and gives no dodge window.
+        /// </summary>
+        public bool TryIntercept(Vector3 point)
+        {
+            if (!CanIntercept) return false;
+            Vector3 to = point - body.position;
+            float distance = to.magnitude;
+            interceptDirection = distance > 0.001f ? to / distance : LookRotation * Vector3.forward;
+            float length = Mathf.Min(distance + interceptOvershoot, maxInterceptDistance);
+            interceptLeft = Mathf.Min(length / InterceptDashSpeed, maxInterceptSeconds);
+            perch.TakeOff();
+            return IsIntercepting;
         }
 
         private static float SpeedScale => Traits.Get(Stat.FlySpeed);
@@ -99,6 +163,7 @@ namespace DragonflyHunter.Adult
                 // Free the mouse for the evolution and end screens.
                 if (Cursor.lockState == CursorLockMode.Locked) LockCursor(false);
                 Abilities.Halt();
+                interceptLeft = 0f;
                 UpdateBank();
                 return;
             }
@@ -120,7 +185,12 @@ namespace DragonflyHunter.Adult
             float rechargeRate = IsGliding && Traits.HasHook(MutationHook.ThermalGlide) ? glideDartRechargeScale : 1f;
             Abilities.Tick(Time.deltaTime, Traits.Get(Stat.DartCooldown), rechargeRate);
             // Dash straight along the aim line: this is the "strike" that closes the gap on prey.
-            if (FlightInput.DartPressed) Abilities.TryDash(LookRotation * Vector3.forward);
+            // It breaks off an intercept, so a committed hunter can still dodge.
+            if (FlightInput.DartPressed && Abilities.TryDash(LookRotation * Vector3.forward))
+            {
+                interceptLeft = 0f;
+                perch.TakeOff();
+            }
 
             UpdateBank();
         }
@@ -129,6 +199,7 @@ namespace DragonflyHunter.Adult
         {
             if (InputBlocked)
             {
+                interceptLeft = 0f;
                 body.linearVelocity = Vector3.zero;
                 return;
             }
@@ -138,10 +209,26 @@ namespace DragonflyHunter.Adult
 
             if (ApplyHuskBurst()) return;
 
-            Vector3 target;
-            bool dashing = Abilities.IsDashing;
-            if (dashing)
+            bool heldFast = IsHeldFast;
+            if (heldFast)
             {
+                interceptLeft = 0f;
+                perch.TakeOff();
+            }
+
+            Vector3 target;
+            bool intercepting = IsIntercepting;
+            bool dashing = Abilities.IsDashing;
+            if (intercepting)
+            {
+                perch.TakeOff();
+                // Full speed at once and no steering: the prediction only holds for a ballistic flight.
+                body.linearVelocity = interceptDirection * InterceptDashSpeed;
+                interceptLeft = Mathf.Max(0f, interceptLeft - Time.fixedDeltaTime);
+            }
+            else if (dashing)
+            {
+                perch.TakeOff();
                 body.linearVelocity = Abilities.DashVelocity(body.linearVelocity, SpeedScale, Time.fixedDeltaTime);
             }
             else
@@ -156,11 +243,29 @@ namespace DragonflyHunter.Adult
                          + conditions.Drift;
 
                 bool hasInput = move.sqrMagnitude > 0.01f || Mathf.Abs(vertical) > 0.01f;
+                float airSpeed = (body.linearVelocity - conditions.Drift).magnitude;
+                if (!heldFast && perch.Tick(body, airSpeed, hasInput, minHeight, Time.fixedDeltaTime))
+                {
+                    // Down on a perch: no wind and no minimum height until it takes off again.
+                    body.linearVelocity = perch.HoldVelocity(body.position, Time.fixedDeltaTime);
+                    liftingOff = true;
+                    wasDashing = false;
+                    return;
+                }
                 // TurnSpeed (parts) is how quickly the velocity swings to a new heading: wide turns with Speedy Wings.
                 float rate = hasInput ? acceleration * Traits.Get(Stat.TurnSpeed) : hoverBrake;
                 body.linearVelocity = Vector3.MoveTowards(body.linearVelocity, target, rate * Time.fixedDeltaTime);
             }
-            wasDashing = dashing;
+            wasDashing = dashing || intercepting;
+
+            // Low flight stays impossible except on a perch: climb back up after leaving one.
+            if (liftingOff && body.position.y >= minHeight) liftingOff = false;
+            if (liftingOff && !intercepting && !heldFast)
+            {
+                Vector3 lifted = body.linearVelocity;
+                lifted.y = Mathf.Max(lifted.y, LiftOffSpeed);
+                body.linearVelocity = lifted;
+            }
 
             KeepInsideArena();
         }
@@ -169,6 +274,8 @@ namespace DragonflyHunter.Adult
         {
             RunState run = RunState.Instance;
             if (run == null || !run.HuskBurstActive) return false;
+            interceptLeft = 0f;
+            perch.TakeOff();
             Vector3 dir = run.HuskBurstDirection;
             if (dir.sqrMagnitude < 0.01f) dir = LookRotation * Vector3.forward;
             body.linearVelocity = dir * huskBurstSpeed;
@@ -188,6 +295,12 @@ namespace DragonflyHunter.Adult
             bank = 0f;
             Abilities.Reset();
             wasDashing = false;
+            interceptLeft = 0f;
+            liftingOff = false;
+            perchLevel = 0f;
+            if (perch != null) perch.TakeOff();
+            if (stamina != null) stamina.ResetForNewLife();
+            if (focus != null) focus.Cancel();
         }
 
         /// <summary>Small steering nudge, in degrees, used by aim assist.</summary>
@@ -219,9 +332,12 @@ namespace DragonflyHunter.Adult
 
             // Bank into strafes and turns, and pitch the body to follow the aim.
             float strafe = InputBlocked ? 0f : FlightInput.Move.x;
-            float targetBank = -Mathf.Clamp(strafe * strafeBankWeight + yawRate / 300f, -1f, 1f) * maxBankDegrees;
-            bank = Mathf.Lerp(bank, targetBank, 1f - Mathf.Exp(-bankResponsiveness * Time.deltaTime));
-            model.localRotation = Quaternion.Euler(pitch, 0f, bank);
+            float targetBank = IsPerched ? 0f : -Mathf.Clamp(strafe * strafeBankWeight + yawRate / 300f, -1f, 1f) * maxBankDegrees;
+            float ease = 1f - Mathf.Exp(-bankResponsiveness * Time.deltaTime);
+            bank = Mathf.Lerp(bank, targetBank, ease);
+            // A perched body sits level whatever the eyes are looking at.
+            perchLevel = Mathf.Lerp(perchLevel, IsPerched ? 1f : 0f, ease);
+            model.localRotation = Quaternion.Euler(pitch * (1f - perchLevel), 0f, bank);
         }
 
         private static void LockCursor(bool locked)

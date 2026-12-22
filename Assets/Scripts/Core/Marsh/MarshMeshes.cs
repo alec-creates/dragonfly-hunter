@@ -140,9 +140,10 @@ namespace DragonflyHunter.Core
             /// <summary>
             /// One style B blade: a single folded strip (a V crease down its middle, so its two halves catch the light
             /// differently) tapering to a point, curving over by <paramref name="lean"/>. Drawn from both sides by the
-            /// material (WindFoliage with Cull Off), so it costs 10 triangles where the crossed cards cost 8.
+            /// material (WindFoliage with Cull Off), so it costs 10 triangles where the crossed cards cost 8. Returns the tip,
+            /// which a dragonfly can perch on.
             /// </summary>
-            public void AddFoldedBlade(Vector3 root, float height, float width, float yawDegrees, float lean, float phase, float fold = 0.35f)
+            public Vector3 AddFoldedBlade(Vector3 root, float height, float width, float yawDegrees, float lean, float phase, float fold = 0.35f)
             {
                 float yaw = yawDegrees * Mathf.Deg2Rad;
                 var side = new Vector3(Mathf.Cos(yaw), 0f, Mathf.Sin(yaw));
@@ -166,7 +167,8 @@ namespace DragonflyHunter.Core
                     }
                 }
                 int tip = vertices.Count;
-                vertices.Add(root + Vector3.up * height + across * lean);
+                Vector3 point = root + Vector3.up * height + across * lean;
+                vertices.Add(point);
                 uv.Add(new Vector2(phase, 1f));
                 normals.Add(across);
 
@@ -184,6 +186,7 @@ namespace DragonflyHunter.Core
                 triangles.Add(last); triangles.Add(tip); triangles.Add(last + 1);
                 triangles.Add(last + 1); triangles.Add(tip); triangles.Add(last + 2);
                 BladeCount++;
+                return point;
             }
 
             public Mesh ToMesh(string name)

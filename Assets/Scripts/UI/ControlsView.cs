@@ -31,6 +31,7 @@ namespace DragonflyHunter.UI
             new Binding("Bite", new[] { "Click", "F" }, "X / Square"),
             new Binding("Strike (nymph)", new[] { "Space", "Click" }, "A / Cross"),
             new Binding("Dash (tap) · Flee (hold)", new[] { "Shift" }, "A / Cross · RT"),
+            new Binding("Focus (hold) / Intercept (release)", new[] { "Right click" }, "B / Circle"),
             new Binding("Flutter (moth)", new[] { "Right click" }, "B / Circle"),
             new Binding("Dust Burst (moth)", new[] { "Q" }, "LT"),
             new Binding("Pounce · hold to glide (mantis)", new[] { "Space" }, "A / Cross"),
@@ -43,7 +44,9 @@ namespace DragonflyHunter.UI
             new Binding("Menu", new[] { "Esc" }, "Start"),
         };
 
-        public static float PanelHeight => UiTheme.S(60f + 40f + 58f + Bindings.Length * 50f + 40f + 46f + 40f);
+        private const float RowHeight = 47f;
+
+        public static float PanelHeight => UiTheme.S(60f + 40f + 58f + Bindings.Length * RowHeight + 40f + 46f + 40f);
 
         /// <summary>Draws the list inside <paramref name="panel"/>. Returns true when Back is pressed.</summary>
         public bool Draw(UiNav nav, Rect panel)
@@ -58,9 +61,9 @@ namespace DragonflyHunter.UI
             UiTheme.Divider(x, y, width);
             y += UiTheme.S(12f);
 
-            float rowHeight = UiTheme.S(50f);
+            float rowHeight = UiTheme.S(RowHeight);
             float capHeight = UiTheme.S(30f);
-            float actionWidth = width * 0.42f;
+            float actionWidth = width * 0.46f;
             float padWidth = width * 0.24f;
             for (int i = 0; i < Bindings.Length; i++)
             {

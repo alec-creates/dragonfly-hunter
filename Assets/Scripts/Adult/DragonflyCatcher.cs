@@ -21,6 +21,9 @@ namespace DragonflyHunter.Adult
         [SerializeField] private float hitStopTimeScale = 0.05f;
         [SerializeField] private Material burstMaterial;
         [SerializeField] private AudioClip catchSound;
+        [Tooltip("Extra camera kick and freeze for a catch made by an intercept.")]
+        [SerializeField] private float interceptPunch = 0.18f;
+        [SerializeField] private float interceptHold = 0.06f;
 
         /// <summary>Raised after each catch with the EP it gave. The HUD uses it for the pop-up.</summary>
         public event Action<int> CaughtFly;
@@ -33,6 +36,7 @@ namespace DragonflyHunter.Adult
         private DragonflyController dragonfly;
         private AudioSource audioSource;
         private GoalPond goal;
+        private ChaseCamera chase;
         private readonly Collider[] hits = new Collider[8];
         private Coroutine hitStop;
         private int lastExtraFlies;
@@ -95,6 +99,17 @@ namespace DragonflyHunter.Adult
             {
                 if (hitStop != null) StopCoroutine(hitStop);
                 hitStop = StartCoroutine(HitStop());
+            }
+
+            // The camera's own freeze leaves the world running, so this one is safe in a shared session.
+            if (dragonfly.IsIntercepting)
+            {
+                if (chase == null) chase = FindAnyObjectByType<ChaseCamera>();
+                if (chase != null)
+                {
+                    chase.Punch(interceptPunch);
+                    chase.Hold(interceptHold);
+                }
             }
 
             CatchBurst.Spawn(where, burstMaterial);

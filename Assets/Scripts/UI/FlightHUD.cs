@@ -15,6 +15,8 @@ namespace DragonflyHunter.UI
         private DragonflyCatcher catcher;
         private InterceptAssist assist;
         private DragonflyHunger hunger;
+        private DragonflyStamina stamina;
+        private CompoundEyeFocus focus;
         private GoalPond goal;
         private BirdPredator[] birds = new BirdPredator[0];
         private Camera cam;
@@ -42,6 +44,8 @@ namespace DragonflyHunter.UI
             catcher = target != null ? target.GetComponent<DragonflyCatcher>() : null;
             assist = target != null ? target.GetComponent<InterceptAssist>() : null;
             hunger = target != null ? target.GetComponent<DragonflyHunger>() : null;
+            stamina = target != null ? DragonflyStamina.Ensure(target.gameObject) : null;
+            focus = target != null ? CompoundEyeFocus.Ensure(target.gameObject) : null;
             if (catcher != null) catcher.CaughtFly += OnCaught;
         }
 
@@ -113,6 +117,9 @@ namespace DragonflyHunter.UI
                 GUI.Label(new Rect(248, y - 5, 120, 26), "Food");
                 y += 24;
             }
+            DrawStamina(ref y);
+            if (focus != null && focus.JustRefused)
+                GUI.Label(new Rect(0, Screen.height * 0.5f + UiTheme.S(68f), Screen.width, 34), "Too tired to intercept", centre);
 
             DrawGoal();
             DrawBirdWarning();
@@ -212,6 +219,20 @@ namespace DragonflyHunter.UI
             if (dragonfly != null && dragonfly.IsGliding && Traits.HasHook(MutationHook.ThermalGlide))
             {
                 GUI.Label(new Rect(20, y, 400, 26), "Thermal glide", label);
+                y += 24;
+            }
+        }
+
+        private void DrawStamina(ref float y)
+        {
+            if (stamina == null) return;
+            Color bar = stamina.CanAffordIntercept ? new Color(0.25f, 0.75f, 0.8f) : new Color(0.95f, 0.35f, 0.3f);
+            DrawBar(new Rect(20, y, 220, 10), stamina.Level, bar);
+            GUI.Label(new Rect(248, y - 8, 120, 26), "Stamina");
+            y += 20;
+            if (dragonfly != null && dragonfly.IsPerched)
+            {
+                GUI.Label(new Rect(20, y, 400, 26), "Perched", label);
                 y += 24;
             }
         }

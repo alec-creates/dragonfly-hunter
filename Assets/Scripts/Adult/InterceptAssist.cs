@@ -1,6 +1,7 @@
 using DragonflyHunter.Core;
 using DragonflyHunter.Networking;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace DragonflyHunter.Adult
 {
@@ -10,6 +11,8 @@ namespace DragonflyHunter.Adult
     /// marker, and gently steers the aim toward it. How far it picks a target up is scaled by the target's
     /// <see cref="MarshSight"/> visibility (rain for every fly; cover, parts and stillness too for an NPC moth), so a
     /// hidden or camouflaged bug is only locked from close by. A lock already held is kept at the normal range.
+    /// The marker only shows while <see cref="CompoundEyeFocus"/> is focusing, when the point is worked out for the
+    /// intercept dash rather than for cruising, and the assist eases off so the aim stays the player's.
     /// </summary>
     [RequireComponent(typeof(DragonflyController))]
     public class InterceptAssist : MonoBehaviour
@@ -23,8 +26,6 @@ namespace DragonflyHunter.Adult
         [SerializeField] private float keepConeDegrees = 75f;
         [Tooltip("...or gets this much further than the pick-up range.")]
         [SerializeField] private float keepRangeMultiplier = 1.4f;
-        [Tooltip("Seconds the marker lingers at the last intercept point after the lock is lost.")]
-        [SerializeField] private float markerLinger = 0.5f;
         [Tooltip("How quickly the marker slides to a new intercept point. Higher = snappier.")]
         [SerializeField] private float markerFollowSpeed = 18f;
 
@@ -34,20 +35,96 @@ namespace DragonflyHunter.Adult
         [Tooltip("Assist only kicks in when the intercept point is within this angle of the aim.")]
         [SerializeField] private float assistConeDegrees = 15f;
 
+        [Header("Focus")]
+        [Tooltip("While focusing, a lock is dropped once it leaves this cone.")]
+        [SerializeField] private float focusKeepConeDegrees = 45f;
+        [Tooltip("Share of the aim assist left while focusing.")]
+        [SerializeField, Range(0f, 1f)] private float focusAssistScale = 0.5f;
+
+        private const float FocusMarkerScale = 0.6f;
+        private const float PipScale = 0.35f;
+        private static readonly Color Gold = new Color(1f, 0.85f, 0.2f);
+        private static readonly Color ReadyColor = new Color(1.6f, 1.36f, 0.32f, 1f);
+        private static readonly Color TiredColor = new Color(0.5f, 0.42f, 0.1f, 1f);
+        private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
+
         private DragonflyController dragonfly;
         private FlyPrey[] candidates = new FlyPrey[0];
         // The marsh bug behind each candidate (an NPC moth), or null for a plain fly. Filled when the candidates refresh.
         private IMarshBug[] candidateBugs = new IMarshBug[0];
         private float refreshTimer;
-        private float lingerLeft;
         private Vector3 markerPosition;
+        private float focusSpeed;
+        private bool focusReady = true;
+        private MaterialPropertyBlock block;
+        private Renderer markerRenderer;
+        private Vector3 markerScale;
+        private bool markerStyled;
+        private GameObject runtimePip;
+        private Material runtimePipMaterial;
 
         public FlyPrey CurrentTarget { get; private set; }
         public Vector3 InterceptPoint { get; private set; }
+        public bool IsFocused { get; private set; }
+
+        /// <summary>Whether the focused strike can be afforded and reaches the point. The marker dims when it cannot.</summary>
+        public bool FocusReady
+        {
+            get => focusReady;
+            set
+            {
+                if (focusReady == value) return;
+                focusReady = value;
+                if (markerStyled) TintMarker();
+            }
+        }
 
         private void Awake()
         {
             dragonfly = GetComponent<DragonflyController>();
+            block = new MaterialPropertyBlock();
+        }
+
+        private void OnDisable()
+        {
+            EndFocus();
+            if (leadMarker != null) leadMarker.gameObject.SetActive(false);
+        }
+
+        private void OnDestroy()
+        {
+            if (runtimePip != null) Destroy(runtimePip);
+            if (runtimePipMaterial != null) Destroy(runtimePipMaterial);
+        }
+
+        /// <summary>Starts focusing: the lock is picked again from what the player is aiming at right now.</summary>
+        public void BeginFocus(float chaserSpeed)
+        {
+            IsFocused = true;
+            focusSpeed = chaserSpeed;
+            CurrentTarget = PickTarget();
+            if (leadMarker == null) CreatePip();
+            StyleMarker();
+        }
+
+        public void SetFocusSpeed(float chaserSpeed) => focusSpeed = chaserSpeed;
+
+        public void EndFocus()
+        {
+            if (!IsFocused) return;
+            IsFocused = false;
+            RestoreMarker();
+            if (leadMarker != null) leadMarker.gameObject.SetActive(false);
+        }
+
+        /// <summary>Where a focused strike should go, solved from where both bugs are now. False with nothing to strike.</summary>
+        public bool TryGetFocusPoint(out Vector3 point)
+        {
+            point = default;
+            if (!IsFocused || !StillValid(CurrentTarget)) return false;
+            point = InterceptSolver.Solve(transform.position, focusSpeed,
+                                          CurrentTarget.transform.position, CurrentTarget.Velocity).Point;
+            return true;
         }
 
         private void Update()
@@ -69,14 +146,9 @@ namespace DragonflyHunter.Adult
 
             if (CurrentTarget != null)
             {
-                InterceptPoint = PredictIntercept(transform.position, dragonfly.InterceptSpeed,
+                InterceptPoint = PredictIntercept(transform.position, IsFocused ? focusSpeed : dragonfly.InterceptSpeed,
                                                   CurrentTarget.transform.position, CurrentTarget.Velocity);
-                lingerLeft = markerLinger;
                 ApplyAimAssist();
-            }
-            else
-            {
-                lingerLeft = Mathf.Max(0f, lingerLeft - Time.deltaTime);
             }
 
             UpdateMarker();
@@ -84,18 +156,18 @@ namespace DragonflyHunter.Adult
 
         private bool StillValid(FlyPrey fly)
         {
-            if (fly == null) return false;
+            if (fly == null || fly.IsGone) return false;
             Vector3 to = fly.transform.position - transform.position;
             float keepRange = targetRange * Traits.Get(Stat.TargetRange) * keepRangeMultiplier;
             if (to.sqrMagnitude > keepRange * keepRange) return false;
-            return Vector3.Angle(dragonfly.LookRotation * Vector3.forward, to) <= keepConeDegrees;
+            return Vector3.Angle(dragonfly.LookRotation * Vector3.forward, to) <= (IsFocused ? focusKeepConeDegrees : keepConeDegrees);
         }
 
         private void UpdateMarker()
         {
             if (leadMarker == null) return;
 
-            bool show = lingerLeft > 0f;
+            bool show = IsFocused && CurrentTarget != null;
             if (show && !leadMarker.gameObject.activeSelf) markerPosition = InterceptPoint; // appear in place, don't slide in
             leadMarker.gameObject.SetActive(show);
             if (!show) return;
@@ -105,28 +177,74 @@ namespace DragonflyHunter.Adult
             leadMarker.position = markerPosition;
         }
 
+        // Most scenes give a marker; a body without one gets a small glowing pip the first time it focuses.
+        private void CreatePip()
+        {
+            Shader shader = Shader.Find("Universal Render Pipeline/Unlit");
+            if (shader == null) return;
+            runtimePip = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            runtimePip.name = "LeadPip";
+            Collider solid = runtimePip.GetComponent<Collider>();
+            solid.enabled = false; // Destroy waits for the end of the frame.
+            Destroy(solid);
+            runtimePip.transform.localScale = Vector3.one * PipScale;
+            runtimePipMaterial = new Material(shader);
+            runtimePipMaterial.SetColor(BaseColorId, Gold);
+            Renderer pip = runtimePip.GetComponent<Renderer>();
+            pip.sharedMaterial = runtimePipMaterial;
+            pip.shadowCastingMode = ShadowCastingMode.Off;
+            pip.receiveShadows = false;
+            runtimePip.SetActive(false);
+            leadMarker = runtimePip.transform;
+        }
+
+        private void StyleMarker()
+        {
+            if (leadMarker == null || markerStyled) return;
+            markerStyled = true;
+            markerScale = leadMarker.localScale;
+            leadMarker.localScale = markerScale * FocusMarkerScale;
+            markerRenderer = leadMarker.GetComponentInChildren<Renderer>(true);
+            TintMarker();
+        }
+
+        private void TintMarker()
+        {
+            if (markerRenderer == null) return;
+            block.SetColor(BaseColorId, focusReady ? ReadyColor : TiredColor);
+            markerRenderer.SetPropertyBlock(block);
+        }
+
+        private void RestoreMarker()
+        {
+            if (!markerStyled) return;
+            markerStyled = false;
+            if (leadMarker != null) leadMarker.localScale = markerScale;
+            if (markerRenderer != null) markerRenderer.SetPropertyBlock(null);
+        }
+
         private FlyPrey PickTarget()
         {
             Vector3 aim = dragonfly.LookRotation * Vector3.forward;
             FlyPrey best = null;
-            float bestAngle = targetConeDegrees;
+            float bestScore = float.PositiveInfinity;
 
             float baseRange = targetRange * Traits.Get(Stat.TargetRange);
             float openAir = MarshSight.OpenAir;
             for (int i = 0; i < candidates.Length; i++)
             {
                 FlyPrey fly = candidates[i];
-                if (fly == null) continue;
+                if (fly == null || fly.IsGone) continue;
                 Vector3 to = fly.transform.position - transform.position;
                 IMarshBug bug = candidateBugs[i];
                 bool bugAlive = bug != null && !(bug is Object unityObject && unityObject == null);
                 float range = BugVisibility.SpotRange(baseRange, bugAlive ? MarshSight.Of(bug) : openAir);
                 if (to.sqrMagnitude > range * range) continue;
 
-                float angle = Vector3.Angle(aim, to);
-                if (angle < bestAngle)
+                float score = InterceptSolver.FocusScore(Vector3.Angle(aim, to), to.magnitude, targetConeDegrees, range);
+                if (score < bestScore)
                 {
-                    bestAngle = angle;
+                    bestScore = score;
                     best = fly;
                 }
             }
@@ -150,39 +268,16 @@ namespace DragonflyHunter.Adult
 
             // Hawk Eyes trades a little assist on ordinary prey for spotting rare prey.
             PartCondition prey = CurrentTarget.IsRare ? PartCondition.None : PartCondition.CommonPrey;
-            float t = Mathf.Clamp01(assistStrength * Traits.Get(Stat.AimAssist, prey) * Time.deltaTime);
+            float focus = IsFocused ? Mathf.Clamp01(focusAssistScale) : 1f;
+            float t = Mathf.Clamp01(assistStrength * focus * Traits.Get(Stat.AimAssist, prey) * Time.deltaTime);
             dragonfly.NudgeLook(yawError * t, pitchError * t);
         }
 
         /// <summary>
-        /// Where a chaser moving at <paramref name="chaserSpeed"/> meets a target moving at constant
-        /// velocity. Solves |targetPos + v*t - chaserPos| = chaserSpeed * t for the smallest t > 0.
-        /// Falls back to the target's current position when no intercept exists.
+        /// Where a chaser moving at <paramref name="chaserSpeed"/> meets a target moving at constant velocity, or the
+        /// target's current position when it cannot. See <see cref="InterceptSolver.Solve"/>.
         /// </summary>
-        public static Vector3 PredictIntercept(Vector3 chaserPos, float chaserSpeed, Vector3 targetPos, Vector3 targetVel)
-        {
-            Vector3 d = targetPos - chaserPos;
-            float a = Vector3.Dot(targetVel, targetVel) - chaserSpeed * chaserSpeed;
-            float b = 2f * Vector3.Dot(d, targetVel);
-            float c = Vector3.Dot(d, d);
-
-            float t;
-            if (Mathf.Abs(a) < 0.0001f)
-            {
-                t = Mathf.Abs(b) > 0.0001f ? -c / b : -1f;
-            }
-            else
-            {
-                float disc = b * b - 4f * a * c;
-                if (disc < 0f) return targetPos;
-                float sqrt = Mathf.Sqrt(disc);
-                float t1 = (-b - sqrt) / (2f * a);
-                float t2 = (-b + sqrt) / (2f * a);
-                t = Mathf.Min(t1, t2);
-                if (t < 0f) t = Mathf.Max(t1, t2);
-            }
-
-            return t > 0f ? targetPos + targetVel * t : targetPos;
-        }
+        public static Vector3 PredictIntercept(Vector3 chaserPos, float chaserSpeed, Vector3 targetPos, Vector3 targetVel) =>
+            InterceptSolver.Solve(chaserPos, chaserSpeed, targetPos, targetVel).Point;
     }
 }

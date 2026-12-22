@@ -15,6 +15,8 @@ namespace DragonflyHunter.Adult
         private const int SampleRate = 22050;
         private const float SmoothSeconds = 0.25f;
         private const float VisibilityCheckSeconds = 0.25f;
+        // Wings wind up a touch while the eyes lock on.
+        private const float FocusPitchRise = 0.07f;
 
         private static AudioClip clip;
         private static AnimationCurve falloffCurve;
@@ -25,6 +27,7 @@ namespace DragonflyHunter.Adult
         private Vector3 lastPosition;
         private float speed;
         private float pitchJitter = 1f;
+        private float focusBlend;
         private float nextVisibilityCheck;
         private bool visible = true;
         private bool own;
@@ -68,6 +71,7 @@ namespace DragonflyHunter.Adult
             lastPosition = transform.position;
             speed = 0f;
             started = false;
+            focusBlend = 0f;
         }
 
         private void OnDisable()
@@ -105,7 +109,9 @@ namespace DragonflyHunter.Adult
                 return;
             }
 
-            source.pitch = WingBuzzTuning.Pitch(speed) * pitchJitter * (own ? 0.92f : 1f);
+            float focusing = own && controller.IsFocusing ? 1f : 0f;
+            focusBlend = Mathf.Lerp(focusBlend, focusing, 1f - Mathf.Exp(-dt / SmoothSeconds));
+            source.pitch = WingBuzzTuning.Pitch(speed) * pitchJitter * (own ? 0.92f : 1f) * (1f + FocusPitchRise * focusBlend);
             source.volume = WingBuzzTuning.Volume(speed, own);
             if (!source.isPlaying)
             {
