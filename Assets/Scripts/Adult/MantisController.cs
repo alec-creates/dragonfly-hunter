@@ -113,6 +113,7 @@ namespace DragonflyHunter.Adult
             body.constraints = RigidbodyConstraints.FreezeRotation;
             facing = lookYaw = transform.eulerAngles.y;
             lastPosition = transform.position;
+            LifeGrowth.Ensure(gameObject);
         }
 
         private void OnEnable()

@@ -130,6 +130,7 @@ namespace DragonflyHunter.Adult
             perch = new DragonflyPerch(transform);
             stamina = DragonflyStamina.Ensure(gameObject);
             focus = CompoundEyeFocus.Ensure(gameObject);
+            LifeGrowth.Ensure(gameObject);
         }
 
         /// <summary>

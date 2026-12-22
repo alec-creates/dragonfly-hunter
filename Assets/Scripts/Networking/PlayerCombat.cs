@@ -408,6 +408,16 @@ namespace DragonflyHunter.Networking
             if (local != null && line.Length > 0) local.Say(line, reason != MantisGrabRelease.Expired);
         }
 
+        /// <summary>Host: a mantis's latch killed this bug on its perch. Its player sees that it was a punish, not a plain bite.</summary>
+        public void NotifySnatchedOffPerch() => SnatchedOffPerchRpc();
+
+        [Rpc(SendTo.Owner)]
+        private void SnatchedOffPerchRpc()
+        {
+            if (local != null) local.Say("Snatched off your perch!", false);
+            if (RunState.Instance != null) RunState.Instance.RaiseFeedback(ThreatBeat.PerchAmbush);
+        }
+
         [Rpc(SendTo.Server)]
         private void DodgeRpc(RpcParams rpcParams = default)
         {

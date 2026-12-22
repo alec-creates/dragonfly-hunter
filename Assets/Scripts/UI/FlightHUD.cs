@@ -118,6 +118,7 @@ namespace DragonflyHunter.UI
                 y += 24;
             }
             DrawStamina(ref y);
+            DrawGrowth(ref y);
             if (focus != null && focus.JustRefused)
                 GUI.Label(new Rect(0, Screen.height * 0.5f + UiTheme.S(68f), Screen.width, 34), "Too tired to intercept", centre);
 
@@ -235,6 +236,15 @@ namespace DragonflyHunter.UI
                 GUI.Label(new Rect(20, y, 400, 26), "Perched", label);
                 y += 24;
             }
+        }
+
+        private void DrawGrowth(ref float y)
+        {
+            LifeProgress life = LifeGrowth.LocalAdultLife;
+            if (life == null) return;
+            DrawBar(new Rect(20, y, 220, 6), life.Growth.Progress, UiTheme.Accent);
+            GUI.Label(new Rect(248, y - 10, 160, 26), GrowthLifecycle.NameOf(life.Growth.Stage));
+            y += 20;
         }
 
         private void DrawPerk(ref float y, string id, string kind)

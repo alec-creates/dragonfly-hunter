@@ -176,7 +176,8 @@ namespace DragonflyHunter.Networking
                 return;
             }
 
-            MantisGrabResult result = grab.Resolve(combat.Vitals.State, target.Vitals.State, distance, MarshStrikes.Combat);
+            bool perched = MarshSight.PerchOf(target.Bug) != PerchExposure.None;
+            MantisGrabResult result = grab.Resolve(combat.Vitals.State, target.Vitals.State, distance, MarshStrikes.Combat, perched);
             if (!result.Connected)
             {
                 // A shield eats a grab like a bite: both sides hear it, and the defender's machine spends the charge.
@@ -194,6 +195,12 @@ namespace DragonflyHunter.Networking
             }
 
             BugStrikeResult latch = MarshStrikes.GrabDamage(combat, target, result.LatchDamage, true);
+            if (perched && latch.Eaten)
+            {
+                // After the kill's own messages, so these lines are the ones left on screen.
+                PerchSnatchRpc();
+                if (target is PlayerCombat snatched) snatched.NotifySnatchedOffPerch();
+            }
             if (result.VictimKilled || latch.Eaten || !grab.IsHolding) return;
             victim = target;
             victimPlayer = target as PlayerCombat;
@@ -314,6 +321,14 @@ namespace DragonflyHunter.Networking
         {
             string line = MantisHudText.MissLine(miss, MarshStrikes.Name(target));
             if (local != null && line.Length > 0) local.Say(line, false);
+        }
+
+        /// <summary>The grab took a dragonfly straight off its perch: the mantis's player feels the difference from a plain latch.</summary>
+        [Rpc(SendTo.Owner)]
+        private void PerchSnatchRpc()
+        {
+            if (local != null) local.Say("Snatched off its perch!", true);
+            if (RunState.Instance != null) RunState.Instance.RaiseFeedback(ThreatBeat.PerchAmbush);
         }
 
         [Rpc(SendTo.Owner)]

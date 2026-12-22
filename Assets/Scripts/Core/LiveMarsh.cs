@@ -239,7 +239,7 @@ namespace DragonflyHunter.Core
             Quaternion facing = Quaternion.Euler(0f, UnityEngine.Random.Range(0f, 360f), 0f);
 
             Stage = first;
-            if (GameSession.Exists) GameSession.Instance.RollHatchQuirk();
+            if (GameSession.Exists) GameSession.Instance.BeginHatchedLife();
             ApplyStage();
             current?.juvenileLife?.BeginLife(start, facing);
 
@@ -280,6 +280,7 @@ namespace DragonflyHunter.Core
             emergencePosition = position;
             emergenceRotation = facing;
             Stage = LifeStageId.Adult;
+            if (GameSession.Exists) GameSession.Instance.Life.BecomeAdult();
             ApplyStage();
             // The local adult is reset even while an online adult stands in, so it is ready when the session ends.
             current?.adultLife?.BeginLife(position, facing);

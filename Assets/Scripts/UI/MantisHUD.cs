@@ -1,3 +1,4 @@
+using DragonflyHunter.Adult;
 using DragonflyHunter.Core;
 using DragonflyHunter.Networking;
 using UnityEngine;
@@ -58,6 +59,21 @@ namespace DragonflyHunter.UI
             DrawGrabRing(new Rect(x, y, ring, ring));
             DrawHopPip(new Rect(x + ring + gap, y + (ring - pip) * 0.5f, pip, pip));
             DrawCamouflage(y + ring + UiTheme.S(10f));
+            DrawGrowth(y + ring + UiTheme.S(40f));
+        }
+
+        /// <summary>The growth stage and a thin bar toward the next one, as on the dragonfly's HUD.</summary>
+        private void DrawGrowth(float y)
+        {
+            LifeProgress life = LifeGrowth.LocalAdultLife;
+            if (life == null) return;
+            float width = UiTheme.S(120f);
+            float height = Mathf.Max(2f, UiTheme.S(3f));
+            var bar = new Rect((Screen.width - width) * 0.5f, y, width, height);
+            UiTheme.Fill(bar, Empty, height * 0.5f);
+            float progress = Mathf.Clamp01(life.Growth.Progress);
+            if (progress > 0f) UiTheme.Fill(new Rect(bar.x, bar.y, width * progress, height), UiTheme.Accent, height * 0.5f);
+            UiTheme.Label(new Rect(bar.x, y + UiTheme.S(6f), width, UiTheme.S(18f)), GrowthLifecycle.NameOf(life.Growth.Stage), noteStyle, UiTheme.Muted);
         }
 
         private void DrawGrabRing(Rect rect)

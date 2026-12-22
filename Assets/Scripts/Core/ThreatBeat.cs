@@ -16,6 +16,8 @@ namespace DragonflyHunter.Core
         ReedAmbush,
         ClutchHeat,
         GeneDiscovered,
-        RareCatch
+        RareCatch,
+        /// <summary>A mantis killed a perched dragonfly with one latch. Raised for both players.</summary>
+        PerchAmbush
     }
 }

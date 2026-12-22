@@ -28,5 +28,15 @@ namespace DragonflyHunter.Core
         public int SamplesBanked;
         /// <summary>Genes the extraction unlocked for the first time, comma separated. Empty on old saves.</summary>
         public string NewGenes = "";
+        /// <summary>The species' name. Empty on old saves, like the rest of the permadeath card's lines below.</summary>
+        public string Species = "";
+        /// <summary>The highest <see cref="GrowthStage"/> reached, by name.</summary>
+        public string PeakStage = "";
+        /// <summary>Flies caught by an intercept dash.</summary>
+        public int InterceptKills;
+        /// <summary>Most catches and kills in a row (<see cref="LifeRecapTracker"/>).</summary>
+        public int LongestStreak;
+        /// <summary>True when this life held the marsh's apex territory to its defense goal.</summary>
+        public bool TerritoryHeld;
     }
 }

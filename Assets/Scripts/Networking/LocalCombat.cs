@@ -208,6 +208,7 @@ namespace DragonflyHunter.Networking
             Say(MarshStrikes.DescribeOwnBite(result, victim.Species, biter), result.Landed);
             // The landed bite's look and feel (burst, hit-stop, camera kick) is HitFeedback's, on every machine.
             if (!result.Landed || !result.Eaten) return;
+            if (GameSession.Exists && !GameSession.Instance.InArena) GameSession.Instance.Life.RecordKill();
             if (result.Reward.Granted && GameSession.Exists) GameSession.Instance.BankEcoPoints(result.Reward.EcoPoints);
             // Only the biter's machine logs the kill, so two machines never count it twice.
             PlaytestProbe.RecordKill(lifeId, victim.Species, victim.IsPlayer, result.Reward.Granted ? result.Reward.EcoPoints : 0);

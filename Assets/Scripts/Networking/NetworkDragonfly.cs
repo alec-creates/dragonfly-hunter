@@ -53,6 +53,8 @@ namespace DragonflyHunter.Networking
             new NetworkVariable<bool>(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
         private readonly NetworkVariable<float> sharedBirdDetect =
             new NetworkVariable<float>(1f, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+        private readonly NetworkVariable<bool> sharedPerched =
+            new NetworkVariable<bool>(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
         private readonly NetworkVariable<FixedString64Bytes> sharedPlayerId =
             new NetworkVariable<FixedString64Bytes>(default, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
         private string playerId = "";
@@ -87,6 +89,9 @@ namespace DragonflyHunter.Networking
 
         /// <summary>True while this player's Molt Husk burst is stunning the predators hunting it.</summary>
         public bool StunsPredators => IsOwner ? LocalStun : sharedStun.Value;
+
+        /// <summary>True while this player rests on a perch, on every machine. The host's birds and mantises prey on it.</summary>
+        public bool IsPerched => IsOwner ? controller.IsPerched : sharedPerched.Value;
 
         private PlayState CurrentState => IsOwner ? LocalState : sharedState.Value;
 
@@ -219,6 +224,9 @@ namespace DragonflyHunter.Networking
 
             float detect = Traits.BirdSpotScale;
             if (!Mathf.Approximately(sharedBirdDetect.Value, detect)) sharedBirdDetect.Value = detect;
+
+            bool perched = controller.IsPerched;
+            if (sharedPerched.Value != perched) sharedPerched.Value = perched;
         }
 
         private void FixedUpdate()

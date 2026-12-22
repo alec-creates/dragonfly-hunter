@@ -121,23 +121,27 @@ namespace DragonflyHunter.UI
         }
 
         /// <summary>
-        /// The recap card after a life ends: which generation, how it ended, the Eco-Points it earned counting up, two
-        /// stats, one parts-evolution line (a level, an unlock, or XP toward the next level), and the button (or R) that continues. What happens next is <see cref="GameSession.ContinueFromRecap"/>'s call.
+        /// The recap card after eggs are laid or the bug extracts (a death gets <see cref="DrawLifeEnded"/>):
+        /// the Eco-Points it earned counting up, two stats, one parts-evolution line (a level, an unlock, or XP toward the next level), and the button (or R) that continues. What happens next is <see cref="GameSession.ContinueFromRecap"/>'s call.
         /// </summary>
         private void DrawRecap(GameSession session)
         {
             UiTheme.Dim(0.62f);
             LifeRecap recap = session.PendingRecap;
             float shownAt = recapShownAt >= 0f ? recapShownAt : Time.unscaledTime;
-            bool hasCause = recap.LineageEnded && !string.IsNullOrEmpty(recap.Cause);
+            if (recap.LineageEnded)
+            {
+                DrawLifeEnded(session, recap, shownAt);
+                return;
+            }
             bool hasProgress = !string.IsNullOrEmpty(recap.Progress);
-            bool extracted = recap.Extracted && !recap.LineageEnded;
+            bool extracted = recap.Extracted;
             bool hasNewGenes = extracted && !string.IsNullOrEmpty(recap.NewGenes);
 
             float pad = UiTheme.S(40f);
             float buttonHeight = UiTheme.S(50f);
             float width = Mathf.Min(UiTheme.S(520f), Screen.width - UiTheme.S(80f));
-            float height = pad * 2f + UiTheme.S(22f + 44f + 28f + 26f + 70f + 10f + 34f + 20f) + (hasCause ? UiTheme.S(30f) : 0f)
+            float height = pad * 2f + UiTheme.S(22f + 44f + 28f + 26f + 70f + 10f + 34f + 20f)
                            + (hasProgress ? UiTheme.S(30f) : 0f) + (extracted ? UiTheme.S(30f) : 0f) + (hasNewGenes ? UiTheme.S(30f) : 0f)
                            + buttonHeight;
             var card = new Rect((Screen.width - width) * 0.5f, (Screen.height - height) * 0.5f, width, height);
@@ -151,13 +155,8 @@ namespace DragonflyHunter.UI
 
             GUI.Label(new Rect(x, y, w, UiTheme.S(20f)), "GENERATION " + recap.Generation, UiTheme.Small);
             y += UiTheme.S(22f);
-            GUI.Label(new Rect(x, y, w, UiTheme.S(40f)), recap.LineageEnded ? "Lineage ended" : extracted ? "Extracted" : "Generation complete", UiTheme.Heading);
+            GUI.Label(new Rect(x, y, w, UiTheme.S(40f)), extracted ? "Extracted" : "Generation complete", UiTheme.Heading);
             y += UiTheme.S(44f);
-            if (hasCause)
-            {
-                GUI.Label(new Rect(x, y, w, UiTheme.S(24f)), recap.Cause, UiTheme.Muted16);
-                y += UiTheme.S(30f);
-            }
             if (extracted)
             {
                 string banked = recap.SamplesBanked == 1 ? "1 Gene Sample banked" : $"{recap.SamplesBanked} Gene Samples banked";
@@ -174,28 +173,102 @@ namespace DragonflyHunter.UI
 
             GUI.Label(new Rect(x, y, w, UiTheme.S(20f)), "ECO-POINTS EARNED", UiTheme.Small);
             y += UiTheme.S(26f);
-            float t = Mathf.Clamp01((Time.unscaledTime - shownAt - 0.25f) / CountUpSeconds);
-            float eased = 1f - (1f - t) * (1f - t) * (1f - t);
-            GUI.Label(new Rect(x - UiTheme.S(2f), y, w, UiTheme.S(70f)), "+" + Mathf.RoundToInt(recap.EcoPoints * eased), UiTheme.BigNumber);
+            GUI.Label(new Rect(x - UiTheme.S(2f), y, w, UiTheme.S(70f)), "+" + CountUp(recap.EcoPoints, shownAt), UiTheme.BigNumber);
             y += UiTheme.S(70f + 10f);
 
-            int minutes = recap.SecondsAlive / 60;
-            int seconds = recap.SecondsAlive % 60;
-            GUI.Label(new Rect(x, y, w, UiTheme.S(24f)), $"Time alive {minutes}:{seconds:00}   \u00b7   Hunts {recap.Hunts}", UiTheme.Muted16);
+            GUI.Label(new Rect(x, y, w, UiTheme.S(24f)), $"Time alive {Clock(recap.SecondsAlive)}   \u00b7   Hunts {recap.Hunts}", UiTheme.Muted16);
             if (hasProgress)
             {
                 y += UiTheme.S(30f);
-                bool unlocked = recap.Progress.EndsWith(" unlocked");
-                UiTheme.Label(new Rect(x, y, w, UiTheme.S(24f)), recap.Progress, UiTheme.Muted16, unlocked ? UiTheme.Accent : UiTheme.Muted);
+                DrawProgressLine(recap, x, y, w);
             }
 
-            var continueRect = new Rect(x, card.yMax - pad - buttonHeight, w, buttonHeight);
-            recapNav.BeginPass();
-            bool proceed = UiWidgets.Button(recapNav, continueRect, "Continue", true, true);
-            recapNav.EndPass();
-            UiWidgets.KeyCaps(continueRect.xMax - UiTheme.S(48f), continueRect.y + (buttonHeight - UiTheme.S(28f)) * 0.5f, new[] { "R" }, UiTheme.S(28f));
+            bool proceed = RecapButton(new Rect(x, card.yMax - pad - buttonHeight, w, buttonHeight), "Continue");
             GUI.color = old;
             if (proceed) session.ContinueFromRecap();
+        }
+
+        /// <summary>
+        /// Permadeath: the lineage is gone, so the card is this life's epitaph, one line per fact, and its button starts from
+        /// nothing. A line the life has no answer for (a recap saved before these were tracked) is left out.
+        /// </summary>
+        private void DrawLifeEnded(GameSession session, LifeRecap recap, float shownAt)
+        {
+            bool hasCause = !string.IsNullOrEmpty(recap.Cause);
+            bool hasLife = !string.IsNullOrEmpty(recap.Species);
+            bool hasProgress = !string.IsNullOrEmpty(recap.Progress);
+            float row = UiTheme.S(34f);
+            int rows = 2 + (hasLife ? 4 : 0) + (recap.TerritoryHeld ? 1 : 0) + (hasCause ? 1 : 0);
+
+            float pad = UiTheme.S(40f);
+            float buttonHeight = UiTheme.S(50f);
+            float width = Mathf.Min(UiTheme.S(520f), Screen.width - UiTheme.S(80f));
+            float height = pad * 2f + UiTheme.S(22f + 44f + 28f) + rows * row + (hasProgress ? UiTheme.S(30f) : 0f) + UiTheme.S(24f) + buttonHeight;
+            var card = new Rect((Screen.width - width) * 0.5f, (Screen.height - height) * 0.5f, width, height);
+
+            Color old = GUI.color;
+            GUI.color = new Color(1f, 1f, 1f, UiWidgets.FadeIn(shownAt, 0.3f));
+            UiWidgets.Panel(card);
+            UiTheme.Fill(new Rect(card.x + UiTheme.S(12f), card.y, card.width - UiTheme.S(24f), UiTheme.S(3f)), UiTheme.Danger);
+            float x = card.x + pad;
+            float w = card.width - pad * 2f;
+            float y = card.y + pad;
+
+            GUI.Label(new Rect(x, y, w, UiTheme.S(20f)), "GENERATION " + recap.Generation, UiTheme.Small);
+            y += UiTheme.S(22f);
+            GUI.Label(new Rect(x, y, w, UiTheme.S(40f)), "Life ended", UiTheme.Heading);
+            y += UiTheme.S(44f);
+            UiTheme.Divider(x, y + UiTheme.S(8f), w);
+            y += UiTheme.S(28f);
+
+            if (hasLife)
+            {
+                RecapRow(x, ref y, w, row, "Species", recap.Species, UiTheme.Text);
+                RecapRow(x, ref y, w, row, "Peak growth stage", recap.PeakStage, UiTheme.Text);
+                RecapRow(x, ref y, w, row, "Intercept kills", recap.InterceptKills.ToString(), UiTheme.Text);
+                RecapRow(x, ref y, w, row, "Longest kill streak", recap.LongestStreak.ToString(), UiTheme.Text);
+            }
+            if (recap.TerritoryHeld) RecapRow(x, ref y, w, row, "Apex territory", "Defended", UiTheme.Accent);
+            RecapRow(x, ref y, w, row, "Time survived", Clock(recap.SecondsAlive), UiTheme.Text);
+            if (hasCause) RecapRow(x, ref y, w, row, "Cause of death", recap.Cause, UiTheme.Danger);
+            RecapRow(x, ref y, w, row, "Eco-Points earned", "+" + CountUp(recap.EcoPoints, shownAt), UiTheme.Accent);
+            if (hasProgress) DrawProgressLine(recap, x, y, w);
+
+            bool proceed = RecapButton(new Rect(x, card.yMax - pad - buttonHeight, w, buttonHeight), "Hatch New Life");
+            GUI.color = old;
+            if (proceed) session.ContinueFromRecap();
+        }
+
+        private static void RecapRow(float x, ref float y, float width, float height, string name, string value, Color color)
+        {
+            UiTheme.Label(new Rect(x, y, width, height), name, UiTheme.Body, UiTheme.Muted);
+            UiTheme.Label(new Rect(x, y, width, height), value, UiTheme.BodyRight, color);
+            y += height;
+        }
+
+        private static void DrawProgressLine(LifeRecap recap, float x, float y, float width)
+        {
+            bool unlocked = recap.Progress.EndsWith(" unlocked");
+            UiTheme.Label(new Rect(x, y, width, UiTheme.S(24f)), recap.Progress, UiTheme.Muted16, unlocked ? UiTheme.Accent : UiTheme.Muted);
+        }
+
+        private static string Clock(int seconds) => $"{seconds / 60}:{seconds % 60:00}";
+
+        /// <summary><paramref name="total"/> counting up from zero, easing out, since the card appeared.</summary>
+        private static int CountUp(int total, float shownAt)
+        {
+            float left = 1f - Mathf.Clamp01((Time.unscaledTime - shownAt - 0.25f) / CountUpSeconds);
+            return Mathf.RoundToInt(total * (1f - left * left * left));
+        }
+
+        /// <summary>The card's one button, with its R key cap. True on the press.</summary>
+        private bool RecapButton(Rect continueRect, string text)
+        {
+            recapNav.BeginPass();
+            bool proceed = UiWidgets.Button(recapNav, continueRect, text, true, true);
+            recapNav.EndPass();
+            UiWidgets.KeyCaps(continueRect.xMax - UiTheme.S(48f), continueRect.y + (continueRect.height - UiTheme.S(28f)) * 0.5f, new[] { "R" }, UiTheme.S(28f));
+            return proceed;
         }
 
         // ---------- Pieces ----------

@@ -143,9 +143,11 @@ namespace DragonflyHunter.Core
         /// <summary>
         /// Settles the grab against the candidate the host found when <see cref="MantisGrabPhase.Resolving"/> began.
         /// Reuses <see cref="PvpStrikeRules"/> for legality and <see cref="BugCombatant"/> for the target's state.
-        /// A miss starts the miss recovery (longer with Slow Miss Recovery forelegs).
+        /// A miss starts the miss recovery (longer with Slow Miss Recovery forelegs). A latch on a
+        /// <paramref name="defenderPerched"/> dragonfly kills (<see cref="PerchAmbushRule"/>).
         /// </summary>
-        public MantisGrabResult Resolve(in BugCombatant attacker, in BugCombatant defender, float distance, PvpCombatConfig config)
+        public MantisGrabResult Resolve(
+            in BugCombatant attacker, in BugCombatant defender, float distance, PvpCombatConfig config, bool defenderPerched = false)
         {
             if (config == null) throw new ArgumentNullException(nameof(config));
             if (Phase != MantisGrabPhase.Resolving) return default;
@@ -154,7 +156,7 @@ namespace DragonflyHunter.Core
             if (miss != MantisGrabMiss.None) return Miss(miss);
 
             float bite = stage.AttackDamage * strikeScale.Damage;
-            float latch = tuning.LatchDamageFraction * bite;
+            float latch = PerchAmbushRule.LatchDamage(defenderPerched, tuning.LatchDamageFraction * bite, defender.Vitality);
             if (latch > defender.Vitality) latch = defender.Vitality;
             float budget = defender.Vitality - latch;
 

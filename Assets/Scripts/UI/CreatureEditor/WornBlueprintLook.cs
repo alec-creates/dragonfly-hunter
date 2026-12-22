@@ -156,7 +156,8 @@ namespace DragonflyHunter.UI
             {
                 // The mantis model is pitched into its praying stance and scaled up; a blueprint already has its shape.
                 root.localRotation = Quaternion.Inverse(model.localRotation);
-                Vector3 s = model.localScale;
+                // A grown adult's extra size stays on (LifeGrowth); only the model's own scale is undone.
+                Vector3 s = model.localScale / (TryGetComponent(out LifeGrowth growth) ? growth.VisualScale : 1f);
                 root.localScale = new Vector3(Inverse(s.x), Inverse(s.y), Inverse(s.z));
             }
 

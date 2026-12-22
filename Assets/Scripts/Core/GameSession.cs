@@ -409,8 +409,7 @@ namespace DragonflyHunter.Core
         /// <summary>Counts rolls, so the HUD badge flashes once for each new hatch.</summary>
         public int HatchQuirkRolls { get; private set; }
 
-        /// <summary>A new juvenile hatched in the live marsh: roll its quirk for this life.</summary>
-        public void RollHatchQuirk()
+        private void RollHatchQuirk()
         {
             quirkRandom ??= new System.Random(UnityEngine.Random.Range(int.MinValue, int.MaxValue));
             HatchQuirk = HatchQuirk.Roll(quirkRandom);
@@ -423,6 +422,18 @@ namespace DragonflyHunter.Core
             bool arrive = arriveAsAdult;
             arriveAsAdult = false;
             return arrive;
+        }
+
+        // ---------- Life progress ----------
+
+        /// <summary>The local player's growth and hunting highlights in the life being played. Not saved: a quit life starts over.</summary>
+        public LifeProgress Life { get; } = new LifeProgress();
+
+        /// <summary>A new juvenile hatched in the live marsh: it starts as a Nymph, with its own rolled quirk.</summary>
+        public void BeginHatchedLife()
+        {
+            Life.Reset();
+            RollHatchQuirk();
         }
 
         // ---------- Phase changes ----------
@@ -540,6 +551,7 @@ namespace DragonflyHunter.Core
         {
             if (IsTransitioning || !CanHatch) return;
             LastLifeRecord = null;
+            Life.Reset();
             RecordGeneration();
             Lineage.AwaitingEvolution = false;
             Lineage.Generation++;
@@ -571,6 +583,7 @@ namespace DragonflyHunter.Core
             if (IsTransitioning) return;
             FallenLineage = null;
             LastLifeRecord = null;
+            Life.Reset();
             if (liveMarsh != null) StartCoroutine(FadeInPlace("A new lineage begins", StartJuvenileStage));
             else StartCoroutine(LoadWithFade(NymphScene, "A new lineage begins"));
         }
@@ -581,6 +594,7 @@ namespace DragonflyHunter.Core
         private void BeginRecap(bool lineageEnded, string cause)
         {
             save.Recap = new LifeRecap { Pending = true, LineageEnded = lineageEnded, Generation = Generation, Cause = cause ?? "" };
+            Life.WriteTo(save.Recap, Lineage.SpeciesId);
             recapAwaitsScore = LastLifeRecord == null;
             if (!recapAwaitsScore) FillRecap(LastLifeRecord, LastLifeScore);
             Screens.ShowRecap();
@@ -977,6 +991,7 @@ namespace DragonflyHunter.Core
             localBuild = null;
             FallenLineage = null;
             LastLifeRecord = null;
+            Life.Reset();
             CloseMidRunChoice();
             Persist();
             // The cleared save has no recap to show, and its new lineage needs a species.

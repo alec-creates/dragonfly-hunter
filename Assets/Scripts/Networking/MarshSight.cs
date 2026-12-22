@@ -1,3 +1,4 @@
+using DragonflyHunter.Adult;
 using DragonflyHunter.Core;
 using UnityEngine;
 
@@ -57,6 +58,20 @@ namespace DragonflyHunter.Networking
             VisibilityFactors own = FactorsOf(bug);
             var factors = new VisibilityFactors(own.Camouflage, partsMultiplier, own.Stillness, own.StillnessReduction);
             return BugVisibility.Combine(RainMultiplier, factors.InCover(HazardCover.IsConcealed(bug)));
+        }
+
+        /// <summary>
+        /// Whether <paramref name="bug"/> is a dragonfly resting on a perch, and if so whether anything hides it from above:
+        /// a hiding plant or a shelter big enough for it. Online a remote player's perch is the flag its owner shares.
+        /// </summary>
+        public static PerchExposure PerchOf(IMarshBug bug)
+        {
+            if (bug == null || bug.Species != SpeciesId.Dragonfly || bug.Body == null) return PerchExposure.None;
+            bool perched = bug is NetworkDragonfly shared
+                ? shared.IsPerched
+                : bug.Body.TryGetComponent(out DragonflyController flown) && flown.IsFlownHere && flown.IsPerched;
+            if (!perched) return PerchExposure.None;
+            return PerchVulnerability.Of(true, HazardCover.IsConcealed(bug) || ShelterMarker.Covers(bug.Body.position));
         }
 
         /// <summary>The bug's own terms, before cover and weather.</summary>

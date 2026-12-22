@@ -256,7 +256,8 @@ namespace DragonflyHunter.Adult
                 // Threat feedback and catches of a dragonfly are routed to its player's client.
                 if (!bug.IsPlayerControlled || !bug.Body.TryGetComponent(out DragonflyController dragonfly)) continue;
                 if (spawner != null && spawner.IsCoolingDown(dragonfly)) continue;
-                float dragonflyRank = BirdPreyChoice.Rank(SpeciesId.Dragonfly, distance, 1f, range);
+                float dragonflyRank = PerchVulnerability.Rank(BirdPreyChoice.Rank(SpeciesId.Dragonfly, distance, 1f, range),
+                    distance, range, MarshSight.PerchOf(bug));
                 if (dragonflyRank >= bestRank) continue;
                 bestRank = dragonflyRank;
                 bestDragonfly = dragonfly;
@@ -542,8 +543,9 @@ namespace DragonflyHunter.Adult
 
         /// <summary>
         /// Multiplier on the bird's spotting range for its target, through <see cref="MarshSight"/> (rain, cover,
-        /// stillness). A dragonfly's parts term is its player's own bird camouflage (mutations and part visibility), not
-        /// the host's; a moth's comes from the build it wears.
+        /// stillness), and wider for a perched dragonfly (<see cref="PerchVulnerability"/>). A dragonfly's parts
+        /// term is its player's own bird camouflage (mutations and part visibility), not the host's; a moth's comes from the
+        /// build it wears.
         /// </summary>
         private float PreyCamouflage
         {
@@ -551,7 +553,8 @@ namespace DragonflyHunter.Adult
             {
                 if (moth != null) return MothAlive ? MarshSight.Of(moth) : 1f;
                 float camouflage = PreyIsNetworked ? preyNetwork.BirdDetectScale : Traits.BirdSpotScale;
-                return preyBug != null ? MarshSight.Of(preyBug, camouflage) : camouflage * MarshSight.RainMultiplier;
+                float seen = preyBug != null ? MarshSight.Of(preyBug, camouflage) : camouflage * MarshSight.RainMultiplier;
+                return seen * PerchVulnerability.DetectScale(MarshSight.PerchOf(preyBug));
             }
         }
 

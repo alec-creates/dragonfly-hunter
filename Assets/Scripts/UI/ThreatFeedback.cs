@@ -296,6 +296,11 @@ namespace DragonflyHunter.UI
                     // Quieter than PreyCatch and FlyCatch, which are raised around it. The toast is the callout.
                     Spike(0.28f, new Color(0.72f, 0.88f, 0.45f, 1f));
                     break;
+                case ThreatBeat.PerchAmbush:
+                    // Harder than a dive: one hit ended it.
+                    Spike(1f, aggroFlashColor);
+                    KickAdult(diveFovKick, divePitchKick, adultShieldPunch * 1.4f);
+                    break;
             }
         }
 
