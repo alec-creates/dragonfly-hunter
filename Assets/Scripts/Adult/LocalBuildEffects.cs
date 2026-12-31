@@ -83,7 +83,7 @@ namespace DragonflyHunter.Adult
             IChaseTarget flyer = chase != null ? chase.Following : null;
             if (flyer == null) return light;
             Vector3 position = flyer.transform.position;
-            bool inReeds = reeds != null && reeds.Contains(position);
+            bool inReeds = MantisReeds.InZone(reeds, position);
             float speed = flyer.Velocity.magnitude;
             stillness.Tick(Time.deltaTime, speed, flyer.IsDarting);
             return light | PartConditions.FromMotion(stillness, speed, flyer.IsDarting, inReeds);
