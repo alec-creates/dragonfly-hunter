@@ -203,8 +203,8 @@ namespace DragonflyHunter.Networking
             {
                 case StrikeOutcome.Hit: return $"You bit the {name}  -{Mathf.RoundToInt(result.Damage)}";
                 case StrikeOutcome.Eaten when biter != target && !FoodChain.CanPreyOn(biter, target):
-                    return $"You brought down the {name}!  +{result.Reward.EcoPoints} Eco-Points";
-                case StrikeOutcome.Eaten: return $"You ate the {name}!  +{result.Reward.EcoPoints} Eco-Points";
+                    return $"You brought down the {name}!";
+                case StrikeOutcome.Eaten: return $"You ate the {name}!";
                 case StrikeOutcome.Evaded: return $"The {name} dodged";
                 case StrikeOutcome.Escaped: return $"The {name} slipped away";
                 case StrikeOutcome.Absorbed: return $"The {name}'s shield took the bite";

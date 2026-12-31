@@ -64,6 +64,12 @@ namespace DragonflyHunter.Core
 
         public SpeciesId SpeciesId => (SpeciesId)Species;
 
+        /// <summary>
+        /// True when Species Select has to open before this lineage can be played: a brand-new lineage with no pick, or a
+        /// saved one whose species players can no longer pick (<see cref="SpeciesCatalog.IsSelectable"/>).
+        /// </summary>
+        public bool NeedsSpeciesPick => !SpeciesCatalog.IsSelectable(SpeciesId) || (!SpeciesChosen && Generation <= 1);
+
         /// <summary>Records the pick for a new lineage. Callers save afterwards.</summary>
         public void ChooseSpecies(SpeciesId species)
         {

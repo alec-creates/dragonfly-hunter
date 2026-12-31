@@ -78,10 +78,8 @@ namespace DragonflyHunter.Core
         public PartsEvolutionService Parts => parts ??= new PartsEvolutionService(save.Account);
 
         /// <summary>
-        /// The parts the local player's lineage wears on its species: the parts of the Creature Editor build picked as the
-        /// run loadout for that species, or else the last slot build chosen for it (the species defaults when none was),
-        /// either way checked exactly as the host checks a spawn request (<see cref="BlueprintRunLoadout.Resolve"/>), so the
-        /// owner's stats and the build the host replicates match. Gameplay reads stats and abilities from it.
+        /// The parts the local player's bug fights with: its species' defaults in the marsh, or the match's build in the
+        /// Arena. Gameplay reads stats and abilities from it.
         /// </summary>
         public PartBuild LocalBuild
         {
@@ -89,22 +87,9 @@ namespace DragonflyHunter.Core
             {
                 if (InArena) return arenaBuild ??= PartsEvolutionService.DefaultBuild(SpeciesId.Dragonfly);
                 if (localBuild == null || localBuild.Species != Lineage.SpeciesId)
-                    localBuild = ResolveLocalBuild(Lineage.SpeciesId);
+                    localBuild = PartsEvolutionService.DefaultBuild(Lineage.SpeciesId);
                 return localBuild;
             }
-        }
-
-        /// <summary>
-        /// The run loadout changed outside the slot screen (a build picked before hatching, or worn from the Creature
-        /// Editor): <see cref="LocalBuild"/> reads it again on its next use.
-        /// </summary>
-        public void RefreshLocalBuild() => localBuild = null;
-
-        private PartBuild ResolveLocalBuild(SpeciesId species)
-        {
-            var slotIds = new List<string>(PartCatalog.SlotCount);
-            Parts.LoadLoadout(Lineage, species).Build.CopyPartIds(slotIds);
-            return BlueprintRunLoadout.ResolveWorn(CreatureBuildStore.AtPersistentData(), species, slotIds, UnlockClaim.From(Parts));
         }
 
         /// <summary>
@@ -160,19 +145,6 @@ namespace DragonflyHunter.Core
         /// <summary>What the last scored life added to its species' evolution, for the recap card.</summary>
         public PartsEvolutionReward LastEvolution { get; private set; }
 
-        /// <summary>
-        /// The slot screen's Spawn: <paramref name="partIds"/> becomes the lineage's build for its species, checked by
-        /// <see cref="PartsEvolutionService.Resolve"/>, and is remembered for that species. Returns what was kept.
-        /// </summary>
-        public PartBuildResult ChooseBuild(IReadOnlyList<string> partIds)
-        {
-            PartBuildResult result = Parts.Resolve(Lineage.SpeciesId, partIds);
-            PartsEvolutionService.SaveLoadout(Lineage, result.Build);
-            localBuild = null;
-            Persist();
-            return result;
-        }
-
         /// <summary>The scored recap of the most recent life that ended (death or clutch), for the run screens.</summary>
         public LifeScoreBreakdown LastLifeScore { get; private set; }
         /// <summary>The record behind <see cref="LastLifeScore"/>, or null before any life has been scored.</summary>
@@ -216,8 +188,6 @@ namespace DragonflyHunter.Core
         {
             LastEvolution = Parts.RecordFinishedLife(species, ecoPoints, LifeSource, newlyUnlocked, milestonesMet);
             evolutionLine = EvolutionLine(LastEvolution, LifeSource, newlyUnlocked);
-            // A level-up can unlock parts the saved build asked for: look again next time.
-            if (LastEvolution.PartsUnlocked > 0) localBuild = null;
         }
 
         private string evolutionLine = "";
@@ -281,8 +251,8 @@ namespace DragonflyHunter.Core
         /// <summary>True while Species Select is open for a new lineage. Holds the pond still like the other menus.</summary>
         public bool ChoosingSpecies => Screens.Current == MenuScreen.SpeciesSelect;
 
-        /// <summary>True when a brand-new lineage in its juvenile stage still has to pick its species.</summary>
-        public bool NeedsSpecies => !InAdultStage && !Lineage.SpeciesChosen && Lineage.Generation <= 1;
+        /// <summary>True when the lineage is in its juvenile stage and still has to pick its species.</summary>
+        public bool NeedsSpecies => !InAdultStage && Lineage.NeedsSpeciesPick;
 
         /// <summary>Set by the networking layer while this machine is in a shared marsh session.</summary>
         public bool InSharedWorld { get; set; }
@@ -310,7 +280,7 @@ namespace DragonflyHunter.Core
         private bool sceneHooked;
         private bool firstSceneSeen;
         private bool recapAwaitsScore;
-        private bool loadoutPickOwed;
+        private bool speciesPickOwed;
 
         private float fade;
         private string fadeText;
@@ -538,26 +508,26 @@ namespace DragonflyHunter.Core
         {
             if (liveMarsh != null) liveMarsh.BeginJuvenile();
             if (RunState.Instance != null) RunState.Instance.BeginNewLife();
-            if (TakeLoadoutPick()) Screens.ShowSpeciesSelect();
+            if (TakeSpeciesPick()) Screens.ShowSpeciesSelect();
         }
 
         /// <summary>
-        /// Play on the main menu. A pending recap comes first; then Species Select and its loadout page open every time,
-        /// with the species and build played last focused, so a run never starts locked into the last pick but keeping
+        /// Play on the main menu. A pending recap comes first; then Species Select and its hatch page open every time,
+        /// with the species played last focused, so a run never starts locked into the last pick but keeping
         /// it is still two clicks. After a recap the pick opens with the life that follows it.
         /// </summary>
         public void PlayFromMenu()
         {
             bool recap = save.Recap.Pending || GenerationComplete;
-            loadoutPickOwed = recap;
+            speciesPickOwed = recap;
             Screens.Play(recap, true);
         }
 
         // A new juvenile opens Species Select when its lineage has no species yet, or when Play promised the pick.
-        private bool TakeLoadoutPick()
+        private bool TakeSpeciesPick()
         {
-            bool owed = loadoutPickOwed;
-            loadoutPickOwed = false;
+            bool owed = speciesPickOwed;
+            speciesPickOwed = false;
             return NeedsSpecies || owed;
         }
 
@@ -1060,7 +1030,7 @@ namespace DragonflyHunter.Core
             AsyncOperation load = SceneManager.LoadSceneAsync(scene);
             while (load != null && !load.isDone) yield return null;
             inAdultScene = scene == AdultScene;
-            if (TakeLoadoutPick()) Screens.ShowSpeciesSelect();
+            if (TakeSpeciesPick()) Screens.ShowSpeciesSelect();
             yield return FadeIn();
         }
 

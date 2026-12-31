@@ -90,7 +90,7 @@ namespace DragonflyHunter.UI
 
         public void Browse() => Leave(MarshLaunch.Request.Browse);
 
-        /// <summary>Opens the PvP arena: its own scene, with no lineage, saves or Eco-Points.</summary>
+        /// <summary>Opens the PvP arena: its own scene, with no lineage or saves.</summary>
         public void Arena()
         {
             if (IsLeaving || Flow.Current != MenuScreen.MainMenu) return;
@@ -130,7 +130,7 @@ namespace DragonflyHunter.UI
                 SceneManager.LoadScene(GameSession.ArenaScene);
                 return;
             }
-            // Decided as the menu closes: a pending recap, then Species Select and the loadout page, then the marsh.
+            // Decided as the menu closes: a pending recap, then Species Select and its hatch page, then the marsh.
             GameSession.Instance.PlayFromMenu();
             MarshLaunch.Ask(leavingWith);
             SceneManager.LoadScene(marshScene);

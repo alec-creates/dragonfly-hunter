@@ -25,7 +25,7 @@ namespace DragonflyHunter.Core
     }
 
     /// <summary>
-    /// Playable bugs. Values are save data: append new species, never renumber or reuse an id.
+    /// The marsh's bugs. Values are save data: append new species, never renumber or reuse an id.
     /// </summary>
     public enum SpeciesId
     {
@@ -51,7 +51,7 @@ namespace DragonflyHunter.Core
     }
 
     /// <summary>
-    /// One playable bug. Adding a species is a new <see cref="SpeciesId"/> and one of these rows;
+    /// One bug species. Adding a species is a new <see cref="SpeciesId"/> and one of these rows;
     /// <see cref="FoodChain"/> does not grow a method per bug.
     /// </summary>
     public class SpeciesDefinition
@@ -69,6 +69,8 @@ namespace DragonflyHunter.Core
         /// <summary>When true, <see cref="FoodChain.CanPreyOn"/> still holds, but a catch counts only after an ambush.</summary>
         public bool PlayerPreyRequiresAmbush;
         public bool StartsUnlocked;
+        /// <summary>True when Species Select offers it. False for a bug the marsh only fills with AI, such as the moth.</summary>
+        public bool PlayerSelectable;
         /// <summary>Permanent Eco-Points to unlock. Ignored while <see cref="StartsUnlocked"/> is set.</summary>
         public int UnlockCost;
         /// <summary>Hatch stage first, reproductive stage last.</summary>
@@ -87,13 +89,11 @@ namespace DragonflyHunter.Core
     }
 
     /// <summary>
-    /// All playable species in one place, same idea as <see cref="EvolutionCatalog"/>.
+    /// All species in one place, same idea as <see cref="EvolutionCatalog"/>.
     /// <see cref="All"/> is indexed by <see cref="SpeciesId"/>.
     /// </summary>
     public static class SpeciesCatalog
     {
-        public const int PrayingMantisUnlockCost = 60;
-
         public const string DragonflyNymphGrown = "dragonfly_nymph_grown";
         public const string DragonflyFirstHunt = "dragonfly_first_hunt";
         public const string DragonflyReachedPond = "dragonfly_reached_pond";
@@ -115,7 +115,8 @@ namespace DragonflyHunter.Core
             {
                 Id = SpeciesId.Dragonfly,
                 Name = "Dragonfly",
-                Summary = "Starter aerial predator. Hunts on the wing and lays eggs at a pond.",
+                Summary = "Aerial predator. Hunts on the wing and lays eggs at a pond.",
+                PlayerSelectable = true,
                 Role = SpeciesRole.AerialPredator,
                 Diet = DietType.SmallPrey | DietType.PlayerBugs,
                 PreyRank = 20,
@@ -145,7 +146,8 @@ namespace DragonflyHunter.Core
             {
                 Id = SpeciesId.Moth,
                 Name = "Moth",
-                Summary = "Starter forager. Pollinates rare blooms, stays out of jaws, and banks high Eco-Points by laying eggs.",
+                Summary = "Dusk forager. Drifts between blooms and stays out of jaws.",
+                PlayerSelectable = false,
                 Role = SpeciesRole.PassiveForager,
                 Diet = DietType.NectarPollen,
                 PreyRank = 10,
@@ -177,13 +179,14 @@ namespace DragonflyHunter.Core
             {
                 Id = SpeciesId.PrayingMantis,
                 Name = "Praying Mantis",
-                Summary = "Unlockable ambush predator. Holds reed territory and strikes moths and dragonflies from cover.",
+                Summary = "Ambush predator. Holds reed territory and strikes moths and dragonflies from cover.",
+                PlayerSelectable = true,
                 Role = SpeciesRole.AmbushPredator,
                 Diet = DietType.SmallPrey | DietType.PlayerBugs,
                 PreyRank = 30,
                 PlayerPreyRequiresAmbush = true,
-                StartsUnlocked = false,
-                UnlockCost = PrayingMantisUnlockCost,
+                StartsUnlocked = true,
+                UnlockCost = 0,
                 LifeStages = new[] { LifeStageId.Nymph, LifeStageId.Adult },
                 LifeGoal = LifeGoalId.ClaimTerritoryAndLayOotheca,
                 LifeGoalSummary = "Claim reed territory, ambush prey, and lay an ootheca.",
@@ -207,6 +210,9 @@ namespace DragonflyHunter.Core
             },
         };
 
+        /// <summary>The species Species Select offers, in card order.</summary>
+        public static readonly SpeciesDefinition[] Selectable = Array.FindAll(All, species => species.PlayerSelectable);
+
         public static int Count => All.Length;
 
         static SpeciesCatalog()
@@ -229,6 +235,12 @@ namespace DragonflyHunter.Core
             if ((uint)index >= (uint)All.Length) return null;
             return All[index];
         }
+
+        /// <summary>True when a player may start a lineage of <paramref name="id"/>. False for AI-only bugs and unknown ids.</summary>
+        public static bool IsSelectable(SpeciesId id) => SelectableIndexOf(id) >= 0;
+
+        /// <summary>The place of <paramref name="id"/> in <see cref="Selectable"/>, or -1 when it is not offered.</summary>
+        public static int SelectableIndexOf(SpeciesId id) => Array.FindIndex(Selectable, species => species.Id == id);
 
         public static int MilestoneCount(SpeciesId species)
         {

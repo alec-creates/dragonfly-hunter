@@ -1,6 +1,4 @@
-using System.Collections.Generic;
 using DragonflyHunter.Core;
-using DragonflyHunter.Networking;
 using UnityEngine;
 
 namespace DragonflyHunter.UI
@@ -9,12 +7,9 @@ namespace DragonflyHunter.UI
     /// Species Select, drawn only while <see cref="ScreenFlow"/> says it is the screen up (after every Play from the main
     /// menu, or after a recap Continue for a new lineage), before the juvenile can move. The pick is saved on the lineage
     /// and carries through molting and every hatch. The species played last (the lineage's own, or after a death the one
-    /// that died) is marked and focused first ("Keep", or R), so swapping is a choice and keeping is one key. Picking a species opens its loadout page (<see cref="BlueprintLoadoutPanel"/>): the
-    /// default model or any saved Creature Editor build of that species, so hatching takes two clicks. Picking a card saves
-    /// the species, makes that build the species' run loadout (<see cref="BlueprintRunLoadout.Select"/>, which never
-    /// touches the build's file) and hatches; stats then follow it through <see cref="GameSession.LocalBuild"/>. Choose
-    /// Parts opens the slot screen (<see cref="PartSlotPanel"/>) on the default model, whose Spawn saves the species and the
-    /// slot build together. Back (or Esc) steps back a page.
+    /// that died) is marked and focused first ("Keep", or R), so swapping is a choice and keeping is one key. Picking a
+    /// species opens its hatch page (<see cref="HatchPanel"/>), whose Hatch saves the species and starts the life; Back
+    /// (or Esc) returns to the cards.
     /// The pond holds still through <see cref="GameSession.GameplayPaused"/> rather than time scale, so an online marsh
     /// keeps running for everyone else. Both pages are the one Species Select screen, so they never overlap another.
     /// Created automatically and kept across scene loads.
@@ -22,13 +17,10 @@ namespace DragonflyHunter.UI
     public class LineageSpeciesPicker : MonoBehaviour
     {
         private readonly SpeciesSelectPanel panel = new SpeciesSelectPanel();
-        private readonly BlueprintLoadoutPanel loadouts = new BlueprintLoadoutPanel();
-        private readonly PartSlotPanel slots = new PartSlotPanel();
+        private readonly HatchPanel hatch = new HatchPanel();
         private readonly UiNav nav = new UiNav();
         private bool wasUp;
-        private Page page;
-
-        private enum Page { Species, Loadout, Parts }
+        private bool hatching;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void Bootstrap()
@@ -38,9 +30,6 @@ namespace DragonflyHunter.UI
             DontDestroyOnLoad(go);
         }
 
-        /// <summary>Only species with a juvenile body can start a lineage (<see cref="JuvenileCatalog"/>).</summary>
-        private static bool HasJuvenile(SpeciesId species) => JuvenileCatalog.Has(species);
-
         private static bool IsUp => GameSession.Exists && GameSession.Instance.Screens.Current == MenuScreen.SpeciesSelect;
 
         private static SpeciesId? Previous
@@ -49,20 +38,17 @@ namespace DragonflyHunter.UI
             {
                 LineageData lineage = GameSession.Instance.Lineage;
                 SpeciesId? previous = lineage.SpeciesChosen ? lineage.SpeciesId : GameSession.Instance.PreviousLineageSpecies;
-                return previous.HasValue && HasJuvenile(previous.Value) ? previous : null;
+                return previous.HasValue && SpeciesCatalog.IsSelectable(previous.Value) ? previous : null;
             }
         }
 
-        // The species cards are the page's nav items in catalog order, so the last species' card is its catalog index.
+        // The species cards are the page's nav items in the order Species Select offers them.
         private static int PreviousFocus
         {
             get
             {
                 SpeciesId? previous = Previous;
-                SpeciesDefinition[] all = SpeciesCatalog.All;
-                for (int i = 0; previous.HasValue && i < all.Length; i++)
-                    if (all[i].Id == previous.Value) return i;
-                return 0;
+                return previous.HasValue ? SpeciesCatalog.SelectableIndexOf(previous.Value) : 0;
             }
         }
 
@@ -72,24 +58,18 @@ namespace DragonflyHunter.UI
             if (up != wasUp)
             {
                 wasUp = up;
-                page = Page.Species;
-                if (up) nav.Reset(PreviousFocus);
+                if (up) ShowSpecies();
             }
             if (!up) return;
             nav.Poll();
-            if (page == Page.Parts)
-            {
-                if (nav.BackPressed) ShowLoadouts(slots.Species);
-                return;
-            }
-            if (page == Page.Loadout)
+            if (hatching)
             {
                 if (nav.BackPressed) ShowSpecies();
                 return;
             }
             if (!CommonInput.RestartPressed) return;
             SpeciesId? previous = Previous;
-            if (previous.HasValue) ShowLoadouts(previous.Value);
+            if (previous.HasValue) ShowHatch(previous.Value);
         }
 
         private void OnGUI()
@@ -99,76 +79,38 @@ namespace DragonflyHunter.UI
             GUI.depth = -60;
             UiTheme.Dim(0.62f);
             GameSession session = GameSession.Instance;
-            if (page == Page.Parts)
+            if (!hatching)
             {
-                PartSlotPanel.Result result = slots.Draw(nav, session.Parts);
-                if (result == PartSlotPanel.Result.Back) ShowLoadouts(slots.Species);
-                else if (result == PartSlotPanel.Result.Spawn) Spawn();
+                if (panel.Draw(nav, "Choose your species", Previous, out SpeciesId picked)) ShowHatch(picked);
                 return;
             }
-            if (page == Page.Loadout)
+            switch (hatch.Draw(nav, session.Bloodline, session.SaveBloodline))
             {
-                switch (loadouts.Draw(nav, session.Bloodline, session.SaveBloodline))
-                {
-                    case BlueprintLoadoutPanel.Result.Back: ShowSpecies(); break;
-                    case BlueprintLoadoutPanel.Result.Hatch: Hatch(loadouts.Species, loadouts.PickedKey); break;
-                    case BlueprintLoadoutPanel.Result.ChooseParts: ShowParts(loadouts.Species); break;
-                }
-                return;
+                case HatchPanel.Result.Back: ShowSpecies(); break;
+                case HatchPanel.Result.Hatch: Hatch(hatch.Species); break;
             }
-            if (panel.Draw(nav, "Choose your species", session.Account, HasJuvenile, session.SaveAccount, Previous, out SpeciesId picked))
-                ShowLoadouts(picked);
-        }
-
-        private void ShowLoadouts(SpeciesId species)
-        {
-            GameSession session = GameSession.Instance;
-            var slotIds = new List<string>(PartCatalog.SlotCount);
-            session.Parts.LoadLoadout(session.Lineage, species).Build.CopyPartIds(slotIds);
-            CreatureBuildStore store = CreatureBuildStore.AtPersistentData();
-            loadouts.Open(species, BlueprintRunLoadout.Options(store, species, slotIds, UnlockClaim.From(session.Parts)),
-                BlueprintRunLoadout.SelectedKey(store, species), session.Bloodline);
-            page = Page.Loadout;
-            nav.Reset(loadouts.FirstFocus);
-        }
-
-        private void ShowParts(SpeciesId species)
-        {
-            GameSession session = GameSession.Instance;
-            slots.Open(session.Parts.LoadLoadout(session.Lineage, species).Build);
-            page = Page.Parts;
-            nav.Reset();
         }
 
         private void ShowSpecies()
         {
-            page = Page.Species;
+            hatching = false;
             nav.Reset(PreviousFocus);
         }
 
-        /// <summary>The second click: <paramref name="key"/> (empty for the default model) becomes the run loadout, then hatch.</summary>
-        private void Hatch(SpeciesId species, string key)
+        private void ShowHatch(SpeciesId species)
         {
-            GameSession session = GameSession.Instance;
-            if (!BlueprintRunLoadout.Select(CreatureBuildStore.AtPersistentData(), species, key))
-            {
-                // The file went away since the page opened: list what is there now.
-                ShowLoadouts(species);
-                return;
-            }
-            session.Lineage.ChooseSpecies(species);
-            session.RefreshLocalBuild();
-            session.SaveAccount();
-            session.Screens.SpeciesPicked();
+            hatch.Open(species, GameSession.Instance.Bloodline);
+            hatching = true;
+            nav.Reset(hatch.FirstFocus);
         }
 
-        private void Spawn()
+        private static void Hatch(SpeciesId species)
         {
             GameSession session = GameSession.Instance;
-            // Hand-picked slot parts play on the default model.
-            BlueprintRunLoadout.Select(CreatureBuildStore.AtPersistentData(), slots.Species, "");
-            session.Lineage.ChooseSpecies(slots.Species);
-            session.ChooseBuild(slots.Chosen);
+            // Every bug hatches as its species' own model, whatever an older version last picked.
+            BlueprintRunLoadout.Select(CreatureBuildStore.AtPersistentData(), species, "");
+            session.Lineage.ChooseSpecies(species);
+            session.SaveAccount();
             session.Screens.SpeciesPicked();
         }
     }

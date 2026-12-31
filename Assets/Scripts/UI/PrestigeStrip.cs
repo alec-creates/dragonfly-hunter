@@ -5,9 +5,9 @@ using UnityEngine;
 namespace DragonflyHunter.UI
 {
     /// <summary>
-    /// The bloodline's rows on the loadout page: the species' morphs (locked ones greyed) and, once any morph is unlocked,
+    /// The bloodline's rows on the hatch page: the species' morphs (locked ones greyed) and, once any morph is unlocked,
     /// the one active instinct. Picks apply and save at once, so hatching stays one more click. Takes no space for a species
-    /// without morphs. Plain C#: <see cref="BlueprintLoadoutPanel"/> owns one.
+    /// without morphs. Plain C#: <see cref="HatchPanel"/> owns one.
     /// </summary>
     public sealed class PrestigeStrip
     {
@@ -25,7 +25,10 @@ namespace DragonflyHunter.UI
 
         /// <summary>Height at the current UI scale; 0 when there is nothing to show.</summary>
         public float Height =>
-            morphs.Length == 0 ? 0f : UiTheme.S((showsInstincts ? 2f : 1f) * (RowHeight + HintHeight));
+            UiTheme.S(RowCount * (RowHeight + HintHeight));
+
+        /// <summary>How many focusable rows <see cref="Draw"/> registers.</summary>
+        public int RowCount => morphs.Length == 0 ? 0 : showsInstincts ? 2 : 1;
 
         /// <summary>Reads what <paramref name="forSpecies"/> has unlocked. Unlocks never change while the page is open.</summary>
         public void Open(SpeciesId forSpecies, BloodlineProgress bloodline)
@@ -58,7 +61,7 @@ namespace DragonflyHunter.UI
             int worn = Array.IndexOf(morphs, bloodline.WornMorph(species)) + 1;
             int picked = UiWidgets.Choice(nav, row, "Morph", morphNames, worn, morphLocks, LabelShare);
             if (picked != worn) changed = bloodline.TryWear(species, picked == 0 ? MorphCatalog.DefaultId : morphs[picked - 1].Id);
-            Hint(row, worn > 0 ? "Colors the species model. Saved creatures keep their own paint." : lockedHint);
+            Hint(row, worn > 0 ? "Recolors your bug. Every morph plays the same." : lockedHint);
             if (!showsInstincts) return changed;
 
             row.y += UiTheme.S(RowHeight + HintHeight);
