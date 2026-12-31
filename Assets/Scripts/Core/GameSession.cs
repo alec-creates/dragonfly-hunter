@@ -432,16 +432,10 @@ namespace DragonflyHunter.Core
         }
 
         /// <summary>
-        /// Eggs laid in the better pond: bank EP (plus any clutch bonus) and put up the recap, whose Continue hatches the next generation.
+        /// Eggs laid, in the better pond or on the territory's reed: bank EP (plus any clutch bonus), count the life toward the
+        /// bloodline if it hasn't already, and put up the recap, whose Continue hatches the next generation.
         /// </summary>
-        public void CompleteGeneration(int clutchBonusEp = 0) =>
-            CompleteGeneration(new LifeCompletion(Lineage.SpeciesId, true, 1, 0), clutchBonusEp);
-
-        /// <summary>
-        /// Eggs laid, with the species' own account of the life (a moth's milestones and clutch, from its
-        /// <see cref="MothLifeTracker"/>). Every completed life counts the same, whatever that account says.
-        /// </summary>
-        public void CompleteGeneration(in LifeCompletion completion, int clutchBonusEp = 0)
+        public void CompleteGeneration(int clutchBonusEp = 0)
         {
             if (GenerationComplete) return;
             TryEarnBloodline(out _);

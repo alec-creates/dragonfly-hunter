@@ -15,8 +15,7 @@ namespace DragonflyHunter.Core
 
     /// <summary>
     /// One moth life. Construct with <c>new</c> and drop it with the life.
-    /// <see cref="ToLifeCompletion"/> is the value <see cref="AccountProgressionService.RecordLifeCompleted"/> takes.
-    /// Milestone bits match <see cref="SpeciesCatalog"/> moth ids one for one, so the payout cap stays honest.
+    /// Milestone bits match <see cref="SpeciesCatalog"/> moth ids one for one.
     /// </summary>
     public sealed class MothLifeTracker
     {
@@ -92,15 +91,6 @@ namespace DragonflyHunter.Core
             if (!ReadyToLayEggs) return false;
             laid = true;
             return true;
-        }
-
-        public LifeCompletion ToLifeCompletion()
-        {
-            int milestonesMet = SurvivalMilestones;
-            int cap = SpeciesCatalog.MilestoneCount(SpeciesId.Moth);
-            if (milestonesMet > cap) milestonesMet = cap;
-            int eggs = laid ? MothRules.ClutchEggs : 0;
-            return new LifeCompletion(SpeciesId.Moth, laid, eggs, milestonesMet);
         }
 
         private bool Has(int bit) => (milestones & bit) != 0;

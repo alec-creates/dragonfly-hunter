@@ -64,7 +64,7 @@ namespace DragonflyHunter.Core
         public bool PlayerSelectable;
         /// <summary>Hatch stage first, reproductive stage last.</summary>
         public LifeStageId[] LifeStages;
-        /// <summary>Things a life of this species can achieve, by id. A <see cref="LifeCompletion"/> counts how many were met.</summary>
+        /// <summary>Things a life of this species can achieve, by id.</summary>
         public string[] SurvivalMilestones;
         /// <summary>Player bugs eaten even when rank would not allow it. Exclusions win if an id is in both lists.</summary>
         public SpeciesId[] AdditionalPrey = Array.Empty<SpeciesId>();
@@ -216,13 +216,6 @@ namespace DragonflyHunter.Core
 
         /// <summary>The place of <paramref name="id"/> in <see cref="Selectable"/>, or -1 when it is not offered.</summary>
         public static int SelectableIndexOf(SpeciesId id) => Array.FindIndex(Selectable, species => species.Id == id);
-
-        public static int MilestoneCount(SpeciesId species)
-        {
-            SpeciesDefinition definition = Get(species);
-            if (definition == null || definition.SurvivalMilestones == null) return 0;
-            return definition.SurvivalMilestones.Length;
-        }
 
         public static bool HasLifeStage(SpeciesId species, LifeStageId stage)
         {
