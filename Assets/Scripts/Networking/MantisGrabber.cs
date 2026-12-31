@@ -343,12 +343,11 @@ namespace DragonflyHunter.Networking
             if (local != null && line.Length > 0) local.Say(line, false);
         }
 
-        /// <summary>The grab took a dragonfly straight off its perch: the mantis's player feels the difference from a plain latch.</summary>
+        /// <summary>The grab took a dragonfly straight off its perch: the mantis's player is told so. The kill itself has its own beat.</summary>
         [Rpc(SendTo.Owner)]
         private void PerchSnatchRpc()
         {
             if (local != null) local.Say("Snatched off its perch!", true);
-            if (RunState.Instance != null) RunState.Instance.RaiseFeedback(ThreatBeat.PerchAmbush);
         }
 
         [Rpc(SendTo.Owner)]

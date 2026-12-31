@@ -295,6 +295,11 @@ namespace DragonflyHunter.UI
                     Spike(1f, aggroFlashColor);
                     KickAdult(diveFovKick, divePitchKick, adultShieldPunch * 1.4f);
                     break;
+                case ThreatBeat.BugKill:
+                    // Stronger than a fly. No punch: the killing bite already shook the camera.
+                    Spike(flyCatchFlash + 0.18f, catchFlashColor);
+                    KickAdult(catchFovKick * 1.5f, catchPitchKick, 0f);
+                    break;
             }
         }
 
