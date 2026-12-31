@@ -21,13 +21,14 @@ namespace DragonflyHunter.Core
     {
         public int Generation = 1;
         public int EvolutionPoints;
+        /// <summary>Tiers bought in older versions, indexed by <see cref="EvolutionCatalog.Parts"/>. Nothing raises them now, but <see cref="Traits"/> still counts them.</summary>
         public int[] PartTiers = new int[4];
         public List<string> Mutations = new List<string>();
         public List<GenerationRecord> History = new List<GenerationRecord>();
 
         /// <summary>True between laying eggs and hatching the next generation.</summary>
         public bool AwaitingEvolution;
-        /// <summary>The three mutations on offer. Saved so quitting can't reroll them.</summary>
+        /// <summary>The mutation offer older versions saved between generations. Never filled now; dropped as the next generation hatches.</summary>
         public List<string> PendingOffer = new List<string>();
         public string PartsBoughtThisGeneration = "";
 
@@ -75,8 +76,6 @@ namespace DragonflyHunter.Core
             Species = (int)species;
             SpeciesChosen = true;
         }
-
-        public int TierOf(BodyPart part) => PartTiers[(int)part];
     }
 
     /// <summary>Everything written to disk: the current lineage plus progress that survives death.</summary>
