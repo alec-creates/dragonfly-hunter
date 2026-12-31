@@ -143,8 +143,15 @@ namespace DragonflyHunter.Core
             ResolveKill(cause, true, away, true);
         }
 
-        private bool CanDie => LifeEndRules.CanDie(IsDead, GameSession.Exists && GameSession.Instance.InArena,
-            GameSession.Exists && GameSession.Instance.GenerationComplete);
+        private bool CanDie
+        {
+            get
+            {
+                if (!GameSession.Exists) return !IsDead;
+                GameSession session = GameSession.Instance;
+                return LifeEndRules.CanDie(IsDead, session.InArena, session.GenerationComplete, session.IsTransitioning);
+            }
+        }
 
         private void ResolveKill(string cause, bool shieldable, Vector3 away, bool hasAway)
         {
