@@ -8,18 +8,15 @@ namespace DragonflyHunter.UI
     /// What a player sees while a mantis holds them: a small card below the aim point saying they are grabbed, the escape
     /// keys they can actually use right now (<see cref="MantisHudText.EscapePrompt"/>), and how close they are to breaking
     /// free. Reads the local player's <see cref="PlayerCombat"/>, which the host marks as held. Whether mashing can work
-    /// comes from the holder's forelegs, whose parts every machine knows; until the holder is found, and whenever the hold
+    /// comes from the holder's forelegs, whose parts every machine knows; until the holder is in view, and whenever the hold
     /// is too short, mashing and its bar are left out. Created at start-up and kept across scene loads, so every species
     /// and scene gets it without wiring.
     /// </summary>
     public class GrabbedPrompt : MonoBehaviour
     {
-        private const float HolderSearchSeconds = 0.1f;
-
         private PlayerCombat player;
         private bool holderKnown;
         private bool canMash;
-        private float nextHolderSearch;
         private float nextSearch;
         private GUIStyle titleStyle;
         private GUIStyle lineStyle;
@@ -53,32 +50,13 @@ namespace DragonflyHunter.UI
             if (!player.IsHeld)
             {
                 holderKnown = canMash = false;
-                nextHolderSearch = 0f;
                 return;
             }
-            if (holderKnown || Time.unscaledTime < nextHolderSearch) return;
-            nextHolderSearch = Time.unscaledTime + HolderSearchSeconds;
-            MantisGrabber holder = FindHolder(player.transform.position);
+            if (holderKnown) return;
+            MantisGrabber holder = player.Holder;
             if (holder == null || !holder.TryGetComponent(out IMarshBug mantis) || mantis.Build == null) return;
             holderKnown = true;
             canMash = MantisSettings.Load().Tuning.Grab.CanMashOut(mantis.Build.AbilitySeconds(PartAbility.Grab));
-        }
-
-        // The victim hangs at its holder's hold point, so the holding mantis whose point is nearest has it.
-        private static MantisGrabber FindHolder(Vector3 victim)
-        {
-            MantisGrabber best = null;
-            float nearest = float.PositiveInfinity;
-            MantisGrabber[] found = FindObjectsByType<MantisGrabber>(FindObjectsInactive.Exclude);
-            for (int i = 0; i < found.Length; i++)
-            {
-                if (!found[i].IsSpawned || found[i].Phase != MantisGrabPhase.Holding) continue;
-                float sqr = (found[i].HoldPoint - victim).sqrMagnitude;
-                if (sqr >= nearest) continue;
-                nearest = sqr;
-                best = found[i];
-            }
-            return best;
         }
 
         private void OnGUI()
