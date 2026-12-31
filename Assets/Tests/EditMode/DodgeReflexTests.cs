@@ -42,6 +42,18 @@ namespace DragonflyHunter.Tests.EditMode
             Assert.IsFalse(brain.IsDodging);
         }
 
+        [TestCase(1f, false)]
+        [TestCase(1.3f, false)]
+        [TestCase(1.4f, true)]
+        public void OnlyAFastBuildsSteepestDiveReadsAsADash(float speedScale, bool dodges)
+        {
+            // Looking straight down with descend held adds the 9 m/s cruise and the 6 m/s descent together.
+            float dive = (9f + 6f) * speedScale;
+            NpcAiBrain brain = NpcAiFixtures.Brain(NpcAiFixtures.Tuning());
+            NpcAiFixtures.Tick(brain, NpcAiFixtures.Self(), 0.02f, Rusher(8f, dive));
+            Assert.AreEqual(dodges, brain.IsDodging);
+        }
+
         [TestCase(26f, TestName = "Double Dash")]
         [TestCase(34f, TestName = "Intercept, average")]
         [TestCase(46f, TestName = "Intercept, off the mark")]
