@@ -18,7 +18,7 @@ namespace DragonflyHunter.UI
         private const float Height = 54f;
         /// <summary>
         /// Gap from the middle of the screen to the badge's right edge. The middle belongs to the dive warning, whose text
-        /// does not scale with the screen, and to an extraction run's clock: beside them it never covers either.
+        /// does not scale with the screen, and to a timed run's clock: beside them it never covers either.
         /// </summary>
         private const float FromMiddle = 200f;
 

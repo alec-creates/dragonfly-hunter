@@ -1,5 +1,6 @@
 using DragonflyHunter.Adult;
 using DragonflyHunter.Core;
+using DragonflyHunter.Networking;
 using UnityEngine;
 
 namespace DragonflyHunter.UI
@@ -28,6 +29,7 @@ namespace DragonflyHunter.UI
         private DragonflyStamina stamina;
         private CompoundEyeFocus focus;
         private DragonflyCatcher catcher;
+        private PlayerCombat combat;
         private float nextSearch;
         private GUIStyle line;
 
@@ -52,6 +54,7 @@ namespace DragonflyHunter.UI
             stamina = DragonflyStamina.Ensure(dragonfly.gameObject);
             focus = CompoundEyeFocus.Ensure(dragonfly.gameObject);
             catcher = dragonfly.GetComponent<DragonflyCatcher>();
+            combat = dragonfly.GetComponent<PlayerCombat>();
         }
 
         private void OnGUI()
@@ -70,8 +73,8 @@ namespace DragonflyHunter.UI
             float middle = Screen.height * 0.5f;
             DrawBar(middle + UiTheme.S(BarTop), refused ? UiTheme.Danger : ColorOf(mood));
 
-            // FlightHUD writes its own line here after a refusal.
-            if (refused) return;
+            // FlightHUD writes its own line here after a refusal, and GrabbedPrompt's card covers it during a hold.
+            if (refused || (combat != null && combat.IsHeld)) return;
             string text = missed ? "Missed" : StaminaReadout.Line(mood);
             if (text.Length == 0) return;
             line ??= new GUIStyle(UiTheme.Small) { alignment = TextAnchor.UpperCenter };
