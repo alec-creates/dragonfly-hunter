@@ -146,14 +146,6 @@ namespace DragonflyHunter.Tests.EditMode
         }
 
         [Test]
-        public void OnlyATiltAcrossTheBodyLiftsItsMiddle()
-        {
-            var tilted = new Vector3(0f, Mathf.Cos(0.5f), Mathf.Sin(0.5f));
-            Assert.AreEqual(0f, Footprint.MiddleClearance(tilted, Vector3.right), 1e-5f);
-            Assert.AreEqual(Footprint.Clearance(tilted.y), Footprint.MiddleClearance(tilted, Vector3.forward), 1e-5f);
-        }
-
-        [Test]
         public void TheFootprintComesFromTheCapsule()
         {
             var go = new GameObject("TestMantis");

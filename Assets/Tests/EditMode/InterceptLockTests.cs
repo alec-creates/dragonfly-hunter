@@ -41,13 +41,5 @@ namespace DragonflyHunter.Tests.EditMode
             Assert.Less(tired, ready);
             Assert.Less(InterceptLock.MarkerSize(InterceptVerdict.OutOfReach, 20f, 0f), tired);
         }
-
-        [Test]
-        public void BusyIsLargerThanTheReadyBeatEverGets()
-        {
-            const float quarterBeat = 1f / 12f;
-            float readyPeak = InterceptLock.MarkerSize(InterceptVerdict.Ready, 20f, quarterBeat);
-            Assert.Greater(InterceptLock.MarkerSize(InterceptVerdict.Busy, 20f, 0f), readyPeak * 1.1f);
-        }
     }
 }

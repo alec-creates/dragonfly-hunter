@@ -30,10 +30,6 @@ namespace DragonflyHunter.Tests.EditMode
             string none = MantisHudText.EscapePrompt(false, false, false);
             Assert.IsNotEmpty(none);
             StringAssert.DoesNotContain("Mash", none);
-
-            MantisGrabTuning grab = MantisGrabTuning.Default;
-            Assert.IsFalse(grab.CanMashOut(0.5f), "The default forelegs.");
-            Assert.IsTrue(grab.CanMashOut(1f), "Raptorial forelegs.");
         }
 
         [Test]

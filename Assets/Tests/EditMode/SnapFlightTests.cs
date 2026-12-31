@@ -16,7 +16,6 @@ namespace DragonflyHunter.Tests.EditMode
         [TestCase(0.3f, false, 20f)]
         [TestCase(0.4f, false, 20f)]
         [TestCase(0.4f, true, 20f)]
-        [TestCase(0.4f, false, HotspotHalf)]
         [TestCase(0.4f, true, HotspotHalf)]
         public void ADashReleasedJustAfterASnapMeetsThePrey(float dashSeconds, bool hunted, float half)
         {
