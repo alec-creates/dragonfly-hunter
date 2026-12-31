@@ -112,8 +112,9 @@ namespace DragonflyHunter.Tests.EditMode
                 const string broken = "{ \"BloodlineCount\": 7,";
                 File.WriteAllText(path, broken);
 
-                BloodlineStore store = BloodlineStore.AtPath(path);
-                Assert.IsTrue(store.Save(store.Load()));
+                BloodlineStore.AtPath(path).Load();
+                // Replaced by the load itself, so the next launch has nothing to copy again.
+                Assert.AreNotEqual(broken, File.ReadAllText(path));
 
                 string[] copies = Directory.GetFiles(directory, "bloodline.corrupt-*.json");
                 Assert.AreEqual(1, copies.Length);

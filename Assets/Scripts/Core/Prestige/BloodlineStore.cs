@@ -18,6 +18,12 @@ namespace DragonflyHunter.Core
         private readonly string backUpPath;
         private bool writesBlocked;
 
+        /// <summary>True when the last load had to leave the file alone, so the bloodline is not saved this session.</summary>
+        public bool IsSavingOff => writesBlocked;
+
+        /// <summary>True when that is because a newer build wrote the file.</summary>
+        public bool IsNewer { get; private set; }
+
         /// <summary><paramref name="backUpPath"/> is the file to copy aside when it is corrupt; null when the store has none.</summary>
         public BloodlineStore(ISettingsStore store, string backUpPath = null)
         {
@@ -34,14 +40,20 @@ namespace DragonflyHunter.Core
         {
             SettingsRead read = store.Read(out string json);
             writesBlocked = read == SettingsRead.Failed;
+            IsNewer = false;
             BloodlineData data = null;
             // An empty file holds nothing worth a copy.
             if (read == SettingsRead.Found && !string.IsNullOrWhiteSpace(json))
             {
                 data = Parse(json);
-                writesBlocked = data == null
-                    ? backUpPath != null && !SaveFileBackup.TryCopyAside(backUpPath)
-                    : data.Version > BloodlineData.CurrentVersion;
+                IsNewer = data != null && data.Version > BloodlineData.CurrentVersion;
+                writesBlocked = IsNewer;
+                if (data == null && backUpPath != null)
+                {
+                    writesBlocked = !SaveFileBackup.TryCopyAside(backUpPath);
+                    // Replaced at once, or every launch until the next save would copy the same broken file again.
+                    if (!writesBlocked) store.TrySave(JsonUtility.ToJson(new BloodlineData(), true));
+                }
             }
             if (writesBlocked)
                 Debug.LogWarning("Dragonfly Hunter: the bloodline file is left as it is, so the bloodline is not saved this session.");
