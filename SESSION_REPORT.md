@@ -22,6 +22,7 @@ Dragonfly Hunter is now a focused insect survival game built around the dragonfl
 | After the main pass | 1144 of 1144 | same |
 | After the backlog and final review | 1171 of 1171 | same |
 | After Alec's six answers | 1178 of 1178 | same |
+| After removing evolution points | @@ALL@@ | same |
 
 From 31 December the pass uses lean testing, as Alec asked: only the tests for changed code while working, the `Smoke` category (38 tests, a few seconds) before each merge, and the full suite once at the end. The rule is in `AGENTS.md` section 9.
 
@@ -37,6 +38,8 @@ Every pass was reviewed separately before it landed, and review findings were fi
 6. **Pacing log.** The Editor and development builds write a `[Pacing]` line to the console every 60 s and at the end of each life. Release builds do not contain it. No tuning changed.
 
 **Pacing target:** Apex Elder in about 20 to 25 minutes of good play. The current numbers predict about 16 minutes of adult life for an average dragonfly, so expect to tune once real logs exist.
+
+**Evolution points (EP), removed afterwards.** This hidden counter bought nothing. Its genetic memory, the point bonus for a new lineage, went with it. Catches feed and grow you exactly as before. Old saves of every version still load, and the old values are dropped at the next save. Some prefabs and `MarshRun` still hold unused point values, which Unity ignores and clears when they are next saved.
 
 In a simulation of one crowned dragonfly that never leaves the circle:
 
@@ -130,15 +133,16 @@ All reset to these at each Play.
 | PvpReward, PvpCombatConfig, MantisGrabStrikes, SessionLog, PlaytestStats, PartEffectRules | Eco-Point checks removed. PvpReward lost its assist test and PartEffectRules its extra-egg test, because those rules only paid points |
 | HawkEyesTradeOff | One constant moved |
 | ArenaMatch, ArenaBuildMode | Players pick a mantis where they picked a moth |
+| SaveSystemFile | The old-save test now also covers evolution points, for all four save versions |
+| SaveSystemParse, RunAbandon, RareCatchBonus, MantisNymphHunt | Point checks removed. The starting-bonus cap test and the negative-bonus test are gone with their rules |
+| LineageIdentity | Uses other saved values as samples |
 | 24 classes | 37 existing tests tagged `Smoke`; nothing else changed |
 
 **Added:** BirdDiveRules, BirdMantisRules, CatchSweep, DodgeReflex, EggLayingRules, EncounterDensity, GrowthPacing, HitFeel, InterceptDash, InterceptLock, LifeEndRules, MantisStalk, MarshDayLoop, NetworkBuild, NpcMantisStrike, NpcRoam, PerchAlarmDirection, PreyRefill, PreySupply, PreyTier, RareCatchBonus, SaveSystemFile, SharedLook, SharedStageWait, SnapFlight, SpeciesSelect, StaminaReadout, TerritoryStock.
 
 ## Open questions for Alec
 
-The first six are answered above. One is new:
-
-1. **Evolution points.** A separate hidden counter, "EP", is still earned from catches and carried between lineages. Nothing spends it or shows it. Should it go too?
+None. All earlier questions are answered above.
 
 ## Needs a playtest
 

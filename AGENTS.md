@@ -45,7 +45,7 @@ Rules:
 
 - Gameplay numbers on components are `[SerializeField] private` fields so they can be tuned in the Inspector. See the README section "Tuning".
 - The evolution catalog in `Assets/Scripts/Core/Evolution.cs` is code, not a set of `ScriptableObject` assets. It holds the stats and the old upgrades that saved games may still carry. The sandbox is cut: do not add parts or mutations.
-- When a task does add a `ScriptableObject`, mark it with `[CreateAssetMenu]`, keep the asset data-only, and copy per-instance runtime state (health, timers, current EP) into a runtime object. Never store that state in a shared asset.
+- When a task does add a `ScriptableObject`, mark it with `[CreateAssetMenu]`, keep the asset data-only, and copy per-instance runtime state (health, timers, growth) into a runtime object. Never store that state in a shared asset.
 - Expose Inspector values through read-only properties when other types need them: `public float Speed => swimSpeed;`
 
 ## 4. Serialization safety

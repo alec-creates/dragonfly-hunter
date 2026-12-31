@@ -21,7 +21,7 @@ namespace DragonflyHunter.Core
         HungerDrain,
         NymphDashSpeed,
         NymphDashDuration,
-        // Added for parts evolution. Appended so existing values keep their numbers.
+        // Added for parts evolution. No save, asset or message stores these numbers.
         /// <summary>How far away other players and NPCs can hear you.</summary>
         Noise,
         /// <summary>How far away other players and NPCs can spot you.</summary>
