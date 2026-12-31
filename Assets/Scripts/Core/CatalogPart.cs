@@ -13,7 +13,7 @@ namespace DragonflyHunter.Core
         public string Name;
         /// <summary>Art id: the colours the part shows on the Arena's pick cards.</summary>
         public string LookId;
-        /// <summary>What the part looks like, from the design doc, for the slot screen.</summary>
+        /// <summary>What the part looks like, from the design doc.</summary>
         public string Look;
         public PartSlot Slot;
         /// <summary>The species this part belongs to. On any other species it counts as a foreign part.</summary>
