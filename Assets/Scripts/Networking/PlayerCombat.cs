@@ -392,7 +392,8 @@ namespace DragonflyHunter.Networking
         private void OwnerTick()
         {
             bool inPlay = bug.IsHuntable;
-            bool fleeing = inPlay && FlightInput.FleeHeld;
+            // A mantis sprints on the same key, on its legs: only a flyer flees.
+            bool fleeing = inPlay && flyer != null && FlightInput.FleeHeld;
             if (sharedFleeing.Value != fleeing) sharedFleeing.Value = fleeing;
             bool absorbs = LocalCombat.LocalAbsorbs;
             if (sharedAbsorbs.Value != absorbs) sharedAbsorbs.Value = absorbs;
