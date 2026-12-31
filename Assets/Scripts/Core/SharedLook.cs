@@ -8,9 +8,11 @@ namespace DragonflyHunter.Core
     /// </summary>
     public static class SharedLook
     {
-        public const byte YoungAdult = 0;
-        public const byte Prime = 1;
-        public const byte ApexElder = 2;
+        /// <summary>The owner has not told its stage yet (<see cref="SharedStageWait"/>). Never sent by an honest one.</summary>
+        public const byte NotSent = 0;
+        public const byte YoungAdult = 1;
+        public const byte Prime = 2;
+        public const byte ApexElder = 3;
 
         public const byte DefaultMorph = 0;
 

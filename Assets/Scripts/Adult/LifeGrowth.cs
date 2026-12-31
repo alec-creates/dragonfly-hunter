@@ -13,20 +13,18 @@ namespace DragonflyHunter.Adult
     public class LifeGrowth : MonoBehaviour
     {
         private const string ModelName = "Model";
-        /// <summary>Scale gained per second, so a new stage swells in instead of popping.</summary>
-        private const float GrowPerSecond = 0.06f;
 
         private DragonflyController dragonfly;
         private DragonflyCatcher catcher;
         private MantisController mantis;
         private Transform model;
         private Vector3 restScale;
-        private bool sized;
+        private readonly GrowthSwell swell = new GrowthSwell();
         private bool isShared;
         private GrowthStage sharedStage = GrowthStage.YoungAdult;
 
         /// <summary>The growth part of the model's scale right now. The follow camera pulls back with it (<see cref="CreatureSize"/>).</summary>
-        public float VisualScale { get; private set; } = 1f;
+        public float VisualScale => swell.Scale;
 
         /// <summary>Adds growth to <paramref name="body"/> unless it already has it.</summary>
         public static LifeGrowth Ensure(GameObject body)
@@ -81,7 +79,7 @@ namespace DragonflyHunter.Adult
         {
             if (catcher != null) catcher.CaughtFly -= OnCaughtFly;
             // The life may move on while another body stands in: show its size at once when this one is back.
-            sized = false;
+            swell.Restart();
         }
 
         private void Update()
@@ -108,17 +106,14 @@ namespace DragonflyHunter.Adult
 
         private void ShowStage(float target)
         {
-            if (sized && Mathf.Approximately(VisualScale, target)) return;
+            if (swell.IsAt(target)) return;
             if (model == null)
             {
                 model = transform.Find(ModelName);
                 if (model == null) return;
                 restScale = model.localScale;
             }
-            // A body seen for the first time is already grown, and a smaller target is a new life in the same body: no swelling.
-            bool atOnce = !sized || target < VisualScale;
-            sized = true;
-            VisualScale = atOnce ? target : Mathf.MoveTowards(VisualScale, target, GrowPerSecond * Time.deltaTime);
+            swell.Step(target, Time.deltaTime);
             model.localScale = restScale * VisualScale;
         }
     }

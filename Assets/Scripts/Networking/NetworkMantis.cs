@@ -40,9 +40,10 @@ namespace DragonflyHunter.Networking
         // How the owner's adult looks (SharedLook): its growth stage and its morph. Cosmetic, and the owner may send anything:
         // only the puppet's model reads them, never a rule.
         private readonly NetworkVariable<byte> sharedStage =
-            new NetworkVariable<byte>(SharedLook.YoungAdult, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+            new NetworkVariable<byte>(SharedLook.NotSent, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
         private readonly NetworkVariable<byte> sharedMorph =
             new NetworkVariable<byte>(SharedLook.DefaultMorph, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+        private readonly SharedStageWait stageWait = new SharedStageWait();
         private readonly NetworkVariable<int> sharedLineage = new NetworkVariable<int>(0);
         // Part ids of an Arena build (ArenaBuildSync); empty in the marsh, where every bug has its species' default parts.
         private readonly NetworkVariable<FixedString512Bytes> sharedArenaBuild = new NetworkVariable<FixedString512Bytes>();
@@ -116,8 +117,10 @@ namespace DragonflyHunter.Networking
             sharedHuntable.OnValueChanged += OnHuntableChanged;
             sharedStage.OnValueChanged += OnSharedLookChanged;
             sharedMorph.OnValueChanged += OnSharedLookChanged;
+            // Everyone looks alike in the Arena: nothing to wait for.
+            if (GameSession.Exists && GameSession.Instance.InArena) stageWait.Skip();
             ShowSharedLook();
-            SetVisible(sharedHuntable.Value);
+            ShowPuppet();
         }
 
         public override void OnNetworkDespawn()
@@ -128,7 +131,9 @@ namespace DragonflyHunter.Networking
             sharedMorph.OnValueChanged -= OnSharedLookChanged;
         }
 
-        private void OnHuntableChanged(bool previous, bool current) => SetVisible(current);
+        private void OnHuntableChanged(bool previous, bool current) => ShowPuppet();
+
+        private void ShowPuppet() => SetVisible(sharedHuntable.Value && !stageWait.IsWaiting);
 
         private void SetVisible(bool visible)
         {
@@ -140,8 +145,13 @@ namespace DragonflyHunter.Networking
         private void Update()
         {
             if (!IsSpawned) return;
-            if (IsOwner) OwnerTick();
-            else if (IsServer) controller.Drive(new MantisIntent(sharedMove.Value, sharedYaw.Value, false, sharedGlide.Value, sharedSprint.Value, sharedStalk.Value));
+            if (IsOwner)
+            {
+                OwnerTick();
+                return;
+            }
+            WaitForLook();
+            if (IsServer) controller.Drive(new MantisIntent(sharedMove.Value, sharedYaw.Value, false, sharedGlide.Value, sharedSprint.Value, sharedStalk.Value));
         }
 
         private void OwnerTick()
@@ -177,10 +187,29 @@ namespace DragonflyHunter.Networking
 
         private void OnSharedLookChanged(byte previous, byte current) => ShowSharedLook();
 
+        /// <summary>Puppet: size, colours and the body itself appear together, once the owner's stage is known or overdue.</summary>
         private void ShowSharedLook()
         {
-            LifeGrowth.Ensure(gameObject).ShowShared(SharedLook.DecodeStage(sharedStage.Value));
+            bool wasWaiting = stageWait.IsWaiting;
+            stageWait.Hear(sharedStage.Value);
+            if (stageWait.IsWaiting) return;
+            ApplySharedLook();
+            if (wasWaiting) ShowPuppet();
+        }
+
+        private void ApplySharedLook()
+        {
+            LifeGrowth.Ensure(gameObject).ShowShared(stageWait.Stage);
             MorphLook.Ensure(gameObject).ShowShared(SharedLook.DecodeMorph(sharedMorph.Value, Species));
+        }
+
+        private void WaitForLook()
+        {
+            if (!stageWait.IsWaiting) return;
+            stageWait.Tick(Time.unscaledDeltaTime);
+            if (stageWait.IsWaiting) return;
+            ApplySharedLook();
+            ShowPuppet();
         }
 
         /// <summary>The owner pressed pounce. The facing rides along so the pounce goes where the owner was looking.</summary>

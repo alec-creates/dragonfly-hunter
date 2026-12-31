@@ -58,9 +58,10 @@ namespace DragonflyHunter.Networking
         // How the owner's adult looks (SharedLook): its growth stage and its morph. Cosmetic, and the owner may send anything:
         // only the puppet's model reads them, never a rule.
         private readonly NetworkVariable<byte> sharedStage =
-            new NetworkVariable<byte>(SharedLook.YoungAdult, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+            new NetworkVariable<byte>(SharedLook.NotSent, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
         private readonly NetworkVariable<byte> sharedMorph =
             new NetworkVariable<byte>(SharedLook.DefaultMorph, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+        private readonly SharedStageWait stageWait = new SharedStageWait();
         private readonly NetworkVariable<FixedString64Bytes> sharedPlayerId =
             new NetworkVariable<FixedString64Bytes>(default, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
         private string playerId = "";
@@ -194,13 +195,20 @@ namespace DragonflyHunter.Networking
             sharedState.OnValueChanged += OnRemoteStateChanged;
             sharedStage.OnValueChanged += OnSharedLookChanged;
             sharedMorph.OnValueChanged += OnSharedLookChanged;
+            // Everyone looks alike in the Arena: nothing to wait for.
+            if (GameSession.Exists && GameSession.Instance.InArena) stageWait.Skip();
             ShowSharedLook();
-            SetVisible(sharedState.Value != PlayState.Down);
+            ShowPuppet();
         }
 
         private void Update()
         {
-            if (!IsSpawned || !IsOwner) return;
+            if (!IsSpawned) return;
+            if (!IsOwner)
+            {
+                WaitForLook();
+                return;
+            }
 
             PlayState state = LocalState;
             if (sharedState.Value != state) sharedState.Value = state;
@@ -228,10 +236,29 @@ namespace DragonflyHunter.Networking
 
         private void OnSharedLookChanged(byte previous, byte current) => ShowSharedLook();
 
+        /// <summary>Puppet: size, colours and the body itself appear together, once the owner's stage is known or overdue.</summary>
         private void ShowSharedLook()
         {
-            LifeGrowth.Ensure(gameObject).ShowShared(SharedLook.DecodeStage(sharedStage.Value));
+            bool wasWaiting = stageWait.IsWaiting;
+            stageWait.Hear(sharedStage.Value);
+            if (stageWait.IsWaiting) return;
+            ApplySharedLook();
+            if (wasWaiting) ShowPuppet();
+        }
+
+        private void ApplySharedLook()
+        {
+            LifeGrowth.Ensure(gameObject).ShowShared(stageWait.Stage);
             MorphLook.Ensure(gameObject).ShowShared(SharedLook.DecodeMorph(sharedMorph.Value, Species));
+        }
+
+        private void WaitForLook()
+        {
+            if (!stageWait.IsWaiting) return;
+            stageWait.Tick(Time.unscaledDeltaTime);
+            if (stageWait.IsWaiting) return;
+            ApplySharedLook();
+            ShowPuppet();
         }
 
         private void FixedUpdate()
@@ -244,7 +271,9 @@ namespace DragonflyHunter.Networking
                 sharedVelocity.Value = velocity;
         }
 
-        private void OnRemoteStateChanged(PlayState previous, PlayState current) => SetVisible(current != PlayState.Down);
+        private void OnRemoteStateChanged(PlayState previous, PlayState current) => ShowPuppet();
+
+        private void ShowPuppet() => SetVisible(sharedState.Value != PlayState.Down && !stageWait.IsWaiting);
 
         private void SetVisible(bool visible)
         {
