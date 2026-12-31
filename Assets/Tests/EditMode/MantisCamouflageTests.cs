@@ -130,9 +130,9 @@ namespace DragonflyHunter.Tests.EditMode
             Assert.IsTrue(grab.TryBegin(camo.IsFullyCamouflaged));
             camo.Tick(0.01f, 0f, false, grab.IsBusy);
             Assert.AreEqual(0f, camo.Level, "Starting the wind-up breaks cover.");
-            grab.Tick(0.17f);
+            grab.Tick(0.24f);
             Assert.AreEqual(MantisGrabPhase.WindUp, grab.Phase);
-            Assert.IsTrue(grab.Tick(0.01f).ResolveDue);
+            Assert.IsTrue(grab.Tick(0.02f).ResolveDue);
         }
     }
 }

@@ -1,4 +1,5 @@
 using DragonflyHunter.Core;
+using DragonflyHunter.Networking;
 using UnityEngine;
 
 namespace DragonflyHunter.Adult
@@ -27,6 +28,7 @@ namespace DragonflyHunter.Adult
         private MarshDayCycle dayCycle;
         private ChaseCamera chase;
         private HabitatZone reeds;
+        private MarshSpawner marshSpawner;
         private float nextSearch;
         private GameObject dressedBody;
 
@@ -72,6 +74,7 @@ namespace DragonflyHunter.Adult
             if (Time.unscaledTime < nextSearch) return;
             nextSearch = Time.unscaledTime + 1f;
             if (liveMarsh == null) liveMarsh = FindAnyObjectByType<LiveMarsh>();
+            if (marshSpawner == null) marshSpawner = FindAnyObjectByType<MarshSpawner>();
             if (dayCycle == null) dayCycle = FindAnyObjectByType<MarshDayCycle>();
             if (chase == null) chase = FindAnyObjectByType<ChaseCamera>();
             if (reeds == null && liveMarsh != null) reeds = liveMarsh.FindHabitat(SpeciesId.PrayingMantis, LifeStageId.Adult);
@@ -83,7 +86,7 @@ namespace DragonflyHunter.Adult
             IChaseTarget flyer = chase != null ? chase.Following : null;
             if (flyer == null) return light;
             Vector3 position = flyer.transform.position;
-            bool inReeds = reeds != null && reeds.Contains(position);
+            bool inReeds = MantisReeds.Hide(reeds, marshSpawner != null ? marshSpawner.Layout : null, position);
             float speed = flyer.Velocity.magnitude;
             stillness.Tick(Time.deltaTime, speed, flyer.IsDarting);
             return light | PartConditions.FromMotion(stillness, speed, flyer.IsDarting, inReeds);

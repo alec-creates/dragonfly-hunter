@@ -7,7 +7,7 @@ namespace DragonflyHunter.UI
     /// <summary>
     /// IMGUI combat readout for the local adult: vitality, hatch protection, the bite and flee keys, and the latest
     /// combat line (a bite landed, dodged, slipped, or taken). Other players carry a small vitality bar over them,
-    /// so a bite shows on both screens. Reads <see cref="LocalCombat"/>; draws nothing while the player has no
+    /// so a bite shows on both screens, except a mantis lying hidden, which the bar would give away. Reads <see cref="LocalCombat"/>; draws nothing while the player has no
     /// adult in combat.
     /// </summary>
     public class CombatHUD : MonoBehaviour
@@ -66,7 +66,7 @@ namespace DragonflyHunter.UI
             for (int i = 0; i < players.Count; i++)
             {
                 PlayerCombat player = players[i];
-                if (player == null || player.IsOwner || !player.InPlay || player.MaxVitality <= 0f) continue;
+                if (player == null || player.IsOwner || !player.InPlay || player.MaxVitality <= 0f || IsHidden(player)) continue;
                 Vector3 head = player.transform.position + Vector3.up * 0.9f;
                 Vector3 screen = view.WorldToScreenPoint(head);
                 if (screen.z <= 0f || screen.z > barRange) continue;
@@ -74,6 +74,14 @@ namespace DragonflyHunter.UI
                 var rect = new Rect(screen.x - 30f, Screen.height - screen.y - 6f, 60f, 7f);
                 Bar(rect, fill, player.ProtectionRemaining > 0f ? new Color(0.5f, 0.75f, 1f) : new Color(0.95f, 0.35f, 0.25f));
             }
+        }
+
+        /// <summary>A mantis lying in wait, or creeping with any cover left.</summary>
+        private static bool IsHidden(PlayerCombat player)
+        {
+            if (!(player.Bug is NetworkMantis mantis) || mantis.Grabber == null) return false;
+            float camouflage = mantis.Grabber.Camouflage;
+            return camouflage >= PerchAlarm.HiddenCamouflage || (mantis.IsLow && camouflage > 0f);
         }
 
         private static void Bar(Rect rect, float fill, Color color)

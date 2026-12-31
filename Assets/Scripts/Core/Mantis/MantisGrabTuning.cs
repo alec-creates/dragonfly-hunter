@@ -15,6 +15,14 @@ namespace DragonflyHunter.Core
             slowMissRecoveryScale: 2f, releaseRecoverySeconds: 0.75f, mashProgressPerPress: 0.125f,
             mashMinIntervalSeconds: 0.1f, dashEscapeProgress: 1f, regrabImmunitySeconds: 1.5f);
 
+        /// <summary>
+        /// The shortest wind-up an ambush may have: about a quick person's reaction time, measured on the host. Online the
+        /// victim sees the rear-up late and its dash arrives late, so a round trip of latency comes out of this and the
+        /// margin can vanish; the lurking alarm while perched is the earlier warning. A latch on a perched dragonfly kills
+        /// outright, so an ambush should never be shorter.
+        /// </summary>
+        public const float MinTelegraphSeconds = 0.25f;
+
         /// <summary>Metres, before the forelegs' reach scale.</summary>
         public readonly float GrabRange;
         /// <summary>A target may be this much larger than the attacker (0.1 is 10%) and still be grabbed.</summary>
@@ -22,6 +30,9 @@ namespace DragonflyHunter.Core
         public readonly float WindUpSeconds;
         /// <summary>Wind-up multiplier when the mantis started fully camouflaged: the ambush payoff.</summary>
         public readonly float AmbushWindUpScale;
+        /// <summary>The ambush wind-up in seconds: scaled, but never under <see cref="MinTelegraphSeconds"/> (or a shorter plain wind-up).</summary>
+        public float AmbushWindUpSeconds =>
+            System.Math.Max(WindUpSeconds * AmbushWindUpScale, System.Math.Min(WindUpSeconds, MinTelegraphSeconds));
         /// <summary>Share of the stage bite damage dealt the moment the grab connects.</summary>
         public readonly float LatchDamageFraction;
         /// <summary>Share of the stage bite damage dealt for each second of hold.</summary>
@@ -62,5 +73,9 @@ namespace DragonflyHunter.Core
             DashEscapeProgress = MantisMath.AtLeast(dashEscapeProgress, 0f);
             RegrabImmunitySeconds = MantisMath.AtLeast(regrabImmunitySeconds, 0f);
         }
+
+        /// <summary>The least time a full mash escape takes: the first press is free, each later one waits out the minimum interval.</summary>
+        public float FastestMashSeconds =>
+            ((float)System.Math.Ceiling(1f / MashProgressPerPress) - 1f) * MashMinIntervalSeconds;
     }
 }

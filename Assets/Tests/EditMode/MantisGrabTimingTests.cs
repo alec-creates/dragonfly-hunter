@@ -28,13 +28,13 @@ namespace DragonflyHunter.Tests.EditMode
         {
             MantisGrab ambush = GrabWith(DefaultMantis);
             ambush.TryBegin(true);
-            ambush.Tick(0.17f);
-            Assert.AreEqual(MantisGrabPhase.WindUp, ambush.Phase);
-            Assert.IsTrue(ambush.Tick(0.01f).ResolveDue);
+            ambush.Tick(0.24f);
+            Assert.AreEqual(MantisGrabPhase.WindUp, ambush.Phase, "Even an ambush leaves the victim time to react.");
+            Assert.IsTrue(ambush.Tick(0.02f).ResolveDue);
 
             MantisGrab plain = GrabWith(DefaultMantis);
             plain.TryBegin(false);
-            plain.Tick(0.18f);
+            plain.Tick(0.26f);
             Assert.AreEqual(MantisGrabPhase.WindUp, plain.Phase, "The same time is not enough without the ambush.");
         }
 

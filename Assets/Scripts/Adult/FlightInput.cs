@@ -11,7 +11,8 @@ namespace DragonflyHunter.Adult
     /// Gamepad: right stick to look, left stick to fly, RB climb, LB drop, A/Cross or RT to dash, B/Circle to flutter,
     /// LT for Dust Burst.
     /// The dragonfly holds right click (or B/Circle) to focus on prey and lets go to intercept it.
-    /// The mantis walks with the same move and look, sprints with Shift (left stick press), pounces with Space (A/Cross;
+    /// The mantis walks with the same move and look, sprints with Shift (left stick press), stalks with the drop control
+    /// (Ctrl, C or LB held), pounces with Space (A/Cross;
     /// hold it in the air to glide with gliding wings) and grabs with right click or Q (LT). A grabbed bug mashes Space (RB) to break free, or dashes out.
     /// Interact (lay eggs) and restart live in <see cref="DragonflyHunter.Core.CommonInput"/>.
     /// </summary>
@@ -132,6 +133,11 @@ namespace DragonflyHunter.Adult
         public static bool SprintHeld => !Suppressed && (
             (Keyboard.current != null && Keyboard.current.leftShiftKey.isPressed) ||
             (Gamepad.current != null && Gamepad.current.leftStickButton.isPressed));
+
+        /// <summary>Mantis stalk: Ctrl or C held, or LB. Apart from <see cref="Vertical"/>, where a pounce's Space would cancel it.</summary>
+        public static bool StalkHeld => !Suppressed && (
+            (Keyboard.current != null && (Keyboard.current.leftCtrlKey.isPressed || Keyboard.current.cKey.isPressed)) ||
+            (Gamepad.current != null && Gamepad.current.leftShoulder.isPressed));
 
         /// <summary>Mantis glide: the hop button held while airborne (only with gliding wings).</summary>
         public static bool GlideHeld => !Suppressed && (

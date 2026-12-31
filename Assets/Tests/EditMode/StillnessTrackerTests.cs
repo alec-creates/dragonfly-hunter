@@ -88,9 +88,15 @@ namespace DragonflyHunter.Tests.EditMode
         {
             var npc = new MantisAmbushTracker();
             var player = new MantisCamouflage(MantisCamouflageTuning.Default, null);
-            float[] speeds = { 0f, 0f, 0.2f, 1f, 0f, 0f, 0f, 3f, 0f };
+            // Still or walking; a player's stalk (MantisCamouflageTuning.StalkSpeed) drains slower and has its own tests.
+            float[] speeds = { 0f, 0f, 0.2f, 2.5f, 0f, 0f, 0f, 3f, 0f };
+            bool moved = false;
             foreach (float speed in speeds)
             {
+                // A player waits out the refill delay after moving; from then on both charge alike.
+                bool still = speed <= MantisRules.StillSpeed;
+                if (moved && still) player.Tick(MantisCamouflageTuning.Default.RefillDelay, speed, false, false);
+                moved = !still;
                 npc.Tick(0.7f, speed);
                 player.Tick(0.7f, speed, false, false);
                 Assert.AreEqual(player.Level, npc.AmbushCharge, 1e-5f, "speed " + speed);

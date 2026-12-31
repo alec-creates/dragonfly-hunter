@@ -1,7 +1,7 @@
 namespace DragonflyHunter.Core
 {
     /// <summary>
-    /// Mantis movement rules: a quick walk, a sprint, a cooldown-gated pounce (a fast forward-and-up burst, the "hop"
+    /// Mantis movement rules: a quick walk, a sprint, a slow stalk, a cooldown-gated pounce (a fast forward-and-up burst, the "hop"
     /// of the tuning), and a glide that exists only with a part granting <see cref="PartAbility.Glide"/>. There is no
     /// flight and no sustained climb: upward speed comes from a pounce alone, is cut at
     /// <see cref="MantisMoveTuning.HopAirTimeCap"/>, and a glide always sinks. Walking off an edge keeps the ground speed
@@ -12,12 +12,16 @@ namespace DragonflyHunter.Core
     /// </summary>
     public sealed class MantisLocomotion
     {
+        /// <summary>A gap under the body that grows by this many metres is a hover, not a wobble.</summary>
+        private const float GapSlack = 0.02f;
+
         private readonly MantisMoveTuning tuning;
         private float glideSpeed;
         private float turnRate;
         private float hopCooldown;
         private bool hopped;
         private float groundSpeed;
+        private float settledGap;
 
         public MantisLocomotion(MantisMoveTuning tuning, PartBuild build)
         {
@@ -39,6 +43,10 @@ namespace DragonflyHunter.Core
         public bool IsPouncing => State == MantisMoveState.Hopping && hopped;
         /// <summary>True while grounded and sprinting this tick.</summary>
         public bool IsSprinting { get; private set; }
+        /// <summary>True while grounded and creeping this tick.</summary>
+        public bool IsStalking { get; private set; }
+        /// <summary>Seconds the body has stood on the ground without walking; 0 while it moves or is in the air.</summary>
+        public float RestSeconds { get; private set; }
 
         /// <summary>Swaps the parts behind its stats (a new life) and returns the body to the ground.</summary>
         public void SetBuild(PartBuild build)
@@ -55,6 +63,21 @@ namespace DragonflyHunter.Core
             hopCooldown = 0f;
             hopped = false;
             IsSprinting = false;
+            IsStalking = false;
+            RestSeconds = 0f;
+            settledGap = 0f;
+        }
+
+        /// <summary>
+        /// Tells a standing body how far above its rest height it is, before each <see cref="Tick(float, float, bool, bool, bool)"/>.
+        /// When the gap grows (it turned across a slope, or what it stood on went away) it settles again instead of hovering.
+        /// Judged against the smallest gap since, because rough ground never measures exactly 0.
+        /// </summary>
+        public void NoteFloorGap(float gap)
+        {
+            if (gap > settledGap + GapSlack) RestSeconds = 0f;
+            else if (gap >= settledGap) return;
+            settledGap = gap;
         }
 
         /// <param name="moveMagnitude">0 to 1, how hard the player pushes the stick.</param>
@@ -65,7 +88,9 @@ namespace DragonflyHunter.Core
             Tick(deltaTime, moveMagnitude, jumpPressed, glideHeld, grounded, false);
 
         /// <param name="sprintHeld">True while the sprint input is down. Only counts on the ground while moving.</param>
-        public void Tick(float deltaTime, float moveMagnitude, bool jumpPressed, bool glideHeld, bool grounded, bool sprintHeld)
+        /// <param name="stalkHeld">True while the stalk input is down. Wins over the sprint; only counts on the ground while moving.</param>
+        public void Tick(float deltaTime, float moveMagnitude, bool jumpPressed, bool glideHeld, bool grounded, bool sprintHeld,
+            bool stalkHeld = false)
         {
             if (!MantisMath.IsValidDelta(deltaTime)) return;
 
@@ -78,20 +103,24 @@ namespace DragonflyHunter.Core
             bool inLiftOff = IsAirborne && AirTime < tuning.HopLiftOffSeconds;
             if (grounded && !inLiftOff)
             {
-                TickGrounded(MantisMath.Clamp01(moveMagnitude), jumpPressed, sprintHeld);
+                TickGrounded(MantisMath.Clamp01(moveMagnitude), jumpPressed, sprintHeld, stalkHeld);
+                RestSeconds = State == MantisMoveState.Grounded ? RestSeconds + deltaTime : 0f;
                 return;
             }
 
             IsSprinting = false;
+            IsStalking = false;
+            RestSeconds = 0f;
             TickAirborne(deltaTime, glideHeld);
         }
 
-        private void TickGrounded(float move, bool jumpPressed, bool sprintHeld)
+        private void TickGrounded(float move, bool jumpPressed, bool sprintHeld, bool stalkHeld)
         {
             AirTime = 0f;
             VerticalVelocity = 0f;
             hopped = false;
             IsSprinting = false;
+            IsStalking = false;
             if (jumpPressed && hopCooldown <= 0f)
             {
                 State = MantisMoveState.Hopping;
@@ -103,8 +132,9 @@ namespace DragonflyHunter.Core
             }
 
             State = move > 0f ? MantisMoveState.Walking : MantisMoveState.Grounded;
-            IsSprinting = sprintHeld && move > 0f;
-            HorizontalSpeedCap = IsSprinting ? tuning.SprintSpeed : tuning.WalkSpeed;
+            IsStalking = stalkHeld && move > 0f;
+            IsSprinting = sprintHeld && move > 0f && !IsStalking;
+            HorizontalSpeedCap = IsStalking ? tuning.StalkSpeed : IsSprinting ? tuning.SprintSpeed : tuning.WalkSpeed;
             groundSpeed = HorizontalSpeedCap;
         }
 

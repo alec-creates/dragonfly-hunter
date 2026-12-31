@@ -64,6 +64,8 @@ namespace DragonflyHunter.Core
         public float WindUpRemaining => Phase == MantisGrabPhase.WindUp ? timer : 0f;
         /// <summary>0 to 1. The victim is freed at 1.</summary>
         public float EscapeProgress { get; private set; }
+        /// <summary>The hold lasts long enough for mashing alone to break it. The default forelegs' 0.5 s hold does not.</summary>
+        public bool CanBeMashedOut => tuning.FastestMashSeconds < holdSeconds;
 
         /// <summary>Swaps the parts behind its stats and returns to Ready. Use between lives, not mid-hold.</summary>
         public void SetBuild(PartBuild build)
@@ -93,7 +95,7 @@ namespace DragonflyHunter.Core
         {
             if (!CanStart) return false;
             Phase = MantisGrabPhase.WindUp;
-            timer = ambushReady ? tuning.WindUpSeconds * tuning.AmbushWindUpScale : tuning.WindUpSeconds;
+            timer = ambushReady ? tuning.AmbushWindUpSeconds : tuning.WindUpSeconds;
             return true;
         }
 
