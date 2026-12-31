@@ -111,7 +111,7 @@ A parameter wins over an environment variable, which wins over the config file.
 
 The Windows build copies it into the player:
 
-- `Application.version` becomes that number. Quick Play, the marsh browser, and join codes only match people on the same `Application.version` (see the README section "Play online").
+- `Application.version` becomes that number. Quick Play, the marsh browser, and join codes only match people on the same `Application.version` and `NetworkBuild.ProtocolRevision` (see the README section "Play online").
 - A development build is stamped `0.1.0-dev` instead, so it will not join a release marsh.
 - `dragonfly-hunter_Data/StreamingAssets/build-info.json` records the number, the git commit, and a label. The contract is [below](#version-label).
 
@@ -203,7 +203,7 @@ butler push "C:\dragonfly-hunter\Builds\Windows\0.1.0-abcdef0" yourname/dragonfl
 Do this on the build you are about to push.
 
 - [ ] `tools/version.txt` is the number you want. Bump it if this build should not meet the previous one.
-- [ ] The version label is in the player. Open `dragonfly-hunter_Data/StreamingAssets/build-info.json` and check `playerVersion` and `label`. When a HUD reads that file, `label` is the line to show. Until then, the file is the check. `playerVersion` is `Application.version`, which is what marsh matchmaking compares. Two machines on different numbers will not see each other's marsh.
+- [ ] The version label is in the player. Open `dragonfly-hunter_Data/StreamingAssets/build-info.json` and check `playerVersion` and `label`. When a HUD reads that file, `label` is the line to show. Until then, the file is the check. `playerVersion` is `Application.version`. Marsh matchmaking compares it together with `NetworkBuild.ProtocolRevision`, which must go up whenever a message, RPC, NetworkVariable or networked prefab changed since the last shared build. Two machines on different numbers will not see each other's marsh.
 - [ ] **File > Build Settings**: MainMenu is the first enabled scene and MarshRun the second, so the player starts on the main menu.
 - [ ] Gameplay changes are committed. The build log does not call the tree dirty, unless you meant to pass `-AllowDirty`.
 - [ ] The itch project is **Restricted**, not Draft or Public. Each friend has their own download key.
@@ -261,6 +261,6 @@ The build writes `build-info.json` into the player's StreamingAssets folder afte
 
 **Friends cannot see the page.** The project is still Draft, the key was not claimed while signed in, or the key was revoked.
 
-**Friends cannot see your marsh.** Compare `playerVersion`. Different numbers do not meet, and a development build does not meet a release build.
+**Friends cannot see your marsh.** Compare `playerVersion`. Different numbers do not meet, a development build does not meet a release build, and two builds with the same number do not meet if their `NetworkBuild.ProtocolRevision` differs.
 
 **They cannot hear you.** Check the microphone switches above, and the in-game line while **V** is held. Headphones if you are in one room. A firewall rule does not fix a muted microphone.
