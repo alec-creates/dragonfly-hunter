@@ -31,6 +31,41 @@ namespace DragonflyHunter.Core
             return excess > 0f ? velocity - outward * excess : velocity;
         }
 
+        // A walker looks this far ahead for water, plus what its steering lag carries it.
+        private const float ShoreMargin = 0.25f;
+        private const float ShoreLagSeconds = 0.25f;
+        // How far a walker turns aside to follow a shoreline, in 30 degree steps. Under 90, so it always gets nearer to where
+        // it is going and comes to rest at the nearest shore instead of pacing along it.
+        private const int ShoreTurns = 2;
+
+        /// <summary>
+        /// A walker's <paramref name="velocity"/>, turned along the shore where it would lead into a pond, or zero when the
+        /// water is squarely in the way. One that is already in the water walks on, so it can get out.
+        /// </summary>
+        public static Vector2 OnLand(MarshLayout layout, Vector2 position, Vector2 velocity)
+        {
+            float speed = velocity.magnitude;
+            if (speed < 1e-4f || MarshLayoutQueries.InWater(layout, position)) return velocity;
+            Vector2 ahead = velocity / speed * (ShoreMargin + speed * ShoreLagSeconds);
+            if (!MarshLayoutQueries.InWater(layout, position + ahead)) return velocity;
+            for (int turn = 1; turn <= ShoreTurns; turn++)
+            {
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    float angle = side * turn * 30f * Mathf.Deg2Rad;
+                    if (!MarshLayoutQueries.InWater(layout, position + Turned(ahead, angle))) return Turned(velocity, angle);
+                }
+            }
+            return Vector2.zero;
+        }
+
+        private static Vector2 Turned(Vector2 v, float radians)
+        {
+            float cos = Mathf.Cos(radians);
+            float sin = Mathf.Sin(radians);
+            return new Vector2(v.x * cos - v.y * sin, v.x * sin + v.y * cos);
+        }
+
         private static float Allowed(float metresLeft) => Mathf.Max(0f, metresLeft) * EasePerMetre;
     }
 }

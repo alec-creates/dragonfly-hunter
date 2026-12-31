@@ -70,6 +70,17 @@ namespace DragonflyHunter.Core
             return inside;
         }
 
+        /// <summary>True when <paramref name="point"/> (world X/Z) is inside any pond's shoreline.</summary>
+        public static bool InWater(MarshLayout layout, Vector2 point)
+        {
+            for (int i = 0; i < layout.Ponds.Count; i++)
+            {
+                MarshPond pond = layout.Ponds[i];
+                if ((point - pond.Center).sqrMagnitude <= pond.OuterRadius * pond.OuterRadius && InWater(pond, point)) return true;
+            }
+            return false;
+        }
+
         /// <summary>The height of what a falling body meets at <paramref name="point"/> (world X/Z): the ground, or a pond's water.</summary>
         public static float SurfaceAt(MarshLayout layout, Vector2 point)
         {

@@ -30,6 +30,10 @@ namespace DragonflyHunter.Networking
         private const float CalmSpeedScale = 2f;
         /// <summary>Degrees a second a mantis turns toward its prey while it winds up.</summary>
         private const float StrikeTurnRate = 540f;
+        /// <summary>Seconds a walker waits at the shore for prey over the water: time for a full ambush on prey just within reach.</summary>
+        private const float ShorePatience = 6f;
+        /// <summary>Seconds it then leaves that prey alone.</summary>
+        private const float ShoreGiveUpSeconds = 20f;
 
         [Tooltip("Optional. Used when the spawner passes no profile. With neither, the code defaults for the bug's kind are used.")]
         [SerializeField] private NpcAiProfile profile;
@@ -64,6 +68,12 @@ namespace DragonflyHunter.Networking
         private Vector3 areaCentre;
         private Vector3 areaHalfSize = new Vector3(10f, 2f, 10f);
         private Rect bounds;
+        private MarshLayout layout;
+        // Seconds water has kept this walker from its target, and the prey it gave up on because of that.
+        private float heldAtShore;
+        private int shoreTarget;
+        private int givenUp;
+        private float givenUpUntil;
         private float cruiseHeight;
         private float strikeReady;
         private ICombatBug rival;
@@ -80,12 +90,13 @@ namespace DragonflyHunter.Networking
             stillness != null ? new VisibilityFactors(1f, 1f, stillness.Charge, stillnessReduction) : VisibilityFactors.Open;
 
         /// <summary>Called through <see cref="NpcBug.Begin"/> right after the spawner instantiates the bug.</summary>
-        public void Begin(NpcBug owner, NpcAiProfile spawnerProfile, int seed, Vector3 centre, Vector3 halfSize, Rect roamBounds)
+        public void Begin(NpcBug owner, NpcAiProfile spawnerProfile, int seed, Vector3 centre, Vector3 halfSize, Rect roamBounds, MarshLayout marshLayout)
         {
             bug = owner;
             areaCentre = centre;
             areaHalfSize = halfSize;
             bounds = roamBounds;
+            layout = marshLayout;
             kind = NpcFoodWeb.KindOf(bug.Species);
             movement = NpcSpeciesProfile.Get(bug.Species);
 
@@ -173,6 +184,7 @@ namespace DragonflyHunter.Networking
             speed *= bug.Hazards.SpeedScale;
             Vector3 desired = direction.sqrMagnitude > 0.0001f ? direction.normalized * speed : Vector3.zero;
             desired = KeepInReach(desired, decision.State, grudge);
+            if (!bug.Flies && layout != null) desired = KeepOnLand(desired, decision, windingUp, dt);
             if (bug.Hazards.IsHeld || windingUp) desired = Vector3.zero;
             Vector3 velocity = Vector3.Lerp(bug.Velocity, desired, 1f - Mathf.Exp(-bug.Steering * dt));
             float moved = velocity.magnitude;
@@ -231,8 +243,10 @@ namespace DragonflyHunter.Networking
 
                 Vector3 position = other.Body.position;
                 // The real lineage: one id for all of a player's bugs, 0 for NPC backfill, so family immunity can trip.
-                contacts[count] = new NpcAiContact(MarshStrikes.IdOf(other.Body), other.LineageId, NpcFoodWeb.KindOf(other.Species),
-                    new NpcPlanePoint(position.x, position.z), other.IsPlayerControlled, other.IsHuntable,
+                int id = MarshStrikes.IdOf(other.Body);
+                bool leftAlone = id == givenUp && Time.time < givenUpUntil;
+                contacts[count] = new NpcAiContact(id, other.LineageId, NpcFoodWeb.KindOf(other.Species),
+                    new NpcPlanePoint(position.x, position.z), other.IsPlayerControlled, other.IsHuntable && !leftAlone,
                     MarshSight.Of(other), closing, combat, approach, mantis != null && IsResting(other));
                 contactBugs[count] = other;
                 contactFighters[count] = fighter;
@@ -429,6 +443,38 @@ namespace DragonflyHunter.Networking
             return desired;
         }
 
+        /// <summary>
+        /// A walker goes along a pond's shore, not over the water. Held up there for a while it lets that prey be and looks for
+        /// other; held up on its way home it settles where it is.
+        /// </summary>
+        private Vector3 KeepOnLand(Vector3 desired, in NpcAiDecision decision, bool windingUp, float dt)
+        {
+            int target = decision.HasTarget ? decision.TargetId : 0;
+            if (target != shoreTarget || windingUp)
+            {
+                shoreTarget = target;
+                heldAtShore = 0f;
+            }
+            Vector3 here = transform.position;
+            var wanted = new Vector2(desired.x, desired.z);
+            Vector2 dry = NpcRoam.OnLand(layout, new Vector2(here.x, here.z), wanted);
+            if (dry == Vector2.zero && wanted != Vector2.zero) heldAtShore += dt;
+            if (heldAtShore >= ShorePatience)
+            {
+                heldAtShore = 0f;
+                if (decision.HasTarget)
+                {
+                    givenUp = target;
+                    givenUpUntil = Time.time + ShoreGiveUpSeconds;
+                }
+                else
+                {
+                    brain.ClaimTerritory(new NpcPlanePoint(here.x, here.z));
+                }
+            }
+            return new Vector3(dry.x, desired.y, dry.y);
+        }
+
         private void Move(Vector3 velocity, float dt)
         {
             Vector3 position = transform.position + velocity * dt;
@@ -436,6 +482,10 @@ namespace DragonflyHunter.Networking
             position.x = Mathf.Clamp(position.x, bounds.xMin, bounds.xMax);
             position.z = Mathf.Clamp(position.z, bounds.yMin, bounds.yMax);
             float floor = areaCentre.y - areaHalfSize.y;
+            // A walker keeps its height over the ground, which is not level.
+            if (!bug.Flies && layout != null)
+                floor += MarshLayoutQueries.SurfaceAt(layout, new Vector2(position.x, position.z))
+                    - MarshLayoutQueries.GroundAt(layout, new Vector2(areaCentre.x, areaCentre.z));
             float ceiling = areaCentre.y + areaHalfSize.y;
             position.y = bug.Flies ? Mathf.Clamp(position.y, floor, ceiling) : floor;
             transform.position = position;
