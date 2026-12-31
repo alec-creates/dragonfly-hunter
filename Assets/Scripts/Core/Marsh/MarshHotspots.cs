@@ -4,11 +4,13 @@ using UnityEngine;
 namespace DragonflyHunter.Core
 {
     /// <summary>
-    /// The places in a generated marsh where adult action gathers: a point on the bank of every pond (the lily ponds) and
-    /// the largest logs and rocks (the fallen logs and big rocks the hand-made marsh had as landmarks). NPC bugs and flies
+    /// The places in a generated marsh where adult action gathers: a point on the bank of every pond (the lily ponds), the
+    /// largest logs and rocks (the fallen logs and big rocks the hand-made marsh had as landmarks), and the middle of the
+    /// apex territory, so a crowned bug can feed without leaving. NPC bugs and flies
     /// spawn round these instead of evenly over the map, so an adult that flies from one to the next meets prey or a
-    /// threat every few seconds rather than crossing empty ground. All positions are world X/Z on land, inside the
-    /// playable bounds. Maths only.
+    /// threat every few seconds rather than crossing empty ground. All positions are world X/Z inside the playable bounds,
+    /// on land except where a pond covers the territory's middle. It is no perch, so no ambusher is sent to wait there.
+    /// Maths only.
     /// </summary>
     public static class MarshHotspots
     {
@@ -20,6 +22,14 @@ namespace DragonflyHunter.Core
         public const float SpawnRadius = 7f;
         /// <summary>Share of NPC and fly spawns placed round a hotspot; the rest keep their usual spread for variety.</summary>
         public const float SpawnShare = 0.75f;
+
+        /// <summary>
+        /// Prey sent to the apex territory may appear this far from its middle and flies in: wider than the circle, so there is
+        /// a spot out of sight behind a player who stands in it.
+        /// </summary>
+        public const float TerritoryArrival = 16f;
+        // A home this close to the territory's middle is in it: the box round it still covers most of the circle.
+        private const float TerritoryHomeReach = 4f;
 
         /// <summary>
         /// An NPC's home is at least this far, in metres, inside the playable area. No more than that, so a home near the
@@ -39,8 +49,8 @@ namespace DragonflyHunter.Core
 
         /// <summary>
         /// Fills <paramref name="into"/> with <paramref name="layout"/>'s hotspots: each pond's bank (on the side facing the
-        /// map's centre, where the action crosses), then the <see cref="MaxObstacles"/> largest logs and rocks. Same layout,
-        /// same list.
+        /// map's centre, where the action crosses), then the <see cref="MaxObstacles"/> largest logs and rocks, then the apex
+        /// territory. Same layout, same list.
         /// </summary>
         public static void Collect(MarshLayout layout, List<Vector2> into)
         {
@@ -67,7 +77,16 @@ namespace DragonflyHunter.Core
             });
             for (int i = 0; i < Order.Count && i < MaxObstacles; i++)
                 into.Add(Clamp(obstacles[Order[i]].Position, playable));
+            into.Add(ApexTerritory.CenterOf(playable));
         }
+
+        /// <summary>Whether a bug that roams round <paramref name="home"/> lives in the apex territory centred on <paramref name="territory"/>.</summary>
+        public static bool LivesInTerritory(Vector2 home, Vector2 territory) =>
+            (home - territory).sqrMagnitude <= TerritoryHomeReach * TerritoryHomeReach;
+
+        /// <summary>Where prey sent to the apex territory appears, from two rolls in 0 to 1: anywhere within <see cref="TerritoryArrival"/>.</summary>
+        public static Vector2 ArrivalPoint(Vector2 territory, float u, float v) =>
+            MarshLayoutQueries.PointInZone(new MarshSpawnZone(territory, TerritoryArrival), u, v);
 
         /// <summary>
         /// Fills <paramref name="into"/> with the places a flyer rests, each with its footprint radius: every log and rock,

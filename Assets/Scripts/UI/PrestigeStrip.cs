@@ -80,9 +80,11 @@ namespace DragonflyHunter.UI
             return changed;
         }
 
-        // Only the dragonfly lays eggs; every other bug finishes at the apex territory.
+        // How an Apex Elder earns the bloodline: a dragonfly's eggs or a mantis's egg case, or holding the apex territory.
         private static string ApexGoal(SpeciesId species) =>
-            species == SpeciesId.Dragonfly ? "lay eggs or defend the marsh center" : "defend the marsh center";
+            species == SpeciesId.Dragonfly ? "lay eggs or defend the marsh center"
+            : species == SpeciesId.PrayingMantis ? "defend the marsh center or lay eggs there"
+            : "defend the marsh center";
 
         private static void Hint(Rect row, string text) =>
             UiTheme.Label(new Rect(row.x + UiTheme.S(16f), row.yMax, row.width - UiTheme.S(32f), UiTheme.S(20f)), text, UiTheme.Small, UiTheme.Faint);

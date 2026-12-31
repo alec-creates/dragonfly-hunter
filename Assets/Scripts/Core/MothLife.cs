@@ -7,7 +7,7 @@ namespace DragonflyHunter.Core
     /// The local player's moth life: one <see cref="MothLifeTracker"/> from the larva's first bite to the eggs.
     /// The larva, the flowers, the host plant and the escape watcher all report here; the moth HUD reads it.
     /// A fresh tracker starts with every new juvenile life in the live marsh, so a death or a hatch starts clean.
-    /// Laying eggs hands the tracker's <see cref="LifeCompletion"/> to <see cref="GameSession.CompleteGeneration"/>.
+    /// Laying eggs ends the life through <see cref="GameSession.CompleteGeneration"/>.
     /// Only gameplay glue: the rules stay in the tracker.
     /// </summary>
     public class MothLife : MonoBehaviour
@@ -93,7 +93,7 @@ namespace DragonflyHunter.Core
         public bool TryLayEggs()
         {
             if (!GameSession.Exists || GameSession.Instance.GenerationComplete || !Tracker.TryLayEggs()) return false;
-            GameSession.Instance.CompleteGeneration(Tracker.ToLifeCompletion());
+            GameSession.Instance.CompleteGeneration();
             News("Eggs laid");
             return true;
         }

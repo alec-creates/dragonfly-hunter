@@ -75,7 +75,8 @@ namespace DragonflyHunter.Adult
             if (EggsLaid) return;
             bool dead = RunState.Instance != null && RunState.Instance.IsDead;
 
-            if (PlayerInside && !dead && CanLay && CommonInput.InteractHeld)
+            // In a shared marsh the pause menu does not pause the game; it only holds back input.
+            if (PlayerInside && !dead && CanLay && CommonInput.InteractHeld && !FlightInput.Suppressed)
             {
                 Progress += Time.deltaTime / layEggsSeconds;
                 if (Progress >= 1f)

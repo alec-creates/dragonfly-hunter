@@ -351,7 +351,7 @@ namespace DragonflyHunter.Tests.EditMode
             MarshHotspots.Collect(layout, again);
             CollectionAssert.AreEqual(spots, again);
             Assert.GreaterOrEqual(spots.Count, layout.Ponds.Count);
-            Assert.LessOrEqual(spots.Count, layout.Ponds.Count + MarshHotspots.MaxObstacles);
+            Assert.LessOrEqual(spots.Count, layout.Ponds.Count + MarshHotspots.MaxObstacles + 1, "ponds, landmarks and the territory");
             for (int i = 0; i < layout.Ponds.Count; i++)
             {
                 Assert.IsTrue(layout.PlayableBounds.Contains(spots[i]), "pond bank " + i);

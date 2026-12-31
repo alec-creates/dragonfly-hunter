@@ -11,7 +11,9 @@ namespace DragonflyHunter.Networking
     /// ticks this life's hold, shows the ring (<see cref="TerritoryRing"/>) and the badge (<see cref="TerritoryHUD"/>), and
     /// counts a finished defense toward the bloodline. Each machine judges only its own player and shares one flag,
     /// <see cref="PlayerCombat.WearsApexCrown"/>, which is how the others know the crown is taken. A defense does not end
-    /// the life: a dragonfly can go on to lay eggs at the pond, while a mantis lays none, so the defense is its Apex goal.
+    /// the life. A dragonfly can go on to lay eggs at the pond; a crowned mantis can lay its egg case on the reed inside the
+    /// circle (<see cref="OothecaReed"/>), which completes its life the way the pond does, or keep hunting. Like the pond's
+    /// eggs, the case is decided by the machine whose player lays it.
     /// Nothing happens in the Arena. Created automatically and kept across scene loads.
     /// </summary>
     public sealed class MarshTerritory : MonoBehaviour
@@ -25,6 +27,9 @@ namespace DragonflyHunter.Networking
         private MarshLayout planned;
         private TerritoryRing ring;
         private PlayerCombat owned;
+        private OothecaReed reed;
+        private readonly OothecaHold eggs = new OothecaHold();
+        private float lastVitality;
 
         /// <summary>The local Apex Elder's hold, or null when the local player cannot claim (no marsh, not an Apex Elder, dead).</summary>
         public ApexTerritory Hold { get; private set; }
@@ -42,6 +47,18 @@ namespace DragonflyHunter.Networking
         public float DefendedTime { get; private set; } = -100f;
         public MorphDefinition DefendedMorph { get; private set; }
 
+        /// <summary>The local mantis may lay its egg case now, once it is at the reed.</summary>
+        public bool CanLayEggs { get; private set; }
+
+        /// <summary>It is at the reed: holding Interact lays the egg case.</summary>
+        public bool IsAtReed { get; private set; }
+
+        /// <summary>0 to 1 through that hold.</summary>
+        public float EggProgress => eggs.Progress;
+
+        /// <summary>World position of the tip of the egg case's reed. Meaningful while <see cref="CanLayEggs"/>.</summary>
+        public Vector3 ReedTip => reed != null ? reed.Tip : Vector3.zero;
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Bootstrap()
         {
@@ -56,10 +73,16 @@ namespace DragonflyHunter.Networking
         {
             Hold = null;
             RivalCrowned = false;
+            CanLayEggs = false;
+            IsAtReed = false;
             Search();
             MarshLayout layout = spawner != null && GameSession.Exists && !GameSession.Instance.InArena ? spawner.Layout : null;
             if (layout != planned) Plan(layout);
-            if (layout == null) return;
+            if (layout == null)
+            {
+                if (spawner != null && spawner.Stock != null) spawner.Stock.IsHeld = false;
+                return;
+            }
 
             Transform body = LocalAdult();
             LifeProgress life = LifeGrowth.LocalAdultLife;
@@ -80,6 +103,9 @@ namespace DragonflyHunter.Networking
 
             if (playing) Play(life, layout, body.position, yields);
             else GameSession.Instance.Life.Territory.Release();
+            // Read only where the world is decided; there every player's crown is known (PlayerCombat.WearsApexCrown).
+            spawner.Stock.IsHeld = RivalCrowned || GameSession.Instance.Life.Territory.IsCrowned;
+            TickEggs(playing, life, body);
             if (owned != null) owned.SetApexCrown(GameSession.Instance.Life.Territory.IsCrowned);
             ring.Show(Hold, RivalCrowned);
         }
@@ -101,6 +127,24 @@ namespace DragonflyHunter.Networking
             DefendedTime = Time.unscaledTime;
         }
 
+        private void TickEggs(bool playing, LifeProgress life, Transform body)
+        {
+            NetworkMantis mantis = playing && owned != null ? owned.Bug as NetworkMantis : null;
+            CanLayEggs = mantis != null && EggLayingRules.CanLayOotheca(life.Growth.Stage, QuickTest.Enabled, life.Territory.IsCrowned);
+            IsAtReed = CanLayEggs && OothecaReedSpot.IsBeside(reed.Spot, body.position);
+            float vitality = owned != null ? owned.Vitality : 0f;
+            bool disturbed = vitality < lastVitality || (owned != null && owned.IsHeld) || (mantis != null && IsGrabbing(mantis.Grabber));
+            lastVitality = vitality;
+            // In a shared marsh the pause menu does not pause the game; it only holds back input.
+            bool playable = !GameSession.GameplayPaused && !FlightInput.Suppressed;
+            if (!eggs.Tick(Time.deltaTime, IsAtReed && playable, CommonInput.InteractHeld, disturbed)) return;
+            reed.ShowEggCase();
+            GameSession.Instance.CompleteGeneration();
+        }
+
+        private static bool IsGrabbing(MantisGrabber grabber) =>
+            grabber != null && grabber.Phase != MantisGrabPhase.Ready && grabber.Phase != MantisGrabPhase.Recovering;
+
         private void Search()
         {
             if (Time.unscaledTime < nextSearch) return;
@@ -118,6 +162,8 @@ namespace DragonflyHunter.Networking
             if (owned != null) owned.SetApexCrown(false);
             if (ring != null) Destroy(ring.gameObject);
             ring = layout != null ? TerritoryRing.Build(transform, layout) : null;
+            if (reed != null) Destroy(reed.gameObject);
+            reed = layout != null ? OothecaReed.Build(transform, layout) : null;
         }
 
         // Online the spawned bug the player owns; offline the marsh's own adult.

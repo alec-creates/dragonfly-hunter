@@ -15,8 +15,7 @@ namespace DragonflyHunter.Core
 
     /// <summary>
     /// One moth life. Construct with <c>new</c> and drop it with the life.
-    /// <see cref="ToLifeCompletion"/> is the value <see cref="AccountProgressionService.RecordLifeCompleted"/> takes.
-    /// Milestone bits match <see cref="SpeciesCatalog"/> moth ids one for one, so the payout cap stays honest.
+    /// Milestone bits match <see cref="SpeciesCatalog"/> moth ids one for one.
     /// </summary>
     public sealed class MothLifeTracker
     {
@@ -94,15 +93,6 @@ namespace DragonflyHunter.Core
             return true;
         }
 
-        public LifeCompletion ToLifeCompletion()
-        {
-            int milestonesMet = SurvivalMilestones;
-            int cap = SpeciesCatalog.MilestoneCount(SpeciesId.Moth);
-            if (milestonesMet > cap) milestonesMet = cap;
-            int eggs = laid ? MothRules.ClutchEggs : 0;
-            return new LifeCompletion(SpeciesId.Moth, laid, eggs, milestonesMet);
-        }
-
         private bool Has(int bit) => (milestones & bit) != 0;
 
         private bool Set(int bit)
@@ -139,20 +129,12 @@ namespace DragonflyHunter.Core
     }
 
     /// <summary>
-    /// One mantis life. <see cref="IsAmbushReady"/> is the flag <see cref="FoodChain.CatchSucceeds"/> wants.
-    /// Claim, a landed ambush, and an ootheca site gate laying. Holding the reed is a separate milestone.
+    /// One wild mantis's cover and lunge. <see cref="IsAmbushReady"/> is the flag <see cref="FoodChain.CatchSucceeds"/> wants.
     /// </summary>
     public sealed class MantisAmbushTracker
     {
-        private const int ClaimedBit = 1;
-        private const int AmbushBit = 2;
-        private const int HeldBit = 4;
-        private const int SiteBit = 8;
-
         private readonly StillnessTracker stillness = new StillnessTracker(StillnessTuning.Default);
         private float lungeCooldown;
-        private int milestones;
-        private bool laid;
 
         public float AmbushCharge => stillness.Charge;
         public bool IsAmbushReady => stillness.IsReady;
@@ -160,15 +142,7 @@ namespace DragonflyHunter.Core
         public StillnessTracker Stillness => stillness;
         public float LungeCooldownRemaining => lungeCooldown;
         public bool IsLungeReady => IsAmbushReady && lungeCooldown <= 0f;
-        public int SurvivalMilestones => CountMilestones();
-        public bool HasClaimedReed => Has(ClaimedBit);
-        public bool HasLandedAmbush => Has(AmbushBit);
-        public bool HasHeldTerritory => Has(HeldBit);
-        public bool HasOothecaSite => Has(SiteBit);
-        public bool HasLaidOotheca => laid;
-
-        public bool ReadyToLayOotheca =>
-            !laid && HasClaimedReed && HasLandedAmbush && HasOothecaSite;
+        public bool HasLandedAmbush { get; private set; }
 
         /// <summary>Passes <see cref="IsAmbushReady"/> straight into <see cref="FoodChain.CatchSucceeds"/>.</summary>
         public bool CatchSucceedsAgainst(SpeciesId prey) =>
@@ -189,63 +163,14 @@ namespace DragonflyHunter.Core
         }
 
         /// <summary>
-        /// A strike was made, hit or miss: cover is gone and the lunge cools down. <paramref name="landed"/> is the ambush
-        /// milestone.
+        /// A strike was made, hit or miss: cover is gone and the lunge cools down. <paramref name="landed"/> is remembered in
+        /// <see cref="HasLandedAmbush"/>.
         /// </summary>
         public void SpendLunge(bool landed)
         {
             stillness.Break();
             lungeCooldown = MantisRules.LungeCooldown;
-            if (landed) Set(AmbushBit);
-        }
-
-        public bool TryClaimReed() => Set(ClaimedBit);
-
-        public bool TryHoldTerritory()
-        {
-            if (!HasClaimedReed) return false;
-            return Set(HeldBit);
-        }
-
-        public bool TryMarkOothecaSite()
-        {
-            if (!HasClaimedReed) return false;
-            return Set(SiteBit);
-        }
-
-        public bool TryLayOotheca()
-        {
-            if (!ReadyToLayOotheca) return false;
-            laid = true;
-            return true;
-        }
-
-        public LifeCompletion ToLifeCompletion()
-        {
-            int milestonesMet = SurvivalMilestones;
-            int cap = SpeciesCatalog.MilestoneCount(SpeciesId.PrayingMantis);
-            if (milestonesMet > cap) milestonesMet = cap;
-            int eggs = laid ? MantisRules.OothecaEggs : 0;
-            return new LifeCompletion(SpeciesId.PrayingMantis, laid, eggs, milestonesMet);
-        }
-
-        private bool Has(int bit) => (milestones & bit) != 0;
-
-        private bool Set(int bit)
-        {
-            if (Has(bit)) return false;
-            milestones |= bit;
-            return true;
-        }
-
-        private int CountMilestones()
-        {
-            int count = 0;
-            if (HasClaimedReed) count++;
-            if (HasLandedAmbush) count++;
-            if (HasHeldTerritory) count++;
-            if (HasOothecaSite) count++;
-            return count;
+            if (landed) HasLandedAmbush = true;
         }
     }
 

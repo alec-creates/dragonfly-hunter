@@ -17,8 +17,8 @@ namespace DragonflyHunter.Networking
     /// <see cref="NpcAiDriver"/> hands the <see cref="NpcAiBrain"/>, so each NPC patrols and holds territory in its zone.
     /// Most of them (<see cref="MarshHotspots.SpawnShare"/>) appear round the marsh's hotspots instead (pond banks, the big
     /// logs and rocks) and patrol there, so an adult flying between landmarks keeps running into prey and threats. A mantis
-    /// waits beside a perch (a log, a rock or a reed bed) instead, so landing is a risk. An NPC never appears where a player
-    /// would see it (<see cref="SpawnSight"/>): with no hidden spot the next plan tries again.
+    /// waits beside a perch (a log, a rock or a reed bed) instead, so landing is a risk. While a bug wears the crown,
+    /// a moth is sent to the apex territory now and then (<see cref="TerritoryStock"/>), so a mantis that holds it can feed there. An NPC never appears where a player would see it (<see cref="SpawnSight"/>): with no hidden spot the next plan tries again.
     /// </summary>
     public class MarshNpcSpawner : MonoBehaviour, INpcSpawner
     {
@@ -53,14 +53,19 @@ namespace DragonflyHunter.Networking
         private readonly int[] nextPlace = new int[SpeciesCatalog.Count];
         private WorldRole role;
         private int spawned;
+        private TerritoryStock stock;
+        private float nextStockCheck;
+        private const float StockCheckSeconds = 0.5f;
 
         /// <summary>
         /// NPCs now appear in <paramref name="generated"/>'s spawn zones (null goes back to the habitat boxes). Any NPCs
-        /// already out are cleared, and the next plan refills the marsh.
+        /// already out are cleared, and the next plan refills the marsh. <paramref name="territoryStock"/> says when the apex
+        /// territory gets a moth out of turn.
         /// </summary>
-        public void UseSpawnZones(MarshLayout generated)
+        public void UseSpawnZones(MarshLayout generated, TerritoryStock territoryStock)
         {
             layout = generated;
+            stock = territoryStock;
             MarshHotspots.Collect(layout, hotspots);
             MarshHotspots.CollectPerches(layout, perches);
             for (int i = 0; i < nextPlace.Length; i++) nextPlace[i] = UnityEngine.Random.Range(0, 1000);
@@ -90,9 +95,33 @@ namespace DragonflyHunter.Networking
         private void Update()
         {
             WorldRole current = NetSession.Role;
-            if (current == role) return;
+            if (current == role)
+            {
+                StockTerritory();
+                return;
+            }
             role = current;
             Clear();
+        }
+
+        /// <summary>
+        /// Sends one moth to a held territory that is short of them. In a full marsh the next plan finds one moth too many and
+        /// takes away the one farthest from every player, so none is sent while that one is close enough to be seen going.
+        /// </summary>
+        private void StockTerritory()
+        {
+            if (stock == null || !stock.IsHeld || !NetSession.HasWorldAuthority || Time.time < nextStockCheck) return;
+            nextStockCheck = Time.time + StockCheckSeconds;
+            NpcPopulationDirective[] plan = director != null ? director.LastPlan : null;
+            int target = plan != null ? plan[(int)SpeciesId.Moth].TargetTotal : 0;
+            List<NpcBug> moths = live[(int)SpeciesId.Moth];
+            if (!stock.WantsMoth(Time.time, CountInTerritory(moths), target)) return;
+            if (CountNpcs(SpeciesId.Moth) >= target)
+            {
+                Farthest(moths, out float distanceSqr);
+                if (distanceSqr < SpawnSight.ClearDistance * SpawnSight.ClearDistance) return;
+            }
+            if (TryGetHabitat(SpeciesId.Moth, out Habitat habitat) && TrySpawn(habitat, toTerritory: true)) stock.MothSent(Time.time);
         }
 
         public int CountNpcs(SpeciesId species)
@@ -152,7 +181,7 @@ namespace DragonflyHunter.Networking
         }
 
         /// <summary>False when every spot tried is in some player's view.</summary>
-        private bool TrySpawn(in Habitat habitat)
+        private bool TrySpawn(in Habitat habitat, bool toTerritory = false)
         {
             Vector3 centre = habitat.zone.transform.position;
             Vector3 half = habitat.areaHalfSize;
@@ -163,7 +192,7 @@ namespace DragonflyHunter.Networking
             bool hidden = false;
             if (layout != null && layout.NpcSpawnZones.Count > 0)
             {
-                hidden = PlaceInZone(habitat, out centre, out half, out position);
+                hidden = PlaceInZone(habitat, toTerritory, out centre, out half, out position);
             }
             else
             {
@@ -187,7 +216,7 @@ namespace DragonflyHunter.Networking
         }
 
         /// <summary>A start in one of the generated spawn zones and its home. False when no spot tried is hidden from players (and dry and clear, for a walker).</summary>
-        private bool PlaceInZone(in Habitat habitat, out Vector3 centre, out Vector3 half, out Vector3 position)
+        private bool PlaceInZone(in Habitat habitat, bool toTerritory, out Vector3 centre, out Vector3 half, out Vector3 position)
         {
             IReadOnlyList<MarshSpawnZone> zones = layout.NpcSpawnZones;
             // NPCs keep their habitat's height above the ground, wherever they appear.
@@ -200,7 +229,13 @@ namespace DragonflyHunter.Networking
             bool hidden = false;
             for (int attempt = 0; attempt < 10 && !hidden; attempt++)
             {
-                if (nearLandmark && ambusher)
+                if (toTerritory)
+                {
+                    // It may appear outside the circle, behind a player who stands in it, but its home is the middle.
+                    zone = new MarshSpawnZone(stock.Middle, 0f);
+                    point = MarshHotspots.ArrivalPoint(stock.Middle, UnityEngine.Random.value, UnityEngine.Random.value);
+                }
+                else if (nearLandmark && ambusher)
                 {
                     MarshSpawnZone perch = perches[nextPlace[(int)habitat.species]++ % perches.Count];
                     point = MarshHotspots.PointBeside(perch, UnityEngine.Random.value, UnityEngine.Random.value, layout.PlayableBounds);
@@ -219,7 +254,7 @@ namespace DragonflyHunter.Networking
                     zone = zones[UnityEngine.Random.Range(0, zones.Count)];
                     point = MarshLayoutQueries.PointInZone(zone, UnityEngine.Random.value, UnityEngine.Random.value);
                 }
-                var candidate = new Vector3(point.x, MarshLayoutQueries.GroundAt(layout, point) + lift, point.y);
+                var candidate = new Vector3(point.x, FloorAt(habitat, point) + lift, point.y);
                 bool standable = habitat.prefab.Flies ||
                     (MarshLayoutQueries.NearestShoreDistance(layout, point) > 0f && !MarshHotspots.InsideObstacle(layout, point));
                 hidden = standable && HiddenFromPlayers(candidate);
@@ -227,11 +262,27 @@ namespace DragonflyHunter.Networking
             // The habitat's own box can span the marsh, and fitting that inside would drag every home to the middle.
             var roamHalf = new Vector3(MarshHotspots.NpcHomeInset, habitat.areaHalfSize.y, MarshHotspots.NpcHomeInset);
             MarshLayoutQueries.NpcArea(zone, roamHalf, layout.PlayableBounds, out Vector2 areaCentre, out half);
-            float ground = MarshLayoutQueries.GroundAt(layout, areaCentre);
+            float ground = FloorAt(habitat, areaCentre);
             centre = new Vector3(areaCentre.x, ground + lift, areaCentre.y);
-            float y = MarshLayoutQueries.GroundAt(layout, point) + lift + UnityEngine.Random.Range(-0.5f, 0.5f) * half.y;
+            float y = FloorAt(habitat, point) + lift + UnityEngine.Random.Range(-0.5f, 0.5f) * half.y;
             position = new Vector3(point.x, y, point.y);
             return hidden;
+        }
+
+        // A flyer keeps its height over a pond's water; a walker's is measured from the bed (NpcAiDriver adds the water).
+        private float FloorAt(in Habitat habitat, Vector2 point) => habitat.prefab.Flies
+            ? MarshLayoutQueries.SurfaceAt(layout, point)
+            : MarshLayoutQueries.GroundAt(layout, point);
+
+        private int CountInTerritory(List<NpcBug> list)
+        {
+            int count = 0;
+            for (int i = 0; i < list.Count; i++)
+            {
+                NpcAiBrain brain = list[i] != null ? list[i].Driver.Brain : null;
+                if (brain != null && MarshHotspots.LivesInTerritory(new Vector2(brain.Home.X, brain.Home.Z), stock.Middle)) count++;
+            }
+            return count;
         }
 
         private bool HiddenFromPlayers(Vector3 position)
@@ -248,8 +299,18 @@ namespace DragonflyHunter.Networking
         /// <summary>The plan wants fewer: take away the one farthest from every player, where nobody sees it go.</summary>
         private void RemoveFarthest(List<NpcBug> list)
         {
+            NpcBug farthest = Farthest(list, out _);
+            if (farthest == null) return;
+            list.Remove(farthest);
+            farthest.Removed -= onRemoved; // culled, not killed: no respawn cooldown
+            farthest.Remove();
+        }
+
+        /// <summary>The one farthest from every player, or null, and its squared distance to the nearest of them (-1 for null).</summary>
+        private static NpcBug Farthest(List<NpcBug> list, out float best)
+        {
             NpcBug farthest = null;
-            float best = -1f;
+            best = -1f;
             for (int i = 0; i < list.Count; i++)
             {
                 NpcBug bug = list[i];
@@ -267,10 +328,7 @@ namespace DragonflyHunter.Networking
                     farthest = bug;
                 }
             }
-            if (farthest == null) return;
-            list.Remove(farthest);
-            farthest.Removed -= onRemoved; // culled, not killed: no respawn cooldown
-            farthest.Remove();
+            return farthest;
         }
 
         private void OnRemoved(NpcBug bug)

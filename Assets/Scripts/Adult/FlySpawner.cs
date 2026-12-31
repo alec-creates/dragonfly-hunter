@@ -14,7 +14,8 @@ namespace DragonflyHunter.Adult
     /// In a generated marsh most flies (<see cref="MarshHotspots.SpawnShare"/>) appear round the hotspots inside this
     /// spawner's area (pond banks, big logs and rocks) and keep to a small box there, so the action gathers at landmarks.
     /// There a far-off fly also moves ahead of a dragonfly player who is flying into an empty stretch
-    /// (<see cref="PreyRefill"/>), and a fly due to grow back waits until no player would see it appear. How many common
+    /// (<see cref="PreyRefill"/>), others are lent to the apex territory while a bug wears the crown
+    /// (<see cref="TerritoryStock"/>), and a fly due to grow back waits until no player would see it appear. How many common
     /// flies are kept there and how fast they grow back follow the number of living player dragonflies
     /// (<see cref="PreySupply"/>).
     /// </summary>
@@ -35,6 +36,7 @@ namespace DragonflyHunter.Adult
 
         /// <summary>Seconds between handing the regrowth planner where each living fly has flown to.</summary>
         private const float TrackSeconds = 0.5f;
+        private const int ArrivalTries = 6;
 
         private readonly List<FlyPrey> flies = new List<FlyPrey>();
         private readonly List<Vector2> hotspots = new List<Vector2>();
@@ -43,6 +45,9 @@ namespace DragonflyHunter.Adult
         private FoodRegrowth regrowth;
         // The ground (X/Z) flies may be moved to: this area and every hotspot of the marsh.
         private Rect marshLimits;
+        // Shared by the marsh's fly areas; null outside a generated marsh.
+        private TerritoryStock stock;
+        private TerritoryShare share;
         private int nextHotspot;
         private int fliesKept;
         // True in a generated marsh for common flies, with or without a hotspot in this area.
@@ -96,9 +101,12 @@ namespace DragonflyHunter.Adult
         /// <summary>
         /// The marsh's hotspots (world X/Z); those inside this spawner's area draw most of its flies from now on. The
         /// flies already out are replaced so the new spread shows at once. Null or empty spreads them over the area again.
+        /// <paramref name="territoryStock"/> says when this area lends flies to the apex territory.
         /// </summary>
-        public void UseHotspots(IReadOnlyList<Vector2> spots)
+        public void UseHotspots(IReadOnlyList<Vector2> spots, TerritoryStock territoryStock)
         {
+            stock = territoryStock;
+            share = new TerritoryShare(stock);
             hotspots.Clear();
             marshLimits = new Rect(areaCentre.x - areaHalfSize.x, areaCentre.z - areaHalfSize.z, areaHalfSize.x * 2f, areaHalfSize.z * 2f);
             if (spots != null)
@@ -109,6 +117,10 @@ namespace DragonflyHunter.Adult
                     marshLimits.min = Vector2.Min(marshLimits.min, p);
                     marshLimits.max = Vector2.Max(marshLimits.max, p);
                 }
+                // A territory fly's whole box must fit, or it would be nudged out of the circle.
+                Vector2 box = Vector2.one * hotspotRoamHalfSize;
+                marshLimits.min = Vector2.Min(marshLimits.min, stock.Middle - box);
+                marshLimits.max = Vector2.Max(marshLimits.max, stock.Middle + box);
                 MarshHotspots.InArea(spots, areaCentre, areaHalfSize, hotspots);
             }
             nextHotspot = Mathf.Max(0, MarshHotspots.Pick(Random.value, hotspots.Count));
@@ -131,6 +143,7 @@ namespace DragonflyHunter.Adult
             MatchSupplyToPlayers();
             lastRegrowTick = Time.time;
             slots = new FlyPrey[Mathf.Max(0, fliesKept)];
+            if (share != null) share.Reset(slots.Length);
             for (int i = 0; i < slots.Length; i++)
             {
                 Vector3 position = RandomPoint();
@@ -170,15 +183,68 @@ namespace DragonflyHunter.Adult
             regrowClock += (Time.time - lastRegrowTick) * regrowRate;
             lastRegrowTick = Time.time;
             regrowth.Tick(regrowClock, null);
+            if (scalesWithPlayers)
+            {
+                for (int i = 0; i < slots.Length; i++) Track(i);
+            }
             // When a dragonfly leaves, the extra flies are not taken away: they just stop coming back once eaten.
             for (int i = 0; i < slots.Length && flies.Count < fliesKept; i++)
             {
                 if (slots[i] != null || !regrowth.IsAlive(i)) continue;
                 Vector3 position = ClampToReach(regrowth.PositionOf(i));
-                if (HiddenFromPlayers(position)) slots[i] = Spawn(position);
+                if (scalesWithPlayers && !share.MayReturn(i, position, regrowth.AnchorOf(i))) continue;
+                if (!HiddenFromPlayers(position)) continue;
+                slots[i] = Spawn(position);
+                if (!scalesWithPlayers) continue;
+                share.Return(i);
+                Track(i);
             }
-            if (scalesWithPlayers) RefillAhead();
+            if (!scalesWithPlayers) return;
+            StockTerritory();
+            RefillAhead();
         }
+
+        /// <summary>
+        /// Lends the apex territory one common fly while a bug holds it, it has too few and the budget allows. The fly appears
+        /// out of every player's sight and flies in.
+        /// </summary>
+        private void StockTerritory()
+        {
+            if (!stock.IsHeld || !stock.WantsFly(share, Time.time, CountTerritoryFlies())) return;
+            int slot = SpareFlyNearTerritory();
+            if (slot < 0) return;
+            for (int attempt = 0; attempt < ArrivalTries; attempt++)
+            {
+                Vector2 point = MarshHotspots.ArrivalPoint(stock.Middle, Random.value, Random.value);
+                var position = new Vector3(point.x, areaCentre.y + Random.Range(-1f, 1f) * areaHalfSize.y, point.y);
+                if (!HiddenFromPlayers(position)) continue;
+                MoveFly(slot, position, new Vector3(stock.Middle.x, position.y, stock.Middle.y));
+                share.Lend(slot, Time.time);
+                return;
+            }
+        }
+
+        /// <summary>Tells the stock whether the apex territory ties this slot up now.</summary>
+        private void Track(int slot)
+        {
+            bool inMarsh = slots[slot] != null;
+            share.Track(slot, inMarsh, regrowth.IsAlive(slot), flies.Count >= fliesKept, regrowth.AnchorOf(slot), inMarsh && IsTerritoryFly(slots[slot]));
+        }
+
+        private int CountTerritoryFlies()
+        {
+            int count = 0;
+            IReadOnlyList<FlyPrey> all = FlyPrey.Active;
+            for (int i = 0; i < all.Count; i++)
+            {
+                if (IsTerritoryFly(all[i])) count++;
+            }
+            return count;
+        }
+
+        // Moths and rare flies move themselves: only the easy flies are counted on to feed a dragonfly.
+        private bool IsTerritoryFly(FlyPrey fly) =>
+            !fly.IsGone && !fly.UsesCustomMovement && MarshHotspots.LivesInTerritory(new Vector2(fly.AreaCentre.x, fly.AreaCentre.z), stock.Middle);
 
         /// <summary>Sets how many flies to keep and how fast they regrow, and opens slots for any extra ones.</summary>
         private void MatchSupplyToPlayers()
@@ -197,12 +263,14 @@ namespace DragonflyHunter.Adult
 
             int had = slots.Length;
             System.Array.Resize(ref slots, fliesKept);
+            share.Grow(fliesKept);
             for (int i = had; i < slots.Length; i++) regrowth.Add(FoodKind.Fly, RandomPoint());
         }
 
         /// <summary>
         /// Moves at most one far-off common fly in front of a dragonfly player whose way ahead holds nothing to eat.
-        /// Every spawner checks in turn and counts all prey, so one that has already answered is not doubled.
+        /// Every spawner checks in turn and counts all prey, so one that has already answered is not doubled. A dragonfly inside
+        /// a held territory is fed by the stock instead: circling there would drag one far fly after another toward it.
         /// </summary>
         private void RefillAhead()
         {
@@ -212,6 +280,7 @@ namespace DragonflyHunter.Adult
                 IMarshBug bug = bugs[i];
                 if (!bug.IsPlayerControlled || !bug.IsHuntable || bug.Species != SpeciesId.Dragonfly) continue;
                 Vector3 at = bug.Body.position;
+                if (stock.IsHeld && stock.Contains(at)) continue;
                 Vector3 velocity = bug.Velocity;
                 var flat = new Vector2(at.x, at.z);
                 var heading = new Vector2(velocity.x, velocity.z);
@@ -227,7 +296,9 @@ namespace DragonflyHunter.Adult
                 if (!PreyRefill.TryPoint(flat, heading, marshLimits, Random.value, Random.value, out Vector2 point)) continue;
                 var position = new Vector3(point.x, areaCentre.y + Random.Range(-1f, 1f) * areaHalfSize.y, point.y);
                 if (!HiddenFromPlayers(position)) continue;
-                MoveFly(slot, position);
+                MoveFly(slot, position, position);
+                share.Return(slot);
+                Track(slot);
                 return;
             }
         }
@@ -243,21 +314,19 @@ namespace DragonflyHunter.Adult
             return false;
         }
 
-        /// <summary>The living common fly farthest from every player, or -1 when none is past the donor distance.</summary>
+        /// <summary>
+        /// The living common fly farthest from every player, or -1 when none is past the donor distance. A held
+        /// territory gives none up unless it has more than its share.
+        /// </summary>
         private int FarthestFly()
         {
             int best = -1;
             float bestSqr = PreyRefill.DonorDistance * PreyRefill.DonorDistance;
-            IReadOnlyList<IMarshBug> bugs = MarshBugs.All;
+            bool keepTerritory = stock.IsHeld && CountTerritoryFlies() <= TerritoryStock.FliesWanted;
             for (int i = 0; i < slots.Length; i++)
             {
-                if (slots[i] == null || slots[i].IsRare) continue;
-                Vector3 p = slots[i].transform.position;
-                float nearest = float.MaxValue;
-                for (int b = 0; b < bugs.Count; b++)
-                {
-                    if (bugs[b].IsPlayerControlled) nearest = Mathf.Min(nearest, (bugs[b].Body.position - p).sqrMagnitude);
-                }
+                if (slots[i] == null || slots[i].IsRare || (keepTerritory && IsTerritoryFly(slots[i]))) continue;
+                float nearest = NearestPlayerSqr(slots[i].transform.position);
                 if (nearest <= bestSqr) continue;
                 bestSqr = nearest;
                 best = i;
@@ -265,14 +334,45 @@ namespace DragonflyHunter.Adult
             return best;
         }
 
-        // A new fly instead of a teleport: clients would see a moved one streak across the marsh.
-        private void MoveFly(int slot, Vector3 position)
+        /// <summary>
+        /// The living common fly to lend to the apex territory, or -1: the closest one to it that every player is too far from
+        /// to see go. Closest, so the far ends of the marsh keep theirs.
+        /// </summary>
+        private int SpareFlyNearTerritory()
+        {
+            int best = -1;
+            float bestSqr = float.MaxValue;
+            for (int i = 0; i < slots.Length; i++)
+            {
+                if (slots[i] == null || slots[i].IsRare || IsTerritoryFly(slots[i])) continue;
+                Vector3 p = slots[i].transform.position;
+                float sqr = (new Vector2(p.x, p.z) - stock.Middle).sqrMagnitude;
+                if (sqr >= bestSqr || NearestPlayerSqr(p) < SpawnSight.ClearDistance * SpawnSight.ClearDistance) continue;
+                bestSqr = sqr;
+                best = i;
+            }
+            return best;
+        }
+
+        private static float NearestPlayerSqr(Vector3 position)
+        {
+            float nearest = float.MaxValue;
+            IReadOnlyList<IMarshBug> bugs = MarshBugs.All;
+            for (int i = 0; i < bugs.Count; i++)
+            {
+                if (bugs[i].IsPlayerControlled) nearest = Mathf.Min(nearest, (bugs[i].Body.position - position).sqrMagnitude);
+            }
+            return nearest;
+        }
+
+        // A new fly instead of a teleport: clients would see a moved one streak across the marsh. It roams round home.
+        private void MoveFly(int slot, Vector3 position, Vector3 home)
         {
             FlyPrey old = slots[slot];
             old.Caught -= OnCaught;
             flies.Remove(old);
             NetSession.Remove(old.gameObject);
-            LocalBox(position, out Vector3 centre, out Vector3 half);
+            LocalBox(home, out Vector3 centre, out Vector3 half);
             slots[slot] = Spawn(position, centre, half);
             regrowth.SetPosition(slot, position);
         }
@@ -390,8 +490,12 @@ namespace DragonflyHunter.Adult
             for (int i = 0; i < slots.Length; i++)
             {
                 if (slots[i] != fly) continue;
+                Vector3 caughtAt = fly.transform.position;
+                bool goesHome = scalesWithPlayers && share.GoesHome(i, caughtAt);
                 slots[i] = null;
-                regrowth.Eat(i, regrowClock, fly.transform.position);
+                if (goesHome) regrowth.Eat(i, regrowClock);
+                else regrowth.Eat(i, regrowClock, caughtAt);
+                if (scalesWithPlayers) Track(i);
                 return;
             }
         }
