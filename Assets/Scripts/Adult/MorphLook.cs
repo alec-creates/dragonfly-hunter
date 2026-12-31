@@ -8,8 +8,7 @@ namespace DragonflyHunter.Adult
     /// <summary>
     /// Paints the local player's own species model in the morph its bloodline wears, plus the bloodline's wing shimmer and
     /// scar tint (<see cref="BloodlinePrestige"/>). Colours go on through a property block per renderer, so no material is
-    /// touched or copied. A worn Creature Editor build keeps the colours it was painted in. Looks only, and idle on other
-    /// players' puppets. Add with <see cref="Ensure"/>.
+    /// touched or copied. Looks only, and idle on other players' puppets. Add with <see cref="Ensure"/>.
     /// </summary>
     public class MorphLook : MonoBehaviour
     {
@@ -94,11 +93,10 @@ namespace DragonflyHunter.Adult
             Transform model = transform.Find(ModelName);
             if (model == null) return;
             model.GetComponentsInChildren(true, found);
-            Transform worn = model.Find(CreatureMeasure.BlueprintRootName);
             for (int i = 0; i < found.Count; i++)
             {
                 Renderer r = found[i];
-                if (!(r is MeshRenderer) || r.sharedMaterial == null || (worn != null && r.transform.IsChildOf(worn))) continue;
+                if (!(r is MeshRenderer) || r.sharedMaterial == null) continue;
                 Role role = RoleOf(r);
                 if (role != Role.None) painted.Add(new Painted(r, role));
             }

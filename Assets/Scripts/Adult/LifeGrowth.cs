@@ -21,7 +21,7 @@ namespace DragonflyHunter.Adult
         private Transform model;
         private Vector3 restScale;
 
-        /// <summary>The growth part of the model's scale right now, for looks that must undo the rest of it.</summary>
+        /// <summary>The growth part of the model's scale right now. The follow camera pulls back with it (<see cref="CreatureSize"/>).</summary>
         public float VisualScale { get; private set; } = 1f;
 
         /// <summary>Adds growth to <paramref name="body"/> unless it already has it.</summary>

@@ -129,12 +129,12 @@ namespace DragonflyHunter.Adult
 
         /// <summary>
         /// The close mantis camera from <see cref="MantisSettings"/>, sized to this body: the species model's length, scaled
-        /// by how much bigger or smaller a worn blueprint is (<see cref="CreatureFraming.RigLength"/>).
+        /// by how far it has grown (<see cref="CreatureFraming.RigLength"/>).
         /// </summary>
         public bool TryGetRig(out ChaseRig rig)
         {
             MantisCameraTuning tuning = MantisSettings.Load().Camera;
-            rig = tuning.Rig(CreatureFraming.RigLength(Size.DefaultLength, Size.VisibleLength, tuning.FallbackBodyLength));
+            rig = tuning.Rig(CreatureFraming.RigLength(Size.SpeciesLength, Size.Length, tuning.FallbackBodyLength));
             return true;
         }
 
@@ -152,8 +152,6 @@ namespace DragonflyHunter.Adult
         public void SetBuild(PartBuild worn)
         {
             build = worn;
-            Size.Invalidate(); // the parts change the body's length; measure again
-
             Locomotion.SetBuild(Build);
         }
 

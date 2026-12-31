@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using DragonflyHunter.Core;
 using NUnit.Framework;
 using UnityEngine;
@@ -89,34 +88,6 @@ namespace DragonflyHunter.Tests.EditMode
             Assert.AreEqual(0f, offset.x);
             Assert.AreEqual(height, offset.y);
             Assert.AreEqual(-back, offset.z, "behind, so the camera faces +Z and controls stay put");
-        }
-
-        [Test]
-        public void TintRolesPutTheMostSharedMaterialOnTheBody()
-        {
-            var accent = new List<bool>();
-            // The moth larva: a spotted head and five skin segments.
-            JuvenileTint.Roles(new[] { 7, 3, 3, 3, 3, 3 }, accent);
-            CollectionAssert.AreEqual(new[] { true, false, false, false, false, false }, accent);
-            // The dragonfly nymph: body and jaw tie, so the first (the body) wins.
-            JuvenileTint.Roles(new[] { 1, 2 }, accent);
-            CollectionAssert.AreEqual(new[] { false, true }, accent);
-            JuvenileTint.Roles(new int[0], accent);
-            Assert.AreEqual(0, accent.Count);
-        }
-
-        [Test]
-        public void TintPacksBothColoursAndNeverReadsAsNone()
-        {
-            var baseColor = new Color32(12, 200, 34, 255);
-            var accentColor = new Color32(250, 1, 99, 255);
-            ulong packed = JuvenileTint.Pack(baseColor, accentColor);
-            Assert.AreNotEqual(JuvenileTint.None, packed);
-            Assert.IsTrue(JuvenileTint.TryUnpack(packed, out Color32 b, out Color32 a));
-            Assert.AreEqual(baseColor, b);
-            Assert.AreEqual(accentColor, a);
-            Assert.AreNotEqual(JuvenileTint.None, JuvenileTint.Pack(new Color32(0, 0, 0, 255), new Color32(0, 0, 0, 255)), "black is still a tint");
-            Assert.IsFalse(JuvenileTint.TryUnpack(JuvenileTint.None, out _, out _));
         }
     }
 }

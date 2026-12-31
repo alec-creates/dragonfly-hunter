@@ -93,19 +93,19 @@ namespace DragonflyHunter.Tests.EditMode
         // ---------- Size-scaled adult cameras ----------
 
         [Test]
-        public void TheDefaultLookKeepsItsCameraAndBlueprintsScaleIt()
+        public void TheSpeciesModelKeepsItsCameraAndAGrownBugScalesIt()
         {
             Assert.AreEqual(1f, CreatureFraming.Scale(1.5f, 1.5f), 1e-5f, "The species model keeps its tuned camera.");
             float big = CreatureFraming.Scale(3f, 1.5f);
             Assert.That(big, Is.GreaterThan(1.5f).And.LessThan(2f), "Twice as long pulls back a little under twice as far.");
             Assert.AreEqual(CreatureFraming.MaxScale, CreatureFraming.Scale(100f, 1f), 1e-5f, "A giant is clamped.");
-            Assert.AreEqual(CreatureFraming.MinScale, CreatureFraming.Scale(0.1f, 1.5f), 1e-5f, "A tiny build keeps clear of the lens.");
+            Assert.AreEqual(CreatureFraming.MinScale, CreatureFraming.Scale(0.1f, 1.5f), 1e-5f, "A tiny bug keeps clear of the lens.");
             Assert.AreEqual(1f, CreatureFraming.Scale(0f, 1.5f), "Unmeasured: no change.");
             Assert.AreEqual(1f, CreatureFraming.Scale(2f, float.NaN), "No reference: no change.");
         }
 
         [Test]
-        public void TheMantisRigGrowsWithABigBlueprintAndStaysPutForTheDefault()
+        public void TheMantisRigGrowsWithTheBugAndStaysPutForTheSpeciesModel()
         {
             MantisCameraTuning tuning = MantisCameraTuning.Default;
             const float model = 1.474f;
@@ -115,16 +115,15 @@ namespace DragonflyHunter.Tests.EditMode
             ChaseRig small = tuning.Rig(CreatureFraming.RigLength(model, 0.7f, tuning.FallbackBodyLength));
             ChaseRig large = tuning.Rig(CreatureFraming.RigLength(model, 4.5f, tuning.FallbackBodyLength));
             Assert.Less(small.Distance, normal.Distance);
-            Assert.Greater(large.Distance, normal.Distance * 2f, "A three-times-longer build gets real room.");
+            Assert.Greater(large.Distance, normal.Distance * 2f, "A three-times-longer bug gets real room.");
             Assert.Greater(large.Height, normal.Height);
             Assert.Less(large.Distance, tuning.Rig(4.5f).Distance, "But less than linear, so speed still reads.");
 
-            Assert.AreEqual(0.8f, CreatureFraming.RigLength(0f, 0.8f, 0.9f), 1e-5f, "No model length: the measured length.");
             Assert.AreEqual(0.9f, CreatureFraming.RigLength(0f, 0f, 0.9f), 1e-5f, "Nothing measured: the fallback.");
         }
 
         [Test]
-        public void MeasuringFindsTheWornBlueprintOverTheHiddenSpeciesModel()
+        public void MeasuringRunsFromHeadToAbdomenTipAndLeavesTheWingsOut()
         {
             GameObject bug = Spawn("Bug");
             Transform model = Child(bug.transform, "Model");
@@ -133,17 +132,7 @@ namespace DragonflyHunter.Tests.EditMode
             Part(model, "Wing", new Vector3(0f, 0f, 0f), new Vector3(2f, 0.02f, 3f));
             var buffer = new List<MeshFilter>();
 
-            float alone = CreatureMeasure.BodyLength(bug.transform, CreatureMeasureMode.Visible, buffer);
-            Assert.AreEqual(1.1f, alone, 1e-4f, "Head front 0.5 to abdomen tip -0.6; the 3 m wing is left out.");
-            Assert.AreEqual(alone, CreatureMeasure.BodyLength(bug.transform, CreatureMeasureMode.Default, buffer), 1e-4f);
-
-            Transform blueprint = Child(model, CreatureMeasure.BlueprintRootName);
-            Part(Child(blueprint, "Animated"), "Body", Vector3.zero, new Vector3(0.5f, 0.5f, 3f));
-            foreach (Renderer r in model.GetComponentsInChildren<Renderer>())
-                if (!r.transform.IsChildOf(blueprint)) r.forceRenderingOff = true;
-
-            Assert.AreEqual(3f, CreatureMeasure.BodyLength(bug.transform, CreatureMeasureMode.Visible, buffer), 1e-4f, "The worn body is what shows.");
-            Assert.AreEqual(1.1f, CreatureMeasure.BodyLength(bug.transform, CreatureMeasureMode.Default, buffer), 1e-4f, "The species model is still known.");
+            Assert.AreEqual(1.1f, CreatureMeasure.BodyLength(bug.transform, buffer), 1e-4f, "Head front 0.5 to abdomen tip -0.6; the 3 m wing is left out.");
             Assert.AreEqual(0, buffer.Count, "The search buffer is handed back empty.");
         }
 
@@ -152,10 +141,10 @@ namespace DragonflyHunter.Tests.EditMode
         {
             GameObject bug = Spawn("Bug");
             Part(bug.transform, "Shell", Vector3.zero, new Vector3(0.3f, 0.3f, 0.8f));
-            Assert.AreEqual(0.8f, CreatureMeasure.BodyLength(bug.transform, CreatureMeasureMode.Visible, null), 1e-4f);
+            Assert.AreEqual(0.8f, CreatureMeasure.BodyLength(bug.transform, null), 1e-4f);
             bug.transform.localScale = new Vector3(2f, 2f, 2f);
-            Assert.AreEqual(1.6f, CreatureMeasure.BodyLength(bug.transform, CreatureMeasureMode.Visible, null), 1e-4f);
-            Assert.AreEqual(0f, CreatureMeasure.BodyLength(null, CreatureMeasureMode.Visible, null));
+            Assert.AreEqual(1.6f, CreatureMeasure.BodyLength(bug.transform, null), 1e-4f);
+            Assert.AreEqual(0f, CreatureMeasure.BodyLength(null, null));
         }
 
         // ---------- FOV kick ----------

@@ -44,20 +44,5 @@ namespace DragonflyHunter.Networking
         /// <summary>The ids in a replicated build, for <see cref="Adult.PartLooks.Apply"/>.</summary>
         public static string[] Split(string ids) =>
             string.IsNullOrEmpty(ids) ? System.Array.Empty<string>() : ids.Split(Separator);
-
-        /// <summary>Names of the parts in <paramref name="ids"/> that are not in <paramref name="kept"/>, for the owner's message.</summary>
-        public static string Dropped(string ids, string kept)
-        {
-            string[] asked = Split(ids);
-            string[] have = Split(kept);
-            string names = "";
-            for (int i = 0; i < asked.Length; i++)
-            {
-                if (System.Array.IndexOf(have, asked[i]) >= 0) continue;
-                CatalogPart part = PartCatalog.Get(asked[i]);
-                names += (names.Length > 0 ? ", " : "") + (part != null ? part.Name : asked[i]);
-            }
-            return names;
-        }
     }
 }

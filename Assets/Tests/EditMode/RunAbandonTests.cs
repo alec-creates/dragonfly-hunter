@@ -1,25 +1,13 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using DragonflyHunter.Core;
 using NUnit.Framework;
 
 namespace DragonflyHunter.Tests.EditMode
 {
-    /// <summary>Abandon Run from the pause menu: where it is offered, and what it keeps and drops.</summary>
+    /// <summary>Abandon Run from the pause menu: where it is offered, and what it keeps.</summary>
     public class RunAbandonTests
     {
-        private string root;
-
-        [SetUp]
-        public void SetUp() => root = Path.Combine(Path.GetTempPath(), "dh-abandon-" + Guid.NewGuid().ToString("N"));
-
-        [TearDown]
-        public void TearDown()
-        {
-            if (Directory.Exists(root)) Directory.Delete(root, true);
-        }
-
         private static SaveData MidRunSave()
         {
             var save = new SaveData { GeneticMemory = 4, BestGeneration = 3 };
@@ -72,30 +60,6 @@ namespace DragonflyHunter.Tests.EditMode
             Assert.AreEqual(1, save.Lineage.Generation, "The run state is cleared: a fresh generation-1 lineage.");
             Assert.IsFalse(save.Lineage.SpeciesChosen, "So Species Select opens for it instead of a locked-in larva.");
             Assert.AreEqual(Math.Min(save.GeneticMemory, GameSession.MaxStartingBonus), save.Lineage.EvolutionPoints);
-        }
-
-        [Test]
-        public void AbandoningLeavesSavedBlueprintsAndTheWornPickAlone()
-        {
-            var store = new CreatureBuildStore(root);
-            CreatureBlueprint mantis = CreatureTemplate.Create(SpeciesId.PrayingMantis);
-            mantis.Name = "Reed Ghost";
-            store.Save(mantis);
-            Assert.IsTrue(BlueprintRunLoadout.Select(store, SpeciesId.PrayingMantis, "Reed Ghost"));
-            string[] before = Directory.GetFiles(root, "*", SearchOption.AllDirectories);
-            Array.Sort(before);
-            var contents = new string[before.Length];
-            for (int i = 0; i < before.Length; i++) contents[i] = File.ReadAllText(before[i]);
-
-            SaveData save = MidRunSave();
-            LineageEnd.Apply(save, GameSession.MemoryPerGeneration, GameSession.MaxStartingBonus, out _);
-
-            string[] after = Directory.GetFiles(root, "*", SearchOption.AllDirectories);
-            Array.Sort(after);
-            CollectionAssert.AreEqual(before, after);
-            for (int i = 0; i < after.Length; i++) Assert.AreEqual(contents[i], File.ReadAllText(after[i]), after[i]);
-            var reopened = new CreatureBuildStore(root);
-            Assert.AreEqual("Reed Ghost", BlueprintRunLoadout.SelectedKey(reopened, SpeciesId.PrayingMantis));
         }
 
         [Test]

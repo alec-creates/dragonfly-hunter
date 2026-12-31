@@ -131,7 +131,7 @@ namespace DragonflyHunter.Adult
         }
 
         // The adult the chase camera follows (local, or this player's networked bug once it arrives) pops up from small.
-        // Its root is scaled, not its model: a worn blueprint built under the model mid-pop would bake the small scale in.
+        // Its root is scaled, not its model: the model's scale belongs to LifeGrowth.
         // No bug's NetworkTransform syncs scale, so the pop stays on this machine.
         private void TickPop()
         {

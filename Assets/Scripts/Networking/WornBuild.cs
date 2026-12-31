@@ -37,15 +37,5 @@ namespace DragonflyHunter.Networking
             // New part pieces can change the body's size: the follow camera measures it again.
             CreatureSize.Invalidate(body);
         }
-
-        /// <summary>Owner: says which of its chosen parts the host swapped back to the default, if any.</summary>
-        public void TellOwnerAboutSwaps(string kept)
-        {
-            if (!GameSession.Exists || GameSession.Instance.InArena) return;
-            string dropped = PartBuildSync.Dropped(PartBuildSync.Write(GameSession.Instance.LocalBuild), kept);
-            if (dropped.Length == 0) return;
-            LocalCombat local = Object.FindAnyObjectByType<LocalCombat>();
-            if (local != null) local.Say("The host swapped back to default: " + dropped, false);
-        }
     }
 }

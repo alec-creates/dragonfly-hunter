@@ -5,43 +5,49 @@ using UnityEngine;
 namespace DragonflyHunter.Adult
 {
     /// <summary>
-    /// A played adult's measured size for its follow camera: the body length on screen now (a worn Creature Editor
-    /// blueprint when one is on, see <see cref="CreatureMeasure"/>) against the species model's, and the camera scale
-    /// that follows (<see cref="CreatureFraming"/>). Measured lazily and cached; whatever changes the body's looks (a
-    /// blueprint swapping on or off, a new parts build) calls <see cref="Invalidate(GameObject)"/>. A body with no meshes
-    /// yet (a model built after spawn) is measured again a little later instead of caching zero.
+    /// A played adult's size for its follow camera: the species model's measured body length
+    /// (<see cref="CreatureMeasure"/>), how far the bug has grown past it (<see cref="LifeGrowth"/>), and the camera scale
+    /// that follows (<see cref="CreatureFraming"/>). The model is measured once and cached; whatever changes the body calls
+    /// <see cref="Invalidate(GameObject)"/>. A body with no meshes yet (a model built after spawn) is measured again a
+    /// little later instead of caching zero.
     /// </summary>
     public sealed class CreatureSize : MonoBehaviour
     {
         private const float RetrySeconds = 0.5f;
         private static readonly List<MeshFilter> Buffer = new List<MeshFilter>();
 
-        private float visibleLength = -1f;
-        private float defaultLength = -1f;
+        private LifeGrowth growth;
+        private float speciesLength;
         private float retryAt;
 
-        /// <summary>The body length on screen, in metres, or 0 while it cannot be measured.</summary>
-        public float VisibleLength
+        /// <summary>The species model's body length, in metres, before any growth; 0 while it cannot be measured.</summary>
+        public float SpeciesLength
         {
             get
             {
-                Refresh();
-                return visibleLength;
+                if (speciesLength <= 0f && Time.unscaledTime >= retryAt)
+                {
+                    speciesLength = CreatureMeasure.BodyLength(transform, Buffer) / GrowthScale;
+                    retryAt = Time.unscaledTime + RetrySeconds;
+                }
+                return speciesLength;
             }
         }
 
-        /// <summary>The species model's body length, in metres, even while a blueprint hides it; 0 while unknown.</summary>
-        public float DefaultLength
+        /// <summary>The body length on screen now, growth included, in metres; 0 while it cannot be measured.</summary>
+        public float Length => SpeciesLength * GrowthScale;
+
+        /// <summary>How much to scale a camera tuned on the species model: 1 before any growth.</summary>
+        public float FramingScale => CreatureFraming.Scale(Length, SpeciesLength);
+
+        private float GrowthScale
         {
             get
             {
-                Refresh();
-                return defaultLength;
+                if (growth == null && !TryGetComponent(out growth)) return 1f;
+                return growth.VisualScale;
             }
         }
-
-        /// <summary>How much to scale a camera tuned on the species model: 1 for the default look.</summary>
-        public float FramingScale => CreatureFraming.Scale(VisibleLength, DefaultLength);
 
         public static CreatureSize Ensure(GameObject bug)
         {
@@ -49,26 +55,12 @@ namespace DragonflyHunter.Adult
             return bug.TryGetComponent(out CreatureSize size) ? size : bug.AddComponent<CreatureSize>();
         }
 
-        /// <summary>The body's looks changed: measure again on next use. Safe on a bug without one.</summary>
+        /// <summary>The body changed: measure again on next use. Safe on a bug without one.</summary>
         public static void Invalidate(GameObject bug)
         {
-            if (bug != null && bug.TryGetComponent(out CreatureSize size)) size.Invalidate();
-        }
-
-        public void Invalidate()
-        {
-            visibleLength = -1f;
-            defaultLength = -1f;
-            retryAt = 0f;
-        }
-
-        private void Refresh()
-        {
-            bool known = visibleLength > 0f && defaultLength > 0f;
-            if (known || (visibleLength >= 0f && Time.unscaledTime < retryAt)) return;
-            visibleLength = CreatureMeasure.BodyLength(transform, CreatureMeasureMode.Visible, Buffer);
-            defaultLength = CreatureMeasure.BodyLength(transform, CreatureMeasureMode.Default, Buffer);
-            retryAt = Time.unscaledTime + RetrySeconds;
+            if (bug == null || !bug.TryGetComponent(out CreatureSize size)) return;
+            size.speciesLength = 0f;
+            size.retryAt = 0f;
         }
     }
 }

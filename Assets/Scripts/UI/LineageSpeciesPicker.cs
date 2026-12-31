@@ -107,8 +107,6 @@ namespace DragonflyHunter.UI
         private static void Hatch(SpeciesId species)
         {
             GameSession session = GameSession.Instance;
-            // Every bug hatches as its species' own model, whatever an older version last picked.
-            BlueprintRunLoadout.Select(CreatureBuildStore.AtPersistentData(), species, "");
             session.Lineage.ChooseSpecies(species);
             session.SaveAccount();
             session.Screens.SpeciesPicked();

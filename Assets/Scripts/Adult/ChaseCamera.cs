@@ -8,8 +8,8 @@ namespace DragonflyHunter.Adult
     /// Widens the field of view while darting so speed reads on screen, and a few degrees while a walker sprints or
     /// pounces (<see cref="IChaseBurst"/>, <see cref="ChaseFovKick"/>). A target with its own rig (<see cref="IChaseRig"/>,
     /// the walking mantis) gets a closer, lower, slower camera that pulls in against anything solid and stays above the ground.
-    /// Distance, height and look-ahead grow with the followed bug's measured size (<see cref="CreatureSize"/>), so a large
-    /// worn blueprint never crowds the lens.
+    /// Distance, height and look-ahead grow with the followed bug (<see cref="CreatureSize"/>), so a full-grown adult never
+    /// crowds the lens.
     /// </summary>
     [RequireComponent(typeof(Camera))]
     public class ChaseCamera : MonoBehaviour

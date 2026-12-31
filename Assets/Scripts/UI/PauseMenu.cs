@@ -134,7 +134,7 @@ namespace DragonflyHunter.UI
 
         /// <summary>
         /// Abandon Run: drops unbanked samples and ends the life (<see cref="RunState.Abandon"/>). The recap takes over from
-        /// this menu, then Species Select. Banked genes and saved blueprints stay. Returns false when nothing was ended.
+        /// this menu, then Species Select. Returns false when nothing was ended.
         /// </summary>
         public bool AbandonRun()
         {

@@ -403,8 +403,7 @@ namespace DragonflyHunter.Networking
                 juvenileRequested = false;
                 if (adultRequested || (spawner.HasLocalBug && !spawner.LocalBugIsJuvenile)) return;
                 if (!spawner.IsPlayable(species)) return;
-                // The juvenile's handoff: the adult wears exactly the Adult Blueprint and build the juvenile was tinted from.
-                spawner.RequestSpawn(JuvenileBlueprintTint.For(species), liveMarsh.AdultPosition, liveMarsh.AdultRotation);
+                spawner.RequestSpawn(species, liveMarsh.AdultPosition, liveMarsh.AdultRotation);
                 adultRequested = true;
                 return;
             }

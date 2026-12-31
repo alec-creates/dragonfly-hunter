@@ -12,11 +12,10 @@ namespace DragonflyHunter.Networking
     /// with it, as always); this networked copy, spawned by the host as the owner's player object while the juvenile
     /// stage lasts, follows that body through an owner-authoritative NetworkTransform. The host stamps the species before
     /// spawning. The mantis wears the prefab's own nymph model; the other species copy the meshes of this machine's local
-    /// juvenile body of that species, which every machine builds the same. The owner writes its lineage tint (its Adult
-    /// Blueprint's body colours, <see cref="JuvenileBlueprintTint"/>), so rivals see whose lineage it is. The owner hides
-    /// its own copy, since it already sees the real one. Others see it only while the owner's juvenile is in play. It is
-    /// not a marsh bug: NPCs hunt and flee adults, and a juvenile is beneath their notice. Molting asks the host for the
-    /// adult, which replaces this as the player object.
+    /// juvenile body of that species, which every machine builds the same. The owner hides its
+    /// own copy, since it already sees the real one. Others see it only while the owner's juvenile is in play. It is not
+    /// a marsh bug: NPCs hunt and flee adults, and a juvenile is beneath their notice. Molting asks the host for the adult,
+    /// which replaces this as the player object.
     /// </summary>
     public class NetworkJuvenile : NetworkBehaviour
     {
@@ -24,13 +23,9 @@ namespace DragonflyHunter.Networking
             new NetworkVariable<bool>(true, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
         private readonly NetworkVariable<int> species =
             new NetworkVariable<int>((int)SpeciesId.PrayingMantis, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
-        private readonly NetworkVariable<ulong> tint =
-            new NetworkVariable<ulong>(JuvenileTint.None, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
 
         private readonly List<Renderer> shown = new List<Renderer>();
-        private JuvenileLook look;
         private LiveMarsh liveMarsh;
-        private JuvenileBlueprintTint localTint;
 
         public SpeciesId Species => (SpeciesId)species.Value;
 
@@ -52,17 +47,10 @@ namespace DragonflyHunter.Networking
                 return;
             }
             sharedVisible.OnValueChanged += OnVisibleChanged;
-            tint.OnValueChanged += OnTintChanged;
             SetVisible(sharedVisible.Value);
-            look.Apply(tint.Value);
         }
 
-        public override void OnNetworkDespawn()
-        {
-            sharedVisible.OnValueChanged -= OnVisibleChanged;
-            tint.OnValueChanged -= OnTintChanged;
-            look?.Restore();
-        }
+        public override void OnNetworkDespawn() => sharedVisible.OnValueChanged -= OnVisibleChanged;
 
         /// <summary>
         /// The mantis keeps the prefab's nymph model. Any other species switches that model off for good and copies its
@@ -76,19 +64,15 @@ namespace DragonflyHunter.Networking
             if (source != null)
             {
                 for (int i = 0; i < own.Length; i++) own[i].forceRenderingOff = true;
-                if (localTint == null) localTint = FindAnyObjectByType<JuvenileBlueprintTint>();
-                JuvenileLook.CopyMeshes(source, transform, shown, localTint != null ? localTint.Look : null);
+                JuvenileLook.CopyMeshes(source, transform, shown);
             }
             else
             {
                 shown.AddRange(own);
             }
-            look = new JuvenileLook(shown);
         }
 
         private void OnVisibleChanged(bool previous, bool current) => SetVisible(current);
-
-        private void OnTintChanged(ulong previous, ulong current) => look.Apply(current);
 
         private void SetVisible(bool visible)
         {
@@ -101,7 +85,7 @@ namespace DragonflyHunter.Networking
             if (IsSpawned && IsOwner) Follow();
         }
 
-        /// <summary>Owner: stand where the local juvenile is, and tell everyone whether it is in play and its lineage tint.</summary>
+        /// <summary>Owner: stand where the local juvenile is, and tell everyone whether it is in play.</summary>
         private void Follow()
         {
             if (liveMarsh == null) liveMarsh = FindAnyObjectByType<LiveMarsh>();
@@ -110,9 +94,6 @@ namespace DragonflyHunter.Networking
             bool inPlay = body != null && body.activeInHierarchy && !GameSession.GameplayPaused
                 && !(RunState.Instance != null && RunState.Instance.IsDead);
             if (sharedVisible.Value != inPlay) sharedVisible.Value = inPlay;
-            if (localTint == null) localTint = FindAnyObjectByType<JuvenileBlueprintTint>();
-            ulong wanted = localTint != null ? localTint.Tint : JuvenileTint.None;
-            if (tint.Value != wanted) tint.Value = wanted;
             if (body != null) transform.SetPositionAndRotation(body.transform.position, body.transform.rotation);
         }
     }
