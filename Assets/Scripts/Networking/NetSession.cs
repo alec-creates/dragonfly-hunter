@@ -30,24 +30,18 @@ namespace DragonflyHunter.Networking
             }
         }
 
-        private static bool solo;
-
         // Domain reload is off in this project, so statics outlive a play session.
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetStatics() => solo = false;
+        private static void ResetStatics() => IsSolo = false;
 
         /// <summary>
         /// The session is the private host an offline mantis is played on: nobody can join it, so it may pause and it keeps
         /// the offline clocks. <see cref="NetworkConnectUI"/> says when it starts and ends one.
         /// </summary>
-        public static bool IsSolo
-        {
-            get => solo && IsActive;
-            internal set => solo = value;
-        }
+        internal static bool IsSolo { private get; set; }
 
         /// <summary>In a session other players are in or can join. Its world never pauses.</summary>
-        public static bool IsShared => IsActive && !solo;
+        public static bool IsShared => IsActive && !IsSolo;
 
         public static WorldRole Role
         {

@@ -216,8 +216,8 @@ namespace DragonflyHunter.Networking
 
         /// <summary>
         /// The local player caught live prey: the shared catch burst, plus a crunch and a hit-stop. A catch made by an
-        /// intercept dash (read from the catcher, so the event must fire before the dash ends) holds longer, crunches
-        /// louder and kicks the camera.
+        /// intercept dash (read from the catcher, so the event must fire before the dash ends) holds longer and
+        /// crunches louder. The camera kick is the FlyCatch beat's.
         /// </summary>
         private void OnPreyCaught(Transform catcher, Vector3 where)
         {
