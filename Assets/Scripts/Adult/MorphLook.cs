@@ -7,8 +7,9 @@ namespace DragonflyHunter.Adult
 {
     /// <summary>
     /// Paints the local player's own species model in the morph its bloodline wears, plus the bloodline's wing shimmer and
-    /// scar tint (<see cref="BloodlinePrestige"/>). Colours go on through a property block per renderer, so no material is
-    /// touched or copied. Looks only, and idle on other players' puppets. Add with <see cref="Ensure"/>.
+    /// scar tint (<see cref="BloodlinePrestige"/>). Another player's puppet wears the morph its owner shares
+    /// (<see cref="ShowShared"/>), except in the Arena, where others keep their species' own colours. Colours go on through a
+    /// property block per renderer, so no material is touched or copied. Looks only. Add with <see cref="Ensure"/>.
     /// </summary>
     public class MorphLook : MonoBehaviour
     {
@@ -42,6 +43,8 @@ namespace DragonflyHunter.Adult
         private MorphDefinition morph;
         private int bloodline;
         private bool wasDressed;
+        private bool isShared;
+        private MorphDefinition sharedMorph;
 
         /// <summary>Adds the look to <paramref name="body"/> unless it already has it.</summary>
         public static MorphLook Ensure(GameObject body)
@@ -49,6 +52,19 @@ namespace DragonflyHunter.Adult
             if (body == null) return null;
             return body.TryGetComponent(out MorphLook look) ? look : body.AddComponent<MorphLook>();
         }
+
+        /// <summary>The morph the local player wears as <paramref name="species"/>, as the others should see it (<see cref="SharedLook"/>).</summary>
+        public static byte LocalMorphCode(SpeciesId species) =>
+            GameSession.Exists && !InArena ? SharedLook.EncodeMorph(GameSession.Instance.Bloodline.WornMorph(species)) : SharedLook.DefaultMorph;
+
+        /// <summary>Another player's body: wear <paramref name="worn"/>, or the species' own colours when null.</summary>
+        public void ShowShared(MorphDefinition worn)
+        {
+            isShared = true;
+            sharedMorph = worn;
+        }
+
+        private static bool InArena => GameSession.Exists && GameSession.Instance.InArena;
 
         private bool IsPlayedHere => dragonfly != null ? dragonfly.IsFlownHere : mantis != null && mantis.ReadsInput;
 
@@ -62,16 +78,24 @@ namespace DragonflyHunter.Adult
         // After the species look and the hit flash have had their say this frame.
         private void LateUpdate()
         {
-            if (!IsPlayedHere || !GameSession.Exists) return;
-            BloodlineProgress progress = GameSession.Instance.Bloodline;
-            MorphDefinition wanted = progress.WornMorph(dragonfly != null ? SpeciesId.Dragonfly : SpeciesId.PrayingMantis);
+            MorphDefinition wanted;
+            int wantedBloodline = 0;
+            if (IsPlayedHere)
+            {
+                if (!GameSession.Exists) return;
+                BloodlineProgress progress = GameSession.Instance.Bloodline;
+                wanted = progress.WornMorph(dragonfly != null ? SpeciesId.Dragonfly : SpeciesId.PrayingMantis);
+                wantedBloodline = progress.BloodlineCount;
+            }
+            else if (isShared) wanted = InArena ? null : sharedMorph;
+            else return;
             if (look == null) TryGetComponent(out look);
             bool dressed = look != null && look.IsDressed;
-            if (wanted != morph || progress.BloodlineCount != bloodline || dressed != wasDressed)
+            if (wanted != morph || wantedBloodline != bloodline || dressed != wasDressed)
             {
                 Clear();
                 morph = wanted;
-                bloodline = progress.BloodlineCount;
+                bloodline = wantedBloodline;
                 wasDressed = dressed;
                 if (morph != null || bloodline > 0) Collect();
             }

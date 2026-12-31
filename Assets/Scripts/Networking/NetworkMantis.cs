@@ -37,6 +37,12 @@ namespace DragonflyHunter.Networking
             new NetworkVariable<bool>(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
         private readonly NetworkVariable<bool> sharedStalk =
             new NetworkVariable<bool>(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+        // How the owner's adult looks (SharedLook): its growth stage and its morph. Cosmetic, and the owner may send anything:
+        // only the puppet's model reads them, never a rule.
+        private readonly NetworkVariable<byte> sharedStage =
+            new NetworkVariable<byte>(SharedLook.YoungAdult, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+        private readonly NetworkVariable<byte> sharedMorph =
+            new NetworkVariable<byte>(SharedLook.DefaultMorph, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
         private readonly NetworkVariable<int> sharedLineage = new NetworkVariable<int>(0);
         // Part ids of an Arena build (ArenaBuildSync); empty in the marsh, where every bug has its species' default parts.
         private readonly NetworkVariable<FixedString512Bytes> sharedArenaBuild = new NetworkVariable<FixedString512Bytes>();
@@ -97,6 +103,8 @@ namespace DragonflyHunter.Networking
             {
                 ChaseCamera chase = FindAnyObjectByType<ChaseCamera>(FindObjectsInactive.Include);
                 if (chase != null) chase.SetTarget(controller);
+                // Before the first send, so a host's bug arrives everywhere already in its size and colours.
+                ShareLook();
             }
             if (!IsServer)
             {
@@ -106,6 +114,9 @@ namespace DragonflyHunter.Networking
             }
             if (IsOwner) return;
             sharedHuntable.OnValueChanged += OnHuntableChanged;
+            sharedStage.OnValueChanged += OnSharedLookChanged;
+            sharedMorph.OnValueChanged += OnSharedLookChanged;
+            ShowSharedLook();
             SetVisible(sharedHuntable.Value);
         }
 
@@ -113,6 +124,8 @@ namespace DragonflyHunter.Networking
         {
             MarshBugs.Unregister(this);
             sharedHuntable.OnValueChanged -= OnHuntableChanged;
+            sharedStage.OnValueChanged -= OnSharedLookChanged;
+            sharedMorph.OnValueChanged -= OnSharedLookChanged;
         }
 
         private void OnHuntableChanged(bool previous, bool current) => SetVisible(current);
@@ -139,6 +152,7 @@ namespace DragonflyHunter.Networking
             if (sharedStun.Value != stun) sharedStun.Value = stun;
             bool stalk = controller.LocalIntent.StalkHeld;
             if (sharedStalk.Value != stalk) sharedStalk.Value = stalk;
+            ShareLook();
             // The host's own mantis reads its input straight into its controller.
             if (IsServer) return;
 
@@ -150,6 +164,23 @@ namespace DragonflyHunter.Networking
             if (sharedGlide.Value != intent.GlideHeld) sharedGlide.Value = intent.GlideHeld;
             if (sharedSprint.Value != intent.SprintHeld) sharedSprint.Value = intent.SprintHeld;
             if (intent.HopPressed) HopRpc(intent.Yaw);
+        }
+
+        /// <summary>Owner: tells the others how grown this adult is and what it wears. Repeats cost nothing.</summary>
+        private void ShareLook()
+        {
+            byte stage = LifeGrowth.LocalStageCode;
+            if (sharedStage.Value != stage) sharedStage.Value = stage;
+            byte morph = MorphLook.LocalMorphCode(Species);
+            if (sharedMorph.Value != morph) sharedMorph.Value = morph;
+        }
+
+        private void OnSharedLookChanged(byte previous, byte current) => ShowSharedLook();
+
+        private void ShowSharedLook()
+        {
+            LifeGrowth.Ensure(gameObject).ShowShared(SharedLook.DecodeStage(sharedStage.Value));
+            MorphLook.Ensure(gameObject).ShowShared(SharedLook.DecodeMorph(sharedMorph.Value, Species));
         }
 
         /// <summary>The owner pressed pounce. The facing rides along so the pounce goes where the owner was looking.</summary>

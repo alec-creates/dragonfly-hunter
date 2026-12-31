@@ -17,7 +17,8 @@ namespace DragonflyHunter.Networking
     /// never catches flies, enters the goal pond, or bumps the local player.
     /// The owner also shares what the host's flies and birds need to treat every player alike:
     /// whether this player is in play, its velocity for leading a dive, and whether its Molt Husk
-    /// is stunning predators. It lives for one adult life: the live marsh asks the host to remove it when the
+    /// is stunning predators. For looks alone it shares its growth stage and morph (<see cref="SharedLook"/>).
+    /// It lives for one adult life: the live marsh asks the host to remove it when the
     /// owner's next life starts as a juvenile, and to spawn a fresh one when that juvenile molts.
     /// On the host it is listed in <see cref="MarshBugs"/>, the same list Phase 3's NPC bugs will join.
     /// Every machine finishes the model with <see cref="SpeciesLook"/>. In the Arena the host also stamps the build its match
@@ -54,6 +55,12 @@ namespace DragonflyHunter.Networking
             new NetworkVariable<float>(1f, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
         private readonly NetworkVariable<bool> sharedPerched =
             new NetworkVariable<bool>(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+        // How the owner's adult looks (SharedLook): its growth stage and its morph. Cosmetic, and the owner may send anything:
+        // only the puppet's model reads them, never a rule.
+        private readonly NetworkVariable<byte> sharedStage =
+            new NetworkVariable<byte>(SharedLook.YoungAdult, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+        private readonly NetworkVariable<byte> sharedMorph =
+            new NetworkVariable<byte>(SharedLook.DefaultMorph, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
         private readonly NetworkVariable<FixedString64Bytes> sharedPlayerId =
             new NetworkVariable<FixedString64Bytes>(default, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
         private string playerId = "";
@@ -141,6 +148,8 @@ namespace DragonflyHunter.Networking
         {
             MarshBugs.Unregister(this);
             sharedState.OnValueChanged -= OnRemoteStateChanged;
+            sharedStage.OnValueChanged -= OnSharedLookChanged;
+            sharedMorph.OnValueChanged -= OnSharedLookChanged;
             sharedPlayerId.OnValueChanged -= OnPlayerIdChanged;
         }
 
@@ -161,6 +170,8 @@ namespace DragonflyHunter.Networking
 
 
             LocalDragonflyBinder.Bind(controller);
+            // Before the first send, so a host's bug arrives everywhere already in its size and colours.
+            ShareLook();
 
             // Lets other players match this bug to its voice for the talking icon and per-player mute.
             if (UnityServices.State == ServicesInitializationState.Initialized && AuthenticationService.Instance.IsSignedIn)
@@ -181,6 +192,9 @@ namespace DragonflyHunter.Networking
             if (leadMarker != null) leadMarker.gameObject.SetActive(false);
 
             sharedState.OnValueChanged += OnRemoteStateChanged;
+            sharedStage.OnValueChanged += OnSharedLookChanged;
+            sharedMorph.OnValueChanged += OnSharedLookChanged;
+            ShowSharedLook();
             SetVisible(sharedState.Value != PlayState.Down);
         }
 
@@ -199,6 +213,25 @@ namespace DragonflyHunter.Networking
 
             bool perched = controller.IsPerched;
             if (sharedPerched.Value != perched) sharedPerched.Value = perched;
+
+            ShareLook();
+        }
+
+        /// <summary>Owner: tells the others how grown this adult is and what it wears. Repeats cost nothing.</summary>
+        private void ShareLook()
+        {
+            byte stage = LifeGrowth.LocalStageCode;
+            if (sharedStage.Value != stage) sharedStage.Value = stage;
+            byte morph = MorphLook.LocalMorphCode(Species);
+            if (sharedMorph.Value != morph) sharedMorph.Value = morph;
+        }
+
+        private void OnSharedLookChanged(byte previous, byte current) => ShowSharedLook();
+
+        private void ShowSharedLook()
+        {
+            LifeGrowth.Ensure(gameObject).ShowShared(SharedLook.DecodeStage(sharedStage.Value));
+            MorphLook.Ensure(gameObject).ShowShared(SharedLook.DecodeMorph(sharedMorph.Value, Species));
         }
 
         private void FixedUpdate()
