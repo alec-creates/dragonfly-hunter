@@ -75,6 +75,7 @@ namespace DragonflyHunter.Adult
         private DragonflyPerch perch;
         private DragonflyStamina stamina;
         private CompoundEyeFocus focus;
+        private DragonflyAnimator animator;
         private GrabbedPin pin;
         private InterceptDash intercept;
         private Vector3 interceptDirection;
@@ -144,6 +145,7 @@ namespace DragonflyHunter.Adult
             focus = CompoundEyeFocus.Ensure(gameObject);
             LifeGrowth.Ensure(gameObject);
             MorphLook.Ensure(gameObject);
+            animator = DragonflyAnimator.Ensure(gameObject);
         }
 
         /// <summary>
@@ -332,6 +334,7 @@ namespace DragonflyHunter.Adult
             if (perch != null) perch.TakeOff();
             if (stamina != null) stamina.ResetForNewLife();
             if (focus != null) focus.Cancel();
+            if (animator != null) animator.ResetForNewLife();
         }
 
         /// <summary>Small steering nudge, in degrees, used by aim assist.</summary>
