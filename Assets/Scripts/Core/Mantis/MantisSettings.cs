@@ -84,9 +84,12 @@ namespace DragonflyHunter.Core
             [SerializeField] private float stalkSpeed = MantisCamouflageTuning.Default.StalkSpeed;
             [Tooltip("Share of the normal cover drain a stalk costs.")]
             [Range(0f, 1f)] [SerializeField] private float stalkDrainScale = MantisCamouflageTuning.Default.StalkDrainScale;
+            [Tooltip("Seconds of rest after moving or attacking before cover builds again.")]
+            [SerializeField] private float refillDelay = MantisCamouflageTuning.Default.RefillDelay;
 
             public MantisCamouflageTuning Tuning =>
-                new MantisCamouflageTuning(secondsToFill, secondsToBreak, stillSpeed, visibilityReduction, stalkSpeed, stalkDrainScale);
+                new MantisCamouflageTuning(secondsToFill, secondsToBreak, stillSpeed, visibilityReduction, stalkSpeed, stalkDrainScale,
+                    refillDelay);
         }
 
         [System.Serializable]

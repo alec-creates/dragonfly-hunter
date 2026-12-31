@@ -3,7 +3,8 @@ namespace DragonflyHunter.Core
     /// <summary>
     /// A mantis that vanishes when it holds still. Its camouflage is the shared <see cref="StillnessTracker"/> charge:
     /// it fills while the speed stays at or under the still speed and drains faster when it moves, except at a stalk, which
-    /// loses it slowly (<see cref="MantisCamouflageTuning.CoverStep"/>); attacking (a pounce, a wind-up or a hold) breaks it at once. <see cref="IsFullyCamouflaged"/> is the ambush flag for <see cref="MantisGrab.TryBegin"/>
+    /// loses it slowly (<see cref="MantisCamouflageTuning.CoverStep"/>), and only after a short rest
+    /// (<see cref="MantisCamouflageTuning.RefillDelay"/>); attacking (a pounce, a wind-up or a hold) breaks it at once. <see cref="IsFullyCamouflaged"/> is the ambush flag for <see cref="MantisGrab.TryBegin"/>
     /// and <see cref="BugCombatant.WithAmbushReady"/>. <see cref="Visibility"/> is the multiplier on how far others spot
     /// the mantis, from <see cref="BugVisibility"/> with no weather: the stillness term times the build's
     /// <see cref="Stat.Visibility"/> multiplier read in the situation the mantis is in (Lichen Shell while still, Leaf
@@ -20,6 +21,7 @@ namespace DragonflyHunter.Core
         private readonly MantisCamouflageTuning tuning;
         private readonly StillnessTracker stillness;
         private PartBuild build;
+        private float refillWait;
 
         public MantisCamouflage(MantisCamouflageTuning tuning, PartBuild build)
         {
@@ -32,6 +34,7 @@ namespace DragonflyHunter.Core
         /// <summary>0 (seen) to 1 (fully hidden).</summary>
         public float Level => stillness.Charge;
         public bool IsFullyCamouflaged => stillness.IsReady;
+        /// <summary>Holding still, past the short rest that has to follow any movement.</summary>
         public bool IsStill => stillness.IsStill;
         /// <summary>The stillness clock behind <see cref="Level"/>.</summary>
         public StillnessTracker Stillness => stillness;
@@ -52,7 +55,19 @@ namespace DragonflyHunter.Core
         public void Tick(float deltaTime, float speed, bool inReeds, bool attacking)
         {
             if (!MantisMath.IsValidDelta(deltaTime)) return;
-            stillness.Tick(tuning.CoverStep(deltaTime, speed), speed, attacking);
+            float step = tuning.CoverStep(deltaTime, speed);
+            if (attacking || !stillness.Tuning.IsStillSpeed(speed))
+            {
+                refillWait = tuning.RefillDelay;
+            }
+            else if (refillWait > 0f)
+            {
+                float waited = refillWait < step ? refillWait : step;
+                refillWait -= waited;
+                step -= waited;
+            }
+            // The stillness clock ignores an empty step, so the charge just holds through the wait.
+            stillness.Tick(step, speed, attacking);
             Refresh(IsStill, inReeds);
         }
 
@@ -60,6 +75,7 @@ namespace DragonflyHunter.Core
         public void BreakCover()
         {
             stillness.Break();
+            refillWait = tuning.RefillDelay;
             Refresh(false, false);
         }
 

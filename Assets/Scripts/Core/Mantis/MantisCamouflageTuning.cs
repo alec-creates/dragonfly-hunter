@@ -9,7 +9,7 @@ namespace DragonflyHunter.Core
         public static readonly MantisCamouflageTuning Default = new MantisCamouflageTuning(
             secondsToFill: MantisRules.SecondsToFullCharge, secondsToBreak: MantisRules.SecondsToBreakCover,
             stillSpeed: MantisRules.StillSpeed, visibilityReduction: 0.4f,
-            stalkSpeed: 2f, stalkDrainScale: 0.2f);
+            stalkSpeed: 2f, stalkDrainScale: 0.2f, refillDelay: 0.25f);
 
         public readonly float SecondsToFill;
         public readonly float SecondsToBreak;
@@ -27,9 +27,11 @@ namespace DragonflyHunter.Core
         public readonly float StalkSpeed;
         /// <summary>Share of the normal drain a stalk costs. 0.2 takes 5 s (about 9 m of creeping) to lose a full camouflage.</summary>
         public readonly float StalkDrainScale;
+        /// <summary>Seconds a mantis that moved or attacked must rest before cover builds again, so tapping the stick cannot keep it topped up.</summary>
+        public readonly float RefillDelay;
 
         public MantisCamouflageTuning(float secondsToFill, float secondsToBreak, float stillSpeed, float visibilityReduction,
-            float stalkSpeed = 2f, float stalkDrainScale = 0.2f)
+            float stalkSpeed = 2f, float stalkDrainScale = 0.2f, float refillDelay = 0.25f)
         {
             SecondsToFill = MantisMath.AtLeast(secondsToFill, 0.01f);
             SecondsToBreak = MantisMath.AtLeast(secondsToBreak, 0.01f);
@@ -37,6 +39,7 @@ namespace DragonflyHunter.Core
             VisibilityReduction = MantisMath.Clamp01(visibilityReduction);
             StalkSpeed = MantisMath.AtLeast(stalkSpeed, StillSpeed);
             StalkDrainScale = MantisMath.Clamp01(stalkDrainScale);
+            RefillDelay = MantisMath.AtLeast(refillDelay, 0f);
         }
 
         /// <summary>True for a mantis moving slowly enough to creep. Still, fast and unreadable (NaN) speeds are not stalking.</summary>
