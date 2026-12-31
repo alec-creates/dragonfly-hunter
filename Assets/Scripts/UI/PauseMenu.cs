@@ -12,8 +12,9 @@ namespace DragonflyHunter.UI
     /// The in-game menu on Esc (or gamepad Start while playing): Resume, Settings, Controls, Report a bug, Abandon Run
     /// (marsh only, <see cref="RunAbandon"/>), Leave Marsh.
     /// Report a bug bundles the playtest logs (<see cref="PlaytestProbe.CreateReport"/>) and opens the folder.
+    /// Leave Marsh asks once more while a life would be lost by it.
     /// Abandon Run ends the life like a death; the recap then replaces this menu.
-    /// Offline it pauses time; in an online marsh the world keeps running, so it only takes over the controls.
+    /// Offline (an offline mantis's private host included) it pauses time; in an online marsh the world keeps running, so it only takes over the controls.
     /// It opens only when <see cref="ScreenFlow"/> has no other screen up, so never over the recap or Species Select.
     /// Leaving loads the main menu; the marsh's online panel leaves the session as it unloads.
     /// Created automatically and kept across scene loads.
@@ -29,6 +30,7 @@ namespace DragonflyHunter.UI
         private readonly ControlsView controlsView = new ControlsView();
         private bool held;
         private bool pausedTime;
+        private bool confirmingLeave;
         private MenuScreen shown;
         private float pageOpenedAt;
         private float leavingAt = -1f;
@@ -113,10 +115,18 @@ namespace DragonflyHunter.UI
                 ClosePause();
                 return;
             }
+            if (pausedTime && NetSession.IsShared)
+            {
+                // A join that was under way when the menu opened came through.
+                pausedTime = false;
+                Time.timeScale = 1f;
+            }
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
             nav.Poll();
-            if (nav.BackPressed) flow.Back();
+            if (!nav.BackPressed) return;
+            if (confirmingLeave) CancelLeave();
+            else flow.Back();
         }
 
         // ---------- Actions (public for play-mode checks) ----------
@@ -139,11 +149,35 @@ namespace DragonflyHunter.UI
         public bool AbandonRun()
         {
             if (leavingAt >= 0f || !Flow.InPause || !GameSession.Exists) return false;
-            GameSession session = GameSession.Instance;
-            RunState run = RunState.Instance;
-            if (run == null || !RunAbandon.CanAbandon(SceneManager.GetActiveScene().name, session.InArena, run.IsDead, session.GenerationComplete))
-                return false;
-            return run.Abandon();
+            return LifeAtStake && RunState.Instance.Abandon();
+        }
+
+        /// <summary>A marsh life is under way, which abandoning or leaving throws away.</summary>
+        private static bool LifeAtStake
+        {
+            get
+            {
+                RunState run = RunState.Instance;
+                return run != null && GameSession.Exists && RunAbandon.CanAbandon(SceneManager.GetActiveScene().name,
+                    GameSession.Instance.InArena, run.IsDead, GameSession.Instance.GenerationComplete);
+            }
+        }
+
+        private void AskToLeave()
+        {
+            if (!LifeAtStake)
+            {
+                LeaveMarsh();
+                return;
+            }
+            confirmingLeave = true;
+            nav.Reset(0);
+        }
+
+        private void CancelLeave()
+        {
+            confirmingLeave = false;
+            nav.Reset(OffersAbandon ? 5 : 4);
         }
 
         // Settings and Controls sit on top of Pause, so backing out twice resumes play.
@@ -162,6 +196,7 @@ namespace DragonflyHunter.UI
 
             int focus = screen == MenuScreen.Pause ? (shown == MenuScreen.Settings ? 1 : shown == MenuScreen.Controls ? 2 : 0) : 0;
             shown = screen;
+            confirmingLeave = false;
             pageOpenedAt = Time.unscaledTime;
             nav.Reset(focus);
         }
@@ -171,7 +206,7 @@ namespace DragonflyHunter.UI
             held = true;
             FlightInput.Suppressed = true;
             NymphInput.Suppressed = true;
-            pausedTime = !NetSession.IsActive;
+            pausedTime = !NetSession.IsShared;
             if (pausedTime) Time.timeScale = 0f;
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
@@ -230,7 +265,8 @@ namespace DragonflyHunter.UI
                         if (controlsView.Draw(nav, LeftPanel(ControlsView.PanelHeight))) flow.Back();
                         break;
                     default:
-                        DrawMain();
+                        if (confirmingLeave) DrawLeaveConfirm();
+                        else DrawMain();
                         break;
                 }
                 nav.EndPass();
@@ -246,7 +282,7 @@ namespace DragonflyHunter.UI
 
         private void DrawMain()
         {
-            bool online = NetSession.IsActive;
+            bool online = NetSession.IsShared;
             float itemHeight = UiTheme.S(54f);
             float gap = UiTheme.S(4f);
             bool showReport = reportStatus.Length > 0 && Time.unscaledTime - reportAt < 8f;
@@ -282,11 +318,30 @@ namespace DragonflyHunter.UI
                 item.y += itemHeight + gap;
             }
             bool arena = GameSession.Instance.InArena;
-            if (UiWidgets.MenuItem(nav, item, arena ? "Leave Arena" : "Leave Marsh")) LeaveMarsh();
+            if (UiWidgets.MenuItem(nav, item, arena ? "Leave Arena" : "Leave Marsh")) AskToLeave();
             if (showReport)
             {
                 GUI.Label(new Rect(x, item.yMax + UiTheme.S(10f), panel.width - pad * 2f, UiTheme.S(24f)), reportStatus, UiTheme.Muted16);
             }
+        }
+
+        private void DrawLeaveConfirm()
+        {
+            float itemHeight = UiTheme.S(54f);
+            float gap = UiTheme.S(4f);
+            float pad = UiTheme.S(40f);
+            Rect panel = LeftPanel(UiTheme.S(40f + 44f + 66f + 40f) + 2f * (itemHeight + gap));
+            float x = panel.x + pad;
+            float y = panel.y + pad;
+            GUI.Label(new Rect(x, y, panel.width - pad * 2f, UiTheme.S(40f)), "Leave the marsh?", UiTheme.Heading);
+            y += UiTheme.S(44f);
+            GUI.Label(new Rect(x, y, panel.width - pad * 2f, UiTheme.S(50f)), "You are still alive. If you leave now, this life is lost.", UiTheme.Muted16);
+            y += UiTheme.S(66f);
+
+            var item = new Rect(x - UiTheme.S(22f), y, panel.width - pad * 2f + UiTheme.S(22f), itemHeight);
+            if (UiWidgets.MenuItem(nav, item, "Stay")) CancelLeave();
+            item.y += itemHeight + gap;
+            if (UiWidgets.MenuItem(nav, item, "Leave and lose this life")) LeaveMarsh();
         }
 
         private static Rect LeftPanel(float height)

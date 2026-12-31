@@ -182,8 +182,9 @@ namespace DragonflyHunter.Networking
         }
 
         /// <summary>The local player was bitten (or a bite at them was dodged, slipped, or absorbed).</summary>
+        /// <param name="offPerch">A mantis ate them on their perch (<see cref="MarshSight.IsPerchSnatch"/>).</param>
         public void HandleBitten(StrikeOutcome outcome, float damage, SpeciesId attacker, bool attackerIsPlayer,
-            int attackerLineage, Vector3 attackerPosition, Vector3 selfPosition)
+            int attackerLineage, Vector3 attackerPosition, Vector3 selfPosition, bool offPerch)
         {
             var result = new BugStrikeResult(outcome, damage, 0f, 0f, true, damage > 0f, default);
             if (damage > 0f) life.ObserveIncoming(result);
@@ -206,7 +207,9 @@ namespace DragonflyHunter.Networking
                     killerWasPlayer = attackerIsPlayer;
                     killerLineage = attackerLineage;
                     // The host has already eaten this bug, so no shield can save it now.
-                    run.Kill("Eaten by a " + MarshStrikes.Name(attacker), shieldable: false);
+                    // The cause says it was a punish: the HUD line is gone by the time the recap is up.
+                    run.Kill((offPerch ? "Snatched off your perch by a " : "Eaten by a ") + MarshStrikes.Name(attacker), shieldable: false);
+                    if (offPerch) run.RaiseFeedback(ThreatBeat.PerchAmbush);
                     eatenPending = false;
                     break;
             }

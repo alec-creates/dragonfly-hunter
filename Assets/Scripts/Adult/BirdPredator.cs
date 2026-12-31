@@ -22,6 +22,8 @@ namespace DragonflyHunter.Adult
     /// plain sight and clearly closer than any dragonfly. How far the bird spots its target is scaled by
     /// <see cref="MarshSight"/> (rain, cover, parts, stillness), and a target that slips into a hiding plant (a moth in a
     /// Broad Fern) is lost even mid-dive. A caught NPC moth is eaten; a caught player dies as before.
+    /// A player's adult mantis is hunted like a dragonfly, but only while it is out in the open (<see cref="BirdMantisRules"/>):
+    /// freezing or reaching cover loses the bird, even mid-dive.
     /// A spawned bird hunts harder in the dark (<see cref="BirdSpawner.ThreatLevel"/>, <see cref="NightThreatRules"/>):
     /// after sunset it spots prey from further, circles less, warns for less time, dives faster, tracks darts more sharply
     /// and dives more often per visit, and it is calm again by sunrise. Only the Night of an extraction run goes further,
@@ -57,28 +59,14 @@ namespace DragonflyHunter.Adult
         [SerializeField] private float lockThreat = 0.34f;
         [Tooltip("Threat at the start of a dive. It ramps from here to 1 at catch range.")]
         [SerializeField] private float diveThreatFloor = 0.72f;
-        [Tooltip("Threat filled by hunting past the egg quota, even before the bird has sight. Reaches this at four extra flies.")]
-        [SerializeField] private float clutchThreatAtFourFlies = 0.3f;
-
-        [Header("Clutch pressure")]
-        [Tooltip("How much each fly past the egg quota shortens the rest between dives, as a fraction of restSeconds.")]
-        [SerializeField] private float restReductionPerExtraFly = 0.12f;
-        [SerializeField] private float maxRestReduction = 0.6f;
-        [Tooltip("Extra detection range per fly past the quota, as a fraction of detectRange.")]
-        [SerializeField] private float detectBonusPerExtraFly = 0.08f;
-        [SerializeField] private float maxDetectBonus = 0.5f;
-        [Tooltip("Extra dive speed per fly past the quota, as a fraction of diveSpeed.")]
-        [SerializeField] private float diveSpeedBonusPerExtraFly = 0.05f;
-        [SerializeField] private float maxDiveSpeedBonus = 0.25f;
 
         private DragonflyController prey;
         private IMarshBug preyBug;
-        // A moth target (NPC or player). Only one of prey and moth is set.
-        private IMarshBug moth;
+        // A moth (NPC or player) or a player's mantis. Only one of prey and other is set.
+        private IMarshBug other;
         private NetworkDragonfly preyNetwork;
-        private GoalPond goal;
-        private DragonflyCatcher clutchCatcher;
         private BirdSpawner spawner;
+        private MarshSpawner marsh;
         private BirdPacing pacing;
         private Vector3 centre;
         private Vector3 velocity;
@@ -101,6 +89,9 @@ namespace DragonflyHunter.Adult
 
         /// <summary>Where this bird is in its visit, on every machine.</summary>
         public Phase CurrentPhase => IsSpawned && !IsServer ? sharedPhase.Value : state;
+
+        /// <summary>Committed to this machine's player and about to dive.</summary>
+        public bool IsWarning => CurrentPhase == Phase.Warning && (IsSpawned && !IsServer ? TargetsLocalClient : PreyIsLocal);
 
         /// <summary>Diving at this machine's player.</summary>
         public bool IsDiving
@@ -132,28 +123,29 @@ namespace DragonflyHunter.Adult
             get
             {
                 if (prey != null) return NetSession.IsLocallyOwned(prey);
-                return MothAlive && moth.IsPlayerControlled && NetSession.IsLocallyOwned(moth.Body);
+                return OtherAlive && other.IsPlayerControlled && NetSession.IsLocallyOwned(other.Body);
             }
         }
 
         /// <summary>A caught NPC moth is destroyed while the bird still holds it; a destroyed component has no body to read.</summary>
-        private bool MothAlive => moth != null && !(moth is UnityEngine.Object unityObject && unityObject == null) && moth.Body != null;
+        private bool OtherAlive => other != null && !(other is UnityEngine.Object unityObject && unityObject == null) && other.Body != null;
 
-        private bool HasTarget => prey != null || MothAlive;
+        private bool HasTarget => prey != null || OtherAlive;
 
         /// <summary>The hunted bug's body. Check <see cref="HasTarget"/> first.</summary>
-        private Transform TargetBody => prey != null ? prey.transform : moth.Body;
+        private Transform TargetBody => prey != null ? prey.transform : other.Body;
 
         /// <summary>
         /// Spawner only, right after instantiating: fly in from here to circle over <paramref name="over"/>,
         /// stalking <paramref name="target"/>.
         /// </summary>
-        public void BeginVisit(BirdSpawner owner, DragonflyController target, Vector3 over)
+        public void BeginVisit(BirdSpawner owner, IMarshBug target, Vector3 over)
         {
             spawner = owner;
             pacing = owner != null ? owner.Pacing : null;
             centre = new Vector3(over.x, 0f, over.z);
-            SetPrey(target);
+            if (target.Body.TryGetComponent(out DragonflyController dragonfly)) SetPrey(dragonfly);
+            else SetOther(target);
             Vector3 flat = transform.position - centre;
             angle = Mathf.Atan2(flat.z, flat.x);
             divesLeft = pacing != null ? pacing.MaxDivesPerVisit + NightThreatRules.ExtraDives(ThreatLevel) : int.MaxValue;
@@ -161,16 +153,9 @@ namespace DragonflyHunter.Adult
             visitStarted = true;
         }
 
-        /// <summary>Spawner only: a visit drawn by a player moth (no dragonfly is flying). Same as the dragonfly overload otherwise.</summary>
-        public void BeginVisit(BirdSpawner owner, IMarshBug mothTarget, Vector3 over)
-        {
-            BeginVisit(owner, (DragonflyController)null, over);
-            SetMoth(mothTarget);
-        }
-
         private void Start()
         {
-            goal = FindAnyObjectByType<GoalPond>();
+            marsh = FindAnyObjectByType<MarshSpawner>();
             if (visitStarted) return;
             if (!NetSession.IsActive) SetPrey(FindAnyObjectByType<DragonflyController>(FindObjectsInactive.Include));
             centre = new Vector3(transform.position.x, 0f, transform.position.z);
@@ -212,30 +197,29 @@ namespace DragonflyHunter.Adult
 
         private void SetPrey(DragonflyController dragonfly)
         {
-            if (dragonfly == prey && moth == null) return;
+            if (dragonfly == prey && other == null) return;
             prey = dragonfly;
-            moth = null;
+            other = null;
             preyBug = prey != null ? prey.GetComponent<IMarshBug>() : null;
             preyNetwork = prey != null ? prey.GetComponent<NetworkDragonfly>() : null;
-            clutchCatcher = prey != null ? prey.GetComponent<DragonflyCatcher>() : null;
             hadSight = false;
         }
 
-        private void SetMoth(IMarshBug target)
+        private void SetOther(IMarshBug target)
         {
-            if (target == moth && prey == null) return;
+            if (target == other && prey == null) return;
             SetPrey(null);
-            moth = target;
+            other = target;
         }
 
         /// <summary>
-        /// While circling: stalk the in-play player dragonfly closest to the bird, or a moth in plain sight that is clearly
-        /// closer (<see cref="BirdPreyChoice"/>). Dead or busy players are skipped, and so is a player a bird dove at recently.
+        /// While circling: stalk the in-play player dragonfly closest to the bird, or a player's mantis in the open or a moth
+        /// in plain sight that ranks before it (<see cref="BirdPreyChoice"/>). Dead or busy players are skipped, and so is a player a bird dove at recently.
         /// </summary>
         private void PickTarget()
         {
             DragonflyController bestDragonfly = null;
-            IMarshBug bestMoth = null;
+            IMarshBug bestOther = null;
             float bestRank = float.PositiveInfinity;
             float range = detectRange * DetectScale;
             IReadOnlyList<IMarshBug> all = MarshBugs.All;
@@ -244,28 +228,30 @@ namespace DragonflyHunter.Adult
                 IMarshBug bug = all[i];
                 if (bug == null || !bug.IsHuntable || bug.Body == null) continue;
                 float distance = (bug.Body.position - transform.position).magnitude;
-                if (bug.Species == SpeciesId.Moth)
+                bool isMantis = bug is NetworkMantis;
+                if (isMantis && spawner != null && spawner.IsCoolingDown(bug.Body)) continue;
+                if (isMantis || bug.Species == SpeciesId.Moth)
                 {
-                    float rank = BirdPreyChoice.Rank(SpeciesId.Moth, distance, MarshSight.Of(bug), range);
+                    float rank = BirdPreyChoice.Rank(bug.Species, distance, SpotScaleOf(bug), range);
                     if (rank >= bestRank) continue;
                     bestRank = rank;
-                    bestMoth = bug;
+                    bestOther = bug;
                     bestDragonfly = null;
                     continue;
                 }
 
                 // Threat feedback and catches of a dragonfly are routed to its player's client.
                 if (!bug.IsPlayerControlled || !bug.Body.TryGetComponent(out DragonflyController dragonfly)) continue;
-                if (spawner != null && spawner.IsCoolingDown(dragonfly)) continue;
+                if (spawner != null && spawner.IsCoolingDown(dragonfly.transform)) continue;
                 float dragonflyRank = PerchVulnerability.Rank(BirdPreyChoice.Rank(SpeciesId.Dragonfly, distance, 1f, range),
                     distance, range, MarshSight.PerchOf(bug));
                 if (dragonflyRank >= bestRank) continue;
                 bestRank = dragonflyRank;
                 bestDragonfly = dragonfly;
-                bestMoth = null;
+                bestOther = null;
             }
 
-            if (bestMoth != null) SetMoth(bestMoth);
+            if (bestOther != null) SetOther(bestOther);
             else SetPrey(bestDragonfly);
         }
 
@@ -291,10 +277,10 @@ namespace DragonflyHunter.Adult
 
         private void CatchPrey()
         {
-            if (moth != null && !moth.IsPlayerControlled)
+            if (other != null && !other.IsPlayerControlled)
             {
                 // An NPC moth is simply eaten; no player needs telling. CatchPrey only runs on a live target.
-                if (moth is NpcBug npc) npc.Remove();
+                if (other is NpcBug npc) npc.Remove();
                 SetPrey(null);
                 return;
             }
@@ -312,7 +298,7 @@ namespace DragonflyHunter.Adult
         {
             clientId = 0;
             if (!IsSpawned || !HasTarget) return false;
-            if (moth != null && !moth.IsPlayerControlled) return false;
+            if (other != null && !other.IsPlayerControlled) return false;
             if (!TargetBody.TryGetComponent(out NetworkObject target)) return false;
             clientId = target.OwnerClientId;
             return true;
@@ -349,9 +335,8 @@ namespace DragonflyHunter.Adult
             angle += circleSpeed / circleRadius * dt;
             MoveTowards(CirclePoint(), circleSpeed * 1.5f, dt);
 
-            // Extra flies past the egg quota shorten this circle immediately, not only on the next one.
             // A husk stun pauses the countdown so the bird cannot commit the instant the stun ends.
-            if (!PredatorsStunned) timer -= dt * RestUrgency;
+            if (!PredatorsStunned) timer -= dt;
             if (timer > 0f) return;
 
             if (CanSeePrey())
@@ -387,7 +372,7 @@ namespace DragonflyHunter.Adult
             velocity = (TargetBody.position - transform.position).normalized * ScaledDiveSpeed;
             divesLeft--;
             if (spawner != null && prey != null) spawner.NoteAttack(prey.transform);
-            else if (spawner != null && MothAlive && moth.IsPlayerControlled) spawner.NoteAttack(moth.Body);
+            else if (spawner != null && OtherAlive && other.IsPlayerControlled) spawner.NoteAttack(other.Body);
             // PublishThreat sees the dive and will not also emit a lock on this frame.
             RaiseBeat(ThreatBeat.PredatorDive);
         }
@@ -437,10 +422,20 @@ namespace DragonflyHunter.Adult
                 return;
             }
 
-            // Give up when the dive runs long, nears the water, or has clearly overshot.
+            // Give up when the dive runs long, comes down to its prey's height (or the ground), or has clearly overshot.
             timer -= dt;
             bool overshot = Vector3.Dot(velocity, toPrey) < 0f && toPrey.magnitude > 3f;
-            if (timer <= 0f || transform.position.y < 0.8f || overshot) state = Phase.Recovering;
+            if (timer <= 0f || transform.position.y < DiveFloor() || overshot) state = Phase.Recovering;
+        }
+
+        private float DiveFloor()
+        {
+            Vector3 here = transform.position;
+            // Without a generated marsh the ground is flat at zero.
+            float surface = marsh != null && marsh.Layout != null
+                ? MarshLayoutQueries.SurfaceAt(marsh.Layout, new Vector2(here.x, here.z))
+                : 0f;
+            return BirdDiveRules.Floor(TargetBody.position.y, surface);
         }
 
         private void Recover(float dt)
@@ -473,8 +468,6 @@ namespace DragonflyHunter.Adult
 
         private void PublishThreat()
         {
-            float clutch = ClutchThreat;
-
             if (state == Phase.Diving && HasTarget && !PreyOffLimits())
             {
                 hadSight = false;
@@ -482,7 +475,7 @@ namespace DragonflyHunter.Adult
                 float span = range - catchRadius;
                 float dist = (TargetBody.position - transform.position).magnitude;
                 float closeness = span > 0.01f ? 1f - Mathf.Clamp01((dist - catchRadius) / span) : 1f;
-                threat = Mathf.Clamp01(Mathf.Max(Mathf.Lerp(diveThreatFloor, 1f, closeness), clutch));
+                threat = Mathf.Clamp01(Mathf.Lerp(diveThreatFloor, 1f, closeness));
                 return;
             }
 
@@ -492,7 +485,7 @@ namespace DragonflyHunter.Adult
                 float warned = state == Phase.Warning && warningLength > 0f
                     ? Mathf.Lerp(lockThreat, diveThreatFloor, 1f - Mathf.Clamp01(timer / warningLength))
                     : lockThreat;
-                threat = Mathf.Clamp01(Mathf.Max(warned, clutch));
+                threat = Mathf.Clamp01(warned);
                 if (!hadSight)
                 {
                     hadSight = true;
@@ -502,11 +495,8 @@ namespace DragonflyHunter.Adult
             }
 
             hadSight = false;
-            // Past the egg quota the marsh stays uneasy even while the bird is still circling out of sight.
-            threat = clutch;
+            threat = 0f;
         }
-
-        private float ClutchThreat => Mathf.Clamp01(ExtraFlies / 4f) * clutchThreatAtFourFlies;
 
         private bool CanSeePrey()
         {
@@ -517,7 +507,22 @@ namespace DragonflyHunter.Adult
                 && TargetBody.position.y < transform.position.y - 1f;
         }
 
-        private bool TargetHidden => prey != null ? HazardCover.IsConcealed(preyBug) : MothAlive && HazardCover.IsConcealed(moth);
+        private bool TargetHidden
+        {
+            get
+            {
+                if (prey != null) return HazardCover.IsConcealed(preyBug);
+                if (other is NetworkMantis mantis) return OtherAlive && !MarshSight.IsOpenToBirds(mantis);
+                return OtherAlive && HazardCover.IsConcealed(other);
+            }
+        }
+
+        /// <summary>Multiplier on the spotting range for a moth or a mantis: 0 for a mantis that is not in the open.</summary>
+        private static float SpotScaleOf(IMarshBug bug)
+        {
+            if (!(bug is NetworkMantis mantis)) return MarshSight.Of(bug);
+            return MarshSight.IsOpenToBirds(mantis) ? BirdMantisRules.SpotScale * MarshSight.RainMultiplier : 0f;
+        }
 
         private bool PreyIsNetworked => preyNetwork != null && preyNetwork.IsSpawned;
 
@@ -527,7 +532,7 @@ namespace DragonflyHunter.Adult
         /// </summary>
         private bool PreyOffLimits()
         {
-            if (moth != null) return !MothAlive || !moth.IsHuntable;
+            if (other != null) return !OtherAlive || !other.IsHuntable;
             return PreyIsNetworked ? !preyNetwork.IsHuntable : GameSession.GameplayPaused || !prey.isActiveAndEnabled;
         }
 
@@ -536,7 +541,7 @@ namespace DragonflyHunter.Adult
         {
             get
             {
-                if (moth != null) return MothAlive && moth.StunsPredators;
+                if (other != null) return OtherAlive && other.StunsPredators;
                 if (PreyIsNetworked) return preyNetwork.StunsPredators;
                 return RunState.Instance != null && RunState.Instance.PredatorsStunned;
             }
@@ -546,13 +551,13 @@ namespace DragonflyHunter.Adult
         /// Multiplier on the bird's spotting range for its target, through <see cref="MarshSight"/> (rain, cover,
         /// stillness), and wider for a perched dragonfly (<see cref="PerchVulnerability"/>). A dragonfly's parts
         /// term is its player's own bird camouflage (mutations and part visibility), not the host's; a moth's comes from the
-        /// build it wears.
+        /// build it wears. A mantis has its own rule (<see cref="SpotScaleOf"/>).
         /// </summary>
         private float PreyCamouflage
         {
             get
             {
-                if (moth != null) return MothAlive ? MarshSight.Of(moth) : 1f;
+                if (other != null) return OtherAlive ? SpotScaleOf(other) : 1f;
                 PerchExposure perch = MarshSight.PerchOf(preyBug);
                 float camouflage = PreyIsNetworked ? preyNetwork.BirdDetectScale : LocalInstincts.BirdSpotScale(perch != PerchExposure.None);
                 float seen = preyBug != null ? MarshSight.Of(preyBug, camouflage) : camouflage * MarshSight.RainMultiplier;
@@ -566,7 +571,7 @@ namespace DragonflyHunter.Adult
             get
             {
                 PartBuild build;
-                if (moth != null) build = moth.Build;
+                if (other != null) build = other.Build;
                 else build = PreyIsNetworked ? preyNetwork.Build : GameSession.Exists ? GameSession.Instance.LocalBuild : null;
                 return build != null ? build.AbilitySeconds(PartAbility.BirdHesitation) : 0f;
             }
@@ -577,34 +582,14 @@ namespace DragonflyHunter.Adult
         {
             get
             {
-                if (moth != null) return MothAlive ? moth.Velocity : Vector3.zero;
+                if (other != null) return OtherAlive ? other.Velocity : Vector3.zero;
                 return PreyIsNetworked ? preyNetwork.Velocity : prey.Velocity;
             }
         }
 
-        private int ExtraFlies
-        {
-            get
-            {
-                if (goal == null || clutchCatcher == null) return 0;
-                return ClutchBonus.ExtraFlies(clutchCatcher.CatchCount, goal.FliesNeeded);
-            }
-        }
+        private float DetectScale => NightThreatRules.DetectRangeScale(ThreatLevel);
 
-        private float RestUrgency
-        {
-            get
-            {
-                float reduction = Mathf.Min(maxRestReduction, ExtraFlies * restReductionPerExtraFly);
-                return 1f / Mathf.Max(0.25f, 1f - reduction);
-            }
-        }
-
-        private float DetectScale =>
-            (1f + Mathf.Min(maxDetectBonus, ExtraFlies * detectBonusPerExtraFly)) * NightThreatRules.DetectRangeScale(ThreatLevel);
-
-        private float ScaledDiveSpeed =>
-            diveSpeed * (1f + Mathf.Min(maxDiveSpeedBonus, ExtraFlies * diveSpeedBonusPerExtraFly)) * NightThreatRules.DiveSpeedScale(ThreatLevel);
+        private float ScaledDiveSpeed => diveSpeed * NightThreatRules.DiveSpeedScale(ThreatLevel);
 
         /// <summary>How hard the time of day makes birds hunt, through the spawner's day cycle. A hand-placed bird hunts as by day.</summary>
         private float ThreatLevel => spawner != null ? spawner.ThreatLevel : 0f;

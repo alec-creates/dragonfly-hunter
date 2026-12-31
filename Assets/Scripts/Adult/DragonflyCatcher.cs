@@ -35,7 +35,6 @@ namespace DragonflyHunter.Adult
 
         private DragonflyController dragonfly;
         private AudioSource audioSource;
-        private GoalPond goal;
         // Room for the plants and ground a long sweep brushes past, so they cannot crowd out the prey.
         private readonly Collider[] hits = new Collider[32];
         private Vector3 lastPosition;
@@ -44,7 +43,6 @@ namespace DragonflyHunter.Adult
         private bool missPending;
         private float whiffedAt = float.NegativeInfinity;
         private WhiffCue whiff;
-        private int lastExtraFlies;
 
         private float BasketRadius =>
             basketRadius * Traits.Get(Stat.CatchRadius) * (QuickTest.Enabled ? QuickTest.CatchRadiusMultiplier : 1f);
@@ -57,8 +55,6 @@ namespace DragonflyHunter.Adult
             audioSource = GetComponent<AudioSource>();
             GameAudio.Route(audioSource, AudioBus.Effects);
         }
-
-        private void Start() => goal = FindAnyObjectByType<GoalPond>();
 
         private void OnEnable()
         {
@@ -105,7 +101,6 @@ namespace DragonflyHunter.Adult
         public void TakeCredit(FlyCatch caught)
         {
             CatchCount++;
-            NoteClutchPressure();
             CaughtFly?.Invoke(caught);
         }
 
@@ -141,11 +136,10 @@ namespace DragonflyHunter.Adult
             whiff.Play();
         }
 
-        /// <summary>A new life in the shared marsh starts with an empty stomach count and no clutch pressure.</summary>
+        /// <summary>A new life in the shared marsh starts with an empty stomach count.</summary>
         public void ResetForNewLife()
         {
             CatchCount = 0;
-            lastExtraFlies = 0;
             ForgetStrike();
         }
 
@@ -153,14 +147,6 @@ namespace DragonflyHunter.Adult
         {
             caughtOnStrike = false;
             missPending = false;
-        }
-
-        private void NoteClutchPressure()
-        {
-            if (goal == null || RunState.Instance == null) return;
-            int extra = ClutchBonus.ExtraFlies(CatchCount, goal.FliesNeeded);
-            if (extra > lastExtraFlies) RunState.Instance.RaiseFeedback(ThreatBeat.ClutchHeat);
-            lastExtraFlies = extra;
         }
 
         private void PlayCatchSound(Vector3 where)

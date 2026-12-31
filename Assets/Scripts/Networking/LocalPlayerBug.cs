@@ -175,16 +175,6 @@ namespace DragonflyHunter.Networking
             return best;
         }
 
-        /// <summary>
-        /// A mantis's strike killed this dragonfly on its perch: the player sees that it was a punish, not a plain bite. The
-        /// offline half of <see cref="PlayerCombat.NotifySnatchedOffPerch"/>.
-        /// </summary>
-        public void NotifySnatchedOffPerch()
-        {
-            if (local != null) local.Say("Snatched off your perch!", false);
-            if (RunState.Instance != null) RunState.Instance.RaiseFeedback(ThreatBeat.PerchAmbush);
-        }
-
         public void OnStruck(in BugStrikeResult result, ICombatBug attacker)
         {
             // Scale Dust Legs: offline this machine decides the world, so the attacker is dusted here.
@@ -198,7 +188,7 @@ namespace DragonflyHunter.Networking
             if (local == null) return;
             BugCombatant a = attacker.Vitals.State;
             local.HandleBitten(result.Outcome, result.Damage, a.Species, a.IsPlayer, a.LineageId,
-                attacker.Bug.Body.position, transform.position);
+                attacker.Bug.Body.position, transform.position, MarshSight.IsPerchSnatch(result, a.Species, this));
         }
 
         public void OnBiteResolved(in BugStrikeResult result, ICombatBug target)

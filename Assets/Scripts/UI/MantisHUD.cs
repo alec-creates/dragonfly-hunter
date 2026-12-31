@@ -10,7 +10,7 @@ namespace DragonflyHunter.UI
     /// grab as a ring marked Q that fills through the wind-up, glows while holding and refills through the cooldown; a hop
     /// pip beside it; and a thin camouflage meter below with one line saying whether the mantis is hidden and from how far off
     /// it is noticed. While it holds a bug that can mash free in time, the meter
-    /// shows that bug's struggle instead. Everything is
+    /// shows that bug's struggle instead. A bird hunting the mantis flashes a warning at the top. The rest is
     /// what the host replicated on <see cref="MantisGrabber"/>, so it shows the host's truth. Created at start-up and kept
     /// across scene loads, like the ability HUD, so no scene needs wiring.
     /// </summary>
@@ -22,9 +22,11 @@ namespace DragonflyHunter.UI
         private static readonly Color Leaf = new Color(0.55f, 0.80f, 0.35f, 0.95f);
 
         private MantisGrabber grabber;
+        private BirdPredator[] birds = new BirdPredator[0];
         private float nextSearch;
         private GUIStyle keyStyle;
         private GUIStyle noteStyle;
+        private GUIStyle warningStyle;
         private string hiddenStatus;
         private int hiddenPercent = -1;
         private string hiddenLine = "";
@@ -39,13 +41,19 @@ namespace DragonflyHunter.UI
 
         private void Update()
         {
-            if (grabber != null && grabber.IsSpawned && grabber.IsOwner) return;
-            grabber = null;
+            bool found = grabber != null && grabber.IsSpawned && grabber.IsOwner;
+            if (!found) grabber = null;
             if (Time.unscaledTime < nextSearch) return;
             nextSearch = Time.unscaledTime + 0.5f;
-            MantisGrabber[] found = FindObjectsByType<MantisGrabber>(FindObjectsInactive.Exclude);
-            for (int i = 0; i < found.Length; i++)
-                if (found[i].IsSpawned && found[i].IsOwner) grabber = found[i];
+            if (found)
+            {
+                // Birds come and go.
+                birds = FindObjectsByType<BirdPredator>();
+                return;
+            }
+            MantisGrabber[] all = FindObjectsByType<MantisGrabber>(FindObjectsInactive.Exclude);
+            for (int i = 0; i < all.Length; i++)
+                if (all[i].IsSpawned && all[i].IsOwner) grabber = all[i];
         }
 
         private void OnGUI()
@@ -65,6 +73,37 @@ namespace DragonflyHunter.UI
             DrawHopPip(new Rect(x + ring + gap, y + (ring - pip) * 0.5f, pip, pip));
             DrawCamouflage(y + ring + UiTheme.S(10f));
             DrawGrowth(y + ring + UiTheme.S(40f));
+            DrawBirdWarning();
+        }
+
+        private const float HidingInTime = 0.4f;
+        private const float PounceDistance = 12f;
+
+        /// <summary>
+        /// The way out of a bird's attack: freeze while it still only warns, since camouflage takes longer to build than the
+        /// dive lasts. Once it dives, a mantis already well hidden stays put; any other jumps clear, but only when the bird is
+        /// close, because it can still turn after an early jump.
+        /// </summary>
+        private void DrawBirdWarning()
+        {
+            if (Mathf.Repeat(Time.unscaledTime * 4f, 1f) >= 0.6f) return;
+            string line = null;
+            for (int i = 0; i < birds.Length; i++)
+            {
+                if (birds[i] == null) continue;
+                if (birds[i].IsDiving)
+                {
+                    if (grabber.IsStill && grabber.Camouflage >= HidingInTime) line = "STAY STILL!";
+                    else if ((birds[i].transform.position - grabber.transform.position).sqrMagnitude <= PounceDistance * PounceDistance)
+                        line = "POUNCE!";
+                    else line = "BIRD DIVING!";
+                    break;
+                }
+                if (birds[i].IsWarning) line = "BIRD ABOVE - FREEZE!";
+            }
+            if (line == null) return;
+            warningStyle ??= new GUIStyle(UiTheme.Heading) { alignment = TextAnchor.MiddleCenter };
+            UiTheme.Label(new Rect(0f, UiTheme.S(70f), Screen.width, UiTheme.S(40f)), line, warningStyle, UiTheme.Danger);
         }
 
         /// <summary>The growth stage and a thin bar toward the next one, as on the dragonfly's HUD.</summary>

@@ -282,10 +282,6 @@ namespace DragonflyHunter.UI
                     Spike(preyCatchFlash + 0.18f, catchFlashColor);
                     if (topDownCamera != null) topDownCamera.Punch(nymphCatchPunch * 1.3f);
                     break;
-                case ThreatBeat.ClutchHeat:
-                    Spike(lockFlash, aggroFlashColor);
-                    KickAdult(lockFovKick, lockPitchKick, adultLockPunch);
-                    break;
                 case ThreatBeat.RareCatch:
                     // Quieter than PreyCatch and FlyCatch, which are raised around it. The toast is the callout.
                     Spike(0.28f, new Color(0.72f, 0.88f, 0.45f, 1f));

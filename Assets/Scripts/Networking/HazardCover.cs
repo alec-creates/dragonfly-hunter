@@ -37,6 +37,14 @@ namespace DragonflyHunter.Networking
         /// <summary>True while <paramref name="bug"/> is inside a plant that hides its kind.</summary>
         public static bool IsConcealed(IMarshBug bug) => bug != null && bug.Body != null && TryGetBrightness(bug.Species, bug.Body.position, out _);
 
+        /// <summary>True inside any plant that hides something: seen from above, its leaves cover every bug under them.</summary>
+        public static bool CoversFromAbove(Vector3 position)
+        {
+            for (int i = 0; i < covers.Count; i++)
+                if (HazardRules.Inside(covers[i].Tuning, covers[i].Position, position)) return true;
+            return false;
+        }
+
         /// <summary>True when a bug of <paramref name="species"/> at <paramref name="position"/> is hidden; how bright others see it.</summary>
         public static bool TryGetBrightness(SpeciesId species, Vector3 position, out float brightness)
         {

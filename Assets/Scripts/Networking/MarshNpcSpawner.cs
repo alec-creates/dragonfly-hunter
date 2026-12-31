@@ -179,7 +179,7 @@ namespace DragonflyHunter.Networking
             // Networked objects must sit at the root; offline NPCs stay tidy under the spawner.
             Transform parent = role == WorldRole.Offline ? transform : null;
             NpcBug bug = Instantiate(habitat.prefab, position, Quaternion.Euler(0f, UnityEngine.Random.Range(0f, 360f), 0f), parent);
-            bug.Begin(habitat.aiProfile, unchecked(spawned++ * 7919 + (int)habitat.species), centre, half, bounds);
+            bug.Begin(habitat.aiProfile, unchecked(spawned++ * 7919 + (int)habitat.species), centre, half, bounds, layout);
             bug.Removed += onRemoved;
             live[(int)habitat.species].Add(bug);
             NetSession.SpawnIfAuthority(bug.gameObject);

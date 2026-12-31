@@ -170,8 +170,8 @@ namespace DragonflyHunter.Networking
 
         private static double ClockNow()
         {
-            NetworkManager manager = NetworkManager.Singleton;
-            return manager != null && manager.IsListening ? manager.ServerTime.Time : Time.timeAsDouble;
+            // A private host pauses, and server time does not.
+            return NetSession.IsShared ? NetworkManager.Singleton.ServerTime.Time : Time.timeAsDouble;
         }
 
         /// <summary>

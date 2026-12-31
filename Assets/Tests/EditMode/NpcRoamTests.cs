@@ -82,6 +82,27 @@ namespace DragonflyHunter.Tests.EditMode
         }
 
         [Test]
+        public void AWalkerStopsAtTheShoreOfAPondAndCanLeaveIt()
+        {
+            MarshLayout layout = MarshGenerator.Generate(7, new MarshGenTuning());
+            foreach (MarshPond pond in layout.Ponds)
+            {
+                Vector2 start = pond.Center + Vector2.right * (pond.OuterRadius + 1f);
+                if (MarshLayoutQueries.InWater(layout, start)) continue;
+                Vector2 position = start, wanted = Vector2.right;
+                for (float now = 0f; now < 60f && wanted != Vector2.zero; now += Dt)
+                {
+                    wanted = NpcRoam.OnLand(layout, position, (pond.Center - position).normalized * 1.5f);
+                    position += wanted * Dt;
+                    Assert.IsFalse(MarshLayoutQueries.InWater(layout, position), "walked into the water");
+                }
+                Assert.AreEqual(Vector2.zero, wanted, "waits at the shore");
+                Vector2 away = (position - pond.Center).normalized * 1.5f;
+                Assert.AreNotEqual(Vector2.zero, NpcRoam.OnLand(layout, position, away));
+            }
+        }
+
+        [Test]
         public void HeadingBackInIsNeverHeldUp()
         {
             var home = new Vector2(-8f, 0f);

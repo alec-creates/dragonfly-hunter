@@ -93,7 +93,12 @@ namespace DragonflyHunter.Networking
         {
             bool active = NetSession.IsActive;
             if (active != wasActive && GameSession.Exists) GameSession.Instance.InSharedWorld = active;
-            if (wasActive && !active) EndedSession();
+            if (wasActive && !active)
+            {
+                // Only now: a private host that is still closing must not pass for a shared one.
+                NetSession.IsSolo = false;
+                EndedSession();
+            }
             if (active && NetworkManager.Singleton != null) wasHost = NetworkManager.Singleton.IsHost;
             wasActive = active;
             SyncSharedAdult();
@@ -135,6 +140,7 @@ namespace DragonflyHunter.Networking
             // Molts, deaths and hatches all happen in place during a session, so this only runs when the player
             // really leaves (or the session already ended). Never strand anyone in a half-closed session.
             if (GameSession.Exists) GameSession.Instance.InSharedWorld = false;
+            NetSession.IsSolo = false;
             GameSettings.Repository.Changed -= ApplyVoiceSettings;
             spawner?.Dispose();
             voice.Dispose();
@@ -445,8 +451,10 @@ namespace DragonflyHunter.Networking
         {
             if (manager.TryGetComponent(out UnityTransport transport)) transport.SetConnectionData(LoopbackAddress, 0, LoopbackAddress);
             SetOffline(false);
+            NetSession.IsSolo = true;
             soloHost = manager.StartHost();
             if (soloHost) return;
+            NetSession.IsSolo = false;
             // Do not retry every frame: try again with the next life.
             soloHostFailed = true;
             status = "Could not start the offline mantis.";

@@ -74,6 +74,18 @@ namespace DragonflyHunter.Networking
             return PerchVulnerability.Of(true, HazardCover.IsConcealed(bug) || ShelterMarker.Covers(bug.Body.position));
         }
 
+        /// <summary>Host: this bite was a mantis killing a dragonfly on its perch, a punish its player's recap names.</summary>
+        public static bool IsPerchSnatch(in BugStrikeResult result, SpeciesId attacker, IMarshBug victim) =>
+            result.Eaten && attacker == SpeciesId.PrayingMantis && PerchOf(victim) != PerchExposure.None;
+
+        /// <summary>Host: a bird may hunt this mantis now (<see cref="BirdMantisRules"/>): its camouflage is thin and nothing hides it from above.</summary>
+        public static bool IsOpenToBirds(NetworkMantis mantis)
+        {
+            Vector3 position = mantis.Body.position;
+            bool covered = mantis.Grabber.IsInReeds || HazardCover.CoversFromAbove(position) || ShelterMarker.Covers(position);
+            return BirdMantisRules.IsExposed(mantis.SightFactors.Stillness, covered);
+        }
+
         /// <summary>The bug's own terms, before cover and weather.</summary>
         public static VisibilityFactors FactorsOf(IMarshBug bug)
         {

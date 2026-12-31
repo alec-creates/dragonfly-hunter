@@ -4,8 +4,8 @@ using UnityEngine;
 namespace DragonflyHunter.Adult
 {
     /// <summary>
-    /// The better pond at the far end of the marsh. Fly into its zone and hold Interact to lay eggs,
-    /// which completes the generation. Needs a trigger collider covering the pond.
+    /// The better pond at the far end of the marsh. Once an Apex Elder (<see cref="EggLayingRules"/>), fly into
+    /// its zone and hold Interact to lay eggs, which completes the generation. Needs a trigger collider covering the pond.
     /// </summary>
     [RequireComponent(typeof(Collider))]
     public class GoalPond : MonoBehaviour
@@ -22,6 +22,20 @@ namespace DragonflyHunter.Adult
         public int FliesNeeded => QuickTest.Enabled ? QuickTest.FliesToLayEggs : fliesToLayEggs;
         public int FliesEaten => catcher != null ? catcher.CatchCount : 0;
         public bool WellFed => FliesEaten >= FliesNeeded;
+
+        /// <summary>This machine's dragonfly is old enough to lay eggs. Until then the HUD does not mention the pond.</summary>
+        public bool IsPlayerGrown => EggLayingRules.IsGrown(Stage, QuickTest.Enabled);
+
+        private bool CanLay => EggLayingRules.CanLay(Stage, QuickTest.Enabled, FliesEaten, FliesNeeded);
+
+        private static GrowthStage Stage
+        {
+            get
+            {
+                LifeProgress life = LifeGrowth.LocalAdultLife;
+                return life != null ? life.Growth.Stage : GrowthStage.Nymph;
+            }
+        }
 
         private void Start()
         {
@@ -61,7 +75,7 @@ namespace DragonflyHunter.Adult
             if (EggsLaid) return;
             bool dead = RunState.Instance != null && RunState.Instance.IsDead;
 
-            if (PlayerInside && !dead && WellFed && CommonInput.InteractHeld)
+            if (PlayerInside && !dead && CanLay && CommonInput.InteractHeld)
             {
                 Progress += Time.deltaTime / layEggsSeconds;
                 if (Progress >= 1f)
