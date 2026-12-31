@@ -6,7 +6,7 @@ namespace DragonflyHunter.UI
 {
     /// <summary>
     /// Placeholder HUD for the adult phase: crosshair, catches and growth, and, when the scene has them, the hunger
-    /// bar, a marker for the better pond, the egg-laying prompt and a warning when a bird dives. Stamina and perching are
+    /// bar, an Apex Elder's marker for the better pond and egg-laying prompt, and a warning when a bird dives. Stamina and perching are
     /// <see cref="StaminaHUD"/>'s. IMGUI so it needs no Canvas setup.
     /// </summary>
     public class FlightHUD : MonoBehaviour
@@ -74,7 +74,7 @@ namespace DragonflyHunter.UI
             }
             if (catcher != null)
             {
-                bool laying = goal != null;
+                bool laying = goal != null && goal.IsPlayerGrown;
                 string quota = laying ? $" / {goal.FliesNeeded}" : "";
                 GUI.Label(new Rect(20, y, 400, 30), $"Flies caught: {catcher.CatchCount}{quota}", label);
                 y += 28;
@@ -108,7 +108,7 @@ namespace DragonflyHunter.UI
 
         private void DrawGoal()
         {
-            if (goal == null || dragonfly == null || cam == null) return;
+            if (goal == null || !goal.IsPlayerGrown || dragonfly == null || cam == null) return;
 
             if (goal.PlayerInside && !goal.EggsLaid && !goal.WellFed)
             {
