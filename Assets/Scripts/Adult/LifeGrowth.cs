@@ -101,7 +101,7 @@ namespace DragonflyHunter.Adult
 
         private void OnCaughtFly(FlyCatch caught)
         {
-            if (IsPlayedHere) LocalAdultLife?.RecordCatch(caught.OnIntercept);
+            if (IsPlayedHere) LocalAdultLife?.RecordCatch(caught.OnIntercept, caught.IsRare);
         }
 
         private void ShowStage(float target)

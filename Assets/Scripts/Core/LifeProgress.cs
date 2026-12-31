@@ -35,10 +35,10 @@ namespace DragonflyHunter.Core
             Highlights.Tick(deltaTime);
         }
 
-        public void RecordCatch(bool intercepted)
+        public void RecordCatch(bool intercepted, bool rare = false)
         {
             if (!Growth.IsAdult) return;
-            Growth.RecordCatch(intercepted);
+            Growth.RecordCatch(intercepted, rare);
             Highlights.RecordCatch(intercepted);
         }
 

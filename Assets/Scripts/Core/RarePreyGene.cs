@@ -3,9 +3,10 @@ using UnityEngine;
 namespace DragonflyHunter.Core
 {
     /// <summary>
-    /// Marks a prey or fly prefab as rare: put it next to <c>Prey</c> or <c>FlyPrey</c>. Rare prey is high-value food. Its
-    /// catch pays <see cref="BonusEp"/> on top of the prey's own reward and is called out on screen
-    /// (<see cref="GameSession.RareCaught"/>). It teaches no gene and drops nothing; the class keeps its old name because
+    /// Marks a prey or fly prefab as rare: put it next to <c>Prey</c> or <c>FlyPrey</c>. Rare prey is high-value food: it
+    /// feeds like <see cref="RareCatchBonus.Meals"/> ordinary catches, and an adult grows by
+    /// <see cref="GrowthLifecycle.RareCatchBonusPoints"/> more. The catch also pays <see cref="BonusEp"/> and is called out
+    /// on screen (<see cref="GameSession.RareCaught"/>). It teaches no gene and drops nothing; the class keeps its old name because
     /// the prefabs refer to it.
     /// </summary>
     [DisallowMultipleComponent]

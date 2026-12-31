@@ -16,8 +16,8 @@ namespace DragonflyHunter.Core
         public const float TargetMaxSeconds = 45f;
 
         /// <summary>
-        /// The growth a standard food item is tuned around (a tadpole, a springtail). Prey worth more (a rare beetle larva
-        /// at 14) count as that much more than one food.
+        /// The growth a standard food item is tuned around (a tadpole, a springtail). Prey worth more
+        /// (<see cref="RareCatchBonus.JuvenileGrowth"/> for rare prey) counts as that much more than one food.
         /// </summary>
         public const float StandardFoodGrowth = 10f;
 

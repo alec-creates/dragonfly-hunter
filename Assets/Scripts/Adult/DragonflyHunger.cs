@@ -44,7 +44,11 @@ namespace DragonflyHunter.Adult
             Food = Mathf.Min(maxFood, Food + stomachFraction * maxFood);
         }
 
-        private void OnCaughtFly(FlyCatch caught) => Food = Mathf.Min(maxFood, Food + foodPerFly * Traits.Get(Stat.FoodPerFly));
+        private void OnCaughtFly(FlyCatch caught)
+        {
+            int meals = caught.IsRare ? RareCatchBonus.Meals : 1;
+            Food = Mathf.Min(maxFood, Food + meals * foodPerFly * Traits.Get(Stat.FoodPerFly));
+        }
 
         private void Update()
         {

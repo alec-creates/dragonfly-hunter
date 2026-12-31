@@ -51,7 +51,7 @@ namespace DragonflyHunter.Tests.EditMode
         {
             float perFood = JuvenilePacing.GrowthPerFood(SpeciesId.Dragonfly, SceneGrowthToMolt);
             Assert.AreEqual(perFood, JuvenilePacing.GrowthForCatch(perFood, JuvenilePacing.StandardFoodGrowth), 1e-5f);
-            Assert.AreEqual(perFood * 1.4f, JuvenilePacing.GrowthForCatch(perFood, 14f), 1e-5f, "the armored beetle larva");
+            Assert.AreEqual(perFood * 1.4f, JuvenilePacing.GrowthForCatch(perFood, 14f), 1e-5f, "prey set to 14");
             Assert.AreEqual(0f, JuvenilePacing.GrowthForCatch(perFood, -3f));
         }
 
