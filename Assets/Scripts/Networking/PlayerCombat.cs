@@ -357,16 +357,6 @@ namespace DragonflyHunter.Networking
             if (local != null && line.Length > 0) local.Say(line, reason != MantisGrabRelease.Expired);
         }
 
-        /// <summary>Host: a mantis's latch killed this bug on its perch. Its player sees that it was a punish, not a plain bite.</summary>
-        public void NotifySnatchedOffPerch() => SnatchedOffPerchRpc();
-
-        [Rpc(SendTo.Owner)]
-        private void SnatchedOffPerchRpc()
-        {
-            if (local != null) local.Say("Snatched off your perch!", false);
-            if (RunState.Instance != null) RunState.Instance.RaiseFeedback(ThreatBeat.PerchAmbush);
-        }
-
         [Rpc(SendTo.Server)]
         private void DodgeRpc(RpcParams rpcParams = default)
         {
@@ -382,7 +372,8 @@ namespace DragonflyHunter.Networking
                 DropScaleDust(attacker, seconds);
             Publish();
             BugCombatant a = attacker.Vitals.State;
-            BittenRpc(result.Outcome, result.Damage, a.Species, a.IsPlayer, a.LineageId, attacker.Bug.Body.position);
+            BittenRpc(result.Outcome, result.Damage, a.Species, a.IsPlayer, a.LineageId, attacker.Bug.Body.position,
+                MarshSight.IsPerchSnatch(result, a.Species, bug));
         }
 
         public void OnBiteResolved(in BugStrikeResult result, ICombatBug target)
@@ -526,10 +517,13 @@ namespace DragonflyHunter.Networking
 
         [Rpc(SendTo.Owner)]
         private void BittenRpc(StrikeOutcome outcome, float damage, SpeciesId attacker, bool attackerIsPlayer,
-            int attackerLineage, Vector3 attackerPosition)
+            int attackerLineage, Vector3 attackerPosition, bool offPerch)
         {
             if (local != null)
-                local.HandleBitten(outcome, damage, attacker, attackerIsPlayer, attackerLineage, attackerPosition, transform.position);
+            {
+                local.HandleBitten(outcome, damage, attacker, attackerIsPlayer, attackerLineage, attackerPosition,
+                    transform.position, offPerch);
+            }
         }
     }
 }

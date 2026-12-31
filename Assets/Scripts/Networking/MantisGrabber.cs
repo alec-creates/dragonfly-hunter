@@ -218,12 +218,8 @@ namespace DragonflyHunter.Networking
             }
 
             BugStrikeResult latch = MarshStrikes.GrabDamage(combat, target, result.LatchDamage, true);
-            if (perched && latch.Eaten)
-            {
-                // After the kill's own messages, so these lines are the ones left on screen.
-                PerchSnatchRpc();
-                if (target is PlayerCombat snatched) snatched.NotifySnatchedOffPerch();
-            }
+            // After the kill's own messages, so this line is the one left on screen.
+            if (perched && latch.Eaten) PerchSnatchRpc();
             if (result.VictimKilled || latch.Eaten || !grab.IsHolding) return;
             victim = target;
             victimPlayer = target as PlayerCombat;

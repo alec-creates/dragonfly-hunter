@@ -347,10 +347,7 @@ namespace DragonflyHunter.Networking
             MantisGrabResult result = strike.Snatch(bug.Vitals.State, prey.Vitals.State, distance, MarshStrikes.Combat);
             if (result.Connected)
             {
-                BugStrikeResult latch = MarshStrikes.GrabDamage(bug, prey, result.LatchDamage, true);
-                // After the kill's own messages, so this line is the one left on screen.
-                if (latch.Eaten && prey is PlayerCombat online) online.NotifySnatchedOffPerch();
-                else if (latch.Eaten && prey is LocalPlayerBug offline) offline.NotifySnatchedOffPerch();
+                MarshStrikes.GrabDamage(bug, prey, result.LatchDamage, true);
             }
             else if (result.Miss == MantisGrabMiss.Absorbed || result.Miss == MantisGrabMiss.Evading)
             {
