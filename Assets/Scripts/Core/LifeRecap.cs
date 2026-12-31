@@ -20,13 +20,13 @@ namespace DragonflyHunter.Core
         public string Cause = "";
         /// <summary>One line of parts evolution, such as "Moth Lv 2: Night Vision Eyes unlocked". Empty on old saves.</summary>
         public string Progress = "";
-        /// <summary>True when the life ended by extracting from the marsh. Old saves load false.</summary>
+        /// <summary>
+        /// This and the next three are from saves made while a run could end by extracting. Nothing writes or shows them
+        /// now; they stay so those files load whole.
+        /// </summary>
         public bool Extracted;
-        /// <summary>The zone used, such as "Canopy Perch". Empty unless <see cref="Extracted"/>.</summary>
         public string ExtractedVia = "";
-        /// <summary>Gene Samples banked by the extraction.</summary>
         public int SamplesBanked;
-        /// <summary>Genes the extraction unlocked for the first time, comma separated. Empty on old saves.</summary>
         public string NewGenes = "";
         /// <summary>The species' name. Empty on old saves, like the rest of the permadeath card's lines below.</summary>
         public string Species = "";

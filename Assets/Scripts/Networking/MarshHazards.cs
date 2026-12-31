@@ -372,10 +372,7 @@ namespace DragonflyHunter.Networking
             if (local == null) local = FindAnyObjectByType<LocalCombat>();
             if (local == null) return;
             if (damage > 0f)
-            {
                 local.Say($"{name}  -{Mathf.RoundToInt(damage)}", false);
-                local.NotifyHurt();
-            }
             else if (!wasHeld && own.IsHeld) local.Say($"Stuck in a {name.ToLowerInvariant()}", false);
         }
 

@@ -1,6 +1,5 @@
 using DragonflyHunter.Adult;
 using DragonflyHunter.Core;
-using Unity.Collections;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -52,9 +51,6 @@ namespace DragonflyHunter.Networking
         // The mantis holding this bug (its network id), or NoHolder; and the escape so far, 0-255. Host-written.
         private readonly NetworkVariable<ulong> sharedHolder = new NetworkVariable<ulong>(NoHolder);
         private readonly NetworkVariable<byte> sharedEscape = new NetworkVariable<byte>(0);
-        // Gene Samples in the owner's abdomen, so every machine can light up a loaded bug.
-        private readonly NetworkVariable<byte> sharedSamples =
-            new NetworkVariable<byte>(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
         // The owner wears the marsh's apex crown (MarshTerritory), so nobody else claims it meanwhile.
         private readonly NetworkVariable<bool> sharedCrown =
             new NetworkVariable<bool>(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
@@ -97,9 +93,6 @@ namespace DragonflyHunter.Networking
 
         public IMarshBug Bug => bug;
         public BugVitals Vitals => vitals;
-
-        /// <summary>Gene Samples the owner carries, readable on every machine.</summary>
-        public int CarriedSamples => sharedSamples.Value;
 
         /// <summary>True while the owner holds the apex territory, readable on every machine.</summary>
         public bool WearsApexCrown => sharedCrown.Value;
@@ -184,65 +177,13 @@ namespace DragonflyHunter.Networking
             if (IsOwner) OwnerTick();
         }
 
-        // ---------- Gene Samples and Gene Pods ----------
-
-        /// <summary>Owner: publishes how many samples this bug carries.</summary>
-        public void SetCarriedSamples(int count)
-        {
-            if (!IsSpawned || !IsOwner) return;
-            byte value = (byte)Mathf.Clamp(count, 0, byte.MaxValue);
-            if (sharedSamples.Value != value) sharedSamples.Value = value;
-        }
+        // ---------- Apex territory ----------
 
         /// <summary>Owner: shares whether this player holds the apex territory. Repeats cost nothing.</summary>
         public void SetApexCrown(bool worn)
         {
             if (!IsSpawned || !IsOwner) return;
             if (sharedCrown.Value != worn) sharedCrown.Value = worn;
-        }
-
-        /// <summary>Owner: asks the host to drop <paramref name="sample"/> as a Gene Pod at <paramref name="position"/>.</summary>
-        public void RequestDropPod(in GeneSample sample, Vector3 position) =>
-            DropPodRpc(new FixedString64Bytes(sample.MutationId), new FixedString64Bytes(sample.SpeciesName), sample.BonusEp, position);
-
-        /// <summary>Owner: asks the host for pod <paramref name="podId"/>. Only the first claim on a pod wins.</summary>
-        public void RequestClaimPod(int podId) => ClaimPodRpc(podId);
-
-        [Rpc(SendTo.Server)]
-        private void DropPodRpc(FixedString64Bytes mutationId, FixedString64Bytes species, int bonusEp, Vector3 position)
-        {
-            GenePodField field = GenePodField.Find();
-            if (field == null || !GeneSample.TryCreate(mutationId.ToString(), species.ToString(), bonusEp, out GeneSample sample)) return;
-            int podId = field.HostAdd(sample, position);
-            if (podId > 0) PodSpawnedRpc(podId, mutationId, species, bonusEp, position);
-        }
-
-        [Rpc(SendTo.Everyone)]
-        private void PodSpawnedRpc(int podId, FixedString64Bytes mutationId, FixedString64Bytes species, int bonusEp, Vector3 position)
-        {
-            GenePodField field = GenePodField.Find();
-            if (field != null && GeneSample.TryCreate(mutationId.ToString(), species.ToString(), bonusEp, out GeneSample sample))
-                field.MirrorPut(podId, sample, position);
-        }
-
-        [Rpc(SendTo.Server)]
-        private void ClaimPodRpc(int podId)
-        {
-            GenePodField field = GenePodField.Find();
-            if (field == null || !field.HostTake(podId, out GenePodRecord pod)) return;
-            PodRemovedRpc(podId);
-            PodGrantedRpc(new FixedString64Bytes(pod.Sample.MutationId), new FixedString64Bytes(pod.Sample.SpeciesName), pod.Sample.BonusEp);
-        }
-
-        [Rpc(SendTo.Everyone)]
-        private void PodRemovedRpc(int podId) => GenePodField.Find()?.MirrorRemove(podId);
-
-        [Rpc(SendTo.Owner)]
-        private void PodGrantedRpc(FixedString64Bytes mutationId, FixedString64Bytes species, int bonusEp)
-        {
-            GenePodField field = GenePodField.Find();
-            if (field != null && GeneSample.TryCreate(mutationId.ToString(), species.ToString(), bonusEp, out GeneSample sample))
-                field.Granted(sample);
         }
 
         // ---------- Host ----------

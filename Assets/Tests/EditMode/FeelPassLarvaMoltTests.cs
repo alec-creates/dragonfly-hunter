@@ -198,11 +198,10 @@ namespace DragonflyHunter.Tests.EditMode
         }
 
         [Test]
-        public void KeenScentWidensPreyAndPodDetection()
+        public void KeenScentWidensPreyDetection()
         {
             HatchQuirk q = HatchQuirk.KeenScent;
             Assert.AreEqual(0.30f, HatchQuirk.StatBonus(q, Stat.TargetRange, PartCondition.None), 1e-5f);
-            Assert.AreEqual(1.30f, q.SenseScale, 1e-5f);
             Assert.AreEqual(1f, q.VitalityScale);
         }
 
@@ -236,7 +235,6 @@ namespace DragonflyHunter.Tests.EditMode
                     Assert.LessOrEqual(Mathf.Abs(bonus), 0.30f + 1e-5f, quirk.Name + " " + stat);
                 }
                 Assert.That(quirk.VitalityScale, Is.InRange(0.85f, 1.15f + 1e-5f), quirk.Name);
-                Assert.That(quirk.SenseScale, Is.InRange(1f, 1.3f + 1e-5f), quirk.Name);
             }
             Assert.AreEqual(0f, HatchQuirk.StatBonus(null, Stat.FlySpeed, PartCondition.None), "no quirk, no bonus");
         }
@@ -246,7 +244,6 @@ namespace DragonflyHunter.Tests.EditMode
         {
             // No session in an EditMode test: Traits reads neutral, so a quirk can never leak into a missing session.
             Assert.AreEqual(1f, Traits.VitalityScale);
-            Assert.AreEqual(1f, Traits.SenseScale);
         }
 
         // ---------- Molt transition ----------

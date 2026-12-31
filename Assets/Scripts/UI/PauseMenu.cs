@@ -12,7 +12,7 @@ namespace DragonflyHunter.UI
     /// The in-game menu on Esc (or gamepad Start while playing): Resume, Settings, Controls, Report a bug, Abandon Run
     /// (marsh only, <see cref="RunAbandon"/>), Leave Marsh.
     /// Report a bug bundles the playtest logs (<see cref="PlaytestProbe.CreateReport"/>) and opens the folder.
-    /// Abandon Run ends the life like a death without dropping Gene Pods; the recap then replaces this menu.
+    /// Abandon Run ends the life like a death; the recap then replaces this menu.
     /// Offline it pauses time; in an online marsh the world keeps running, so it only takes over the controls.
     /// It opens only when <see cref="ScreenFlow"/> has no other screen up, so never over the recap or Species Select.
     /// Leaving loads the main menu; the marsh's online panel leaves the session as it unloads.

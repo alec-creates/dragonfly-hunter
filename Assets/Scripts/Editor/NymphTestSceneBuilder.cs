@@ -145,7 +145,7 @@ namespace DragonflyHunter.EditorTools
                 patch.transform.localScale = new Vector3(NurseryRadius * 2f, 0.02f, NurseryRadius * 2f);
             }
 
-            // One of each rare gene carrier, on top of the common tadpoles.
+            // One of each rare prey, on top of the common tadpoles.
             RarePreyPrefabBuilder.AddNymphRareSpawners(root);
 
             // Predator with a square patrol route

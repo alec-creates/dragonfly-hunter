@@ -38,12 +38,6 @@ namespace DragonflyHunter.Core
         /// <summary>The juvenile HUD's molt bar label, such as "Molt 5/12" (food eaten of the food that fills the bar).</summary>
         public string MoltLabel => JuvenilePacing.ProgressLabel(Growth, GrowthToMolt, GrowthPerFood);
         public bool IsDead { get; private set; }
-
-        /// <summary>
-        /// Gene Samples carried this life. Kept through the molt, emptied by extracting or by dying (the marsh drops them
-        /// as Gene Pods before the next life starts), and cleared when a new life begins.
-        /// </summary>
-        public AbdomenLoot Abdomen { get; } = new AbdomenLoot();
         public string DeathCause { get; private set; }
 
         /// <summary>Predator hits this life stage can still survive (Thick Exoskeleton mutation).</summary>
@@ -131,13 +125,12 @@ namespace DragonflyHunter.Core
         public void Kill(string cause, bool shieldable = true) => ResolveKill(cause, shieldable, Vector3.zero, false);
 
         /// <summary>
-        /// Abandon Run: unbanked Gene Samples are dropped (no pods left behind), then the life ends like a death that no
-        /// shield stops, so the recap and Species Select follow. Returns false when the life is already over.
+        /// Abandon Run: the life ends like a death that no shield stops, so the recap and Species Select follow.
+        /// Returns false when the life is already over.
         /// </summary>
         public bool Abandon()
         {
             if (IsDead) return false;
-            RunAbandon.DropUnbankedSamples(Abdomen);
             ResolveKill(RunAbandon.Cause, false, Vector3.zero, false);
             return true;
         }
@@ -188,7 +181,6 @@ namespace DragonflyHunter.Core
             IsDead = false;
             DeathCause = null;
             Growth = 0f;
-            Abdomen.Clear();
             EvolutionPoints = GameSession.Exists ? GameSession.Instance.EvolutionPoints : 0;
             ShieldsLeft = Traits.ShieldsPerStage;
             invulnerableUntil = 0f;

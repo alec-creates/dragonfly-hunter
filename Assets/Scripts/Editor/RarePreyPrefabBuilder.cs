@@ -9,7 +9,7 @@ using static DragonflyHunter.EditorTools.SceneBuildUtils;
 namespace DragonflyHunter.EditorTools
 {
     /// <summary>
-    /// Builds the four rare prey prefabs that carry an unlockable gene, and the single-prey spawners
+    /// Builds the four rare prey prefabs (worth more than common prey), and the single-prey spawners
     /// the scene builders drop into NymphTest and MarshRun. Menu: Dragonfly Hunter > Build Rare Prey Prefabs.
     /// Safe to run again: it overwrites the prefabs and materials it made before, keeping their GUIDs.
     /// </summary>
@@ -79,7 +79,7 @@ namespace DragonflyHunter.EditorTools
                 mandible.transform.localScale = new Vector3(0.05f, 0.05f, 0.18f);
             }
 
-            AddGene(root, EvolutionCatalog.ChitinPlatingId, "Armored Beetle Larva");
+            MarkRare(root, "Armored Beetle Larva");
             return SavePrefab(root, "ArmoredBeetleLarva").GetComponent<Prey>();
         }
 
@@ -116,7 +116,7 @@ namespace DragonflyHunter.EditorTools
                 e.transform.localScale = Vector3.one * 0.06f;
             }
 
-            AddGene(root, EvolutionCatalog.JetFinId, "Swift Minnow");
+            MarkRare(root, "Swift Minnow");
             return SavePrefab(root, "SwiftMinnow").GetComponent<Prey>();
         }
 
@@ -149,7 +149,7 @@ namespace DragonflyHunter.EditorTools
             }
             AddWings(root, wing, 0.45f, 0.12f, 0.05f, 26f, 35f);
 
-            AddGene(root, EvolutionCatalog.TurboWingsId, "Speedy Horsefly");
+            MarkRare(root, "Speedy Horsefly");
             return SavePrefab(root, "SpeedyHorsefly").GetComponent<FlyPrey>();
         }
 
@@ -186,7 +186,7 @@ namespace DragonflyHunter.EditorTools
             glowLight.shadows = LightShadows.None;
             SetRef(motion, "glowLight", glowLight);
 
-            AddGene(root, EvolutionCatalog.LuminousSightId, "Glowing Moth");
+            MarkRare(root, "Glowing Moth");
             return SavePrefab(root, "GlowingMoth").GetComponent<FlyPrey>();
         }
 
@@ -250,11 +250,9 @@ namespace DragonflyHunter.EditorTools
             so.ApplyModifiedPropertiesWithoutUndo();
         }
 
-        private static void AddGene(GameObject root, string mutationId, string speciesName)
+        private static void MarkRare(GameObject root, string speciesName)
         {
-            var gene = root.AddComponent<RarePreyGene>();
-            var so = new SerializedObject(gene);
-            so.FindProperty("mutationId").stringValue = mutationId;
+            var so = new SerializedObject(root.AddComponent<RarePreyGene>());
             so.FindProperty("speciesName").stringValue = speciesName;
             so.ApplyModifiedPropertiesWithoutUndo();
         }

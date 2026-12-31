@@ -5,22 +5,19 @@ namespace DragonflyHunter.UI
 {
     /// <summary>
     /// Screens shared by every scene, drawn over the HUDs: the short recap card after a life ends (death or eggs laid),
-    /// the rare-gene discovery toast, and the shield flash.
+    /// the rare catch callout, and the shield flash.
     /// The recap draws only while <see cref="ScreenFlow"/> says it is the screen up. Created automatically and kept
     /// across scene loads. IMGUI so the cards need no scene wiring.
     /// </summary>
     public class RunScreens : MonoBehaviour
     {
-        private const float DiscoveryToastSeconds = 4.5f;
         private const float RareCatchToastSeconds = 2.3f;
 
         private GUIStyle title;
         private GUIStyle toastStyle;
-        private GUIStyle toastQuietStyle;
         private bool listening;
         private string toastText;
         private float toastUntil;
-        private bool toastIsFirst;
         private readonly UiNav recapNav = new UiNav();
         private float recapShownAt = -1f;
 
@@ -36,14 +33,14 @@ namespace DragonflyHunter.UI
         {
             TrackRecapScreen();
             if (listening || !GameSession.Exists) return;
-            GameSession.Instance.OnGeneDiscovered += HandleGeneDiscovered;
+            GameSession.Instance.RareCaught += HandleRareCaught;
             listening = true;
         }
 
         private void OnDestroy()
         {
             if (!listening || !GameSession.Exists) return;
-            GameSession.Instance.OnGeneDiscovered -= HandleGeneDiscovered;
+            GameSession.Instance.RareCaught -= HandleRareCaught;
             listening = false;
         }
 
@@ -61,7 +58,7 @@ namespace DragonflyHunter.UI
             if (session.Screens.Current == MenuScreen.Recap) DrawRecap(session);
 
             if (run != null && Time.unscaledTime - run.LastShieldTime < 1.5f) DrawShieldFlash(run);
-            DrawDiscoveryToast();
+            DrawRareCatchToast();
         }
 
         // ---------- Recap ----------
@@ -98,10 +95,8 @@ namespace DragonflyHunter.UI
             bool hasCause = died && !string.IsNullOrEmpty(recap.Cause);
             bool hasLife = !string.IsNullOrEmpty(recap.Species);
             bool hasProgress = !string.IsNullOrEmpty(recap.Progress);
-            bool hasNewGenes = recap.Extracted && !string.IsNullOrEmpty(recap.NewGenes);
             float row = UiTheme.S(34f);
-            int rows = 2 + (hasLife ? 4 : 0) + (recap.TerritoryHeld ? 1 : 0) + (hasCause ? 1 : 0)
-                       + (recap.Extracted ? 2 : 0) + (hasNewGenes ? 1 : 0);
+            int rows = 2 + (hasLife ? 4 : 0) + (recap.TerritoryHeld ? 1 : 0) + (hasCause ? 1 : 0);
 
             float pad = UiTheme.S(40f);
             float buttonHeight = UiTheme.S(50f);
@@ -119,7 +114,7 @@ namespace DragonflyHunter.UI
 
             GUI.Label(new Rect(x, y, w, UiTheme.S(20f)), "GENERATION " + recap.Generation, UiTheme.Small);
             y += UiTheme.S(22f);
-            GUI.Label(new Rect(x, y, w, UiTheme.S(40f)), died ? "Life ended" : recap.Extracted ? "Extracted" : "Generation complete", UiTheme.Heading);
+            GUI.Label(new Rect(x, y, w, UiTheme.S(40f)), died ? "Life ended" : "Generation complete", UiTheme.Heading);
             y += UiTheme.S(44f);
             UiTheme.Divider(x, y + UiTheme.S(8f), w);
             y += UiTheme.S(28f);
@@ -132,12 +127,6 @@ namespace DragonflyHunter.UI
                 RecapRow(x, ref y, w, row, "Longest kill streak", recap.LongestStreak.ToString(), UiTheme.Text);
             }
             if (recap.TerritoryHeld) RecapRow(x, ref y, w, row, "Apex territory", "Defended", UiTheme.Accent);
-            if (recap.Extracted)
-            {
-                RecapRow(x, ref y, w, row, "Way out", recap.ExtractedVia, UiTheme.Text);
-                RecapRow(x, ref y, w, row, "Gene Samples banked", recap.SamplesBanked.ToString(), UiTheme.Text);
-            }
-            if (hasNewGenes) RecapRow(x, ref y, w, row, "New genes", recap.NewGenes, UiTheme.Accent);
             RecapRow(x, ref y, w, row, "Hunts", recap.Hunts.ToString(), UiTheme.Text);
             RecapRow(x, ref y, w, row, "Time survived", Clock(recap.SecondsAlive), UiTheme.Text);
             if (hasCause) RecapRow(x, ref y, w, row, "Cause of death", recap.Cause, UiTheme.Danger);
@@ -175,23 +164,20 @@ namespace DragonflyHunter.UI
 
         // ---------- Pieces ----------
 
-        private void HandleGeneDiscovered(GeneDiscovery discovery)
+        private void HandleRareCaught(string species)
         {
-            toastIsFirst = discovery.IsFirstDiscovery;
-            toastText = discovery.IsFirstDiscovery
-                ? $"NEW GENE UNLOCKED: {discovery.GeneName} — added to evolution pool! (+{discovery.BonusEp} EP)"
-                : $"RARE CATCH: {discovery.SpeciesName} (+{discovery.BonusEp} EP)";
-            toastUntil = Time.unscaledTime + (discovery.IsFirstDiscovery ? DiscoveryToastSeconds : RareCatchToastSeconds);
+            toastText = "RARE CATCH: " + species;
+            toastUntil = Time.unscaledTime + RareCatchToastSeconds;
         }
 
-        private void DrawDiscoveryToast()
+        private void DrawRareCatchToast()
         {
             if (string.IsNullOrEmpty(toastText) || Time.unscaledTime >= toastUntil) return;
 
             float remain = toastUntil - Time.unscaledTime;
             float alpha = remain < 0.45f ? remain / 0.45f : 1f;
-            float width = toastIsFirst ? Mathf.Min(940f, Screen.width - 32f) : Mathf.Min(560f, Screen.width - 80f);
-            float height = toastIsFirst ? 72f : 40f;
+            float width = Mathf.Min(560f, Screen.width - 80f);
+            const float height = 40f;
             float x = (Screen.width - width) * 0.5f;
             const float y = 16f;
 
@@ -199,20 +185,12 @@ namespace DragonflyHunter.UI
             Color previous = GUI.color;
             GUI.depth = -80;
 
-            GUI.color = toastIsFirst
-                ? new Color(0.12f, 0.07f, 0.02f, 0.92f * alpha)
-                : new Color(0.05f, 0.07f, 0.04f, 0.82f * alpha);
+            GUI.color = new Color(0.05f, 0.07f, 0.04f, 0.82f * alpha);
             GUI.DrawTexture(new Rect(x - 3f, y - 3f, width + 6f, height + 6f), Texture2D.whiteTexture);
-
-            GUI.color = toastIsFirst
-                ? new Color(1f, 0.78f, 0.22f, 0.96f * alpha)
-                : new Color(0.45f, 0.62f, 0.32f, 0.92f * alpha);
+            GUI.color = new Color(0.45f, 0.62f, 0.32f, 0.92f * alpha);
             GUI.DrawTexture(new Rect(x, y, width, height), Texture2D.whiteTexture);
-
-            GUI.color = toastIsFirst
-                ? new Color(0.16f, 0.08f, 0.02f, alpha)
-                : new Color(0.95f, 0.98f, 0.9f, alpha);
-            GUI.Label(new Rect(x + 16f, y + 4f, width - 32f, height - 8f), toastText, toastIsFirst ? toastStyle : toastQuietStyle);
+            GUI.color = new Color(0.95f, 0.98f, 0.9f, alpha);
+            GUI.Label(new Rect(x + 16f, y + 4f, width - 32f, height - 8f), toastText, toastStyle);
 
             GUI.color = previous;
             GUI.depth = previousDepth;
@@ -234,13 +212,6 @@ namespace DragonflyHunter.UI
         {
             title ??= new GUIStyle(GUI.skin.label) { fontSize = 34, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, wordWrap = true };
             toastStyle ??= new GUIStyle(GUI.skin.label)
-            {
-                fontSize = 22,
-                fontStyle = FontStyle.Bold,
-                alignment = TextAnchor.MiddleCenter,
-                wordWrap = true,
-            };
-            toastQuietStyle ??= new GUIStyle(GUI.skin.label)
             {
                 fontSize = 16,
                 fontStyle = FontStyle.Bold,

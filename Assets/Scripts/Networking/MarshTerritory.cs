@@ -11,7 +11,7 @@ namespace DragonflyHunter.Networking
     /// ticks this life's hold, shows the ring (<see cref="TerritoryRing"/>) and the badge (<see cref="TerritoryHUD"/>), and
     /// counts a finished defense toward the bloodline. Each machine judges only its own player and shares one flag,
     /// <see cref="PlayerCombat.WearsApexCrown"/>, which is how the others know the crown is taken. A defense does not end
-    /// the life: extraction and eggs stay the only ways to finish one. Nothing happens in the Arena. Created automatically
+    /// the life: laying eggs is the only way to finish one. Nothing happens in the Arena. Created automatically
     /// and kept across scene loads.
     /// </summary>
     public sealed class MarshTerritory : MonoBehaviour

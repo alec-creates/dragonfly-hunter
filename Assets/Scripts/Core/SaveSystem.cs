@@ -93,7 +93,7 @@ namespace DragonflyHunter.Core
         public int GeneticMemory;
         public int BestGeneration;
         /// <summary>
-        /// Rare mutation ids discovered by eating rare prey. Survives lineage death.
+        /// Rare mutation ids unlocked by an older version. Nothing adds to it now. Survives lineage death.
         /// Older lineage.json files omit this; load treats a missing list as empty.
         /// </summary>
         public List<string> UnlockedGenes = new List<string>();

@@ -52,21 +52,6 @@ namespace DragonflyHunter.Tests.EditMode
         }
 
         [Test]
-        public void DropsUnbankedSamplesWithoutTouchingBankedGenes()
-        {
-            SaveData save = MidRunSave();
-            var abdomen = new AbdomenLoot();
-            Assert.IsTrue(GeneSample.TryCreate(EvolutionCatalog.ChitinPlatingId, "", 8, out GeneSample sample));
-            Assert.AreEqual(LootCollectResult.Carried, abdomen.Collect(sample));
-
-            Assert.AreEqual(1, RunAbandon.DropUnbankedSamples(abdomen));
-            Assert.IsTrue(abdomen.IsEmpty);
-            Assert.AreEqual(0, RunAbandon.DropUnbankedSamples(abdomen), "Nothing left to drop.");
-            Assert.AreEqual(0, RunAbandon.DropUnbankedSamples(null));
-            CollectionAssert.AreEqual(new[] { EvolutionCatalog.ChitinPlatingId }, save.UnlockedGenes);
-        }
-
-        [Test]
         public void EndingTheLineageKeepsBankedGenesAccountAndLoadoutsAndNeedsASpeciesAgain()
         {
             SaveData save = MidRunSave();
@@ -103,7 +88,6 @@ namespace DragonflyHunter.Tests.EditMode
             for (int i = 0; i < before.Length; i++) contents[i] = File.ReadAllText(before[i]);
 
             SaveData save = MidRunSave();
-            RunAbandon.DropUnbankedSamples(new AbdomenLoot());
             LineageEnd.Apply(save, GameSession.MemoryPerGeneration, GameSession.MaxStartingBonus, out _);
 
             string[] after = Directory.GetFiles(root, "*", SearchOption.AllDirectories);

@@ -134,7 +134,7 @@ namespace DragonflyHunter.EditorTools
             MakeFlySpawner(flyPrefab, -10f);
             MakeFlySpawner(flyPrefab, 45f);
 
-            // One of each rare gene carrier, anywhere along the route, on top of the common flies.
+            // One of each rare prey, anywhere along the route, on top of the common flies.
             RarePreyPrefabBuilder.AddAdultRareSpawners(new Vector3(0f, 4f, -10f), new Vector3(HalfWidth - 8f, 3f, 80f));
 
             // Birds visit now and then (BirdPacing), circle over a flying player, warn, dive and leave.

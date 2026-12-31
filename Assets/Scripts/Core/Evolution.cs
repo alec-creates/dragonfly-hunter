@@ -78,7 +78,7 @@ namespace DragonflyHunter.Core
 
     /// <summary>
     /// A trait offered between generations. One of three is picked each time.
-    /// Rare genes stay out of that offer until their prey is eaten.
+    /// Rare genes stay out of that offer unless an older save unlocked them.
     /// </summary>
     public class MutationDefinition
     {
@@ -90,9 +90,9 @@ namespace DragonflyHunter.Core
         public int Shields;
         /// <summary>Build-defining behaviour, separate from the percentage modifiers.</summary>
         public MutationHook Hook;
-        /// <summary>When true, the mutation offer skips this until <see cref="GameSession.UnlockGene"/>.</summary>
+        /// <summary>When true, the mutation offer skips this unless it is in <see cref="SaveData.UnlockedGenes"/>.</summary>
         public bool RequiresUnlock;
-        /// <summary>Prey that teaches this gene. Empty unless <see cref="RequiresUnlock"/> is set.</summary>
+        /// <summary>Prey this gene is named after. Empty unless <see cref="RequiresUnlock"/> is set.</summary>
         public string SourceSpecies;
         /// <summary>Life stage of <see cref="SourceSpecies"/>.</summary>
         public PreyStage SourceStage;
@@ -151,7 +151,7 @@ namespace DragonflyHunter.Core
         /// <summary>Bonus EP when Reed Ambush catches a tadpole from cover.</summary>
         public const int ReedAmbushBonusEp = 4;
 
-        // Rare-prey genes. Part B puts these ids on RarePreyGene; the strings are the save keys.
+        // Rare genes. The strings are the save keys.
         public const string ChitinPlatingId = "chitin_plating";
         public const string JetFinId = "jet_fin";
         public const string TurboWingsId = "turbo_wings";
@@ -296,17 +296,6 @@ namespace DragonflyHunter.Core
             },
         };
 
-        public static int UnlockableCount
-        {
-            get
-            {
-                int count = 0;
-                for (int i = 0; i < Mutations.Length; i++)
-                    if (Mutations[i].RequiresUnlock) count++;
-                return count;
-            }
-        }
-
         public static PartDefinition GetPart(BodyPart part) => Parts[(int)part];
 
         public static MutationDefinition GetMutation(string id)
@@ -376,9 +365,6 @@ namespace DragonflyHunter.Core
 
         /// <summary>The adult's vitality scale from this life's <see cref="HatchQuirk"/>: 1 with none, and always 1 in the Arena.</summary>
         public static float VitalityScale => CurrentQuirk?.VitalityScale ?? 1f;
-
-        /// <summary>How far this life senses things it does not target (Gene Pods), from its <see cref="HatchQuirk"/>.</summary>
-        public static float SenseScale => CurrentQuirk?.SenseScale ?? 1f;
 
         private static HatchQuirk CurrentQuirk =>
             GameSession.Exists && !GameSession.Instance.InArena ? GameSession.Instance.HatchQuirk : null;

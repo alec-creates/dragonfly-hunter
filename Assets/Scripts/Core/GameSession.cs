@@ -8,7 +8,7 @@ namespace DragonflyHunter.Core
 {
     /// <summary>
     /// Lives across scene loads and owns the run as a whole: the lineage (generation, banked EP,
-    /// body part tiers, mutations, history), rare genes discovered across lineages, the moves
+    /// body part tiers, mutations, history), the moves
     /// between phases (molt, lay eggs, death), evolution between generations, and saving.
     /// In a scene with a <see cref="LiveMarsh"/> every move happens in place (no scene load); the
     /// nymph and flight sandboxes without one still load the next scene.
@@ -412,7 +412,7 @@ namespace DragonflyHunter.Core
         }
 
         /// <summary>
-        /// The life in play finished something worth remembering: its eggs, an extraction, or the apex territory's defense.
+        /// The life in play finished something worth remembering: its eggs or the apex territory's defense.
         /// Counts once per life and only as an Apex Elder. A death never calls this. <paramref name="unlocked"/> is the new
         /// morph, or null when there was none left to unlock.
         /// </summary>
@@ -669,85 +669,13 @@ namespace DragonflyHunter.Core
             return true;
         }
 
-        // ---------- Rare genes ----------
+        // ---------- Rare prey ----------
 
-        /// <summary>
-        /// Raised when a rare prey is caught. Repeats set <see cref="GeneDiscovery.IsFirstDiscovery"/> false
-        /// so the toast can shrink. The gene is already saved when the flag is true.
-        /// </summary>
-        public event Action<GeneDiscovery> OnGeneDiscovered;
+        /// <summary>The local player caught a rare prey, by name. The run screens draw the callout.</summary>
+        public event Action<string> RareCaught;
 
-        public int TotalUnlockableGenes => EvolutionCatalog.UnlockableCount;
-
-        public int UnlockedGeneCount
-        {
-            get
-            {
-                int count = 0;
-                for (int i = 0; i < EvolutionCatalog.Mutations.Length; i++)
-                {
-                    MutationDefinition mutation = EvolutionCatalog.Mutations[i];
-                    if (mutation.RequiresUnlock && IsGeneUnlocked(mutation.Id)) count++;
-                }
-                return count;
-            }
-        }
-
-        public bool IsGeneUnlocked(string mutationId)
-        {
-            if (string.IsNullOrEmpty(mutationId) || save.UnlockedGenes == null) return false;
-            for (int i = 0; i < save.UnlockedGenes.Count; i++)
-                if (save.UnlockedGenes[i] == mutationId) return true;
-            return false;
-        }
-
-        /// <summary>
-        /// Records a rare gene for every future lineage. Returns true only the first time this id is discovered.
-        /// Unknown ids and ordinary mutations are ignored.
-        /// </summary>
-        public bool UnlockGene(string mutationId)
-        {
-            if (string.IsNullOrEmpty(mutationId)) return false;
-            MutationDefinition mutation = EvolutionCatalog.GetMutation(mutationId);
-            if (mutation == null || !mutation.RequiresUnlock) return false;
-            if (IsGeneUnlocked(mutationId)) return false;
-
-            if (save.UnlockedGenes == null) save.UnlockedGenes = new List<string>();
-            save.UnlockedGenes.Add(mutationId);
-            Persist();
-            return true;
-        }
-
-        // ---------- Extraction ----------
-
-        /// <summary>
-        /// Set by the marsh's extraction glue while this run has extraction zones: rare prey then fill the abdomen with
-        /// Gene Samples instead of unlocking genes on the spot.
-        /// </summary>
-        public bool CarriesGeneSamples { get; set; }
-
-        /// <summary>
-        /// The player held an extraction zone to the end: bank <paramref name="samples"/> into the Gene Vault (their EP
-        /// with them), end the run as a finished generation, and fill the recap with the extraction. Returns null when a
-        /// run end is already under way.
-        /// </summary>
-        public GeneBankResult Extract(ExtractionZoneKind zone, IReadOnlyList<GeneSample> samples)
-        {
-            if (GenerationComplete || IsTransitioning) return null;
-            GeneBankResult bank = GeneVault.Bank(save, samples);
-            CompleteGeneration(bank.BonusEp);
-            LifeRecap recap = save.Recap;
-            recap.Extracted = true;
-            recap.ExtractedVia = ExtractionZoneRules.Name(zone);
-            recap.SamplesBanked = bank.Banked;
-            recap.NewGenes = string.Join(", ", bank.NewGeneNames);
-            Persist();
-            for (int i = 0; i < bank.Discoveries.Count; i++) RaiseGeneDiscovered(bank.Discoveries[i]);
-            return bank;
-        }
-
-        /// <summary>RarePreyGene calls this after a catch. Listeners draw the discovery toast.</summary>
-        public void RaiseGeneDiscovered(GeneDiscovery discovery) => OnGeneDiscovered?.Invoke(discovery);
+        /// <summary><see cref="RarePreyGene"/> calls this after a catch.</summary>
+        public void RaiseRareCaught(string speciesName) => RareCaught?.Invoke(speciesName);
 
         // ---------- Generation history and mutation offers ----------
 
@@ -779,7 +707,7 @@ namespace DragonflyHunter.Core
             if (offer == null) return;
             for (int i = offer.Count - 1; i >= 0; i--)
             {
-                // Drop owned cards, unknown ids, and rare genes this save has not discovered yet.
+                // Drop owned cards, unknown ids, and rare genes this save has not unlocked.
                 if (!IsInMutationPool(offer[i])) offer.RemoveAt(i);
             }
         }
@@ -791,6 +719,9 @@ namespace DragonflyHunter.Core
             if (mutation == null) return false;
             return !mutation.RequiresUnlock || IsGeneUnlocked(id);
         }
+
+        // Rare genes can no longer be unlocked; an older save keeps the ones it has.
+        private bool IsGeneUnlocked(string id) => save.UnlockedGenes != null && save.UnlockedGenes.Contains(id);
 
         private bool OwnsMutation(string id)
         {

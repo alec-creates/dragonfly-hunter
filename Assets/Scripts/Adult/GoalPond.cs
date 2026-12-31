@@ -45,13 +45,16 @@ namespace DragonflyHunter.Adult
 
         private void OnTriggerEnter(Collider other)
         {
-            if (other.GetComponentInParent<DragonflyController>() != null) PlayerInside = true;
+            if (IsPlayer(other)) PlayerInside = true;
         }
 
         private void OnTriggerExit(Collider other)
         {
-            if (other.GetComponentInParent<DragonflyController>() != null) PlayerInside = false;
+            if (IsPlayer(other)) PlayerInside = false;
         }
+
+        // Online every player's dragonfly has a controller here: only the bound one may lay this machine's eggs.
+        private bool IsPlayer(Collider other) => catcher != null && other.GetComponentInParent<DragonflyCatcher>() == catcher;
 
         private void Update()
         {
