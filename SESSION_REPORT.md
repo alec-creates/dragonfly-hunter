@@ -43,11 +43,13 @@ Every pass was reviewed separately before it landed, and review findings were fi
 
 **Prey.** Easy flies hold long straight lines, moths and the horsefly weave on a steady 1.5 s beat, and rivals sidestep a dash. Fly supply grows with the number of dragonflies, up to 48. In a simulation, flight time spent more than 8 s from any bug fell from 27% to 5%.
 
+**Rare prey.** A rare fly now fills the stomach like two flies and gives 8 extra growth points. A rare juvenile prey counts as two meals toward the molt.
+
 **Life.** The day loops every 9 minutes and nights raise bird threat to half its old peak. An average dragonfly should reach Prime in about 6 minutes and Apex in about 16. An Apex Elder can leave the territory for up to 10 s per trip without losing it. The recap shows stage, bloodline and new morphs, then the next life starts in under a second. A finished life can no longer be killed by a late hit.
 
 **Scenes and prefabs.** No scene changed. `NpcDragonfly`, `NpcMantis` and `NpcMoth` each lost one component whose script was cut (`NpcPartLooks`).
 
-**Online.** `NetworkBuild.ProtocolRevision` is new and now 3. It keeps older builds out of a marsh they would misread.
+**Online.** `NetworkBuild.ProtocolRevision` is new and now 3. It keeps older builds out of a marsh they would misread. When two players reach the same fly together, only the first one the host hears from is fed; the other sees "Missed".
 
 ## Switches
 
@@ -110,13 +112,14 @@ Both reset to off at each Play.
 **Everything else**
 - Screen layout at 720p and 4K: stamina bar, territory badge, dive warning, controls list.
 - Hit-stop strength, crunch volume, and Screen Shake at 0%.
+- Is the gold flash on a kill clear, and is rare prey worth chasing?
+- Holding the center circle as a dragonfly: is there enough food in reach of a 10 s trip?
 - Does the recap's 0.6 s guard feel slow?
 - A host and a client on two machines: catches, grabs, pounce sound, time of day.
 
 ## Known gaps
 
 - The time of day jumps when you start or leave an online marsh.
-- Two players who reach the same fly at the same moment can both be credited. This is older than this pass.
 - The itch page and friend guide still describe the old game. Rewrite them before the next upload.
 
 ## Next
