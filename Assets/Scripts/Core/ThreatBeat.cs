@@ -14,7 +14,6 @@ namespace DragonflyHunter.Core
         FlyCatch,
         HuskBurst,
         ReedAmbush,
-        ClutchHeat,
         RareCatch,
         /// <summary>A mantis killed this perched dragonfly with one latch. The mantis gets <see cref="BugKill"/>.</summary>
         PerchAmbush,

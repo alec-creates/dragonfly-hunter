@@ -98,7 +98,6 @@ namespace DragonflyHunter.UI
 
             DrawGoal();
             DrawBirdWarning();
-            DrawBirdsStirred();
 
             DrawQuickTestBadge(label);
 
@@ -186,27 +185,6 @@ namespace DragonflyHunter.UI
             DrawBar(new Rect(20, y, 220, 6), life.Growth.Progress, UiTheme.Accent);
             GUI.Label(new Rect(248, y - 10, 160, 26), GrowthLifecycle.NameOf(life.Growth.Stage));
             y += 20;
-        }
-
-        private void DrawBirdsStirred()
-        {
-            if (goal == null || catcher == null || !goal.WellFed) return;
-            if (AnyBirdDiving()) return;
-            int extra = ClutchBonus.ExtraFlies(catcher.CatchCount, goal.FliesNeeded);
-            if (extra <= 0) return;
-            if (RunState.Instance == null || !RunState.Instance.FeedbackFresh(ThreatBeat.ClutchHeat, 0.9f)) return;
-
-            Color old = GUI.color;
-            GUI.color = new Color(1f, 0.45f, 0.2f);
-            GUI.Label(new Rect(0, Screen.height * 0.22f, Screen.width, 36), "THE BIRDS ARE STIRRED UP", warning);
-            GUI.color = old;
-        }
-
-        private bool AnyBirdDiving()
-        {
-            for (int i = 0; i < birds.Length; i++)
-                if (birds[i] != null && birds[i].IsDiving) return true;
-            return false;
         }
 
         internal static void DrawQuickTestBadge(GUIStyle style)
