@@ -231,7 +231,8 @@ namespace DragonflyHunter.Networking
             if (mantis == null) return true; // An NPC mantis never leaps.
             MantisController body = mantis.Controller;
             bool pouncing = body.IsPouncing;
-            flight.Tick(pouncing, mantis.HoldsGlide, body.Velocity.y, step);
+            // The glide key is also the pounce key: held by a mantis whose wings cannot glide, it means nothing.
+            flight.Tick(pouncing, mantis.HoldsGlide && body.Locomotion.CanGlide, body.Velocity.y, step);
             bool airborne = body.Simulates ? body.Locomotion.IsAirborne : flight.IsAirborne;
             leap.Tick(pouncing, airborne, step);
             return !airborne;

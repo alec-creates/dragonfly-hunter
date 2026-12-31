@@ -54,9 +54,15 @@ namespace DragonflyHunter.Adult
             bodyRotation = body;
         }
 
-        /// <summary>The wings come out crumpled against the body and stretch to full size over <paramref name="seconds"/>.</summary>
+        /// <summary>The wings come out crumpled against the body and stretch to full size over <paramref name="seconds"/>. None opens them at once.</summary>
         public void Unfurl(float seconds)
         {
+            if (seconds <= 0f)
+            {
+                unfurling = false;
+                Stretch(1f);
+                return;
+            }
             unfurlSeconds = Mathf.Max(0.01f, seconds);
             unfurlStarted = Time.time;
             unfurling = true;
