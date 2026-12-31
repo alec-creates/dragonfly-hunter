@@ -99,9 +99,9 @@ namespace DragonflyHunter.Adult
 
         private static bool InArena => GameSession.Exists && GameSession.Instance.InArena;
 
-        private void OnCaughtFly(int ep)
+        private void OnCaughtFly(FlyCatch caught)
         {
-            if (IsPlayedHere) LocalAdultLife?.RecordCatch(dragonfly.IsIntercepting);
+            if (IsPlayedHere) LocalAdultLife?.RecordCatch(caught.OnIntercept);
         }
 
         private void ShowStage(float target)

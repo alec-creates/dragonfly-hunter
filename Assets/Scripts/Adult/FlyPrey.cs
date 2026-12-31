@@ -12,7 +12,8 @@ namespace DragonflyHunter.Adult
     /// tier, which a fair prediction nearly always catches. Its velocity is public so the lead indicator can predict where it
     /// will be. Trickier prey moves itself (Use Custom Movement).
     /// In a network session the host moves every fly; clients only display it (a NetworkTransform carries the motion),
-    /// work out its velocity from that motion, and ask the host to remove a fly they catch.
+    /// work out its velocity from that motion, and ask the host for a fly they catch. The fly vanishes at once there, but
+    /// it feeds the catcher only when the host answers that nobody else had it first.
     /// A new fly grows in from nothing on every machine instead of popping into view. Hazard plants can hold a fly
     /// (a sundew) or eat it (a snap trap) where the world is decided.
     /// </summary>
@@ -57,6 +58,9 @@ namespace DragonflyHunter.Adult
         private RarePreyGene rareGene;
         private float legTimer;
         private bool isCaught;
+        // On a client: who caught this fly and how, until the host answers.
+        private DragonflyCatcher claimant;
+        private bool claimedOnIntercept;
         private Vector3 lastPosition;
         private float holdLeft;
         private Vector3 fullScale = Vector3.one;
@@ -221,39 +225,75 @@ namespace DragonflyHunter.Adult
         }
 
         /// <summary>Flies and NPC moths are fair game for a dragonfly. Other hunters leave them alone.</summary>
-        public int TryCatch(SpeciesId hunter, Vector3 hunterPosition) =>
-            hunter == SpeciesId.Dragonfly ? GetCaught() : -1;
-
-        /// <summary>Called by <see cref="DragonflyCatcher"/>. Returns the EP awarded, including a rare-gene bonus.</summary>
-        public int GetCaught()
+        public bool TryCatch(SpeciesId hunter, Vector3 hunterPosition)
         {
-            if (isCaught) return 0;
+            if (hunter != SpeciesId.Dragonfly || isCaught) return false;
             isCaught = true;
-            int ep = EvolutionPoints;
-            if (RunState.Instance != null) RunState.Instance.AddCatch(ep, 0f);
-            if (rareGene != null) ep += rareGene.NotifyCaught();
-
             if (IsRemoteCopy)
             {
                 // Hide it now so the catch feels instant; the host's despawn removes it shortly after.
-                RequestRemovalRpc();
+                RequestCatchRpc();
                 gameObject.SetActive(false);
-                return ep;
+                return true;
             }
 
             Caught?.Invoke(this);
             NetSession.Remove(gameObject);
-            return ep;
+            return true;
+        }
+
+        /// <summary>
+        /// Pays <paramref name="catcher"/> for the catch it just made: at once where the world is decided, and on a client
+        /// when the host confirms it.
+        /// </summary>
+        public void Credit(DragonflyCatcher catcher, bool onIntercept)
+        {
+            if (IsRemoteCopy)
+            {
+                claimant = catcher;
+                claimedOnIntercept = onIntercept;
+                return;
+            }
+            Pay(catcher, onIntercept);
+        }
+
+        private void Pay(DragonflyCatcher catcher, bool onIntercept)
+        {
+            if (RunState.Instance != null)
+            {
+                // The catcher can die while the host's answer is on its way: the life is over and its recap is written.
+                if (RunState.Instance.IsDead) return;
+                RunState.Instance.AddCatch(EvolutionPoints, 0f);
+            }
+            if (rareGene != null) rareGene.NotifyCaught();
+            catcher.TakeCredit(new FlyCatch(onIntercept, IsRare));
         }
 
         [Rpc(SendTo.Server)]
-        private void RequestRemovalRpc()
+        private void RequestCatchRpc(RpcParams rpcParams = default)
         {
-            // Two players can reach the same fly in the same moment; the first request wins.
+            // Two players can reach the same fly in the same moment; the first request wins and the other gets no answer.
             if (isCaught) return;
             isCaught = true;
+            // Sent before the despawn on the same reliable channel, so the fly is still there to hear it.
+            CatchConfirmedRpc(RpcTarget.Single(rpcParams.Receive.SenderClientId, RpcTargetUse.Temp));
             Caught?.Invoke(this);
             NetSession.Remove(gameObject);
+        }
+
+        [Rpc(SendTo.SpecifiedInParams)]
+        private void CatchConfirmedRpc(RpcParams rpcParams)
+        {
+            DragonflyCatcher catcher = claimant;
+            claimant = null;
+            if (catcher != null) Pay(catcher, claimedOnIntercept);
+        }
+
+        public override void OnNetworkDespawn()
+        {
+            // Gone without an answer: somebody else had it first.
+            if (claimant != null) claimant.LoseCatch();
+            claimant = null;
         }
     }
 }
