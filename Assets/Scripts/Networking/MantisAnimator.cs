@@ -19,14 +19,18 @@ namespace DragonflyHunter.Networking
         {
             public string Name;
             public int Index;
+            // A split leg: Index is its upper piece and this the lower one. Null and -1 for a leg in one piece.
+            public string LowerName;
+            public int LowerIndex;
+            public LegJoints Joints;
             public int Row;
             public bool IsLeft;
             // In the model's space, at rest.
             public Vector3 Hip;
             public Vector3 Foot;
-        }
 
-        private static readonly string[] LegNames = { "LegMidL", "LegMidR", "LegHindL", "LegHindR" };
+            public bool HasKnee => LowerIndex >= 0;
+        }
 
         private const float HushSeconds = 0.06f;
         private const float ReturnSeconds = 0.3f;
@@ -36,7 +40,7 @@ namespace DragonflyHunter.Networking
         /// <summary>Metres from the body's centre to its feet: how far they walk as it turns on the spot.</summary>
         private const float TurnRadius = 0.35f;
         private const float StepLift = 0.13f;
-        // How far a leg gives to keep its foot planted. It has no knee to bend.
+        // How far a leg in one piece gives to keep its foot planted. It has no knee to bend.
         private const float MinLegLength = 0.7f;
         private const float MaxLegLength = 1.25f;
         private const float WalkBob = 0.012f;
@@ -54,6 +58,15 @@ namespace DragonflyHunter.Networking
         private const float AbdomenBreath = 1.4f;
         private const float AbdomenLagSeconds = 0.03f;
         private const float AbdomenMaxLag = 12f;
+        private const float AbdomenCurl = 35f;
+        // A split abdomen shares the same swing between the waist and two joints, and curls up tighter.
+        private const float WaistShare = 0.5f;
+        private const float JointShare = 0.4f;
+        private const float JointFollowSeconds = 0.09f;
+        private const float WaistCurl = 15f;
+        private const float JointCurl = 25f;
+        /// <summary>How far out the knees point for each metre up.</summary>
+        private const float KneeSplay = 1.2f;
 
         // A waiting mantis is hiding: its head creeps round, so it is no easier to spot than its body.
         private const float StillHeadRate = 40f;
@@ -86,6 +99,8 @@ namespace DragonflyHunter.Networking
         private GaitCycle gait;
         private int headPiece = -1;
         private int abdomen = -1;
+        private AbdomenChain tail;
+        private FootGround ground;
         private float presence;
         private float stepping;
         private float rocking;
@@ -94,6 +109,9 @@ namespace DragonflyHunter.Networking
 
         // This frame, shared by the parts of the pose.
         private Quaternion frame;
+        // The body's heading alone, and from there into the root's space: an NPC tips its whole root to rear up, not its feet.
+        private Quaternion heading;
+        private Quaternion headingToRoot;
         private float scale;
         private float halfTravel;
         private float pace;
@@ -130,12 +148,14 @@ namespace DragonflyHunter.Networking
             clock = stagger * 10f;
             wings = WingFlap.Ensure(model);
             rig = new CreatureRig(model);
+            ground = new FootGround(transform, CreatureJoints.LegCount);
             FindPieces();
         }
 
         private void OnDisable()
         {
             rig?.Rest();
+            tail?.Rest();
             motion.Restart();
         }
 
@@ -143,6 +163,8 @@ namespace DragonflyHunter.Networking
         {
             headPiece = rig.Find("Head");
             abdomen = rig.Find("AbdomenTip");
+            // Its pieces were just built when it is first found, so they are at rest.
+            if (tail == null && abdomen >= 0) tail = AbdomenChain.Find(rig.PieceAt(abdomen), CreatureKind.Mantis);
             antennae.Clear();
             rig.FindAll("Antenna", antennae);
             head.Clear();
@@ -162,18 +184,39 @@ namespace DragonflyHunter.Networking
             {
                 Leg known = legs[i];
                 known.Index = rig.Find(known.Name);
+                known.LowerIndex = known.LowerName != null ? rig.Find(known.LowerName) : -1;
                 legs[i] = known;
             }
             if (legs.Count > 0) return;
-            for (int i = 0; i < LegNames.Length; i++)
+            for (int i = 0; i < CreatureJoints.LegCount; i++)
             {
-                int index = rig.Find(LegNames[i]);
-                if (index >= 0 && TryMeasure(rig.PieceAt(index), out Vector3 hip, out Vector3 foot))
-                    legs.Add(new Leg { Name = LegNames[i], Index = index, Row = i < 2 ? 1 : 2, IsLeft = i % 2 == 0, Hip = hip, Foot = foot });
+                string whole = CreatureJoints.LegName(i);
+                var leg = new Leg
+                {
+                    Name = whole + CreatureJoints.UpperSuffix,
+                    LowerName = whole + CreatureJoints.LowerSuffix,
+                    Row = CreatureJoints.RowOf(i),
+                    IsLeft = CreatureJoints.IsLeft(i),
+                };
+                leg.Index = rig.Find(leg.Name);
+                leg.LowerIndex = rig.Find(leg.LowerName);
+                if (leg.Index >= 0 && leg.LowerIndex >= 0)
+                {
+                    leg.Joints = CreatureJoints.Leg(CreatureKind.Mantis, i);
+                    leg.Hip = leg.Joints.Hip;
+                    leg.Foot = leg.Joints.Foot;
+                    legs.Add(leg);
+                    continue;
+                }
+                leg.Name = whole;
+                leg.LowerName = null;
+                leg.Index = rig.Find(whole);
+                leg.LowerIndex = -1;
+                if (leg.Index >= 0 && TryMeasure(rig.PieceAt(leg.Index), out leg.Hip, out leg.Foot)) legs.Add(leg);
             }
         }
 
-        /// <summary>A leg is one piece without joints: its hip is the end by the body's middle and its foot the lowest point.</summary>
+        /// <summary>For a leg in one piece without joints: its hip is the end by the body's middle and its foot the lowest point.</summary>
         private static bool TryMeasure(Transform leg, out Vector3 hip, out Vector3 foot)
         {
             hip = foot = Vector3.zero;
@@ -205,6 +248,8 @@ namespace DragonflyHunter.Networking
             if (lod.IsNear) fidget.Tick(step);
 
             frame = model.localRotation;
+            heading = Quaternion.Euler(0f, transform.eulerAngles.y, 0f);
+            headingToRoot = Quaternion.Inverse(transform.rotation) * heading;
             scale = Mathf.Max(0.01f, model.localScale.x);
             float stride = MantisStride.Length(pace, scale / MantisPlaceholderShape.Size);
             halfTravel = stride * GaitCycle.StanceShare * 0.5f;
@@ -213,8 +258,13 @@ namespace DragonflyHunter.Networking
             rig.Begin();
             PoseBody();
             PoseHead();
-            PoseAbdomen();
-            for (int i = 0; i < legs.Count; i++) PoseLeg(legs[i]);
+            PoseAbdomen(step);
+            ground.Step(grounded && lod.IsNear, transform.position, step);
+            for (int i = 0; i < legs.Count; i++)
+            {
+                if (legs[i].HasKnee) PoseJointedLeg(i);
+                else PoseLeg(legs[i]);
+            }
             rig.Commit();
 
             float open = leap.Extend * presence;
@@ -288,11 +338,66 @@ namespace DragonflyHunter.Networking
             rig.Turn(head, neck, ToModel(look));
         }
 
-        private void PoseAbdomen()
+        private void PoseAbdomen(float step)
         {
             float lag = Mathf.Clamp(-motion.TurnRate * AbdomenLagSeconds, -AbdomenMaxLag, AbdomenMaxLag);
             float breath = Mathf.Sin(clock * BreathHertz * Mathf.PI * 2f + 1f) * AbdomenBreath;
-            rig.Turn(abdomen, rig.RestPosition(abdomen), Quaternion.Euler((breath - 35f * curl) * presence, lag * presence, 0f));
+            float waist = 1f;
+            float waistCurl = AbdomenCurl;
+            if (tail != null)
+            {
+                tail.Follow(lag, 0f, JointFollowSeconds, step);
+                tail.Pose(JointShare * presence, AbdomenBreath * JointShare * presence, clock * BreathHertz * Mathf.PI * 2f + 1f,
+                    -JointCurl * curl * presence);
+                waist = WaistShare;
+                waistCurl = WaistCurl;
+            }
+            rig.Turn(abdomen, rig.RestPosition(abdomen),
+                Quaternion.Euler((breath * waist - waistCurl * curl) * presence, lag * waist * presence, 0f));
+        }
+
+        /// <summary>
+        /// Where a leg's foot belongs on the flat plane the body's root stands on, before it is lifted, and how high its step
+        /// lifts it. Turned with the body, in metres from the root.
+        /// </summary>
+        private Vector3 Footfall(in Leg leg, out float lift)
+        {
+            Vector3 foot = restPosition + restRotation * (leg.Foot * scale);
+            foot.y = 0f;
+            lift = 0f;
+            if (stepping <= 0f) return foot;
+            float phase = gait.LegPhase(leg.Row, leg.IsLeft);
+            // Each foot steps the way its own spot moves, which also covers backing up, sidestepping and turning.
+            Vector3 travel = motion.LocalVelocity + Vector3.Cross(Vector3.up * (motion.TurnRate * Mathf.Deg2Rad), foot);
+            travel.y = 0f;
+            travel = Vector3.ClampMagnitude(travel / Mathf.Max(pace, MovingPace), 1.2f);
+            lift = GaitCycle.Lift(phase) * StepLift * scale * stepping;
+            return foot + travel * (GaitCycle.Reach(phase) * halfTravel * stepping);
+        }
+
+        /// <summary>Where a dead mantis draws a foot in to, in the model's space.</summary>
+        private static Vector3 CurledFoot(in Leg leg, Vector3 hip) => hip + new Vector3(-0.4f * leg.Foot.x, -0.25f, 0.1f);
+
+        /// <summary>
+        /// Bends the leg at its knee so the foot stands on the ground under it, slopes included, whatever the body above does.
+        /// It stays planted through a tell too: the body rears up over still feet.
+        /// </summary>
+        private void PoseJointedLeg(int index)
+        {
+            Leg leg = legs[index];
+            Vector3 foot = Footfall(leg, out float lift);
+            ground.Look(index, transform.position + heading * foot, scale);
+            Vector3 up = Quaternion.Inverse(heading) * ground.Normal(index);
+            foot += Vector3.up * ground.Height(index) + up * lift + new Vector3(0f, 0.12f, -0.4f) * (leap.Extend * scale);
+
+            Vector3 hip = rig.BodyPoint(leg.Hip);
+            Vector3 target = Quaternion.Inverse(frame) * (headingToRoot * foot - model.localPosition) / scale;
+            target = Vector3.Lerp(target, CurledFoot(leg, hip), curl);
+            Vector3 outward = Vector3.right * (leg.IsLeft ? -KneeSplay : KneeSplay);
+            Vector3 bend = Quaternion.Inverse(frame) * (headingToRoot * (outward + up * (1f - curl)));
+            leg.Joints.Reach(hip, target, bend, out Vector3 knee, out Quaternion upper, out Quaternion lower);
+            rig.Place(leg.Index, hip, upper);
+            rig.Place(leg.LowerIndex, knee, lower);
         }
 
         /// <summary>
@@ -301,23 +406,12 @@ namespace DragonflyHunter.Networking
         /// </summary>
         private void PoseLeg(in Leg leg)
         {
-            Vector3 foot = restPosition + restRotation * (leg.Foot * scale);
-            foot.y = 0f;
-            float phase = gait.LegPhase(leg.Row, leg.IsLeft);
-            if (stepping > 0f)
-            {
-                // Each foot steps the way its own spot moves, which also covers backing up, sidestepping and turning.
-                Vector3 travel = motion.LocalVelocity + Vector3.Cross(Vector3.up * (motion.TurnRate * Mathf.Deg2Rad), foot);
-                travel.y = 0f;
-                travel = Vector3.ClampMagnitude(travel / Mathf.Max(pace, MovingPace), 1.2f);
-                foot += (travel * (GaitCycle.Reach(phase) * halfTravel) + Vector3.up * (GaitCycle.Lift(phase) * StepLift * scale)) * stepping;
-            }
-            foot += new Vector3(0f, 0.12f, -0.4f) * (leap.Extend * scale);
+            Vector3 foot = Footfall(leg, out float lift);
+            foot += Vector3.up * lift + new Vector3(0f, 0.12f, -0.4f) * (leap.Extend * scale);
 
-            Vector3 hip = rig.BodyOffset + rig.BodyRotation * Vector3.Scale(leg.Hip, rig.BodyStretch);
+            Vector3 hip = rig.BodyPoint(leg.Hip);
             Vector3 target = Quaternion.Inverse(frame) * (foot - model.localPosition) / scale;
-            Vector3 curledIn = hip + new Vector3(-0.4f * leg.Foot.x, -0.25f, 0.1f);
-            target = Vector3.Lerp(target, curledIn, curl);
+            target = Vector3.Lerp(target, CurledFoot(leg, hip), curl);
 
             Quaternion aim = Quaternion.FromToRotation(leg.Foot - leg.Hip, target - hip);
             aim = Quaternion.Slerp(Quaternion.identity, aim, presence);

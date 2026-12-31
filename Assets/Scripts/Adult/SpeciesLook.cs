@@ -94,7 +94,8 @@ namespace DragonflyHunter.Adult
 
             float thick = 0.07f * bodyScale;
             float span = 1.1f * bodyScale;
-            Piece(PrimitiveType.Cube, abdomenTip, skin, "Abdomen", new Vector3(0f, 0f, -span * 0.5f), new Vector3(thick, thick, span), Quaternion.identity);
+            CreatureSkin.SplitAbdomen(Piece(PrimitiveType.Cube, abdomenTip, skin, "Abdomen", new Vector3(0f, 0f, -span * 0.5f),
+                new Vector3(thick, thick, span), Quaternion.identity), kind);
         }
 
         private void DressMantis(MarshPalette palette)
@@ -119,8 +120,22 @@ namespace DragonflyHunter.Adult
                 RaptorLeg(s < 0 ? forelegL : forelegR, s, skin, tibia, 0.34f * bodyScale, 0.05f * bodyScale);
 
             float length = 0.8f * bodyScale;
-            Piece(PrimitiveType.Cube, abdomenTip, skin, "Abdomen", new Vector3(0f, 0f, -0.4f * length),
-                new Vector3(0.07f * 2.6f * bodyScale, 0.025f * bodyScale, 0.8f * length), Quaternion.identity);
+            CreatureSkin.SplitAbdomen(Piece(PrimitiveType.Cube, abdomenTip, skin, "Abdomen", new Vector3(0f, 0f, -0.4f * length),
+                new Vector3(0.07f * 2.6f * bodyScale, 0.025f * bodyScale, 0.8f * length), Quaternion.identity), kind);
+            PaintAddedLegs(skin);
+        }
+
+        /// <summary>Walking legs the skin gave a body that had none (the NPC mantis) take the body's colour. Legs the body came with keep theirs.</summary>
+        private void PaintAddedLegs(Material skin)
+        {
+            if (model.Find(CreatureJoints.LegName(0)) != null) return;
+            for (int i = 0; i < model.childCount; i++)
+            {
+                Transform child = model.GetChild(i);
+                bool isLeg = child.name.StartsWith(MantisLegs.MiddlePrefix, System.StringComparison.Ordinal)
+                             || child.name.StartsWith(MantisLegs.HindPrefix, System.StringComparison.Ordinal);
+                if (isLeg && child.TryGetComponent(out Renderer leg)) leg.sharedMaterial = skin;
+            }
         }
 
         private void DressMoth()
@@ -313,7 +328,7 @@ namespace DragonflyHunter.Adult
 
         // ---------- Pieces and materials ----------
 
-        private void Piece(PrimitiveType type, Transform parent, Material material, string pieceName, Vector3 position, Vector3 scale, Quaternion rotation)
+        private Transform Piece(PrimitiveType type, Transform parent, Material material, string pieceName, Vector3 position, Vector3 scale, Quaternion rotation)
         {
             GameObject go = GameObject.CreatePrimitive(type);
             go.name = pieceName;
@@ -334,6 +349,7 @@ namespace DragonflyHunter.Adult
             Renderer renderer = go.GetComponent<Renderer>();
             renderer.sharedMaterial = material;
             renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            return go.transform;
         }
 
         /// <summary>One shared material per colour, glow and finish, cloned from the body's own so it keeps its shader.</summary>

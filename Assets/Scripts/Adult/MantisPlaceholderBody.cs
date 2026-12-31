@@ -64,7 +64,7 @@ namespace DragonflyHunter.Adult
                 built[part.Name] = t;
             }
             // Style B: the modelled mantis pieces over the primitives (the nymph wears the same, smaller and curled).
-            CreatureSkin.Apply(model, CreatureKind.Mantis);
+            CreatureSkin.Apply(model, CreatureKind.Mantis, !nymph);
             return model;
         }
 

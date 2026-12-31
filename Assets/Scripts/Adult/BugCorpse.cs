@@ -27,6 +27,11 @@ namespace DragonflyHunter.Adult
         /// <summary>Height, in the dragonfly model's space, at which its legs leave the body.</summary>
         private const float LegTop = -0.07f;
         private const float FoldedLegs = 0.35f;
+        private const float HipFold = 65f;
+        private const float KneeFold = 50f;
+        private const float WaistCurl = -55f;
+        /// <summary>What each joint of a split abdomen curls on top of the waist.</summary>
+        private const float JointCurl = -22f;
 
         private struct Piece
         {
@@ -190,12 +195,24 @@ namespace DragonflyHunter.Adult
             Vector3 joint = part.localPosition;
             bool left = joint.x < 0f;
             float side = left ? -1f : 1f;
-            if (StartsWith(name, "Wing")) Fold(ref piece, joint, Quaternion.Euler(0f, 0f, side * -25f) * Quaternion.Euler(0f, side * 60f, 0f));
+            if (EndsWith(name, CreatureJoints.UpperSuffix)) Fold(ref piece, joint, Quaternion.Euler(0f, 0f, side * -HipFold));
+            else if (EndsWith(name, CreatureJoints.LowerSuffix))
+            {
+                // The knee folds first, then the hip carries it along.
+                Fold(ref piece, joint, Quaternion.Euler(0f, 0f, side * -KneeFold));
+                Transform upper = model.Find(name.Substring(0, name.Length - CreatureJoints.LowerSuffix.Length) + CreatureJoints.UpperSuffix);
+                if (upper != null) Fold(ref piece, upper.localPosition, Quaternion.Euler(0f, 0f, side * -HipFold));
+            }
+            else if (StartsWith(name, "Wing")) Fold(ref piece, joint, Quaternion.Euler(0f, 0f, side * -25f) * Quaternion.Euler(0f, side * 60f, 0f));
             else if (StartsWith(name, "Foreleg")) Fold(ref piece, joint, Quaternion.Euler(50f, 0f, 0f));
-            else if (StartsWith(name, MantisLegs.MiddlePrefix)) Fold(ref piece, MantisLegs.Hip(1, left), Quaternion.Euler(0f, 0f, side * -65f));
-            else if (StartsWith(name, MantisLegs.HindPrefix)) Fold(ref piece, MantisLegs.Hip(2, left), Quaternion.Euler(0f, 0f, side * -65f));
-            else if (name == "AbdomenTip") Fold(ref piece, joint, Quaternion.Euler(-55f, 0f, 0f));
-            else if (name == "Abdomen") Fold(ref piece, joint + part.localRotation * Vector3.forward * (part.localScale.z * 0.5f), Quaternion.Euler(-55f, 0f, 0f));
+            else if (StartsWith(name, MantisLegs.MiddlePrefix)) Fold(ref piece, MantisLegs.Hip(1, left), Quaternion.Euler(0f, 0f, side * -HipFold));
+            else if (StartsWith(name, MantisLegs.HindPrefix)) Fold(ref piece, MantisLegs.Hip(2, left), Quaternion.Euler(0f, 0f, side * -HipFold));
+            else if (name == "AbdomenTip")
+            {
+                CurlJoints(ref piece, part, source);
+                Fold(ref piece, joint, Quaternion.Euler(WaistCurl, 0f, 0f));
+            }
+            else if (name == "Abdomen") Fold(ref piece, joint + part.localRotation * Vector3.forward * (part.localScale.z * 0.5f), Quaternion.Euler(WaistCurl, 0f, 0f));
             else if (name == "Legs")
             {
                 // All six are one mesh, so they are drawn up against the belly instead of folded.
@@ -204,12 +221,32 @@ namespace DragonflyHunter.Adult
             }
         }
 
+        /// <summary>Rolls a piece of a split abdomen up about every joint in front of it, the nearest first.</summary>
+        private static void CurlJoints(ref Piece piece, Transform socket, Transform source)
+        {
+            if (source.parent != socket || !StartsWith(source.name, CreatureJoints.AbdomenPrefix)
+                || !int.TryParse(source.name.Substring(CreatureJoints.AbdomenPrefix.Length), out int number)) return;
+            // The dragonfly's abdomen has more pieces than the mantis's.
+            CreatureKind kind = socket.Find(CreatureJoints.AbdomenPrefix + 4) != null ? CreatureKind.Dragonfly : CreatureKind.Mantis;
+            IReadOnlyList<Vector3> places = CreatureJoints.Abdomen(kind);
+            for (int i = Mathf.Min(number - 2, places.Count - 1); i >= 0; i--)
+            {
+                Transform behind = socket.Find(CreatureJoints.AbdomenPrefix + (i + 2));
+                if (behind == null) continue;
+                Vector3 place = behind.localPosition + behind.localRotation * Vector3.Scale(behind.localScale, places[i]);
+                Fold(ref piece, socket.localPosition + socket.localRotation * place, Quaternion.Euler(JointCurl, 0f, 0f));
+            }
+        }
+
+        private static bool EndsWith(string name, string suffix) => name.EndsWith(suffix, System.StringComparison.Ordinal);
+
         private static bool StartsWith(string name, string prefix) => name.StartsWith(prefix, System.StringComparison.Ordinal);
 
+        /// <summary>Turns the curled pose about a joint, on top of the folds it already has.</summary>
         private static void Fold(ref Piece piece, Vector3 joint, Quaternion turn)
         {
-            piece.CurledPosition = joint + turn * (piece.Position - joint);
-            piece.CurledRotation = turn * piece.Rotation;
+            piece.CurledPosition = joint + turn * (piece.CurledPosition - joint);
+            piece.CurledRotation = turn * piece.CurledRotation;
         }
 
         /// <summary>The ground below, or far down when there is none. Bugs are not ground: the killer is often right there.</summary>

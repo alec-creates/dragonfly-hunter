@@ -112,6 +112,10 @@ namespace DragonflyHunter.Adult
         /// <summary>An intercept flew its whole line, whether or not it caught anything. Not raised for one broken off.</summary>
         public event Action InterceptFlown;
         public bool IsPerched => perch != null && perch.IsPerched;
+        /// <summary>Which way the last perch faces, in the world. Only known where the dragonfly is flown.</summary>
+        public Vector3 PerchNormal => perch != null ? perch.Normal : Vector3.up;
+        /// <summary>The last perch was a reed's tip.</summary>
+        public bool IsPerchTip => perch != null && perch.IsTip;
         public bool IsFocusing => focus != null && focus.IsFocused;
         /// <summary>True when an intercept dash would start now.</summary>
         public bool CanIntercept =>

@@ -41,6 +41,14 @@ namespace DragonflyHunter.Adult
         private const float TailFollowSeconds = 0.14f;
         private const float DeathSink = 0.2f;
 
+        // A split abdomen shares its swing between the waist and three joints, so the tip ends about where the rod's did.
+        private const float WaistShare = 0.5f;
+        private const float JointShare = 0.3f;
+        private const float JointFollowSeconds = 0.08f;
+        private const float RodDeathCurl = 45f;
+        private const float WaistDeathCurl = 18f;
+        private const float JointDeathCurl = 24f;
+
         // Where the head meets the thorax, the abdomen's front end, and the middle of the walking legs, in the model's space.
         private static readonly Vector3 Neck = new Vector3(0f, 0.02f, 0.27f);
         private static readonly Vector3 Waist = new Vector3(0f, 0f, -0.22f);
@@ -69,6 +77,9 @@ namespace DragonflyHunter.Adult
         private CreatureRig rig;
         private WingFlap flap;
         private int abdomen, legs, forelegL, forelegR, mouth;
+        // Null while the body wears the whole pieces.
+        private DragonflyLegs jointedLegs;
+        private AbdomenChain tail;
 
         private float clock;
         private bool fastEnough;
@@ -110,6 +121,8 @@ namespace DragonflyHunter.Adult
             fastEnough = false;
             bank = pitch = aimYaw = aimPitch = 0f;
             tailYaw = tailYawSpeed = tailPitch = tailPitchSpeed = 0f;
+            tail?.Rest();
+            jointedLegs?.Reset();
             twitchAge = TwitchSeconds;
             grip = 1f;
             preyLost = false;
@@ -148,7 +161,11 @@ namespace DragonflyHunter.Adult
         }
 
         /// <summary>Puts every piece back as it was built until the next frame, for whoever measures or adds to the model.</summary>
-        public void Rest() => rig?.Rest();
+        public void Rest()
+        {
+            rig?.Rest();
+            tail?.Rest();
+        }
 
         private void OnPreyCaught(Transform catcher, Vector3 where)
         {
@@ -206,7 +223,10 @@ namespace DragonflyHunter.Adult
             // A dressed body carries its abdomen in a socket; an undressed one has only the prefab's own.
             abdomen = rig.Find("AbdomenTip");
             if (abdomen < 0) abdomen = rig.Find("Abdomen");
-            legs = rig.Find("Legs");
+            // Its pieces were just built when it is first found, so they are at rest.
+            if (tail == null && abdomen >= 0) tail = AbdomenChain.Find(rig.PieceAt(abdomen), CreatureKind.Dragonfly);
+            legs = rig.Find(CreatureJoints.AllLegs);
+            jointedLegs = DragonflyLegs.Find(rig);
             forelegL = rig.Find("ForelegL");
             forelegR = rig.Find("ForelegR");
             wings.Clear();
@@ -238,8 +258,8 @@ namespace DragonflyHunter.Adult
             rig.Begin();
             float roll = PoseBody(step);
             PoseHead(roll, twitch);
-            PoseAbdomen();
-            PoseLegs();
+            PoseAbdomen(step);
+            PoseLegs(step);
             rig.Commit();
             flap.Drive(PoseWings(twitch), rig.BodyRotation);
         }
@@ -354,25 +374,44 @@ namespace DragonflyHunter.Adult
             rig.Move(mouth, new Vector3(0f, 0.008f * bite, 0f));
         }
 
-        private void PoseAbdomen()
+        private void PoseAbdomen(float step)
         {
             // Drawn out straight behind a dash.
             float loose = (1f - verbs.Dash) * (1f - verbs.Death);
             float breath = 1.2f * Mathf.Sin(clock * 2.1f);
-            float lift = (tailPitch + breath) * loose + 6f * verbs.Rest - 12f * verbs.Flare - 45f * verbs.Death;
-            rig.Turn(abdomen, Waist, Quaternion.Euler(lift, tailYaw * loose, 0f));
+            float held = 6f * verbs.Rest - 12f * verbs.Flare;
+            float waist = 1f;
+            float deathCurl = RodDeathCurl;
+            if (tail != null)
+            {
+                tail.Follow(tailYaw, tailPitch, JointFollowSeconds, step);
+                tail.Pose(JointShare * loose, 1.2f * JointShare * loose, clock * 2.1f, held * JointShare - JointDeathCurl * verbs.Death);
+                waist = WaistShare;
+                deathCurl = WaistDeathCurl;
+            }
+            float lift = ((tailPitch + breath) * loose + held) * waist - deathCurl * verbs.Death;
+            rig.Turn(abdomen, Waist, Quaternion.Euler(lift, tailYaw * loose * waist, 0f));
         }
 
-        private void PoseLegs()
+        private void PoseLegs(float step)
         {
+            // With knees the walking legs close the basket behind the forelegs, which then hold their prey further forward.
+            bool hasKnees = jointedLegs != null;
+            if (hasKnees)
+            {
+                // Another machine's dragonfly only says that it sits, not on what: it stands as on level ground.
+                Vector3 perchNormal = IsFlownHere ? transform.InverseTransformDirection(controller.PerchNormal) : Vector3.up;
+                jointedLegs.Pose(verbs, Grab, Carry, DragonflyPerch.Clearance, perchNormal, IsFlownHere && controller.IsPerchTip, step);
+            }
+
             // Negative swings the feet forward, positive tucks them back.
             float walking = -32f * Grab - 16f * Carry + 25f * verbs.Dash - 18f * verbs.Flare + 20f * verbs.TakeOff + 35f * verbs.Death;
             rig.Turn(legs, Hips, Quaternion.Euler(walking, 0f, 0f));
             rig.Move(legs, new Vector3(0f, -0.04f * verbs.Flare - 0.01f * verbs.Rest + 0.03f * verbs.Death, 0f));
 
-            float catching = -35f * Grab - 12f * Carry + 30f * verbs.Dash + 35f * verbs.Flare + 40f * verbs.Rest + 60f * verbs.Death;
+            float catching = -35f * Grab - (hasKnees ? 25f : 12f) * Carry + 30f * verbs.Dash + 35f * verbs.Flare + 40f * verbs.Rest + 60f * verbs.Death;
             // The two catching legs close on each other around the prey.
-            float close = 6f * Grab + 16f * Carry + 30f * verbs.Death;
+            float close = 6f * Grab + (hasKnees ? 20f : 16f) * Carry + 30f * verbs.Death;
             rig.Turn(forelegL, rig.RestPosition(forelegL), Quaternion.Euler(catching, 0f, close));
             rig.Turn(forelegR, rig.RestPosition(forelegR), Quaternion.Euler(catching, 0f, -close));
         }

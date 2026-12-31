@@ -134,3 +134,143 @@ MonoBehaviour:
     addIfMissing: 0
     materialFrom: 
     partPiece: 
+  dragonflySplit:
+  - path: LegMidLUpper
+    mesh: {fileID: -5815993866398510281, guid: 4ebc5db28b2b960449e167cd08a461d9, type: 3}
+    modelSpace: 1
+    addIfMissing: 0
+    materialFrom: 
+    partPiece: 
+  - path: LegMidLLower
+    mesh: {fileID: 2365458258994402760, guid: 4ebc5db28b2b960449e167cd08a461d9, type: 3}
+    modelSpace: 1
+    addIfMissing: 0
+    materialFrom: 
+    partPiece: 
+  - path: LegMidRUpper
+    mesh: {fileID: 2952997707512585959, guid: 4ebc5db28b2b960449e167cd08a461d9, type: 3}
+    modelSpace: 1
+    addIfMissing: 0
+    materialFrom: 
+    partPiece: 
+  - path: LegMidRLower
+    mesh: {fileID: -9125100863547376731, guid: 4ebc5db28b2b960449e167cd08a461d9, type: 3}
+    modelSpace: 1
+    addIfMissing: 0
+    materialFrom: 
+    partPiece: 
+  - path: LegHindLUpper
+    mesh: {fileID: 4454471003138996800, guid: 4ebc5db28b2b960449e167cd08a461d9, type: 3}
+    modelSpace: 1
+    addIfMissing: 0
+    materialFrom: 
+    partPiece: 
+  - path: LegHindLLower
+    mesh: {fileID: -3525191854590131038, guid: 4ebc5db28b2b960449e167cd08a461d9, type: 3}
+    modelSpace: 1
+    addIfMissing: 0
+    materialFrom: 
+    partPiece: 
+  - path: LegHindRUpper
+    mesh: {fileID: -2713857596078825089, guid: 4ebc5db28b2b960449e167cd08a461d9, type: 3}
+    modelSpace: 1
+    addIfMissing: 0
+    materialFrom: 
+    partPiece: 
+  - path: LegHindRLower
+    mesh: {fileID: 4968621192926309171, guid: 4ebc5db28b2b960449e167cd08a461d9, type: 3}
+    modelSpace: 1
+    addIfMissing: 0
+    materialFrom: 
+    partPiece: 
+  - path: Abdomen1
+    mesh: {fileID: 7276821661714314274, guid: 4ebc5db28b2b960449e167cd08a461d9, type: 3}
+    modelSpace: 0
+    addIfMissing: 0
+    materialFrom: 
+    partPiece: 
+  - path: Abdomen2
+    mesh: {fileID: -6569633904000533622, guid: 4ebc5db28b2b960449e167cd08a461d9, type: 3}
+    modelSpace: 0
+    addIfMissing: 0
+    materialFrom: 
+    partPiece: 
+  - path: Abdomen3
+    mesh: {fileID: 1056173416531664765, guid: 4ebc5db28b2b960449e167cd08a461d9, type: 3}
+    modelSpace: 0
+    addIfMissing: 0
+    materialFrom: 
+    partPiece: 
+  - path: Abdomen4
+    mesh: {fileID: 2413691482569548419, guid: 4ebc5db28b2b960449e167cd08a461d9, type: 3}
+    modelSpace: 0
+    addIfMissing: 0
+    materialFrom: 
+    partPiece: 
+  mantisSplit:
+  - path: LegMidLUpper
+    mesh: {fileID: -5815993866398510281, guid: f77003f9d7b37ee458f5cd705bb02199, type: 3}
+    modelSpace: 1
+    addIfMissing: 0
+    materialFrom: 
+    partPiece: 
+  - path: LegMidLLower
+    mesh: {fileID: 2365458258994402760, guid: f77003f9d7b37ee458f5cd705bb02199, type: 3}
+    modelSpace: 1
+    addIfMissing: 0
+    materialFrom: 
+    partPiece: 
+  - path: LegMidRUpper
+    mesh: {fileID: 2952997707512585959, guid: f77003f9d7b37ee458f5cd705bb02199, type: 3}
+    modelSpace: 1
+    addIfMissing: 0
+    materialFrom: 
+    partPiece: 
+  - path: LegMidRLower
+    mesh: {fileID: -9125100863547376731, guid: f77003f9d7b37ee458f5cd705bb02199, type: 3}
+    modelSpace: 1
+    addIfMissing: 0
+    materialFrom: 
+    partPiece: 
+  - path: LegHindLUpper
+    mesh: {fileID: 4454471003138996800, guid: f77003f9d7b37ee458f5cd705bb02199, type: 3}
+    modelSpace: 1
+    addIfMissing: 0
+    materialFrom: 
+    partPiece: 
+  - path: LegHindLLower
+    mesh: {fileID: -3525191854590131038, guid: f77003f9d7b37ee458f5cd705bb02199, type: 3}
+    modelSpace: 1
+    addIfMissing: 0
+    materialFrom: 
+    partPiece: 
+  - path: LegHindRUpper
+    mesh: {fileID: -2713857596078825089, guid: f77003f9d7b37ee458f5cd705bb02199, type: 3}
+    modelSpace: 1
+    addIfMissing: 0
+    materialFrom: 
+    partPiece: 
+  - path: LegHindRLower
+    mesh: {fileID: 4968621192926309171, guid: f77003f9d7b37ee458f5cd705bb02199, type: 3}
+    modelSpace: 1
+    addIfMissing: 0
+    materialFrom: 
+    partPiece: 
+  - path: Abdomen1
+    mesh: {fileID: 7276821661714314274, guid: f77003f9d7b37ee458f5cd705bb02199, type: 3}
+    modelSpace: 0
+    addIfMissing: 0
+    materialFrom: 
+    partPiece: 
+  - path: Abdomen2
+    mesh: {fileID: -6569633904000533622, guid: f77003f9d7b37ee458f5cd705bb02199, type: 3}
+    modelSpace: 0
+    addIfMissing: 0
+    materialFrom: 
+    partPiece: 
+  - path: Abdomen3
+    mesh: {fileID: 1056173416531664765, guid: f77003f9d7b37ee458f5cd705bb02199, type: 3}
+    modelSpace: 0
+    addIfMissing: 0
+    materialFrom: 
+    partPiece: 

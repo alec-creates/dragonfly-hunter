@@ -12,7 +12,8 @@ namespace DragonflyHunter.Adult
     public sealed class DragonflyPerch
     {
         private const float ProbeLift = 0.2f;
-        private const float Clearance = 0.3f;
+        /// <summary>How far above the perch the body is held.</summary>
+        public const float Clearance = 0.3f;
         private const float SettleSpeed = 2.5f;
         // Pond water, and so every lily pad, lies a metre or two under the flight floor. The player cannot fly down to it,
         // so hanging within FloorSlack of the floor counts as low over anything up to FloorDrop below it.
@@ -33,6 +34,12 @@ namespace DragonflyHunter.Adult
 
         public bool IsPerched => rules.IsPerched;
 
+        /// <summary>Which way the last perch faces, in the world.</summary>
+        public Vector3 Normal { get; private set; } = Vector3.up;
+
+        /// <summary>The last perch was a reed's tip, with nothing around it to stand on.</summary>
+        public bool IsTip { get; private set; }
+
         /// <summary>
         /// One physics step. <paramref name="airSpeed"/> leaves the wind out, so a breeze does not stop it settling.
         /// <paramref name="flightFloor"/> is the lowest the dragonfly can fly.
@@ -45,11 +52,17 @@ namespace DragonflyHunter.Adult
             Vector3 position = body.position;
             float reach = rules.MaxHeight;
             if (position.y <= flightFloor + FloorSlack) reach = Mathf.Max(reach, position.y - flightFloor + FloorDrop);
-            bool hasSurface = Probe(position, reach, out Vector3 surface);
+            bool hasSurface = Probe(position, reach, out Vector3 surface, out Vector3 normal);
             float height = hasSurface ? position.y - Mathf.Max(surface.y, flightFloor - FloorSlack) : 0f;
             // Below the floor's stand-in level (just after a take-off) is as low as it gets.
             bool perched = rules.Tick(dt, hasSurface, Mathf.Max(0f, height), airSpeed, false);
-            if (perched) point = surface;
+            if (perched)
+            {
+                point = surface;
+                Normal = normal;
+                // Ground and lily pads are found straight below; only a tip has a place of its own.
+                IsTip = new Vector2(surface.x - position.x, surface.z - position.z).sqrMagnitude > 1e-6f;
+            }
             return perched;
         }
 
@@ -63,7 +76,7 @@ namespace DragonflyHunter.Adult
 
         public void TakeOff() => rules.TakeOff();
 
-        private bool Probe(Vector3 position, float reach, out Vector3 surface)
+        private bool Probe(Vector3 position, float reach, out Vector3 surface, out Vector3 normal)
         {
             int count = Physics.RaycastNonAlloc(position + Vector3.up * ProbeLift, Vector3.down, hits, reach + ProbeLift,
                                                 ~0, QueryTriggerInteraction.Ignore);
@@ -77,11 +90,14 @@ namespace DragonflyHunter.Adult
             }
 
             MarshSpawner found = Marsh;
-            return PerchSurfaces.TryFind(
+            bool any = PerchSurfaces.TryFind(
                 found != null ? found.Layout : null,
                 found != null && found.Ambient != null ? found.Ambient.LilyPads : null,
                 found != null ? found.ReedTops : null,
                 position, reach, nearest >= 0, nearest >= 0 ? hits[nearest].point : Vector3.zero, out surface);
+            // Pads and tips are level; only solid ground slopes.
+            normal = any && nearest >= 0 && surface == hits[nearest].point ? hits[nearest].normal : Vector3.up;
+            return any;
         }
 
         private MarshSpawner Marsh

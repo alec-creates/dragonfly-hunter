@@ -17,6 +17,9 @@ namespace DragonflyHunter.EditorTools
     {
         private const string DragonflyModelPath = "Assets/Models/Creatures/DragonflyStyleB.fbx";
         private const string MantisModelPath = "Assets/Models/Creatures/MantisStyleB.fbx";
+        // Optional: the walking legs and abdomens of the same models, cut at their joints (CreatureJoints).
+        private const string DragonflySplitPath = "Assets/Models/Creatures/DragonflyStyleBSplit.fbx";
+        private const string MantisSplitPath = "Assets/Models/Creatures/MantisStyleBSplit.fbx";
         private const string MeshSetPath = "Assets/Resources/CreatureMeshes.asset";
         private const string WingShaderName = "DragonflyHunter/IridescentWing";
 
@@ -34,6 +37,8 @@ namespace DragonflyHunter.EditorTools
         {
             ConfigureImport(DragonflyModelPath);
             ConfigureImport(MantisModelPath);
+            ConfigureImport(DragonflySplitPath);
+            ConfigureImport(MantisSplitPath);
             BuildMeshSet();
             StyleWings();
             foreach ((string path, CreatureKind kind) in Prefabs) SkinPrefab(path, kind);
@@ -43,12 +48,16 @@ namespace DragonflyHunter.EditorTools
         }
 
         /// <summary>
-        /// Rebuilds only Resources/CreatureMeshes from the two models (after a Blender re-export), leaving every prefab
-        /// and scene alone. Batch: -executeMethod DragonflyHunter.EditorTools.StyleBCreatureBuilder.BuildMeshSetOnly
+        /// Rebuilds only Resources/CreatureMeshes from the models and their split pieces (after a Blender re-export), leaving
+        /// every prefab, scene and material alone. Batch: -executeMethod DragonflyHunter.EditorTools.StyleBCreatureBuilder.BuildMeshSetOnly
         /// </summary>
         public static void BuildMeshSetOnly()
         {
+            // A file only just copied in may not be known yet.
+            AssetDatabase.Refresh();
             ConfigureImport(MantisModelPath);
+            ConfigureImport(DragonflySplitPath);
+            ConfigureImport(MantisSplitPath);
             BuildMeshSet();
             AssetDatabase.SaveAssets();
             Debug.Log("Dragonfly Hunter: creature mesh set rebuilt.");
@@ -103,8 +112,35 @@ namespace DragonflyHunter.EditorTools
                 Part("LegMidR", mantis, "LegMidR", modelSpace: true),
                 Part("LegHindL", mantis, "LegHindL", modelSpace: true),
                 Part("LegHindR", mantis, "LegHindR", modelSpace: true),
-            });
+            }, SplitParts(DragonflySplitPath, CreatureKind.Dragonfly), SplitParts(MantisSplitPath, CreatureKind.Mantis));
+            CheckSplit(set, DragonflySplitPath, CreatureKind.Dragonfly);
+            CheckSplit(set, MantisSplitPath, CreatureKind.Mantis);
             EditorUtility.SetDirty(set);
+        }
+
+        private static void CheckSplit(CreatureMeshSet set, string path, CreatureKind kind)
+        {
+            if (AssetDatabase.LoadAssetAtPath<GameObject>(path) == null) return;
+            string problem = set.SplitProblem(kind);
+            if (problem != null) Debug.LogError("Dragonfly Hunter: " + path + ": " + problem);
+        }
+
+        /// <summary>The pieces cut at the joints, or none without the file: the creature then keeps its whole legs and abdomen.</summary>
+        private static CreatureMeshSet.Part[] SplitParts(string path, CreatureKind kind)
+        {
+            if (AssetDatabase.LoadAssetAtPath<GameObject>(path) == null) return new CreatureMeshSet.Part[0];
+            Dictionary<string, Mesh> meshes = Meshes(path);
+            var parts = new List<CreatureMeshSet.Part>();
+            for (int i = 0; i < CreatureJoints.LegCount; i++)
+            {
+                string upper = CreatureJoints.LegName(i) + CreatureJoints.UpperSuffix;
+                string lower = CreatureJoints.LegName(i) + CreatureJoints.LowerSuffix;
+                parts.Add(Part(upper, meshes, upper, modelSpace: true));
+                parts.Add(Part(lower, meshes, lower, modelSpace: true));
+            }
+            for (int i = 1; i <= CreatureJoints.Abdomen(kind).Count + 1; i++)
+                parts.Add(Part(CreatureJoints.AbdomenPrefix + i, meshes, CreatureJoints.AbdomenPrefix + i));
+            return parts.ToArray();
         }
 
         private static Dictionary<string, Mesh> Meshes(string path)

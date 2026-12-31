@@ -140,14 +140,14 @@ namespace DragonflyHunter.Adult
             {
                 Renderer r = found[i];
                 if (!(r is MeshRenderer) || r.sharedMaterial == null) continue;
-                Role role = RoleOf(r);
+                Role role = RoleOf(r, mantis != null);
                 if (role != Role.None) painted.Add(new Painted(r, role));
             }
             found.Clear();
         }
 
         /// <summary>By the names the species models and <see cref="SpeciesLook"/> give their pieces. Eyes, mouths and patterns stay as they are.</summary>
-        private static Role RoleOf(Renderer renderer)
+        private static Role RoleOf(Renderer renderer, bool isMantis)
         {
             if (renderer.sharedMaterial.HasProperty(SheenColorId)) return Role.Wing;
             string piece = renderer.name;
@@ -163,10 +163,13 @@ namespace DragonflyHunter.Adult
                 case "Spine":
                     return Role.Accent;
             }
-            // The mantis's walking legs (LegMidL...) and either species' forelegs and antennae; the dragonfly's "Legs" stay dark.
-            bool limb = piece.StartsWith("Foreleg", StringComparison.Ordinal) || piece.StartsWith("Antenna", StringComparison.Ordinal)
-                        || piece.StartsWith("LegMid", StringComparison.Ordinal) || piece.StartsWith("LegHind", StringComparison.Ordinal);
-            return limb ? Role.Body : Role.None;
+            // Either species' forelegs and antennae, and the pieces of a split abdomen.
+            bool body = piece.StartsWith("Foreleg", StringComparison.Ordinal) || piece.StartsWith("Antenna", StringComparison.Ordinal)
+                        || piece.StartsWith(CreatureJoints.AbdomenPrefix, StringComparison.Ordinal);
+            // The mantis's walking legs are body coloured; the dragonfly's stay dark, though split ones share the names.
+            bool walkingLeg = piece.StartsWith(MantisLegs.MiddlePrefix, StringComparison.Ordinal)
+                              || piece.StartsWith(MantisLegs.HindPrefix, StringComparison.Ordinal);
+            return body || (walkingLeg && isMantis) ? Role.Body : Role.None;
         }
 
         private void Paint(in Painted piece)

@@ -23,6 +23,7 @@ namespace DragonflyHunter.Core
             public float Growth;
             public bool KeepsRotation;
             public bool Grows;
+            public bool IsPlaced;
         }
 
         private readonly Transform root;
@@ -124,6 +125,7 @@ namespace DragonflyHunter.Core
                 piece.Position = piece.RestPosition;
                 piece.Rotation = piece.RestRotation;
                 piece.Growth = 1f;
+                piece.IsPlaced = false;
                 pieces[i] = piece;
             }
         }
@@ -163,13 +165,32 @@ namespace DragonflyHunter.Core
             pieces[index] = piece;
         }
 
+        /// <summary>Where a point of the resting model is once the body has moved, as set so far this frame.</summary>
+        public Vector3 BodyPoint(Vector3 point) => BodyOffset + BodyRotation * Vector3.Scale(point, BodyStretch);
+
+        /// <summary>Puts a piece exactly here in the model's space. It does not follow the body this frame: a leg whose foot is planted.</summary>
+        public void Place(int index, Vector3 position, Quaternion rotation)
+        {
+            if (index < 0) return;
+            Piece piece = pieces[index];
+            piece.Position = position;
+            piece.Rotation = rotation;
+            piece.IsPlaced = true;
+            pieces[index] = piece;
+        }
+
         public void Commit()
         {
             for (int i = 0; i < pieces.Count; i++)
             {
                 Piece piece = pieces[i];
                 if (piece.Transform == null) continue;
-                piece.Transform.localPosition = BodyOffset + BodyRotation * Vector3.Scale(piece.Position, BodyStretch);
+                if (piece.IsPlaced)
+                {
+                    piece.Transform.SetLocalPositionAndRotation(piece.Position, piece.Rotation);
+                    continue;
+                }
+                piece.Transform.localPosition = BodyPoint(piece.Position);
                 if (!piece.KeepsRotation) piece.Transform.localRotation = BodyRotation * piece.Rotation;
                 if (piece.Grows) piece.Transform.localScale = piece.RestScale * piece.Growth;
             }

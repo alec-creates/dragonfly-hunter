@@ -35,14 +35,70 @@ namespace DragonflyHunter.Core
 
         [SerializeField] private Part[] dragonfly = new Part[0];
         [SerializeField] private Part[] mantis = new Part[0];
+        [Header("Optional: the same legs and abdomen cut at their joints (CreatureJoints)")]
+        [SerializeField] private Part[] dragonflySplit = new Part[0];
+        [SerializeField] private Part[] mantisSplit = new Part[0];
 
         public Part[] For(CreatureKind kind) => kind == CreatureKind.Dragonfly ? dragonfly : kind == CreatureKind.Mantis ? mantis : new Part[0];
 
-        public void Set(Part[] dragonflyParts, Part[] mantisParts)
+        public void Set(Part[] dragonflyParts, Part[] mantisParts, Part[] dragonflySplitParts = null, Part[] mantisSplitParts = null)
         {
             dragonfly = dragonflyParts ?? new Part[0];
             mantis = mantisParts ?? new Part[0];
+            dragonflySplit = dragonflySplitParts ?? new Part[0];
+            mantisSplit = mantisSplitParts ?? new Part[0];
         }
+
+        /// <summary>The mesh of a piece cut at the joints, such as LegMidLUpper or Abdomen2, or null.</summary>
+        public Mesh SplitMesh(CreatureKind kind, string pieceName)
+        {
+            Part[] parts = kind == CreatureKind.Dragonfly ? dragonflySplit : kind == CreatureKind.Mantis ? mantisSplit : null;
+            if (parts == null) return null;
+            for (int i = 0; i < parts.Length; i++)
+                if (parts[i].path == pieceName) return parts[i].mesh;
+            return null;
+        }
+
+        /// <summary>True when every walking leg has both its pieces: a body never gets only some.</summary>
+        public bool HasSplitLegs(CreatureKind kind)
+        {
+            for (int i = 0; i < CreatureJoints.LegCount; i++)
+                if (SplitMesh(kind, CreatureJoints.LegName(i) + CreatureJoints.UpperSuffix) == null
+                    || SplitMesh(kind, CreatureJoints.LegName(i) + CreatureJoints.LowerSuffix) == null) return false;
+            return true;
+        }
+
+        /// <summary>True when the abdomen has every one of its pieces.</summary>
+        public bool HasSplitAbdomen(CreatureKind kind)
+        {
+            int joints = CreatureJoints.Abdomen(kind).Count;
+            if (joints == 0) return false;
+            for (int i = 1; i <= joints + 1; i++)
+                if (SplitMesh(kind, CreatureJoints.AbdomenPrefix + i) == null) return false;
+            return true;
+        }
+
+        /// <summary>The first thing wrong with a creature's split pieces (missing, unreadable, or not where its joints are), or null.</summary>
+        public string SplitProblem(CreatureKind kind)
+        {
+            for (int i = 0; i < CreatureJoints.LegCount * 2; i++)
+            {
+                bool isUpper = i % 2 == 0;
+                string piece = CreatureJoints.LegName(i / 2) + (isUpper ? CreatureJoints.UpperSuffix : CreatureJoints.LowerSuffix);
+                Mesh mesh = SplitMesh(kind, piece);
+                string problem = MeshProblem(mesh) ?? CreatureJoints.LegProblem(kind, i / 2, isUpper, mesh.bounds);
+                if (problem != null) return $"{kind} {piece} {problem}";
+            }
+            for (int i = 1; i <= CreatureJoints.Abdomen(kind).Count + 1; i++)
+            {
+                Mesh mesh = SplitMesh(kind, CreatureJoints.AbdomenPrefix + i);
+                string problem = MeshProblem(mesh) ?? CreatureJoints.AbdomenProblem(kind, i, mesh.bounds);
+                if (problem != null) return $"{kind} {CreatureJoints.AbdomenPrefix}{i} {problem}";
+            }
+            return null;
+        }
+
+        private static string MeshProblem(Mesh mesh) => mesh == null ? "is missing" : mesh.isReadable ? null : "is not readable";
 
         /// <summary>The mesh an added piece called <paramref name="pieceName"/> wears on <paramref name="kind"/>, or null.</summary>
         public Mesh PieceMesh(CreatureKind kind, string pieceName)

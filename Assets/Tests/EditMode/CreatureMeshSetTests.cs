@@ -51,6 +51,18 @@ namespace DragonflyHunter.Tests.EditMode
         }
 
         [Test]
+        public void TheShippedSplitPiecesLieOnTheirJoints()
+        {
+            CreatureMeshSet set = CreatureMeshSet.Load();
+            foreach (CreatureKind kind in new[] { CreatureKind.Dragonfly, CreatureKind.Mantis })
+            {
+                Assert.IsTrue(set.HasSplitLegs(kind), $"{kind} legs");
+                Assert.IsTrue(set.HasSplitAbdomen(kind), $"{kind} abdomen");
+                Assert.IsNull(set.SplitProblem(kind));
+            }
+        }
+
+        [Test]
         public void ApplySwapsThePiecesAndAddsTheDragonflysLegs()
         {
             var model = new GameObject("Model").transform;
@@ -73,6 +85,40 @@ namespace DragonflyHunter.Tests.EditMode
             finally
             {
                 Object.DestroyImmediate(model.gameObject);
+            }
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void LegsAreOnlySwappedForJointedOnesWhenEveryPieceIsThere(bool complete)
+        {
+            var model = new GameObject("Model").transform;
+            var set = ScriptableObject.CreateInstance<CreatureMeshSet>();
+            var mesh = new Mesh();
+            try
+            {
+                new GameObject("Thorax", typeof(MeshFilter), typeof(MeshRenderer)).transform.SetParent(model, false);
+                var split = new CreatureMeshSet.Part[CreatureJoints.LegCount * 2];
+                for (int i = 0; i < split.Length; i++)
+                    split[i] = new CreatureMeshSet.Part
+                    {
+                        path = CreatureJoints.LegName(i / 2) + (i % 2 == 0 ? CreatureJoints.UpperSuffix : CreatureJoints.LowerSuffix),
+                        mesh = complete || i > 0 ? mesh : null,
+                    };
+                var whole = new CreatureMeshSet.Part { path = CreatureJoints.AllLegs, mesh = mesh, modelSpace = true, addIfMissing = true };
+                set.Set(new[] { whole }, null, split);
+
+                CreatureSkin.Apply(model, CreatureKind.Dragonfly, set);
+
+                Assert.AreEqual(!complete, model.Find(CreatureJoints.AllLegs).gameObject.activeSelf, "the legs in one piece");
+                Assert.AreEqual(complete, model.Find(split[1].path) != null, "a jointed leg");
+                Assert.IsFalse(set.HasSplitAbdomen(CreatureKind.Dragonfly), "no abdomen pieces were given");
+            }
+            finally
+            {
+                Object.DestroyImmediate(model.gameObject);
+                Object.DestroyImmediate(set);
+                Object.DestroyImmediate(mesh);
             }
         }
     }
