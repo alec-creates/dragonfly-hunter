@@ -29,13 +29,17 @@ namespace DragonflyHunter.Core
     /// tick's decision without changing state, so it goes straight back to what it was doing.
     /// </para>
     /// An ambusher stalks: prey inside the hunt radius but outside <see cref="NpcAiTuning.AmbushRadius"/> is crept toward at
-    /// hunt urgency, and inside the ambush radius the bug holds still until its lunge is ready.
+    /// hunt urgency, and inside the ambush radius the bug holds still until its lunge is ready. Prey that rests there
+    /// (<see cref="NpcAiContact.IsStill"/>) will not come to it, so it creeps on until well inside its strike radius.
     /// </summary>
     public sealed class NpcAiBrain
     {
         private const float TwoPi = MathF.PI * 2f;
         // An ambusher drops prey once it slips past this multiple of its ambush radius.
         private const float AmbushDropScale = 1.5f;
+        // Creeping up on resting prey stops at this share of the strike radius. The radius is measured across the ground, so
+        // stopping at its edge would leave prey up on a log or a stem out of the forelegs' real reach.
+        private const float StillPreyApproach = 0.6f;
         // Return ends at this share of the territory radius, so the bug is clearly inside before it resumes work.
         private const float ReturnHomeFraction = 0.5f;
 
@@ -164,8 +168,9 @@ namespace DragonflyHunter.Core
             public float ActualSqrDistance;
             public NpcPlanePoint Position;
             public bool IsRival;
+            public bool IsStill;
 
-            public void Offer(int id, float perceivedSqr, float actualSqr, NpcPlanePoint position, bool isRival = false)
+            public void Offer(int id, float perceivedSqr, float actualSqr, NpcPlanePoint position, bool isRival = false, bool isStill = false)
             {
                 if (Found && (perceivedSqr > SqrDistance || (perceivedSqr == SqrDistance && id >= Id))) return;
                 Found = true;
@@ -174,6 +179,7 @@ namespace DragonflyHunter.Core
                 ActualSqrDistance = actualSqr;
                 Position = position;
                 IsRival = isRival;
+                IsStill = isStill;
             }
         }
 
@@ -246,7 +252,7 @@ namespace DragonflyHunter.Core
                 float perceived = sqr / (visibility * visibility);
 
                 bool sticky = hasTarget && contact.Id == targetId;
-                if (sticky) sense.Sticky.Offer(contact.Id, sqr, sqr, contact.Position, targetIsRival);
+                if (sticky) sense.Sticky.Offer(contact.Id, sqr, sqr, contact.Position, targetIsRival, contact.IsStill);
 
                 bool isThreat = NpcFoodWeb.IsThreat(self.Kind, contact.Kind);
                 if (dodge != null && (isThreat || contact.Kind == self.Kind) && DodgeReflex.IsRush(contact.ApproachSpeed, perceived))
@@ -260,7 +266,7 @@ namespace DragonflyHunter.Core
                 else if (NpcFoodWeb.CanHunt(self.Kind, contact.Kind))
                 {
                     if (seekPrey && perceived <= limits.AcquireSqr && InsideHuntLeash(contact.Position, limits))
-                        sense.Prey.Offer(contact.Id, perceived, sqr, contact.Position);
+                        sense.Prey.Offer(contact.Id, perceived, sqr, contact.Position, false, contact.IsStill);
                 }
                 else if (contact.Kind == self.Kind && seekRivals && perceived <= limits.AcquireSqr
                     && InsideHuntLeash(contact.Position, limits) && IsHuntableRival(self, contact, sticky, rivalRoll))
@@ -559,9 +565,10 @@ namespace DragonflyHunter.Core
 
             if (tuning.IsAmbusher)
             {
-                // Outside the ambush radius the ambusher stalks; inside it, it freezes and lets the prey come.
-                float ambushSqr = tuning.AmbushRadius * tuning.AmbushRadius;
-                if (target.ActualSqrDistance > ambushSqr) return Decide(NpcAiState.Hunt, toward, urgency, false);
+                // Outside the ambush radius the ambusher stalks; inside it, it freezes and lets the prey come, unless the
+                // prey is resting.
+                float hold = target.IsStill ? tuning.StrikeRadius * StillPreyApproach : tuning.AmbushRadius;
+                if (target.ActualSqrDistance > hold * hold) return Decide(NpcAiState.Hunt, toward, urgency, wantsStrike);
                 return Decide(NpcAiState.Hunt, NpcDirection.Zero, 0f, wantsStrike);
             }
 

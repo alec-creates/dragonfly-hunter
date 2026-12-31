@@ -206,6 +206,25 @@ namespace DragonflyHunter.Tests.EditMode
         }
 
         [Test]
+        public void MantisCreepsUpOnRestingPreyUntilItCanStrike()
+        {
+            NpcAiBrain brain = NpcAiFixtures.Brain(NpcBugKind.PrayingMantis, new NpcPlanePoint(0f, 0f), 1);
+            NpcAiSelf ready = NpcAiFixtures.Self(NpcBugKind.PrayingMantis, hunger: 1f, isAmbushReady: true);
+
+            // At 2 m a passing dragonfly would be waited for. A resting one is crept up on.
+            NpcAiDecision creep = NpcAiFixtures.Tick(brain, ready, 0.1f, NpcAiFixtures.Seen(2, NpcBugKind.Dragonfly, 2f, 0f, isStill: true));
+            Assert.Greater(creep.Urgency, 0f);
+            Assert.AreEqual(1f, creep.Direction.X, 1e-5f);
+            Assert.IsFalse(creep.WantsStrike);
+
+            // Strike radius 1.5: it may strike from there, and stops closer in (0.9 m).
+            Assert.IsTrue(NpcAiFixtures.Tick(brain, ready, 0.1f, NpcAiFixtures.Seen(2, NpcBugKind.Dragonfly, 1.4f, 0f, isStill: true)).WantsStrike);
+            NpcAiDecision close = NpcAiFixtures.Tick(brain, ready, 0.1f, NpcAiFixtures.Seen(2, NpcBugKind.Dragonfly, 0.8f, 0f, isStill: true));
+            Assert.AreEqual(0f, close.Urgency);
+            Assert.IsTrue(close.WantsStrike);
+        }
+
+        [Test]
         public void AnAmbusherWhoseHuntRadiusIsInsideTheAmbushRadiusNeverStalks()
         {
             NpcAiTuning tuning = NpcAiFixtures.Tuning(

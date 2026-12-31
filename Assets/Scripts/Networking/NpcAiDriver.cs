@@ -233,7 +233,7 @@ namespace DragonflyHunter.Networking
                 // The real lineage: one id for all of a player's bugs, 0 for NPC backfill, so family immunity can trip.
                 contacts[count] = new NpcAiContact(MarshStrikes.IdOf(other.Body), other.LineageId, NpcFoodWeb.KindOf(other.Species),
                     new NpcPlanePoint(position.x, position.z), other.IsPlayerControlled, other.IsHuntable,
-                    MarshSight.Of(other), closing, combat, approach);
+                    MarshSight.Of(other), closing, combat, approach, mantis != null && IsResting(other));
                 contactBugs[count] = other;
                 contactFighters[count] = fighter;
                 count++;
@@ -245,6 +245,10 @@ namespace DragonflyHunter.Networking
             }
             return count;
         }
+
+        // The perch flag as well as the speed: an owner only shares speed changes above a threshold.
+        private static bool IsResting(IMarshBug other) =>
+            StillnessTuning.Default.IsStillSpeed(other.Velocity.magnitude) || MarshSight.PerchOf(other) != PerchExposure.None;
 
         /// <summary>
         /// The combat body of <paramref name="other"/>, looked up again whenever the slot held another bug, or its combat
