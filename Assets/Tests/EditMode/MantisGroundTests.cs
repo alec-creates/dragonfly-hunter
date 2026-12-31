@@ -136,6 +136,16 @@ namespace DragonflyHunter.Tests.EditMode
         }
 
         [Test]
+        public void ABodyLyingAcrossSomethingThinBehindItsFeetRestsOnIt()
+        {
+            Slab(-3f, Site);
+            Slab(0f, Site + Vector3.back * 0.225f, 0.2f);
+            Assert.AreEqual(-3f, MantisGround.FloorUnder(Site, null, ~0, ArenaFloor, buffer), 1e-3f, "The feet miss it.");
+            Assert.AreEqual(0f, Rest(Site, 0f), 1e-3f);
+            Assert.IsTrue(MantisGround.Grounded(0f, Rest(Site, 0f), 0.15f));
+        }
+
+        [Test]
         public void TheFootprintComesFromTheCapsule()
         {
             var go = new GameObject("TestMantis");

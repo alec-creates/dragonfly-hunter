@@ -80,7 +80,10 @@ namespace DragonflyHunter.Core
             settledGap = gap;
         }
 
-        /// <param name="moveMagnitude">0 to 1, how hard the player pushes the stick.</param>
+        /// <param name="moveMagnitude">
+        /// 0 to 1, how hard the player pushes the stick. On the ground, a push that asks for no more than
+        /// <see cref="MantisRules.StillSpeed"/> counts as none.
+        /// </param>
         /// <param name="jumpPressed">True only on the tick the jump was pressed.</param>
         /// <param name="glideHeld">True while the glide input is down.</param>
         /// <param name="grounded">The caller's physics report of floor contact.</param>
@@ -131,10 +134,14 @@ namespace DragonflyHunter.Core
                 return;
             }
 
-            State = move > 0f ? MantisMoveState.Walking : MantisMoveState.Grounded;
-            IsStalking = stalkHeld && move > 0f;
-            IsSprinting = sprintHeld && move > 0f && !IsStalking;
-            HorizontalSpeedCap = IsStalking ? tuning.StalkSpeed : IsSprinting ? tuning.SprintSpeed : tuning.WalkSpeed;
+            float cap = stalkHeld ? tuning.StalkSpeed : sprintHeld ? tuning.SprintSpeed : tuning.WalkSpeed;
+            // A push too light to leave stillness is no push: as a walk it would press the body down and slide it off a slope
+            // while it still counts as hidden.
+            bool walks = move * cap > MantisRules.StillSpeed;
+            State = walks ? MantisMoveState.Walking : MantisMoveState.Grounded;
+            IsStalking = stalkHeld && walks;
+            IsSprinting = sprintHeld && walks && !stalkHeld;
+            HorizontalSpeedCap = walks ? cap : tuning.WalkSpeed;
             groundSpeed = HorizontalSpeedCap;
         }
 

@@ -186,6 +186,24 @@ namespace DragonflyHunter.Tests.EditMode
         }
 
         [Test]
+        public void APushTooLightToLeaveStillnessIsNoPush()
+        {
+            float speed = Tuning.Move.WalkSpeed;
+            float still = Tuning.Camouflage.StillSpeed;
+            var body = new MantisLocomotion(Tuning.Move, DefaultMantis);
+
+            var light = new MantisIntent(new Vector2(0f, still * 0.98f / speed), 0f, false, false);
+            for (int i = 0; i < 12; i++) body.Tick(Step, light.MoveMagnitude, false, false, true);
+            Assert.AreEqual(MantisMoveState.Grounded, body.State);
+            Assert.AreEqual(Vector3.zero, MantisBodyMotion.Velocity(body, light, false), "Settled: nothing slides it downhill.");
+
+            var enough = new MantisIntent(new Vector2(0f, still * 1.1f / speed), 0f, false, false);
+            body.Tick(Step, enough.MoveMagnitude, false, false, true);
+            Assert.AreEqual(MantisMoveState.Walking, body.State);
+            Assert.AreEqual(still * 1.1f, MantisBodyMotion.Velocity(body, enough, false).z, 1e-4f);
+        }
+
+        [Test]
         public void AStandingMantisSettlesAgainWhenTheGapUnderItGrows()
         {
             var body = new MantisLocomotion(Tuning.Move, DefaultMantis);

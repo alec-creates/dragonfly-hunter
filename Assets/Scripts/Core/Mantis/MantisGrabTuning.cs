@@ -77,5 +77,8 @@ namespace DragonflyHunter.Core
         /// <summary>The least time a full mash escape takes: the first press is free, each later one waits out the minimum interval.</summary>
         public float FastestMashSeconds =>
             ((float)System.Math.Ceiling(1f / MashProgressPerPress) - 1f) * MashMinIntervalSeconds;
+
+        /// <summary>True when a hold of <paramref name="holdSeconds"/> lasts long enough for mashing alone to break it.</summary>
+        public bool CanMashOut(float holdSeconds) => FastestMashSeconds < holdSeconds;
     }
 }

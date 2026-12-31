@@ -12,9 +12,10 @@ namespace DragonflyHunter.Core
     /// same terms to anything that adds weather and cover on top (<c>MarshSight</c>).
     ///
     /// The still speed and clocks come from <see cref="MantisCamouflageTuning"/>, whose defaults are
-    /// <see cref="StillnessTuning.Default"/>: NPC mantises (<see cref="MantisAmbushTracker"/>) and the
-    /// <see cref="PartCondition.Still"/> flag use the same tracker and threshold, so a part's bonus never shows on a mantis
-    /// that is not yet hiding. The host owns it and replicates <see cref="Level"/>; clients only draw it.
+    /// <see cref="StillnessTuning.Default"/>. NPC mantises (<see cref="MantisAmbushTracker"/>) use the same tracker and
+    /// stalk drain, without the rest. The <see cref="PartCondition.Still"/> flag here waits for the rest too, so a part's
+    /// bonus starts when cover starts to build, not the moment the body stops. The host owns it and replicates
+    /// <see cref="Level"/>; clients only draw it.
     /// </summary>
     public sealed class MantisCamouflage
     {

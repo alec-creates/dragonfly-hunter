@@ -36,5 +36,15 @@ namespace DragonflyHunter.Core
 
         /// <summary>How high above the ground straight below an end the feet are when that end rests on it.</summary>
         public float Clearance(float normalY) => Radius / Mathf.Max(normalY, MinNormalY) - AxisHeight;
+
+        /// <summary>
+        /// The same for a point between the ends, where the body is a straight tube: only the ground's tilt across the body
+        /// (<paramref name="right"/> is its side) lifts it off what is straight below.
+        /// </summary>
+        public float MiddleClearance(Vector3 normal, Vector3 right)
+        {
+            float across = Vector3.Dot(normal, right);
+            return Clearance(normal.y / Mathf.Sqrt(normal.y * normal.y + across * across));
+        }
     }
 }

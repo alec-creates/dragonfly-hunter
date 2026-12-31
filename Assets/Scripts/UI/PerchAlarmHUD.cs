@@ -142,7 +142,7 @@ namespace DragonflyHunter.UI
                 // Only the host knows how still an NPC is; a client treats any close one as hidden.
                 float hidden = npc.IsRemoteCopy ? 1f : npc.SightFactors.Stillness;
                 Vector3 to = npc.transform.position - here;
-                Offer(PerchThreat.Mantis, PerchAlarm.Mantis(to.magnitude, hidden, false), to, true);
+                Offer(PerchThreat.Mantis, PerchAlarm.Mantis(to.magnitude, hidden, MantisTellPose.IsRearedUp(npc.transform.forward)), to, true);
             }
         }
 

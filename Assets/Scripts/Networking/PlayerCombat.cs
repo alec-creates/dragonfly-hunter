@@ -111,6 +111,11 @@ namespace DragonflyHunter.Networking
         /// <summary>A mantis holds this bug, on every machine.</summary>
         public bool IsHeld => sharedHolder.Value != NoHolder;
 
+        /// <summary>The mantis holding this bug, on every machine, or null when none does or it is not in this machine's view.</summary>
+        public MantisGrabber Holder =>
+            IsHeld && NetworkManager.SpawnManager.SpawnedObjects.TryGetValue(sharedHolder.Value, out NetworkObject holder)
+            && holder.TryGetComponent(out MantisGrabber holding) ? holding : null;
+
         /// <summary>0 to 1 toward breaking free of the hold.</summary>
         public float EscapeProgress => sharedEscape.Value / 255f;
 
@@ -273,7 +278,7 @@ namespace DragonflyHunter.Networking
             if (hostDash.TryUse(FlightAbilities.HostGraceSeconds))
             {
                 hostDashUntil = Time.time + Profile.DashSeconds;
-                MantisGrabber holder = Holder();
+                MantisGrabber holder = Holder;
                 if (holder != null) holder.RegisterDash();
                 return;
             }
@@ -317,16 +322,8 @@ namespace DragonflyHunter.Networking
         private void EscapeRpc(RpcParams rpcParams = default)
         {
             if (rpcParams.Receive.SenderClientId != OwnerClientId) return;
-            MantisGrabber holder = Holder();
+            MantisGrabber holder = Holder;
             if (holder != null) holder.RegisterMash();
-        }
-
-        /// <summary>The grabber holding this bug, on the host, or null.</summary>
-        private MantisGrabber Holder()
-        {
-            if (!IsHeld || !NetworkManager.SpawnManager.SpawnedObjects.TryGetValue(sharedHolder.Value, out NetworkObject holder))
-                return null;
-            return holder.TryGetComponent(out MantisGrabber grabbing) ? grabbing : null;
         }
 
         /// <summary>Host: a mantis grabbed this bug.</summary>
@@ -446,8 +443,8 @@ namespace DragonflyHunter.Networking
                 if (pin != null && pin.IsHolding) pin.Release();
                 return;
             }
-            if (NetworkManager.SpawnManager.SpawnedObjects.TryGetValue(sharedHolder.Value, out NetworkObject holder)
-                && holder.TryGetComponent(out MantisGrabber holding))
+            MantisGrabber holding = Holder;
+            if (holding != null)
             {
                 if (pin == null) pin = GrabbedPin.On(gameObject);
                 pin.Hold(holding.HoldPoint);

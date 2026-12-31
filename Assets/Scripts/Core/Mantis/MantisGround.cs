@@ -37,7 +37,7 @@ namespace DragonflyHunter.Core
 
         /// <summary>
         /// The height the feet have when the body rests on the ground here, facing <paramref name="yaw"/>: the
-        /// <paramref name="floor"/> under the feet, or higher where a slope, a log or a ledge carries one end of the body.
+        /// <paramref name="floor"/> under the feet, or higher where a slope, a log or a ledge carries an end or the abdomen.
         /// </summary>
         public static float RestHeight(Vector3 feet, float yaw, in MantisFootprint footprint, float floor, Transform self, int layers,
             RaycastHit[] buffer)
@@ -48,6 +48,9 @@ namespace DragonflyHunter.Core
                 rest = Mathf.Max(rest, front.point.y + footprint.Clearance(front.normal.y));
             if (TryHit(feet + forward * footprint.Back, self, layers, buffer, out RaycastHit back))
                 rest = Mathf.Max(rest, back.point.y + footprint.Clearance(back.normal.y));
+            // The abdomen is long enough to lie across something thin that the feet and the back end both miss.
+            if (TryHit(feet + forward * (footprint.Back * 0.5f), self, layers, buffer, out RaycastHit middle))
+                rest = Mathf.Max(rest, middle.point.y + footprint.MiddleClearance(middle.normal, new Vector3(forward.z, 0f, -forward.x)));
             return rest;
         }
 

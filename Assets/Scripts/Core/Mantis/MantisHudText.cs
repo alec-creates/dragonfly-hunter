@@ -2,7 +2,8 @@ namespace DragonflyHunter.Core
 {
     /// <summary>
     /// The words the mantis HUD and a grabbed bug's prompt show, kept beside the rules so they always name what the
-    /// rules allow: a victim is only told to dash when it has a dash, and Dust Burst only when it has one.
+    /// rules allow: a victim is only told to dash when it has a dash, Dust Burst only when it has one, and to mash only
+    /// out of a hold long enough for it.
     /// </summary>
     public static class MantisHudText
     {
@@ -41,14 +42,20 @@ namespace DragonflyHunter.Core
         /// <summary>The camouflage line with how far off the mantis is noticed. Allocates: build it only when a value changes.</summary>
         public static string HiddenLine(string status, int spottedPercent) => $"{status}   ·   noticed from {spottedPercent}% range";
 
-        /// <summary>The escape keys a grabbed bug can use, most reliable first.</summary>
-        public static string EscapePrompt(bool canDash, bool hasDustBurst)
+        /// <summary>
+        /// The escape keys that can free a grabbed bug, most reliable first. <paramref name="canMash"/> is
+        /// <see cref="MantisGrabTuning.CanMashOut"/> for this hold: mashing is never offered when the hold ends first.
+        /// </summary>
+        public static string EscapePrompt(bool canMash, bool canDash, bool hasDustBurst)
         {
-            string prompt = "Mash Space / RB to break free";
-            if (canDash) prompt += "   ·   Shift / A: dash out";
-            if (hasDustBurst) prompt += "   ·   Q / LT: Dust Burst";
-            return prompt;
+            string prompt = "";
+            if (canDash) prompt = Join(prompt, "Shift / A: dash out");
+            if (hasDustBurst) prompt = Join(prompt, "Q / LT: Dust Burst");
+            if (canMash) prompt = Join(prompt, "Mash Space / RB to break free");
+            return prompt.Length > 0 ? prompt : "Nothing ready to break free: its grip is short";
         }
+
+        private static string Join(string line, string next) => line.Length > 0 ? line + "   ·   " + next : next;
 
         /// <summary>The mantis player's line for a grab that did not connect, or "" when another line covers it.</summary>
         public static string MissLine(MantisGrabMiss miss, string targetName)
