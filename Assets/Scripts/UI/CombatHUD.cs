@@ -5,7 +5,7 @@ using UnityEngine;
 namespace DragonflyHunter.UI
 {
     /// <summary>
-    /// IMGUI combat readout for the local adult: vitality, hatch protection, the bite and flee keys, and the latest
+    /// IMGUI combat readout for the local adult: vitality, hatch protection, the species' own keys, and the latest
     /// combat line (a bite landed, dodged, slipped, or taken). Other players carry a small vitality bar over them,
     /// so a bite shows on both screens, except a mantis lying hidden, which the bar would give away. Reads <see cref="LocalCombat"/>; draws nothing while the player has no
     /// adult in combat.
@@ -43,8 +43,8 @@ namespace DragonflyHunter.UI
             GUI.Label(new Rect(x, y - 26f, width, 24f),
                 $"Vitality {Mathf.CeilToInt(combat.Vitality)} / {Mathf.RoundToInt(combat.MaxVitality)}", centre);
 
-            string keys = combat.CanBite ? "Bite: Left click / F     Dash: Shift     Flee: hold Shift" : "Dash: Shift     Flee: hold Shift";
-            GUI.Label(new Rect(x - 80f, y + 22f, width + 160f, 24f), keys, centre);
+            // The whole width: the mantis's line is too long for the bar's, and would wrap.
+            GUI.Label(new Rect(0f, y + 22f, Screen.width, 24f), Keys(combat.CanBite), centre);
             if (combat.ProtectionRemaining > 0f)
                 GUI.Label(new Rect(x - 80f, y - 52f, width + 160f, 24f),
                     $"Hatch protection {combat.ProtectionRemaining:0.0}s: no bites either way", centre);
@@ -56,6 +56,15 @@ namespace DragonflyHunter.UI
                 GUI.Label(new Rect(0f, Screen.height * 0.62f, Screen.width, 36f), combat.Message, message);
                 GUI.color = old;
             }
+        }
+
+        private static string Keys(bool canBite)
+        {
+            if (GameSession.Exists && GameSession.Instance.LocalBuild.Species == SpeciesId.PrayingMantis)
+                return canBite
+                    ? "Bite: Left click / F     Pounce: Space     Grab: Right click / Q     Stalk: Ctrl / C     Sprint: Shift"
+                    : "Pounce: Space     Grab: Right click / Q     Stalk: Ctrl / C     Sprint: Shift";
+            return canBite ? "Bite: Left click / F     Dash: Shift     Flee: hold Shift" : "Dash: Shift     Flee: hold Shift";
         }
 
         private void DrawOtherPlayers()
