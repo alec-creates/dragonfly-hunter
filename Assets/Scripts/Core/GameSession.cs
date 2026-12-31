@@ -1,6 +1,5 @@
 using System;
 using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -62,8 +61,6 @@ namespace DragonflyHunter.Core
 
         /// <summary>The permanent ecosystem account and its Eco-Points, which gate nothing now. Saved with <see cref="SaveAccount"/>.</summary>
         public AccountProgressionService Account => account ??= new AccountProgressionService(save.Account);
-        /// <summary>Eco-Points from the most recent completed life.</summary>
-        public LifeReward LastLifeReward { get; private set; }
 
         /// <summary>Writes the save after an account or lineage change, such as picking a species.</summary>
         public void SaveAccount() => Persist();
@@ -461,7 +458,7 @@ namespace DragonflyHunter.Core
             Lineage.PartsBoughtThisGeneration = "";
             if (Generation > save.BestGeneration) save.BestGeneration = Generation;
             // Laying eggs completes this life's goal, credited to the lineage's species. Abdomen parts add eggs to the clutch.
-            LastLifeReward = Account.RecordLifeCompleted(PartsEvolutionRules.WithExtraEggs(completion, LocalBuild), null);
+            Account.RecordLifeCompleted(PartsEvolutionRules.WithExtraEggs(completion, LocalBuild));
             Persist();
         }
 

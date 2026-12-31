@@ -97,9 +97,7 @@ namespace DragonflyHunter.Core
         /// </summary>
         public List<string> UnlockedGenes = new List<string>();
         /// <summary>
-        /// Permanent ecosystem account (unlocked species, Eco-Points, power-tree nodes).
-        /// Saves written before that account omit this object. Load replaces null with a fresh account,
-        /// and starter species stay unlocked when the bought-species list is empty, so an old lineage.json still plays.
+        /// Permanent ecosystem account. Saves written before it omit this object, and load replaces null with a fresh one.
         /// </summary>
         public AccountProgressionData Account = new AccountProgressionData();
         /// <summary>The life that just ended, until the player continues past its recap card.</summary>

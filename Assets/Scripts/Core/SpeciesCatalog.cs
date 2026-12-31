@@ -42,14 +42,6 @@ namespace DragonflyHunter.Core
         Adult = 2,
     }
 
-    /// <summary>The reproductive success a finished life is aiming at.</summary>
-    public enum LifeGoalId
-    {
-        HuntAndLayEggs = 0,
-        PollinateAndLayEggs = 1,
-        ClaimTerritoryAndLayOotheca = 2,
-    }
-
     /// <summary>
     /// One bug species. Adding a species is a new <see cref="SpeciesId"/> and one of these rows;
     /// <see cref="FoodChain"/> does not grow a method per bug.
@@ -68,15 +60,10 @@ namespace DragonflyHunter.Core
         public int PreyRank;
         /// <summary>When true, <see cref="FoodChain.CanPreyOn"/> still holds, but a catch counts only after an ambush.</summary>
         public bool PlayerPreyRequiresAmbush;
-        public bool StartsUnlocked;
         /// <summary>True when Species Select offers it. False for a bug the marsh only fills with AI, such as the moth.</summary>
         public bool PlayerSelectable;
-        /// <summary>Permanent Eco-Points to unlock. Ignored while <see cref="StartsUnlocked"/> is set.</summary>
-        public int UnlockCost;
         /// <summary>Hatch stage first, reproductive stage last.</summary>
         public LifeStageId[] LifeStages;
-        public LifeGoalId LifeGoal;
-        public string LifeGoalSummary;
         /// <summary>Ids Phase 3 can mark. <see cref="AccountProgressionService.RecordLifeCompleted"/> pays for how many were met.</summary>
         public string[] SurvivalMilestones;
         /// <summary>Player bugs eaten even when rank would not allow it. Exclusions win if an id is in both lists.</summary>
@@ -121,11 +108,7 @@ namespace DragonflyHunter.Core
                 Diet = DietType.SmallPrey | DietType.PlayerBugs,
                 PreyRank = 20,
                 PlayerPreyRequiresAmbush = false,
-                StartsUnlocked = true,
-                UnlockCost = 0,
                 LifeStages = new[] { LifeStageId.Nymph, LifeStageId.Adult },
-                LifeGoal = LifeGoalId.HuntAndLayEggs,
-                LifeGoalSummary = "Hunt prey, then lay eggs at a pond.",
                 SurvivalMilestones = new[]
                 {
                     DragonflyNymphGrown,
@@ -152,11 +135,7 @@ namespace DragonflyHunter.Core
                 Diet = DietType.NectarPollen,
                 PreyRank = 10,
                 PlayerPreyRequiresAmbush = false,
-                StartsUnlocked = true,
-                UnlockCost = 0,
                 LifeStages = new[] { LifeStageId.Larva, LifeStageId.Adult },
-                LifeGoal = LifeGoalId.PollinateAndLayEggs,
-                LifeGoalSummary = "Feed on rare blooms, evade predators, and lay eggs. A finished life banks high permanent Eco-Points.",
                 SurvivalMilestones = new[]
                 {
                     MothLarvaFed,
@@ -185,11 +164,7 @@ namespace DragonflyHunter.Core
                 Diet = DietType.SmallPrey | DietType.PlayerBugs,
                 PreyRank = 30,
                 PlayerPreyRequiresAmbush = true,
-                StartsUnlocked = true,
-                UnlockCost = 0,
                 LifeStages = new[] { LifeStageId.Nymph, LifeStageId.Adult },
-                LifeGoal = LifeGoalId.ClaimTerritoryAndLayOotheca,
-                LifeGoalSummary = "Claim reed territory, ambush prey, and lay an ootheca.",
                 SurvivalMilestones = new[]
                 {
                     MantisClaimedReed,
@@ -304,8 +279,6 @@ namespace DragonflyHunter.Core
 
         private static void Validate(SpeciesDefinition definition)
         {
-            if (definition.UnlockCost < 0)
-                throw new InvalidOperationException("Species unlock cost cannot be negative.");
             if (string.IsNullOrEmpty(definition.Name))
                 throw new InvalidOperationException("Species " + definition.Id + " needs a name.");
             if (definition.LifeStages == null || definition.LifeStages.Length == 0)

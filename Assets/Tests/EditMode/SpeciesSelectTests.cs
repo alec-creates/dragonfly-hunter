@@ -15,16 +15,10 @@ namespace DragonflyHunter.Tests.EditMode
         }
 
         [Test]
-        public void EveryOfferedSpeciesIsFreeFromTheStartAndHasAJuvenile()
+        public void EveryOfferedSpeciesHasAJuvenile()
         {
-            var account = new AccountProgressionService(new AccountProgressionData());
             foreach (SpeciesDefinition species in SpeciesCatalog.Selectable)
-            {
-                Assert.IsTrue(species.StartsUnlocked, species.Name);
-                Assert.AreEqual(0, species.UnlockCost, species.Name);
-                Assert.IsTrue(account.IsSpeciesUnlocked(species.Id), species.Name);
                 Assert.IsTrue(JuvenileCatalog.Has(species.Id), species.Name);
-            }
         }
 
         [Test]
