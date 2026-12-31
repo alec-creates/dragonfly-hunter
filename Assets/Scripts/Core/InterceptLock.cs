@@ -17,6 +17,8 @@ namespace DragonflyHunter.Core
         private const float BeatDepth = 0.18f;
         private const float SteadySize = 0.8f;
         private const float OutOfReachSize = 0.55f;
+        // Wide open and still: past the top of the ready beat, so it closes in the moment the strike comes free.
+        private const float BusySize = 1.4f;
 
         /// <summary>
         /// Tiredness comes first: flying closer would not help. <paramref name="isFree"/> is whether the body could start a
@@ -36,8 +38,8 @@ namespace DragonflyHunter.Core
             switch (verdict)
             {
                 case InterceptVerdict.Ready: return size * (1f + BeatDepth * Mathf.Sin(time * BeatsPerSecond * 2f * Mathf.PI));
-                case InterceptVerdict.NoStamina:
-                case InterceptVerdict.Busy: return size * SteadySize;
+                case InterceptVerdict.NoStamina: return size * SteadySize;
+                case InterceptVerdict.Busy: return size * BusySize;
                 default: return size * OutOfReachSize;
             }
         }
