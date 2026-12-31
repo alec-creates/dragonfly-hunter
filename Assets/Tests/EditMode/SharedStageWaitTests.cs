@@ -20,6 +20,17 @@ namespace DragonflyHunter.Tests.EditMode
         }
 
         [Test]
+        public void ASlowConnectionNeverShowsTheWrongStage()
+        {
+            var wait = new SharedStageWait();
+            for (float t = 0f; t < 2f; t += 0.02f) wait.Tick(0.02f);
+            Assert.IsTrue(wait.IsWaiting, "a two second round trip is slow, not silent");
+            wait.Hear(SharedLook.ApexElder);
+            Assert.IsFalse(wait.IsWaiting);
+            Assert.AreEqual(GrowthStage.ApexElder, wait.Stage);
+        }
+
+        [Test]
         public void AnOwnerThatNeverSendsAStageCannotStayInvisible()
         {
             var wait = new SharedStageWait();

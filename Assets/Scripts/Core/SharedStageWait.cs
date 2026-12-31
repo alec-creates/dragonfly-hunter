@@ -2,12 +2,15 @@ namespace DragonflyHunter.Core
 {
     /// <summary>
     /// What a puppet makes of the stage codes its owner sends (<see cref="SharedLook"/>). A client's first code arrives about
-    /// a round trip after its body, so the body stays unseen until then instead of showing the wrong size and colours. Never
-    /// for longer than <see cref="MaxSeconds"/>: an owner that sends nothing, or takes its code back, must not be invisible.
+    /// a round trip after its body, so the body stays unseen until then instead of showing the wrong size and colours. An
+    /// owner sends its code before anything it does with the body, on the same ordered channel, so it cannot strike unseen.
+    /// Never for longer than <see cref="MaxSeconds"/>: an owner that sends nothing, or takes its code back, must not be
+    /// invisible.
     /// </summary>
     public sealed class SharedStageWait
     {
-        public const float MaxSeconds = 0.5f;
+        /// <summary>Only a safety net, so far beyond any playable round trip: giving up early shows the wrong body.</summary>
+        public const float MaxSeconds = 10f;
         // The spawn frame can carry a loading stall from before the body existed; it must not use up the wait.
         private const float MaxStepSeconds = 0.1f;
 
