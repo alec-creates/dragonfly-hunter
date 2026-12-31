@@ -19,6 +19,7 @@ namespace DragonflyHunter.Networking
         private Transform forelegR;
         private Quaternion restForelegL;
         private Quaternion restForelegR;
+        private readonly MantisIdleBlend idle = new MantisIdleBlend();
         private AudioSource source;
         private bool ready;
         private bool reared;
@@ -63,7 +64,8 @@ namespace DragonflyHunter.Networking
             reared = now;
 
             MantisGrabPhase phase = reared ? MantisGrabPhase.WindUp : MantisGrabPhase.Ready;
-            Quaternion swing = Quaternion.Euler(MantisTellPose.At(phase, windUp, sinceStrike, 0f).ForelegPitch, 0f, 0f);
+            idle.Tick(phase, sinceStrike, dt);
+            Quaternion swing = idle.Rotation * Quaternion.Euler(MantisTellPose.At(phase, windUp, sinceStrike, 0f).ForelegPitch, 0f, 0f);
             if (forelegL != null) forelegL.localRotation = swing * restForelegL;
             if (forelegR != null) forelegR.localRotation = swing * restForelegR;
         }
@@ -78,6 +80,7 @@ namespace DragonflyHunter.Networking
             forelegR = model.Find("ForelegR");
             if (forelegL != null) restForelegL = forelegL.localRotation;
             if (forelegR != null) restForelegR = forelegR.localRotation;
+            MantisAnimator.Ensure(gameObject, idle);
         }
     }
 }
