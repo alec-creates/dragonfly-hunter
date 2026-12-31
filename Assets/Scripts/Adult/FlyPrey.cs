@@ -9,7 +9,7 @@ namespace DragonflyHunter.Adult
 {
     /// <summary>
     /// A fly that crosses its box in long straight legs (<see cref="StraightFlight"/>) and never dodges: the easy prey
-    /// tier, which a fair prediction always catches. Its velocity is public so the lead indicator can predict where it
+    /// tier, which a fair prediction nearly always catches. Its velocity is public so the lead indicator can predict where it
     /// will be. Trickier prey moves itself (Use Custom Movement).
     /// In a network session the host moves every fly; clients only display it (a NetworkTransform carries the motion),
     /// work out its velocity from that motion, and ask the host to remove a fly they catch.

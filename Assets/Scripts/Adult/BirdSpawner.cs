@@ -40,7 +40,8 @@ namespace DragonflyHunter.Adult
         public BirdPacing Pacing => pacing;
         public Vector2 ArenaHalfSize => arenaHalfSize;
 
-        /// <summary>How hard birds hunt right now: 0 by day, climbing as the light goes, up to 1 in deep Night.</summary>
+        /// <summary>How hard birds hunt right now: 0 by day, up to <see cref="NightThreatRules.DuskEndLevel"/> in the
+        /// looping day's night. Only the optional one-way clock's deep Night reaches 1.</summary>
         public float ThreatLevel => dayCycle != null ? dayCycle.ThreatLevel : 0f;
 
         private void Start()
