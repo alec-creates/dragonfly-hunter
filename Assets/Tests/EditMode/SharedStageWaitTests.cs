@@ -23,10 +23,10 @@ namespace DragonflyHunter.Tests.EditMode
         public void AnOwnerThatNeverSendsAStageCannotStayInvisible()
         {
             var wait = new SharedStageWait();
-            wait.Tick(SharedStageWait.MaxSeconds * 0.5f);
-            Assert.IsTrue(wait.IsWaiting);
+            wait.Tick(5f);
+            Assert.IsTrue(wait.IsWaiting, "a loading stall on the spawn frame does not use up the wait");
             wait.Hear(SharedLook.NotSent);
-            wait.Tick(SharedStageWait.MaxSeconds * 0.5f);
+            for (float t = 0f; t < SharedStageWait.MaxSeconds; t += 0.02f) wait.Tick(0.02f);
             Assert.IsFalse(wait.IsWaiting, "repeating 'not sent' does not start the wait again");
             Assert.AreEqual(GrowthStage.YoungAdult, wait.Stage);
         }

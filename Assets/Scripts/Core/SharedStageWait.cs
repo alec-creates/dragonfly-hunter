@@ -8,6 +8,8 @@ namespace DragonflyHunter.Core
     public sealed class SharedStageWait
     {
         public const float MaxSeconds = 0.5f;
+        // The spawn frame can carry a loading stall from before the body existed; it must not use up the wait.
+        private const float MaxStepSeconds = 0.1f;
 
         private float waited;
 
@@ -26,7 +28,7 @@ namespace DragonflyHunter.Core
 
         public void Tick(float deltaTime)
         {
-            if (deltaTime > 0f) waited += deltaTime;
+            if (deltaTime > 0f) waited += deltaTime < MaxStepSeconds ? deltaTime : MaxStepSeconds;
             if (waited >= MaxSeconds) IsWaiting = false;
         }
 
