@@ -47,7 +47,8 @@ namespace DragonflyHunter.Core
             float vertical = locomotion.IsAirborne ? locomotion.VerticalVelocity
                 : locomotion.State == MantisMoveState.Walking ? -GroundStick
                 : locomotion.RestSeconds > SettleSeconds ? 0f : -SettleSpeed;
-            if (rooted && !locomotion.IsAirborne) return new Vector3(0f, vertical, 0f);
+            // Grounded but not walking covers a stick pushed too lightly to count.
+            if (locomotion.State == MantisMoveState.Grounded || (rooted && !locomotion.IsAirborne)) return new Vector3(0f, vertical, 0f);
 
             float radians = intent.Yaw * Mathf.Deg2Rad;
             float sin = Mathf.Sin(radians);
