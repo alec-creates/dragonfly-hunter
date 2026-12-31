@@ -129,7 +129,9 @@ namespace DragonflyHunter.Networking
             float vitality = owned != null ? owned.Vitality : 0f;
             bool disturbed = vitality < lastVitality || (owned != null && owned.IsHeld) || (mantis != null && IsGrabbing(mantis.Grabber));
             lastVitality = vitality;
-            if (!eggs.Tick(Time.deltaTime, IsAtReed && !GameSession.GameplayPaused, CommonInput.InteractHeld, disturbed)) return;
+            // In a shared marsh the pause menu does not pause the game; it only holds back input.
+            bool playable = !GameSession.GameplayPaused && !FlightInput.Suppressed;
+            if (!eggs.Tick(Time.deltaTime, IsAtReed && playable, CommonInput.InteractHeld, disturbed)) return;
             reed.ShowEggCase();
             GameSession.Instance.CompleteGeneration();
         }
