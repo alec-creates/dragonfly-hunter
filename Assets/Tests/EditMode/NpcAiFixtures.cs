@@ -60,9 +60,10 @@ namespace DragonflyHunter.Tests.EditMode
             float visibility = 1f,
             float closingSpeed = 0f,
             NpcAiCombat combat = default,
-            int lineageId = 0)
+            int lineageId = 0,
+            float approachSpeed = 0f)
         {
-            return new NpcAiContact(id, lineageId, kind, new NpcPlanePoint(x, z), false, true, visibility, closingSpeed, combat);
+            return new NpcAiContact(id, lineageId, kind, new NpcPlanePoint(x, z), false, true, visibility, closingSpeed, combat, approachSpeed);
         }
 
         /// <summary>An adult dragonfly combat profile: instar 0 unless given, full adult vitality (100), out of spawn protection.</summary>

@@ -34,6 +34,7 @@ namespace DragonflyHunter.Tests.EditMode
                     if (!PreyRefill.TryPoint(hunter, heading, Marsh, i / 10f, j / 10f, out Vector2 p)) continue;
                     placed++;
                     Assert.IsTrue(Marsh.Contains(p));
+                    Assert.IsTrue(PreyRefill.Counts(p, PreyRefill.StretchAhead(hunter, heading, Marsh)), "fills the stretch it was put in");
                     Assert.Greater(Vector2.Dot((p - hunter).normalized, heading.normalized), 0.75f, "ahead");
                     Assert.Greater(Vector2.Distance(p, hunter), SpawnSight.ClearDistance - 0.01f);
                 }
@@ -72,13 +73,57 @@ namespace DragonflyHunter.Tests.EditMode
             }
         }
 
-        [Test]
-        public void AnNpcsHomeStaysAtItsHotspot()
+        [TestCase(11)]
+        [TestCase(2024)]
+        [TestCase(98765)]
+        public void ASpotInsideANeighbouringObstacleIsRefused(int seed)
         {
-            const float Half = MarshHotspots.NpcRoamHalfSize;
-            var spot = new Vector2(20f, 80f);
-            MarshLayoutQueries.NpcArea(new MarshSpawnZone(spot, MarshHotspots.SpawnRadius), new Vector3(Half, 3f, Half), Marsh, out Vector2 home, out _);
-            Assert.AreEqual(spot, home);
+            MarshLayout layout = MarshGenerator.Generate(seed, new MarshGenTuning());
+            foreach (MarshObstacle obstacle in layout.Obstacles)
+                Assert.IsTrue(MarshHotspots.InsideObstacle(layout, obstacle.Position));
+            var perches = new List<MarshSpawnZone>();
+            MarshHotspots.CollectPerches(layout, perches);
+            foreach (MarshSpawnZone perch in perches)
+            {
+                int clear = 0;
+                for (int i = 0; i < 16; i++)
+                {
+                    if (!MarshHotspots.InsideObstacle(layout, MarshHotspots.PointBeside(perch, i / 16f, 0.5f, layout.PlayableBounds))) clear++;
+                }
+                Assert.Greater(clear, 0, "every perch keeps a clear side");
+            }
+        }
+
+        [TestCase(20f, 80f, 0f)]
+        [TestCase(34f, 80f, 5f)]
+        public void AnNpcsHomeStaysAtItsHotspot(float x, float z, float shift)
+        {
+            const float Inset = MarshHotspots.NpcHomeInset;
+            var spot = new Vector2(x, z);
+            MarshLayoutQueries.NpcArea(new MarshSpawnZone(spot, MarshHotspots.SpawnRadius), new Vector3(Inset, 3f, Inset), Marsh, out Vector2 home, out _);
+            Assert.AreEqual(shift, Vector2.Distance(spot, home), 1e-3f);
+        }
+
+        [Test]
+        public void AFlyAreaWithoutAHotspotIsStillStockedForItsPlayers()
+        {
+            var spots = new List<Vector2>();
+            var inArea = new List<Vector2>();
+            var half = new Vector3(32f, 3f, 25f);
+            int empty = 0;
+            for (int seed = 1; seed <= 60; seed++)
+            {
+                MarshHotspots.Collect(MarshGenerator.Generate(seed, new MarshGenTuning()), spots);
+                foreach (float z in new[] { -65f, -10f, 45f })
+                {
+                    MarshHotspots.InArea(spots, new Vector3(0f, 4f, z), half, inArea);
+                    if (inArea.Count == 0) empty++;
+                    Assert.IsTrue(PreySupply.Scales(spots.Count, false), "seed " + seed + ", area " + z);
+                }
+            }
+            Assert.Greater(empty, 0, "the seeds must include an area without a hotspot");
+            Assert.IsFalse(PreySupply.Scales(spots.Count, true), "rare prey stays rare");
+            Assert.IsFalse(PreySupply.Scales(0, false), "a hand-built scene keeps its own count");
         }
     }
 }

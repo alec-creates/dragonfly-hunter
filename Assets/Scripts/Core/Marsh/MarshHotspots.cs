@@ -21,10 +21,16 @@ namespace DragonflyHunter.Core
         /// <summary>Share of NPC and fly spawns placed round a hotspot; the rest keep their usual spread for variety.</summary>
         public const float SpawnShare = 0.75f;
 
-        /// <summary>Half size, in metres, of the box an NPC keeps to, so its home stays at the place it was put.</summary>
-        public const float NpcRoamHalfSize = 12f;
-        /// <summary>The same for an ambusher beside a perch: small enough that it never leaves the perch unguarded.</summary>
-        public const float PerchGuardHalfSize = 6f;
+        /// <summary>
+        /// An NPC's home is at least this far, in metres, inside the playable area. No more than that, so a home near the
+        /// glass is still at the hotspot or perch it was given.
+        /// </summary>
+        public const float NpcHomeInset = 5f;
+        /// <summary>
+        /// NPCs may fly this far past the playable area. With the inset it makes room for the widest patrol ring (8 m) round
+        /// any home, and the map's edge margin still keeps them off the glass.
+        /// </summary>
+        public const float NpcEdgeReach = 3f;
         // How far from a perch's edge an ambusher waits, in metres: clear of the log or rock, within a stalk of whoever lands.
         private const float PerchGapMin = 0.5f;
         private const float PerchGapMax = 2f;
@@ -83,6 +89,37 @@ namespace DragonflyHunter.Core
             float angle = rollAngle * Mathf.PI * 2f;
             float reach = perch.Radius + Mathf.Lerp(PerchGapMin, PerchGapMax, rollGap);
             return Clamp(perch.Center + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * reach, playable);
+        }
+
+        /// <summary>True when <paramref name="point"/> is inside the footprint of any log or rock, not just the one it waits beside.</summary>
+        public static bool InsideObstacle(MarshLayout layout, Vector2 point)
+        {
+            for (int i = 0; i < layout.Obstacles.Count; i++)
+            {
+                MarshObstacle obstacle = layout.Obstacles[i];
+                if ((obstacle.Position - point).sqrMagnitude < obstacle.Radius * obstacle.Radius) return true;
+            }
+            return false;
+        }
+
+        /// <summary>The world X/Z area NPCs may fly over: the playable area plus <see cref="NpcEdgeReach"/>, never past the map.</summary>
+        public static Rect NpcBounds(MarshLayout layout)
+        {
+            Rect p = layout.PlayableBounds;
+            Rect map = layout.Bounds;
+            return Rect.MinMaxRect(
+                Mathf.Max(map.xMin, p.xMin - NpcEdgeReach), Mathf.Max(map.yMin, p.yMin - NpcEdgeReach),
+                Mathf.Min(map.xMax, p.xMax + NpcEdgeReach), Mathf.Min(map.yMax, p.yMax + NpcEdgeReach));
+        }
+
+        /// <summary>Fills <paramref name="into"/> with the hotspots inside a box on the ground, such as one fly spawner's area.</summary>
+        public static void InArea(IReadOnlyList<Vector2> spots, Vector3 centre, Vector3 halfSize, List<Vector2> into)
+        {
+            into.Clear();
+            for (int i = 0; i < spots.Count; i++)
+            {
+                if (Mathf.Abs(spots[i].x - centre.x) <= halfSize.x && Mathf.Abs(spots[i].y - centre.z) <= halfSize.z) into.Add(spots[i]);
+            }
         }
 
         /// <summary>True when a spawn rolled <paramref name="roll"/> (0 to 1) goes to a hotspot.</summary>

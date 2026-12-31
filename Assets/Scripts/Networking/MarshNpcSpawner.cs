@@ -12,8 +12,8 @@ namespace DragonflyHunter.Networking
     /// respawn cooldown, each death on its own clock, so steady predation still lets the population refill. Switching between offline and online clears the marsh
     /// and the next plan refills it, the same way the fly spawners do.
     /// In a generated marsh (<see cref="UseSpawnZones"/>) NPCs appear in the layout's spawn zones instead: each picks a
-    /// zone, starts at its habitat's height above the ground there, and roams a box of its habitat's size centred on
-    /// that zone and kept inside the glass (<see cref="MarshLayoutQueries.NpcArea"/>). The box's centre is the home its
+    /// zone, starts at its habitat's height above the ground there, and makes its home at that
+    /// zone, just inside the playable area (<see cref="MarshLayoutQueries.NpcArea"/>). That is the home its
     /// <see cref="NpcAiDriver"/> hands the <see cref="NpcAiBrain"/>, so each NPC patrols and holds territory in its zone.
     /// Most of them (<see cref="MarshHotspots.SpawnShare"/>) appear round the marsh's hotspots instead (pond banks, the big
     /// logs and rocks) and patrol there, so an adult flying between landmarks keeps running into prey and threats. A mantis
@@ -157,6 +157,9 @@ namespace DragonflyHunter.Networking
             Vector3 centre = habitat.zone.transform.position;
             Vector3 half = habitat.areaHalfSize;
             Vector3 position = centre;
+            Rect bounds = layout != null
+                ? MarshHotspots.NpcBounds(layout)
+                : Rect.MinMaxRect(centre.x - half.x, centre.z - half.z, centre.x + half.x, centre.z + half.z);
             bool hidden = false;
             if (layout != null && layout.NpcSpawnZones.Count > 0)
             {
@@ -176,14 +179,14 @@ namespace DragonflyHunter.Networking
             // Networked objects must sit at the root; offline NPCs stay tidy under the spawner.
             Transform parent = role == WorldRole.Offline ? transform : null;
             NpcBug bug = Instantiate(habitat.prefab, position, Quaternion.Euler(0f, UnityEngine.Random.Range(0f, 360f), 0f), parent);
-            bug.Begin(habitat.aiProfile, unchecked(spawned++ * 7919 + (int)habitat.species), centre, half);
+            bug.Begin(habitat.aiProfile, unchecked(spawned++ * 7919 + (int)habitat.species), centre, half, bounds);
             bug.Removed += onRemoved;
             live[(int)habitat.species].Add(bug);
             NetSession.SpawnIfAuthority(bug.gameObject);
             return true;
         }
 
-        /// <summary>A start in one of the generated spawn zones and the box to roam. False when no spot tried is hidden from players (and dry, for a walker).</summary>
+        /// <summary>A start in one of the generated spawn zones and its home. False when no spot tried is hidden from players (and dry and clear, for a walker).</summary>
         private bool PlaceInZone(in Habitat habitat, out Vector3 centre, out Vector3 half, out Vector3 position)
         {
             IReadOnlyList<MarshSpawnZone> zones = layout.NpcSpawnZones;
@@ -217,14 +220,12 @@ namespace DragonflyHunter.Networking
                     point = MarshLayoutQueries.PointInZone(zone, UnityEngine.Random.value, UnityEngine.Random.value);
                 }
                 var candidate = new Vector3(point.x, MarshLayoutQueries.GroundAt(layout, point) + lift, point.y);
-                bool standable = habitat.prefab.Flies || MarshLayoutQueries.NearestShoreDistance(layout, point) > 0f;
+                bool standable = habitat.prefab.Flies ||
+                    (MarshLayoutQueries.NearestShoreDistance(layout, point) > 0f && !MarshHotspots.InsideObstacle(layout, point));
                 hidden = standable && HiddenFromPlayers(candidate);
             }
-            // The habitat's own box can span the marsh, and clamping that inside the glass would drag every home to the middle.
-            float roam = ambusher ? MarshHotspots.PerchGuardHalfSize : MarshHotspots.NpcRoamHalfSize;
-            Vector3 roamHalf = habitat.areaHalfSize;
-            roamHalf.x = Mathf.Min(roamHalf.x, roam);
-            roamHalf.z = Mathf.Min(roamHalf.z, roam);
+            // The habitat's own box can span the marsh, and fitting that inside would drag every home to the middle.
+            var roamHalf = new Vector3(MarshHotspots.NpcHomeInset, habitat.areaHalfSize.y, MarshHotspots.NpcHomeInset);
             MarshLayoutQueries.NpcArea(zone, roamHalf, layout.PlayableBounds, out Vector2 areaCentre, out half);
             float ground = MarshLayoutQueries.GroundAt(layout, areaCentre);
             centre = new Vector3(areaCentre.x, ground + lift, areaCentre.y);

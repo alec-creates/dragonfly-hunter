@@ -2,13 +2,16 @@ namespace DragonflyHunter.Core
 {
     /// <summary>
     /// An evasive bug's answer to a dash: a short sidestep when something rushes it, then a cooldown with no answer at all.
-    /// Only a dash is fast enough to set it off, so a stalker who closes at flying speed never does. It is beatable twice
+    /// Only a dash is fast enough to set it off, so a stalker who flies in never does, however fast the bug itself is going. It is beatable twice
     /// over: a dash from close by lands before the sidestep has carried the bug clear, and a second dash inside the cooldown
     /// meets no dodge. The sidestep goes to whichever side leads home, so it can be read in advance.
     /// </summary>
     public sealed class DodgeReflex
     {
-        /// <summary>Closing speed, in m/s, that reads as a dash. Two bugs flying flat out at each other stay under it.</summary>
+        /// <summary>
+        /// The attacker's own speed at the bug, in m/s, that reads as a dash. An upgraded cruise stays well under it; a dash
+        /// (26) and an intercept (34 on average, faster off the mark, slow only once past its meeting point) are over it.
+        /// </summary>
         public const float RushSpeed = 20f;
         /// <summary>Metres within which a rush is noticed.</summary>
         public const float NoticeRange = 10f;
@@ -24,8 +27,8 @@ namespace DragonflyHunter.Core
         /// <summary>The way the current dodge goes, fixed when it starts.</summary>
         public NpcDirection Direction { get; private set; }
 
-        public static bool IsRush(float closingSpeed, float distanceSqr) =>
-            closingSpeed >= RushSpeed && distanceSqr <= NoticeRange * NoticeRange;
+        public static bool IsRush(float approachSpeed, float distanceSqr) =>
+            approachSpeed >= RushSpeed && distanceSqr <= NoticeRange * NoticeRange;
 
         public void Tick(float deltaTime)
         {

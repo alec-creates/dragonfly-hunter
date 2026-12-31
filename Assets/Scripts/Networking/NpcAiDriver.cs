@@ -8,7 +8,8 @@ namespace DragonflyHunter.Networking
     /// Runs one NPC's <see cref="NpcAiBrain"/> where the world is decided (offline, or on the host); on a client it does
     /// nothing and the host's synced transform moves the bug. Each frame it reports the bug and every marsh bug within
     /// <see cref="SenseRadius"/> to the brain (with <see cref="MarshSight"/> visibility, closing speed and combat profile),
-    /// steers and moves the body from the decision inside its area, and resolves a wanted strike with
+    /// steers and moves the body from the decision, on its leash and inside the marsh
+    /// (<see cref="NpcRoam"/>), and resolves a wanted strike with
     /// <see cref="MarshStrikes"/>. The brain's home is the centre of the area the spawner gave it (a spawn zone of the
     /// marsh layout, or the old habitat box).
     /// The tuning comes from the profile the spawner passes, else this component's own <see cref="profile"/>, else
@@ -55,6 +56,7 @@ namespace DragonflyHunter.Networking
         private float nextRivalRoll;
         private Vector3 areaCentre;
         private Vector3 areaHalfSize = new Vector3(10f, 2f, 10f);
+        private Rect bounds;
         private float cruiseHeight;
         private float strikeReady;
         private ICombatBug rival;
@@ -71,11 +73,12 @@ namespace DragonflyHunter.Networking
             stillness != null ? new VisibilityFactors(1f, 1f, stillness.Charge, stillnessReduction) : VisibilityFactors.Open;
 
         /// <summary>Called through <see cref="NpcBug.Begin"/> right after the spawner instantiates the bug.</summary>
-        public void Begin(NpcBug owner, NpcAiProfile spawnerProfile, int seed, Vector3 centre, Vector3 halfSize)
+        public void Begin(NpcBug owner, NpcAiProfile spawnerProfile, int seed, Vector3 centre, Vector3 halfSize, Rect roamBounds)
         {
             bug = owner;
             areaCentre = centre;
             areaHalfSize = halfSize;
+            bounds = roamBounds;
             kind = NpcFoodWeb.KindOf(bug.Species);
             movement = NpcSpeciesProfile.Get(bug.Species);
 
@@ -142,12 +145,13 @@ namespace DragonflyHunter.Networking
             float speed = movement.PatrolSpeed * decision.Urgency * TopSpeedScale(decision.State);
             if (decision.WantsStrike) TryStrike(decision, count);
             bug.Vitals.Tick(dt, decision.State == NpcAiState.Flee, false);
-            if (FollowGrudge(ref direction)) speed = movement.PatrolSpeed * bug.ChaseSpeedScale;
+            bool grudge = !brain.IsDodging && FollowGrudge(ref direction);
+            if (grudge) speed = movement.PatrolSpeed * bug.ChaseSpeedScale;
 
             speed *= bug.DustSpeedScale;
             speed *= bug.Hazards.SpeedScale;
             Vector3 desired = direction.sqrMagnitude > 0.0001f ? direction.normalized * speed : Vector3.zero;
-            desired = KeepInArea(desired);
+            desired = KeepInReach(desired, decision.State, grudge);
             if (bug.Hazards.IsHeld) desired = Vector3.zero;
             Vector3 velocity = Vector3.Lerp(bug.Velocity, desired, 1f - Mathf.Exp(-bug.Steering * dt));
             float moved = velocity.magnitude;
@@ -189,7 +193,9 @@ namespace DragonflyHunter.Networking
                 float sqr = toOther.sqrMagnitude;
                 if (sqr > senseSqr) continue;
                 float distance = Mathf.Sqrt(sqr);
-                float closing = distance > 0.0001f ? Vector3.Dot(ownVelocity - other.Velocity, toOther / distance) : 0f;
+                Vector3 bearing = distance > 0.0001f ? toOther / distance : Vector3.zero;
+                float approach = -Vector3.Dot(other.Velocity, bearing);
+                float closing = approach + Vector3.Dot(ownVelocity, bearing);
 
                 // A hatched combat body makes the row a possible cannibal rival; anything else is food chain only.
                 NpcAiCombat combat = NpcAiCombat.Unknown;
@@ -204,7 +210,7 @@ namespace DragonflyHunter.Networking
                 // The real lineage: one id for all of a player's bugs, 0 for NPC backfill, so family immunity can trip.
                 contacts[count] = new NpcAiContact(MarshStrikes.IdOf(other.Body), other.LineageId, NpcFoodWeb.KindOf(other.Species),
                     new NpcPlanePoint(position.x, position.z), other.IsPlayerControlled, other.IsHuntable,
-                    MarshSight.Of(other), closing, combat);
+                    MarshSight.Of(other), closing, combat, approach);
                 contactBugs[count] = other;
                 contactFighters[count] = fighter;
                 count++;
@@ -284,25 +290,25 @@ namespace DragonflyHunter.Networking
         private static bool IsAlive(ICombatBug other) =>
             other is UnityEngine.Object unityObject ? unityObject != null : other != null;
 
-        /// <summary>Soft walls: past the area's edge the bug turns back in. Flyers drift toward their cruising height.</summary>
-        private Vector3 KeepInArea(Vector3 desired)
+        /// <summary>
+        /// Holds the bug inside the marsh and on its leash without ever turning it round. A territorial hunt is left to the
+        /// brain, which breaks it off at the leash and flies home. Flyers drift toward their cruising height.
+        /// </summary>
+        private Vector3 KeepInReach(Vector3 desired, NpcAiState state, bool grudge)
         {
-            Vector3 offset = transform.position - areaCentre;
-            Vector3 push = Vector3.zero;
-            if (offset.x > areaHalfSize.x) push.x = -1f;
-            else if (offset.x < -areaHalfSize.x) push.x = 1f;
-            if (offset.z > areaHalfSize.z) push.z = -1f;
-            else if (offset.z < -areaHalfSize.z) push.z = 1f;
-
-            if (push.sqrMagnitude > 0f)
-            {
-                float speed = Mathf.Max(desired.magnitude, movement.PatrolSpeed * 0.5f);
-                desired = Vector3.Lerp(desired, push.normalized * speed, 0.75f);
-            }
+            Vector3 here = transform.position;
+            var position = new Vector2(here.x, here.z);
+            var flat = new Vector2(desired.x, desired.z);
+            bool brainHoldsLeash = state == NpcAiState.Hunt && brain.Tuning.IsTerritorial && !grudge;
+            if (!brainHoldsLeash)
+                flat = NpcRoam.OnLeash(position, flat, new Vector2(areaCentre.x, areaCentre.z), brain.Tuning.HuntLeash(hunger.Value));
+            flat = NpcRoam.InBounds(position, flat, bounds);
+            desired.x = flat.x;
+            desired.z = flat.y;
 
             if (bug.Flies)
             {
-                float heightError = cruiseHeight - offset.y;
+                float heightError = cruiseHeight - (here.y - areaCentre.y);
                 desired.y += Mathf.Clamp(heightError, -1f, 1f) * movement.PatrolSpeed * 0.5f;
             }
             else
@@ -315,6 +321,9 @@ namespace DragonflyHunter.Networking
         private void Move(Vector3 velocity, float dt)
         {
             Vector3 position = transform.position + velocity * dt;
+            // A knock can outrun the easing; the glass still holds.
+            position.x = Mathf.Clamp(position.x, bounds.xMin, bounds.xMax);
+            position.z = Mathf.Clamp(position.z, bounds.yMin, bounds.yMax);
             float floor = areaCentre.y - areaHalfSize.y;
             float ceiling = areaCentre.y + areaHalfSize.y;
             position.y = bug.Flies ? Mathf.Clamp(position.y, floor, ceiling) : floor;

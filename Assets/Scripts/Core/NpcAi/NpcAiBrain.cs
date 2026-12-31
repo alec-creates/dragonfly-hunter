@@ -96,6 +96,8 @@ namespace DragonflyHunter.Core
         public NpcAiTuning Tuning => tuning;
         public NpcPlanePoint Home => home;
         public NpcAiState State { get; private set; }
+        /// <summary>True during a sidestep: nothing else should steer the bug until it is over.</summary>
+        public bool IsDodging => dodge != null && dodge.IsDodging;
         public bool HasTarget => hasTarget;
         public int TargetId => hasTarget ? targetId : 0;
         public int PatrolPointCount => patrolPoints.Length;
@@ -216,7 +218,7 @@ namespace DragonflyHunter.Core
                 giveUp = MathF.Max(giveUp, acquire * AmbushDropScale);
             }
 
-            float leash = tuning.LeashRadius * (1f + tuning.StarvingLeashBonus * aggression);
+            float leash = tuning.HuntLeash(hunger);
             return new HuntLimits(tuning.WantsToHunt(hunger), aggression, acquire * acquire, giveUp * giveUp, leash * leash);
         }
 
@@ -247,7 +249,7 @@ namespace DragonflyHunter.Core
                 if (sticky) sense.Sticky.Offer(contact.Id, sqr, sqr, contact.Position, targetIsRival);
 
                 bool isThreat = NpcFoodWeb.IsThreat(self.Kind, contact.Kind);
-                if (dodge != null && (isThreat || contact.Kind == self.Kind) && DodgeReflex.IsRush(contact.ClosingSpeed, perceived))
+                if (dodge != null && (isThreat || contact.Kind == self.Kind) && DodgeReflex.IsRush(contact.ApproachSpeed, perceived))
                     sense.Rush.Offer(contact.Id, perceived, sqr, contact.Position);
 
                 if (isThreat)
