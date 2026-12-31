@@ -34,9 +34,8 @@ namespace DragonflyHunter.Tests.EditMode
         }
 
         [Test]
-        public void MantisesAndBadDistancesAreIgnored()
+        public void BadDistancesAreIgnored()
         {
-            Assert.IsTrue(float.IsPositiveInfinity(BirdPreyChoice.Rank(SpeciesId.PrayingMantis, 5f, 1f, DetectRange)));
             Assert.IsTrue(float.IsPositiveInfinity(BirdPreyChoice.Rank(SpeciesId.Dragonfly, float.NaN, 1f, DetectRange)));
             Assert.IsTrue(float.IsPositiveInfinity(BirdPreyChoice.Rank(SpeciesId.Dragonfly, -1f, 1f, DetectRange)));
         }

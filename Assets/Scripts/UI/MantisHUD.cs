@@ -10,7 +10,7 @@ namespace DragonflyHunter.UI
     /// grab as a ring marked Q that fills through the wind-up, glows while holding and refills through the cooldown; a hop
     /// pip beside it; and a thin camouflage meter below with one line saying whether the mantis is hidden and from how far off
     /// it is noticed. While it holds a bug that can mash free in time, the meter
-    /// shows that bug's struggle instead. Everything is
+    /// shows that bug's struggle instead. A bird diving at the mantis flashes a warning at the top. The rest is
     /// what the host replicated on <see cref="MantisGrabber"/>, so it shows the host's truth. Created at start-up and kept
     /// across scene loads, like the ability HUD, so no scene needs wiring.
     /// </summary>
@@ -22,9 +22,11 @@ namespace DragonflyHunter.UI
         private static readonly Color Leaf = new Color(0.55f, 0.80f, 0.35f, 0.95f);
 
         private MantisGrabber grabber;
+        private BirdPredator[] birds = new BirdPredator[0];
         private float nextSearch;
         private GUIStyle keyStyle;
         private GUIStyle noteStyle;
+        private GUIStyle warningStyle;
         private string hiddenStatus;
         private int hiddenPercent = -1;
         private string hiddenLine = "";
@@ -39,13 +41,19 @@ namespace DragonflyHunter.UI
 
         private void Update()
         {
-            if (grabber != null && grabber.IsSpawned && grabber.IsOwner) return;
-            grabber = null;
+            bool found = grabber != null && grabber.IsSpawned && grabber.IsOwner;
+            if (!found) grabber = null;
             if (Time.unscaledTime < nextSearch) return;
             nextSearch = Time.unscaledTime + 0.5f;
-            MantisGrabber[] found = FindObjectsByType<MantisGrabber>(FindObjectsInactive.Exclude);
-            for (int i = 0; i < found.Length; i++)
-                if (found[i].IsSpawned && found[i].IsOwner) grabber = found[i];
+            if (found)
+            {
+                // Birds come and go.
+                birds = FindObjectsByType<BirdPredator>();
+                return;
+            }
+            MantisGrabber[] all = FindObjectsByType<MantisGrabber>(FindObjectsInactive.Exclude);
+            for (int i = 0; i < all.Length; i++)
+                if (all[i].IsSpawned && all[i].IsOwner) grabber = all[i];
         }
 
         private void OnGUI()
@@ -65,6 +73,20 @@ namespace DragonflyHunter.UI
             DrawHopPip(new Rect(x + ring + gap, y + (ring - pip) * 0.5f, pip, pip));
             DrawCamouflage(y + ring + UiTheme.S(10f));
             DrawGrowth(y + ring + UiTheme.S(40f));
+            DrawBirdWarning();
+        }
+
+        /// <summary>The dragonfly's dive warning, with the mantis's way out: freeze or get under cover.</summary>
+        private void DrawBirdWarning()
+        {
+            if (Mathf.Repeat(Time.unscaledTime * 4f, 1f) >= 0.6f) return;
+            for (int i = 0; i < birds.Length; i++)
+            {
+                if (birds[i] == null || !birds[i].IsDiving) continue;
+                warningStyle ??= new GUIStyle(UiTheme.Heading) { alignment = TextAnchor.MiddleCenter };
+                UiTheme.Label(new Rect(0f, UiTheme.S(70f), Screen.width, UiTheme.S(40f)), "BIRD DIVING - HIDE!", warningStyle, UiTheme.Danger);
+                return;
+            }
         }
 
         /// <summary>The growth stage and a thin bar toward the next one, as on the dragonfly's HUD.</summary>

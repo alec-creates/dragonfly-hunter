@@ -77,6 +77,9 @@ namespace DragonflyHunter.Networking
         /// <summary>Host: full camouflage, which makes the mantis's bite legal.</summary>
         public bool AmbushReady => camouflage != null && camouflage.IsFullyCamouflaged;
 
+        /// <summary>Host: standing among reeds.</summary>
+        public bool IsInReeds { get; private set; }
+
         /// <summary>Where a held bug hangs, on every machine.</summary>
         public Vector3 HoldPoint => MantisBodyMotion.HoldPoint(transform.position, controller.Facing, reachScale);
 
@@ -169,7 +172,8 @@ namespace DragonflyHunter.Networking
 
             controller.Rooted = grab.IsBusy;
             // A pounce is loud and sudden: it gives the mantis away at once, like a strike.
-            camouflage.Tick(dt, controller.CoverSpeed, InReeds(transform.position), grab.IsBusy || controller.Locomotion.IsPouncing);
+            IsInReeds = InReeds(transform.position);
+            camouflage.Tick(dt, controller.CoverSpeed, IsInReeds, grab.IsBusy || controller.Locomotion.IsPouncing);
             meter.Observe(grab);
             Publish();
         }
