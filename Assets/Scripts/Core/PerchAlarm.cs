@@ -1,8 +1,11 @@
+using UnityEngine;
+
 namespace DragonflyHunter.Core
 {
     /// <summary>
-    /// How uneasy a perched player should feel, 0 to 1, from what is near it. It hints that something is there without
-    /// saying where, so resting stays a gamble. Used by a local cue only; it changes nothing in the world.
+    /// How uneasy a perched player should feel, 0 to 1, from what is near it, and which way to look. It never gives a
+    /// distance, and a mantis lying in wait only gives away a rough direction (<see cref="Bearing"/>), so resting stays a
+    /// gamble. Used by a local cue only; it changes nothing in the world.
     /// </summary>
     public static class PerchAlarm
     {
@@ -11,9 +14,16 @@ namespace DragonflyHunter.Core
         public const float MantisRange = 7f;
         /// <summary>A mantis at least this camouflaged counts as lying in wait; one walking in plain sight does not.</summary>
         public const float HiddenCamouflage = 0.5f;
+        public const float PlayerRange = 14f;
+        /// <summary>Another player this close can bite before the wings are up.</summary>
+        public const float PlayerCloseRange = 5f;
+        /// <summary>How coarse a hidden threat's direction is, in degrees.</summary>
+        public const float RoughBearingStep = 45f;
 
         public const float Circling = 0.35f;
+        public const float Nearby = 0.35f;
         public const float Lurking = 0.6f;
+        public const float Close = 0.7f;
         public const float Warning = 0.75f;
         public const float Striking = 1f;
 
@@ -29,6 +39,24 @@ namespace DragonflyHunter.Core
             if (!(distance <= MantisRange)) return 0f;
             if (windingUp) return Striking;
             return camouflage >= HiddenCamouflage ? Lurking : 0f;
+        }
+
+        /// <summary>For another player whose bug bites. A player's mantis is rated by <see cref="Mantis"/>.</summary>
+        public static float Player(float distance)
+        {
+            if (!(distance <= PlayerRange)) return 0f;
+            return distance <= PlayerCloseRange ? Close : Nearby;
+        }
+
+        /// <summary>
+        /// Degrees clockwise from where the player looks to a threat, both read across the ground, from -180 to 180.
+        /// <paramref name="rough"/> rounds it to the nearest eighth of a turn.
+        /// </summary>
+        public static float Bearing(float lookYaw, Vector3 toThreat, bool rough)
+        {
+            float yaw = Mathf.Atan2(toThreat.x, toThreat.z) * Mathf.Rad2Deg;
+            float bearing = Mathf.DeltaAngle(lookYaw, yaw);
+            return rough ? Mathf.Round(bearing / RoughBearingStep) * RoughBearingStep : bearing;
         }
     }
 }

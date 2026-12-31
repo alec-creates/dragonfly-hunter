@@ -6,11 +6,12 @@ using UnityEngine;
 namespace DragonflyHunter.UI
 {
     /// <summary>
-    /// The uneasy feeling while resting: when the local dragonfly is perched and a bird circles near, or a hidden or
-    /// striking mantis is close, the sides of the screen pulse a soft amber, faster the worse it is, with a quiet tick when
-    /// it starts and when it gets worse. It never says where. Reads only what this machine already knows (the birds'
-    /// shared phase, the mantises' shared grab and camouflage), rated by <see cref="PerchAlarm"/>. Created at start-up and
-    /// kept across scene loads, like the other prompts.
+    /// The uneasy feeling while resting: when the local dragonfly is perched and a bird circles near, a hidden or striking
+    /// mantis is close, or another player that bites comes near, the sides of the screen pulse in that threat's colour,
+    /// faster the worse it is, with a quiet tick when it starts and when it gets worse. A named arrow around the aim point
+    /// says which way each kind is: straight up is ahead. How far, it never says. Reads only what this machine already
+    /// knows (the birds' shared phase, the mantises' shared grab and camouflage, the spawned players), rated by
+    /// <see cref="PerchAlarm"/>. Created at start-up and kept across scene loads, like the other prompts.
     /// </summary>
     public class PerchAlarmHUD : MonoBehaviour
     {
@@ -19,16 +20,36 @@ namespace DragonflyHunter.UI
         private const float MaxAlpha = 0.34f;
         private const float EdgeWidth = 0.16f;
         private const int GradientSize = 64;
+        private const int ArrowSize = 32;
+        private const int Kinds = 3;
+        // Outside the dash pips and the stamina bar, inside the edge glow.
+        private const float RingRadius = 190f;
+        private const float LabelGap = 30f;
+
+        // Indexed by PerchThreat.
+        private static readonly string[] Names = { "BIRD", "MANTIS", "PLAYER" };
+        private static readonly Color[] Tints =
+        {
+            new Color(0.94f, 0.42f, 0.35f),
+            new Color(0.62f, 0.86f, 0.35f),
+            new Color(0.72f, 0.6f, 0.98f),
+        };
 
         private DragonflyController dragonfly;
         private BirdPredator[] birds = new BirdPredator[0];
         private MantisGrabber[] mantises = new MantisGrabber[0];
         private NpcBug[] npcs = new NpcBug[0];
+        private LocalCombat combat;
+        private readonly float[] levels = new float[Kinds];
+        private readonly float[] bearings = new float[Kinds];
+        private int worst;
         private float nextSearch;
         private float target;
         private float level;
         private float phase;
         private Texture2D gradient;
+        private Texture2D arrow;
+        private GUIStyle label;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Bootstrap()
@@ -41,14 +62,24 @@ namespace DragonflyHunter.UI
         private void OnDestroy()
         {
             if (gradient != null) Destroy(gradient);
+            if (arrow != null) Destroy(arrow);
         }
 
         private void Update()
         {
             Search();
             float now = 0f;
+            for (int i = 0; i < Kinds; i++) levels[i] = 0f;
             if (dragonfly != null && dragonfly.IsFlownHere && dragonfly.IsPerched && !GameSession.GameplayPaused)
-                now = Danger(dragonfly.transform.position);
+            {
+                RateThreats(dragonfly.transform.position);
+                for (int i = 0; i < Kinds; i++)
+                {
+                    if (levels[i] <= now) continue;
+                    now = levels[i];
+                    worst = i;
+                }
+            }
             if (now > target) UiSound.Click();
             target = now;
             level = Mathf.MoveTowards(level, target, EasePerSecond * Time.unscaledDeltaTime);
@@ -71,11 +102,11 @@ namespace DragonflyHunter.UI
             birds = FindObjectsByType<BirdPredator>();
             mantises = FindObjectsByType<MantisGrabber>(FindObjectsInactive.Exclude);
             npcs = FindObjectsByType<NpcBug>(FindObjectsInactive.Exclude);
+            if (combat == null) combat = FindAnyObjectByType<LocalCombat>();
         }
 
-        private float Danger(Vector3 here)
+        private void RateThreats(Vector3 here)
         {
-            float worst = 0f;
             for (int i = 0; i < birds.Length; i++)
             {
                 if (birds[i] == null) continue;
@@ -85,14 +116,15 @@ namespace DragonflyHunter.UI
                 if (!diving && !warning && state != BirdPredator.Phase.Circling) continue;
                 Vector3 to = birds[i].transform.position - here;
                 to.y = 0f;
-                worst = Mathf.Max(worst, PerchAlarm.Bird(to.magnitude, warning, diving));
+                Offer(PerchThreat.Bird, PerchAlarm.Bird(to.magnitude, warning, diving), to, false);
             }
             for (int i = 0; i < mantises.Length; i++)
             {
                 MantisGrabber mantis = mantises[i];
                 if (mantis == null || !mantis.IsSpawned) continue;
                 bool windingUp = mantis.Phase == MantisGrabPhase.WindUp || mantis.Phase == MantisGrabPhase.Resolving;
-                worst = Mathf.Max(worst, PerchAlarm.Mantis(Vector3.Distance(mantis.transform.position, here), mantis.Camouflage, windingUp));
+                Vector3 to = mantis.transform.position - here;
+                Offer(PerchThreat.Mantis, PerchAlarm.Mantis(to.magnitude, mantis.Camouflage, windingUp), to, !windingUp);
             }
             for (int i = 0; i < npcs.Length; i++)
             {
@@ -100,9 +132,28 @@ namespace DragonflyHunter.UI
                 if (npc == null || npc.IsDead || npc.Species != SpeciesId.PrayingMantis) continue;
                 // Only the host knows how still an NPC is; a client treats any close one as hidden.
                 float hidden = npc.IsRemoteCopy ? 1f : npc.SightFactors.Stillness;
-                worst = Mathf.Max(worst, PerchAlarm.Mantis(Vector3.Distance(npc.transform.position, here), hidden, false));
+                Vector3 to = npc.transform.position - here;
+                Offer(PerchThreat.Mantis, PerchAlarm.Mantis(to.magnitude, hidden, false), to, true);
             }
-            return worst;
+            if (combat == null) return;
+            for (int i = 0; i < combat.Players.Count; i++)
+            {
+                PlayerCombat player = combat.Players[i];
+                if (player == null || player.IsOwner || !player.InPlay) continue;
+                SpeciesId species = player.Bug.Species;
+                if (species == SpeciesId.PrayingMantis || !MarshStrikes.AdultBites(species)) continue;
+                Vector3 to = player.transform.position - here;
+                Offer(PerchThreat.Player, PerchAlarm.Player(to.magnitude), to, false);
+            }
+        }
+
+        // The worst of each kind is the one shown.
+        private void Offer(PerchThreat kind, float danger, Vector3 to, bool rough)
+        {
+            int i = (int)kind;
+            if (danger <= levels[i]) return;
+            levels[i] = danger;
+            bearings[i] = PerchAlarm.Bearing(dragonfly.LookRotation.eulerAngles.y, to, rough);
         }
 
         private void OnGUI()
@@ -113,14 +164,69 @@ namespace DragonflyHunter.UI
             Color old = GUI.color;
             int depth = GUI.depth;
             GUI.depth = 30;
-            Color tint = UiTheme.Accent;
+            Color tint = Tints[worst];
             GUI.color = new Color(tint.r, tint.g, tint.b, MaxAlpha * level * Mathf.Lerp(0.35f, 1f, wave));
             float width = Screen.width * EdgeWidth;
             GUI.DrawTexture(new Rect(0f, 0f, width, Screen.height), gradient);
             // A negative width draws the same fade mirrored on the right.
             GUI.DrawTextureWithTexCoords(new Rect(Screen.width - width, 0f, width, Screen.height), gradient, new Rect(1f, 0f, -1f, 1f));
+            for (int i = 0; i < Kinds; i++)
+                if (levels[i] > 0f) DrawArrow(i, Mathf.Lerp(0.6f, 1f, levels[i] * wave));
             GUI.color = old;
             GUI.depth = depth;
+        }
+
+        private void DrawArrow(int kind, float alpha)
+        {
+            if (arrow == null) arrow = MakeArrow();
+            UiTheme.Begin();
+            var centre = new Vector2(Screen.width * 0.5f, Screen.height * 0.5f);
+            float radius = UiTheme.S(RingRadius);
+            // A strike in progress reads bigger than something merely near.
+            float size = UiTheme.S(Mathf.Lerp(18f, 34f, levels[kind]));
+            Color tint = Tints[kind];
+            tint.a = alpha;
+
+            GUI.color = tint;
+            Matrix4x4 matrix = GUI.matrix;
+            GUIUtility.RotateAroundPivot(bearings[kind], centre);
+            GUI.DrawTexture(new Rect(centre.x - size * 0.5f, centre.y - radius - size * 0.5f, size, size), arrow);
+            GUI.matrix = matrix;
+
+            // The name stays upright, just inside its arrow.
+            float turn = bearings[kind] * Mathf.Deg2Rad;
+            float reach = radius - UiTheme.S(LabelGap);
+            var at = new Vector2(centre.x + Mathf.Sin(turn) * reach, centre.y - Mathf.Cos(turn) * reach);
+            float width = UiTheme.S(90f);
+            float height = UiTheme.S(20f);
+            label ??= new GUIStyle(UiTheme.Small) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
+            label.fontSize = Mathf.RoundToInt(UiTheme.S(14f));
+            GUI.color = Color.white;
+            UiTheme.Label(new Rect(at.x - width * 0.5f, at.y - height * 0.5f, width, height), Names[kind], label, tint);
+        }
+
+        /// <summary>A white triangle pointing up, with a soft edge.</summary>
+        private static Texture2D MakeArrow()
+        {
+            var texture = new Texture2D(ArrowSize, ArrowSize, TextureFormat.RGBA32, false)
+            {
+                name = "PerchAlarmArrow",
+                wrapMode = TextureWrapMode.Clamp,
+                hideFlags = HideFlags.HideAndDontSave,
+            };
+            var pixels = new Color32[ArrowSize * ArrowSize];
+            for (int y = 0; y < ArrowSize; y++)
+            {
+                float halfWidth = (1f - y / (ArrowSize - 1f)) * ArrowSize * 0.5f;
+                for (int x = 0; x < ArrowSize; x++)
+                {
+                    float inside = halfWidth - Mathf.Abs(x + 0.5f - ArrowSize * 0.5f);
+                    pixels[y * ArrowSize + x] = new Color32(255, 255, 255, (byte)(Mathf.Clamp01(inside) * 255f));
+                }
+            }
+            texture.SetPixels32(pixels);
+            texture.Apply(false, true);
+            return texture;
         }
 
         /// <summary>White that fades out to the right, eased so the inner edge does not show.</summary>
