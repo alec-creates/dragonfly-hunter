@@ -134,6 +134,11 @@ namespace DragonflyHunter.Adult
             (Keyboard.current != null && Keyboard.current.leftShiftKey.isPressed) ||
             (Gamepad.current != null && Gamepad.current.leftStickButton.isPressed));
 
+        /// <summary>Mantis stalk: Ctrl or C held, or LB. Apart from <see cref="Vertical"/>, where a pounce's Space would cancel it.</summary>
+        public static bool StalkHeld => !Suppressed && (
+            (Keyboard.current != null && (Keyboard.current.leftCtrlKey.isPressed || Keyboard.current.cKey.isPressed)) ||
+            (Gamepad.current != null && Gamepad.current.leftShoulder.isPressed));
+
         /// <summary>Mantis glide: the hop button held while airborne (only with gliding wings).</summary>
         public static bool GlideHeld => !Suppressed && (
             (Keyboard.current != null && Keyboard.current.spaceKey.isPressed) ||

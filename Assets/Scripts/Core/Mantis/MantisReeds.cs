@@ -9,6 +9,13 @@ namespace DragonflyHunter.Core
     /// </summary>
     public static class MantisReeds
     {
+        /// <summary>
+        /// The one reed check: any reed bed of the generated marsh, or the footprint of the mantis's own reed zone. Either
+        /// may be null (the Arena has neither).
+        /// </summary>
+        public static bool Hide(HabitatZone zone, MarshLayout layout, Vector3 position) =>
+            InZone(zone, position) || (layout != null && InBed(layout.ReedBeds, position));
+
         /// <summary>True inside any of the marsh's reed beds, however small.</summary>
         public static bool InBed(IReadOnlyList<MarshReedBed> beds, Vector3 position)
         {

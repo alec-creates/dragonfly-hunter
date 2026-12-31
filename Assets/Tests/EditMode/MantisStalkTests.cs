@@ -111,6 +111,59 @@ namespace DragonflyHunter.Tests.EditMode
             Assert.AreEqual(0.5f, Tuning.Camouflage.CoverStep(0.5f, float.NaN), 1e-6f);
         }
 
+        // ---------- The speed cover is judged by ----------
+
+        [Test]
+        public void SlopesAndWallsDoNotChangeHowAStalkOrAWalkIsJudged()
+        {
+            float stalk = Tuning.Move.StalkSpeed;
+            foreach (float real in new[] { 0f, 0.6f, 2.25f })
+            {
+                float judged = MantisBodyMotion.CoverSpeed(false, stalk, new Vector3(0f, -1f, real));
+                Assert.IsTrue(Tuning.Camouflage.IsStalking(judged), "Moving at " + real);
+            }
+            Assert.AreEqual(Tuning.Move.WalkSpeed, MantisBodyMotion.CoverSpeed(false, Tuning.Move.WalkSpeed, Vector3.zero), 1e-5f,
+                "Walking into a wall is not holding still.");
+        }
+
+        [Test]
+        public void AShoveOrAFlightIsJudgedByTheRealSpeed()
+        {
+            Assert.AreEqual(5f, MantisBodyMotion.CoverSpeed(false, 0f, new Vector3(3f, -9f, 4f)), 1e-4f, "Shoved: over the ground only.");
+            Assert.AreEqual(13f, MantisBodyMotion.CoverSpeed(true, 0f, new Vector3(3f, 12f, 4f)), 1e-4f, "In the air: all of it.");
+        }
+
+        [Test]
+        public void AStandingMantisSettlesThenStopsPressingSoItCannotSlide()
+        {
+            var idle = new MantisIntent(Vector2.zero, 0f, false, false);
+            var body = new MantisLocomotion(Tuning.Move, DefaultMantis);
+            body.Tick(Step, 0f, false, false, true);
+            Assert.AreEqual(-MantisBodyMotion.GroundStick, MantisBodyMotion.Velocity(body, idle, false).y, 1e-5f, "It settles first.");
+            for (int i = 0; i < 10; i++) body.Tick(Step, 0f, false, false, true);
+            Assert.AreEqual(Vector3.zero, MantisBodyMotion.Velocity(body, idle, false));
+            Assert.AreEqual(Vector3.zero, MantisBodyMotion.Velocity(body, idle, true), "Rooted by a grab too.");
+
+            body.Tick(Step, 1f, false, false, true);
+            Assert.AreEqual(-MantisBodyMotion.GroundStick, MantisBodyMotion.Velocity(body, idle, false).y, 1e-5f, "Walking hugs the ground again.");
+            for (int i = 0; i < 10; i++) body.Tick(Step, 0f, false, false, true);
+            body.Tick(Step, 0f, false, false, false);
+            Assert.AreEqual(0f, body.RestSeconds, "In the air it is not at rest, so it settles again on landing.");
+        }
+
+        [Test]
+        public void APounceIsSpottedFromTheCooldownButNotOnJoining()
+        {
+            var watch = new MantisPounceWatch();
+            Assert.IsFalse(watch.Observe(0.2f), "Joined during a cooldown.");
+            Assert.IsFalse(watch.Observe(0.6f));
+            Assert.IsFalse(watch.Observe(1f));
+            Assert.IsFalse(watch.Observe(1f));
+            Assert.IsTrue(watch.Observe(0.1f), "Even if the first update after take-off is late.");
+            Assert.IsFalse(watch.Observe(0.1f));
+            Assert.IsFalse(watch.Observe(0.15f));
+        }
+
         // ---------- Reeds ----------
 
         [Test]
@@ -137,6 +190,8 @@ namespace DragonflyHunter.Tests.EditMode
                 Assert.IsTrue(MantisReeds.InZone(zone, feet));
                 Assert.IsFalse(MantisReeds.InZone(zone, new Vector3(28.5f, 0.9f, 12f)));
                 Assert.IsFalse(MantisReeds.InZone(null, feet));
+                Assert.IsTrue(MantisReeds.Hide(zone, null, feet));
+                Assert.IsFalse(MantisReeds.Hide(null, null, feet), "The Arena has no reeds.");
             }
             finally
             {
@@ -191,6 +246,8 @@ namespace DragonflyHunter.Tests.EditMode
             Assert.AreEqual(MantisGrabPhase.WindUp, grab.Phase);
             Assert.IsTrue(PvpFixtures.Dragonfly(1).TryDodge(PvpFixtures.Config, out BugCombatant dodging));
             Assert.IsTrue(grab.Tick(0.06f).ResolveDue);
+            dodging = dodging.Tick(0.06f, PvpFixtures.Config);
+            Assert.Greater(dodging.EvasionRemaining, 0f, "The dodge window outlasts the rest of the wind-up.");
             MantisGrabResult result = grab.Resolve(PvpFixtures.Mantis(4), dodging, 1.5f, PvpFixtures.Config, true);
             Assert.AreEqual(MantisGrabMiss.Evading, result.Miss, "Even off a perch.");
         }

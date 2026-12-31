@@ -41,6 +41,8 @@ namespace DragonflyHunter.Core
         public bool IsSprinting { get; private set; }
         /// <summary>True while grounded and creeping this tick.</summary>
         public bool IsStalking { get; private set; }
+        /// <summary>Seconds the body has stood on the ground without walking; 0 while it moves or is in the air.</summary>
+        public float RestSeconds { get; private set; }
 
         /// <summary>Swaps the parts behind its stats (a new life) and returns the body to the ground.</summary>
         public void SetBuild(PartBuild build)
@@ -58,6 +60,7 @@ namespace DragonflyHunter.Core
             hopped = false;
             IsSprinting = false;
             IsStalking = false;
+            RestSeconds = 0f;
         }
 
         /// <param name="moveMagnitude">0 to 1, how hard the player pushes the stick.</param>
@@ -84,11 +87,13 @@ namespace DragonflyHunter.Core
             if (grounded && !inLiftOff)
             {
                 TickGrounded(MantisMath.Clamp01(moveMagnitude), jumpPressed, sprintHeld, stalkHeld);
+                RestSeconds = State == MantisMoveState.Grounded ? RestSeconds + deltaTime : 0f;
                 return;
             }
 
             IsSprinting = false;
             IsStalking = false;
+            RestSeconds = 0f;
             TickAirborne(deltaTime, glideHeld);
         }
 

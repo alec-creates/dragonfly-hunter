@@ -7,7 +7,7 @@ namespace DragonflyHunter.Networking
     /// <summary>
     /// Shows and sounds what a player mantis is about to do, on every machine: the rear-up and rasp of a wind-up, the snap
     /// of the forelegs, the rush of a pounce, and the low body of a stalk, which makes no sound at all. It only reads what
-    /// is already replicated (the grab's phase, the stalk flag and the body's rise) and only moves the model, so it decides
+    /// is already replicated (the grab's phase, the stalk flag and the pounce cooldown) and only moves the model, so it decides
     /// nothing. <see cref="NetworkMantis"/> adds it once the species look is on, since that makes the foreleg sockets.
     /// </summary>
     [RequireComponent(typeof(NetworkMantis))]

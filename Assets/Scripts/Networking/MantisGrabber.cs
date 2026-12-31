@@ -36,6 +36,7 @@ namespace DragonflyHunter.Networking
         private NetworkMantis mantis;
         private PlayerCombat combat;
         private MantisController controller;
+        private MantisPounceWatch pounceWatch;
         private LocalCombat local;
         private MantisTuning tuning;
         private PartBuild build;
@@ -104,6 +105,7 @@ namespace DragonflyHunter.Networking
         public override void OnNetworkSpawn()
         {
             local = FindAnyObjectByType<LocalCombat>();
+            pounceWatch = default;
             if (!IsServer) return;
             if (grab == null) SetBuild(mantis.Build);
             LiveMarsh marsh = FindAnyObjectByType<LiveMarsh>();
@@ -113,8 +115,7 @@ namespace DragonflyHunter.Networking
 
         /// <summary>Host: standing in any reed bed of the generated marsh, or in the hand-made scene's mantis reeds.</summary>
         private bool InReeds(Vector3 position) =>
-            MantisReeds.InZone(reeds, position)
-            || (marshSpawner != null && marshSpawner.Layout != null && MantisReeds.InBed(marshSpawner.Layout.ReedBeds, position));
+            MantisReeds.Hide(reeds, marshSpawner != null ? marshSpawner.Layout : null, position);
 
         public override void OnNetworkDespawn()
         {
@@ -126,6 +127,7 @@ namespace DragonflyHunter.Networking
         {
             if (!IsSpawned) return;
             if (IsServer) ServerTick(Time.deltaTime);
+            else if (pounceWatch.Observe(HopReadiness)) controller.ShowPounce();
             if (IsOwner && mantis.IsHuntable && CanGrab && FlightInput.GrabPressed) GrabRpc();
         }
 
@@ -167,7 +169,7 @@ namespace DragonflyHunter.Networking
 
             controller.Rooted = grab.IsBusy;
             // A pounce is loud and sudden: it gives the mantis away at once, like a strike.
-            camouflage.Tick(dt, controller.Speed, InReeds(transform.position), grab.IsBusy || controller.Locomotion.IsPouncing);
+            camouflage.Tick(dt, controller.CoverSpeed, InReeds(transform.position), grab.IsBusy || controller.Locomotion.IsPouncing);
             meter.Observe(grab);
             Publish();
         }

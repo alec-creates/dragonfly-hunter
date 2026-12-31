@@ -59,13 +59,9 @@ namespace DragonflyHunter.Adult
         private Vector3 lungeVelocity;
         private float lungeYaw;
         private float lungeLeft;
-        private bool rising;
+        private PhysicsMaterial slick;
+        private float commandedSpeed;
         private float pounceKickUntil = -1f;
-
-        /// <summary>Upward speed, in m/s, that marks a pounce's take-off on every machine. A sprint up a slope stays under it.</summary>
-        private const float PounceRiseSpeed = 4f;
-        /// <summary>A copy seen rising faster than this was placed there (a spawn), not leaping.</summary>
-        private const float TeleportRiseSpeed = 20f;
 
         /// <summary>This machine moves the body (host or offline).</summary>
         public bool Simulates { get; private set; }
@@ -100,20 +96,12 @@ namespace DragonflyHunter.Adult
             }
         }
 
-        /// <summary>True from a pounce's take-off until shortly after, judged from the body's rise so a client sees it too.</summary>
+        /// <summary>True from a pounce's take-off until shortly after, on every machine (<see cref="ShowPounce"/>).</summary>
         public bool IsPouncing => Time.time < pounceKickUntil;
         public Vector3 Velocity => Simulates && body != null ? body.linearVelocity : observedVelocity;
 
-        /// <summary>Metres per second for camouflage: ground speed while walking, full speed in the air.</summary>
-        public float Speed
-        {
-            get
-            {
-                Vector3 v = Velocity;
-                if (Locomotion.IsAirborne) return v.magnitude;
-                return new Vector2(v.x, v.z).magnitude;
-            }
-        }
+        /// <summary>Host: metres per second for camouflage, from what this machine told the body to do (<see cref="MantisBodyMotion.CoverSpeed"/>).</summary>
+        public float CoverSpeed => MantisBodyMotion.CoverSpeed(Locomotion.IsAirborne, commandedSpeed, Velocity);
 
         /// <summary>The direction the body faces, in degrees.</summary>
         public float Facing => Simulates ? facing : transform.eulerAngles.y;
@@ -126,6 +114,14 @@ namespace DragonflyHunter.Adult
             body = GetComponent<Rigidbody>();
             body.useGravity = false;
             body.constraints = RigidbodyConstraints.FreezeRotation;
+            // Every step sets the speed outright; friction would only take back most of a slow stalk.
+            slick = new PhysicsMaterial("MantisFeet")
+            {
+                dynamicFriction = 0f,
+                staticFriction = 0f,
+                frictionCombine = PhysicsMaterialCombine.Minimum,
+            };
+            if (TryGetComponent(out CapsuleCollider capsule)) capsule.sharedMaterial = slick;
             facing = lookYaw = transform.eulerAngles.y;
             lastPosition = transform.position;
             LifeGrowth.Ensure(gameObject);
@@ -141,6 +137,8 @@ namespace DragonflyHunter.Adult
         {
             if (ReadsInput) LockCursor(false);
         }
+
+        private void OnDestroy() => Destroy(slick);
 
         /// <summary>
         /// The close mantis camera from <see cref="MantisSettings"/>, sized to this body: the species model's length, scaled
@@ -185,6 +183,7 @@ namespace DragonflyHunter.Adult
             pitch = 0f;
             hopQueued = false;
             lungeLeft = 0f;
+            commandedSpeed = 0f;
             pounceKickUntil = -1f;
             intent = new MantisIntent(Vector2.zero, yaw, false, false);
             Locomotion.SetBuild(Build);
@@ -216,6 +215,12 @@ namespace DragonflyHunter.Adult
         /// <summary>Moves the walls, such as to a generated marsh's terrarium glass.</summary>
         public void SetArenaHalfSize(Vector2 halfSize) => arenaHalfSize = halfSize;
 
+        /// <summary>
+        /// The mantis just leapt: the camera kick and its tells play. The machine that moves the body calls it at take-off;
+        /// elsewhere the network glue does, from the pounce cooldown the host shares.
+        /// </summary>
+        public void ShowPounce() => pounceKickUntil = Time.time + ChaseFovKick.PounceHoldSeconds;
+
         private void Update()
         {
             if (!Simulates && Time.deltaTime > 0f)
@@ -224,7 +229,6 @@ namespace DragonflyHunter.Adult
                 observedVelocity = (position - lastPosition) / Time.deltaTime;
                 lastPosition = position;
             }
-            WatchForPounce();
             if (!ReadsInput) return;
             ReadInput();
             if (Simulates) Drive(LocalIntent);
@@ -245,18 +249,8 @@ namespace DragonflyHunter.Adult
             Vector2 look = FlightInput.MouseLookDelta * mouseSensitivity + FlightInput.StickLook * stickDegreesPerSecond * Time.deltaTime;
             lookYaw = Mathf.Repeat(lookYaw + look.x, 360f);
             pitch = Mathf.Clamp(pitch + (invertY ? 1f : -1f) * look.y, minPitch, maxPitch);
-            // The flyers' drop control (Ctrl, C or LB) means "get low" on foot too.
-            bool stalk = FlightInput.Vertical < -0.5f;
-            LocalIntent = new MantisIntent(FlightInput.Move, lookYaw, FlightInput.HopPressed, FlightInput.GlideHeld, FlightInput.SprintHeld, stalk);
-        }
-
-        // A pounce shows as the body starting to rise fast; read from the velocity so the owner's camera kicks on a client too.
-        private void WatchForPounce()
-        {
-            float rise = Velocity.y;
-            bool up = rise > PounceRiseSpeed && rise < TeleportRiseSpeed;
-            if (up && !rising) pounceKickUntil = Time.time + ChaseFovKick.PounceHoldSeconds;
-            rising = up;
+            LocalIntent = new MantisIntent(FlightInput.Move, lookYaw, FlightInput.HopPressed, FlightInput.GlideHeld,
+                FlightInput.SprintHeld, FlightInput.StalkHeld);
         }
 
         private void FixedUpdate()
@@ -268,20 +262,24 @@ namespace DragonflyHunter.Adult
 
             float floor = MantisGround.FloorUnder(body.position, transform, groundLayers, floorHeight, floorHits);
             MantisLocomotion move = Locomotion;
+            bool wasPouncing = move.IsPouncing;
             move.Tick(dt, Rooted ? 0f : now.MoveMagnitude, now.HopPressed, now.GlideHeld,
                 MantisGround.Grounded(body.position.y, floor, groundProbe), now.SprintHeld && !Rooted, now.StalkHeld);
+            if (move.IsPouncing && !wasPouncing) ShowPounce();
             Vector3 velocity = MantisBodyMotion.Velocity(move, now, Rooted);
             if (lungeLeft > 0f)
             {
                 // The lunge-snap overrides the walk (and the root) for its few frames, and turns the head onto the prey.
                 lungeLeft -= dt;
-                velocity = new Vector3(lungeVelocity.x, velocity.y, lungeVelocity.z);
+                float vertical = move.IsAirborne ? velocity.y : -MantisBodyMotion.GroundStick;
+                velocity = new Vector3(lungeVelocity.x, vertical, lungeVelocity.z);
                 facing = MantisBodyMotion.TurnToward(facing, lungeYaw, MantisLunge.MaxTurnDegrees * dt / MantisLunge.Duration);
             }
             else
             {
                 facing = MantisBodyMotion.TurnToward(facing, now.Yaw, move.TurnRateDegrees * dt);
             }
+            commandedSpeed = new Vector2(velocity.x, velocity.z).magnitude;
             body.MoveRotation(Quaternion.Euler(0f, facing, 0f));
             body.linearVelocity = velocity;
             KeepInsideArena(floor);
