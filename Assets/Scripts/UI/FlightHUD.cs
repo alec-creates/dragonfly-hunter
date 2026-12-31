@@ -1,5 +1,6 @@
 using DragonflyHunter.Adult;
 using DragonflyHunter.Core;
+using DragonflyHunter.Networking;
 using UnityEngine;
 
 namespace DragonflyHunter.UI
@@ -16,6 +17,7 @@ namespace DragonflyHunter.UI
         private InterceptAssist assist;
         private DragonflyHunger hunger;
         private CompoundEyeFocus focus;
+        private PlayerCombat combat;
         private GoalPond goal;
         private BirdPredator[] birds = new BirdPredator[0];
         private Camera cam;
@@ -40,6 +42,7 @@ namespace DragonflyHunter.UI
             assist = target != null ? target.GetComponent<InterceptAssist>() : null;
             hunger = target != null ? target.GetComponent<DragonflyHunger>() : null;
             focus = target != null ? CompoundEyeFocus.Ensure(target.gameObject) : null;
+            combat = target != null ? target.GetComponent<PlayerCombat>() : null;
         }
 
         private void Update()
@@ -93,7 +96,9 @@ namespace DragonflyHunter.UI
                 y += 24;
             }
             DrawGrowth(ref y);
-            if (focus != null && focus.JustRefused)
+            // While a mantis holds this bug, the grabbed card is drawn here instead.
+            bool held = combat != null && combat.IsHeld;
+            if (focus != null && focus.JustRefused && !held)
                 GUI.Label(new Rect(0, Screen.height * 0.5f + UiTheme.S(68f), Screen.width, 34), "Too tired to intercept", centre);
 
             DrawGoal();
