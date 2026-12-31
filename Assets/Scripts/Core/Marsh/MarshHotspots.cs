@@ -21,6 +21,20 @@ namespace DragonflyHunter.Core
         /// <summary>Share of NPC and fly spawns placed round a hotspot; the rest keep their usual spread for variety.</summary>
         public const float SpawnShare = 0.75f;
 
+        /// <summary>
+        /// An NPC's home is at least this far, in metres, inside the playable area. No more than that, so a home near the
+        /// glass is still at the hotspot or perch it was given.
+        /// </summary>
+        public const float NpcHomeInset = 5f;
+        /// <summary>
+        /// NPCs may fly this far past the playable area. With the inset it makes room for the widest patrol ring (8 m) round
+        /// any home, and the map's edge margin still keeps them off the glass.
+        /// </summary>
+        public const float NpcEdgeReach = 3f;
+        // How far from a perch's edge an ambusher waits, in metres: clear of the log or rock, within a stalk of whoever lands.
+        private const float PerchGapMin = 0.5f;
+        private const float PerchGapMax = 2f;
+
         private static readonly List<int> Order = new List<int>();
 
         /// <summary>
@@ -53,6 +67,59 @@ namespace DragonflyHunter.Core
             });
             for (int i = 0; i < Order.Count && i < MaxObstacles; i++)
                 into.Add(Clamp(obstacles[Order[i]].Position, playable));
+        }
+
+        /// <summary>
+        /// Fills <paramref name="into"/> with the places a flyer rests, each with its footprint radius: every log and rock,
+        /// then every reed bed. An NPC mantis waits beside one of these.
+        /// </summary>
+        public static void CollectPerches(MarshLayout layout, List<MarshSpawnZone> into)
+        {
+            into.Clear();
+            if (layout == null) return;
+            for (int i = 0; i < layout.Obstacles.Count; i++)
+                into.Add(new MarshSpawnZone(layout.Obstacles[i].Position, layout.Obstacles[i].Radius));
+            for (int i = 0; i < layout.ReedBeds.Count; i++)
+                into.Add(new MarshSpawnZone(layout.ReedBeds[i].Center, layout.ReedBeds[i].Radius));
+        }
+
+        /// <summary>A waiting spot just outside <paramref name="perch"/>'s footprint, kept inside <paramref name="playable"/>. Rolls are 0 to 1.</summary>
+        public static Vector2 PointBeside(MarshSpawnZone perch, float rollAngle, float rollGap, Rect playable)
+        {
+            float angle = rollAngle * Mathf.PI * 2f;
+            float reach = perch.Radius + Mathf.Lerp(PerchGapMin, PerchGapMax, rollGap);
+            return Clamp(perch.Center + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * reach, playable);
+        }
+
+        /// <summary>True when <paramref name="point"/> is inside the footprint of any log or rock, not just the one it waits beside.</summary>
+        public static bool InsideObstacle(MarshLayout layout, Vector2 point)
+        {
+            for (int i = 0; i < layout.Obstacles.Count; i++)
+            {
+                MarshObstacle obstacle = layout.Obstacles[i];
+                if ((obstacle.Position - point).sqrMagnitude < obstacle.Radius * obstacle.Radius) return true;
+            }
+            return false;
+        }
+
+        /// <summary>The world X/Z area NPCs may fly over: the playable area plus <see cref="NpcEdgeReach"/>, never past the map.</summary>
+        public static Rect NpcBounds(MarshLayout layout)
+        {
+            Rect p = layout.PlayableBounds;
+            Rect map = layout.Bounds;
+            return Rect.MinMaxRect(
+                Mathf.Max(map.xMin, p.xMin - NpcEdgeReach), Mathf.Max(map.yMin, p.yMin - NpcEdgeReach),
+                Mathf.Min(map.xMax, p.xMax + NpcEdgeReach), Mathf.Min(map.yMax, p.yMax + NpcEdgeReach));
+        }
+
+        /// <summary>Fills <paramref name="into"/> with the hotspots inside a box on the ground, such as one fly spawner's area.</summary>
+        public static void InArea(IReadOnlyList<Vector2> spots, Vector3 centre, Vector3 halfSize, List<Vector2> into)
+        {
+            into.Clear();
+            for (int i = 0; i < spots.Count; i++)
+            {
+                if (Mathf.Abs(spots[i].x - centre.x) <= halfSize.x && Mathf.Abs(spots[i].y - centre.z) <= halfSize.z) into.Add(spots[i]);
+            }
         }
 
         /// <summary>True when a spawn rolled <paramref name="roll"/> (0 to 1) goes to a hotspot.</summary>

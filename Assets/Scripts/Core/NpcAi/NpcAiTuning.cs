@@ -144,6 +144,9 @@ namespace DragonflyHunter.Core
             return NpcAiMath.Clamp01((hunger - HuntHungerThreshold) / span);
         }
 
+        /// <summary>How far from home a hunt may go, in metres: the leash, longer the hungrier it is.</summary>
+        public float HuntLeash(float hunger) => LeashRadius * (1f + StarvingLeashBonus * Aggression(hunger));
+
         public bool WantsToHunt(float hunger)
         {
             return HasPrey && !float.IsNaN(hunger) && hunger >= HuntHungerThreshold;

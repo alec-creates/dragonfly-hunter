@@ -1,5 +1,7 @@
 # Dragonfly Hunter: Spore-Style Parts Evolution (design source)
 
+> **Archived. This is not the current design.** The parts and creature-editor sandbox was cut in favour of a focused survival game. Its last working code is on the `archive/creature-sandbox-focus` branch, and the freeform editor is on `archive/creature-editor`. Do not build from this page. See [SESSION_REPORT.md](../../SESSION_REPORT.md) for the current direction.
+
 Source page: https://cursor.com/canvas/store-328f86d1-a7cb-4f2f-a9a8-a7e48b0f96ce/2eef0bff-fcee-42ad-922d-3b1b6b8caf65
 The content below is the page source (JSX tables/lists). All numbers are tuning proposals.
 

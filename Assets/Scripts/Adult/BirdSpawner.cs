@@ -13,8 +13,9 @@ namespace DragonflyHunter.Adult
     /// <see cref="BirdPacing.MothOnlyVisitRate"/> of the normal rate, so a marsh of moths is not bird-free.
     /// Offline the birds are local. In a network session only the host sends them, as networked objects every player
     /// sees; clients show the host's birds. Switching between the two clears the sky.
-    /// In a marsh run the day cycle's clock sets the pressure (<see cref="NightThreatRules"/>): from Dusk birds come far
-    /// more often, more of them at once, and rest less between players; at Night they are relentless.
+    /// The light sets the pressure (<see cref="NightThreatRules"/>): the day loops by default, and from Dusk birds come
+    /// more often, more of them at once, and rest less between players, easing off again as the light returns. Under the
+    /// optional one-way clock Night holds, and the birds with it.
     /// </summary>
     public class BirdSpawner : MonoBehaviour
     {
@@ -39,7 +40,8 @@ namespace DragonflyHunter.Adult
         public BirdPacing Pacing => pacing;
         public Vector2 ArenaHalfSize => arenaHalfSize;
 
-        /// <summary>How hard birds hunt right now: 0 by day (or with no run clock), climbing through Dusk to 1 in deep Night.</summary>
+        /// <summary>How hard birds hunt right now: 0 by day, up to <see cref="NightThreatRules.DuskEndLevel"/> in the
+        /// looping day's night. Only the optional one-way clock's deep Night reaches 1.</summary>
         public float ThreatLevel => dayCycle != null ? dayCycle.ThreatLevel : 0f;
 
         private void Start()

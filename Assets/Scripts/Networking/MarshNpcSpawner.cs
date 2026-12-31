@@ -12,11 +12,13 @@ namespace DragonflyHunter.Networking
     /// respawn cooldown, each death on its own clock, so steady predation still lets the population refill. Switching between offline and online clears the marsh
     /// and the next plan refills it, the same way the fly spawners do.
     /// In a generated marsh (<see cref="UseSpawnZones"/>) NPCs appear in the layout's spawn zones instead: each picks a
-    /// zone, starts at its habitat's height above the ground there, and roams a box of its habitat's size centred on
-    /// that zone and kept inside the glass (<see cref="MarshLayoutQueries.NpcArea"/>). The box's centre is the home its
+    /// zone, starts at its habitat's height above the ground there, and makes its home at that
+    /// zone, just inside the playable area (<see cref="MarshLayoutQueries.NpcArea"/>). That is the home its
     /// <see cref="NpcAiDriver"/> hands the <see cref="NpcAiBrain"/>, so each NPC patrols and holds territory in its zone.
     /// Most of them (<see cref="MarshHotspots.SpawnShare"/>) appear round the marsh's hotspots instead (pond banks, the big
-    /// logs and rocks) and patrol there, so an adult flying between landmarks keeps running into prey and threats.
+    /// logs and rocks) and patrol there, so an adult flying between landmarks keeps running into prey and threats. A mantis
+    /// waits beside a perch (a log, a rock or a reed bed) instead, so landing is a risk. An NPC never appears where a player
+    /// would see it (<see cref="SpawnSight"/>): with no hidden spot the next plan tries again.
     /// </summary>
     public class MarshNpcSpawner : MonoBehaviour, INpcSpawner
     {
@@ -46,6 +48,9 @@ namespace DragonflyHunter.Networking
         private Action<NpcBug> onRemoved;
         private MarshLayout layout;
         private readonly List<Vector2> hotspots = new List<Vector2>();
+        private readonly List<MarshSpawnZone> perches = new List<MarshSpawnZone>();
+        // Per species, the hotspot (or perch) its next spawn goes to: each in turn, so none is left empty by chance.
+        private readonly int[] nextPlace = new int[SpeciesCatalog.Count];
         private WorldRole role;
         private int spawned;
 
@@ -57,6 +62,8 @@ namespace DragonflyHunter.Networking
         {
             layout = generated;
             MarshHotspots.Collect(layout, hotspots);
+            MarshHotspots.CollectPerches(layout, perches);
+            for (int i = 0; i < nextPlace.Length; i++) nextPlace[i] = UnityEngine.Random.Range(0, 1000);
             Clear();
         }
 
@@ -110,7 +117,10 @@ namespace DragonflyHunter.Networking
             if (directive.SpawnCount <= 0) return;
             if (!TryGetHabitat(directive.Species, out Habitat habitat)) return;
             int allowed = directive.SpawnCount - CoolingDeaths(index);
-            for (int i = 0; i < allowed; i++) Spawn(habitat);
+            for (int i = 0; i < allowed; i++)
+            {
+                if (!TrySpawn(habitat)) return;
+            }
         }
 
         /// <summary>Deaths of this species still inside their respawn cooldown; expired ones are dropped.</summary>
@@ -141,36 +151,43 @@ namespace DragonflyHunter.Networking
             return false;
         }
 
-        private void Spawn(in Habitat habitat)
+        /// <summary>False when every spot tried is in some player's view.</summary>
+        private bool TrySpawn(in Habitat habitat)
         {
             Vector3 centre = habitat.zone.transform.position;
             Vector3 half = habitat.areaHalfSize;
             Vector3 position = centre;
+            Rect bounds = layout != null
+                ? MarshHotspots.NpcBounds(layout)
+                : Rect.MinMaxRect(centre.x - half.x, centre.z - half.z, centre.x + half.x, centre.z + half.z);
+            bool hidden = false;
             if (layout != null && layout.NpcSpawnZones.Count > 0)
             {
-                PlaceInZone(habitat, out centre, out half, out position);
+                hidden = PlaceInZone(habitat, out centre, out half, out position);
             }
             else
             {
-                for (int attempt = 0; attempt < 10; attempt++)
+                for (int attempt = 0; attempt < 10 && !hidden; attempt++)
                 {
                     position = centre + Vector3.Scale(new Vector3(
                         UnityEngine.Random.Range(-0.9f, 0.9f), UnityEngine.Random.Range(-0.5f, 0.5f), UnityEngine.Random.Range(-0.9f, 0.9f)), half);
-                    if (FarFromPlayers(position)) break;
+                    hidden = HiddenFromPlayers(position);
                 }
             }
+            if (!hidden) return false;
 
             // Networked objects must sit at the root; offline NPCs stay tidy under the spawner.
             Transform parent = role == WorldRole.Offline ? transform : null;
             NpcBug bug = Instantiate(habitat.prefab, position, Quaternion.Euler(0f, UnityEngine.Random.Range(0f, 360f), 0f), parent);
-            bug.Begin(habitat.aiProfile, unchecked(spawned++ * 7919 + (int)habitat.species), centre, half);
+            bug.Begin(habitat.aiProfile, unchecked(spawned++ * 7919 + (int)habitat.species), centre, half, bounds);
             bug.Removed += onRemoved;
             live[(int)habitat.species].Add(bug);
             NetSession.SpawnIfAuthority(bug.gameObject);
+            return true;
         }
 
-        /// <summary>A start in one of the generated spawn zones, away from players when it can be, and the box to roam.</summary>
-        private void PlaceInZone(in Habitat habitat, out Vector3 centre, out Vector3 half, out Vector3 position)
+        /// <summary>A start in one of the generated spawn zones and its home. False when no spot tried is hidden from players (and dry and clear, for a walker).</summary>
+        private bool PlaceInZone(in Habitat habitat, out Vector3 centre, out Vector3 half, out Vector3 position)
         {
             IReadOnlyList<MarshSpawnZone> zones = layout.NpcSpawnZones;
             // NPCs keep their habitat's height above the ground, wherever they appear.
@@ -178,13 +195,22 @@ namespace DragonflyHunter.Networking
             float lift = home.y - MarshLayoutQueries.GroundAt(layout, new Vector2(home.x, home.z));
             MarshSpawnZone zone = zones[0];
             Vector2 point = zone.Center;
-            bool nearHotspot = MarshHotspots.GoesToHotspot(UnityEngine.Random.value, hotspots.Count);
-            for (int attempt = 0; attempt < 10; attempt++)
+            bool ambusher = habitat.species == SpeciesId.PrayingMantis;
+            bool nearLandmark = MarshHotspots.GoesToHotspot(UnityEngine.Random.value, ambusher ? perches.Count : hotspots.Count);
+            bool hidden = false;
+            for (int attempt = 0; attempt < 10 && !hidden; attempt++)
             {
-                if (nearHotspot)
+                if (nearLandmark && ambusher)
+                {
+                    MarshSpawnZone perch = perches[nextPlace[(int)habitat.species]++ % perches.Count];
+                    point = MarshHotspots.PointBeside(perch, UnityEngine.Random.value, UnityEngine.Random.value, layout.PlayableBounds);
+                    // It waits where it is put, so its home is that spot and not the middle of the log.
+                    zone = new MarshSpawnZone(point, 0f);
+                }
+                else if (nearLandmark)
                 {
                     // The NPC roams round the hotspot itself, so the action stays where the landmarks are.
-                    Vector2 spot = hotspots[MarshHotspots.Pick(UnityEngine.Random.value, hotspots.Count)];
+                    Vector2 spot = hotspots[nextPlace[(int)habitat.species]++ % hotspots.Count];
                     zone = new MarshSpawnZone(spot, MarshHotspots.SpawnRadius);
                     point = MarshHotspots.PointNear(spot, UnityEngine.Random.value, UnityEngine.Random.value, layout.PlayableBounds);
                 }
@@ -194,22 +220,27 @@ namespace DragonflyHunter.Networking
                     point = MarshLayoutQueries.PointInZone(zone, UnityEngine.Random.value, UnityEngine.Random.value);
                 }
                 var candidate = new Vector3(point.x, MarshLayoutQueries.GroundAt(layout, point) + lift, point.y);
-                if (FarFromPlayers(candidate)) break;
+                bool standable = habitat.prefab.Flies ||
+                    (MarshLayoutQueries.NearestShoreDistance(layout, point) > 0f && !MarshHotspots.InsideObstacle(layout, point));
+                hidden = standable && HiddenFromPlayers(candidate);
             }
-            MarshLayoutQueries.NpcArea(zone, habitat.areaHalfSize, layout.PlayableBounds, out Vector2 areaCentre, out half);
+            // The habitat's own box can span the marsh, and fitting that inside would drag every home to the middle.
+            var roamHalf = new Vector3(MarshHotspots.NpcHomeInset, habitat.areaHalfSize.y, MarshHotspots.NpcHomeInset);
+            MarshLayoutQueries.NpcArea(zone, roamHalf, layout.PlayableBounds, out Vector2 areaCentre, out half);
             float ground = MarshLayoutQueries.GroundAt(layout, areaCentre);
             centre = new Vector3(areaCentre.x, ground + lift, areaCentre.y);
             float y = MarshLayoutQueries.GroundAt(layout, point) + lift + UnityEngine.Random.Range(-0.5f, 0.5f) * half.y;
             position = new Vector3(point.x, y, point.y);
+            return hidden;
         }
 
-        private bool FarFromPlayers(Vector3 position)
+        private bool HiddenFromPlayers(Vector3 position)
         {
-            float min = minDistanceFromPlayers * minDistanceFromPlayers;
             var bugs = MarshBugs.All;
             for (int i = 0; i < bugs.Count; i++)
             {
-                if (bugs[i].IsPlayerControlled && (bugs[i].Body.position - position).sqrMagnitude < min) return false;
+                if (bugs[i].IsPlayerControlled &&
+                    !SpawnSight.IsHidden(position, bugs[i].Body.position, bugs[i].Body.forward, minDistanceFromPlayers)) return false;
             }
             return true;
         }

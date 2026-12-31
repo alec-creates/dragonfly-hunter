@@ -17,6 +17,8 @@ namespace DragonflyHunter.Core
         public readonly float Visibility;
         /// <summary>Speed in m/s at which it closes on the deciding bug; negative when it moves away.</summary>
         public readonly float ClosingSpeed;
+        /// <summary>Its own share of that: how fast it flies at the deciding bug, in m/s, whatever the deciding bug does.</summary>
+        public readonly float ApproachSpeed;
         /// <summary>Its combat profile, for the cannibal rules. <see cref="NpcAiCombat.Unknown"/> when it has none.</summary>
         public readonly NpcAiCombat Combat;
 
@@ -34,7 +36,8 @@ namespace DragonflyHunter.Core
             bool isAlive,
             float visibility,
             float closingSpeed,
-            in NpcAiCombat combat)
+            in NpcAiCombat combat,
+            float approachSpeed = 0f)
         {
             Id = id;
             LineageId = lineageId;
@@ -45,6 +48,7 @@ namespace DragonflyHunter.Core
             Visibility = float.IsNaN(visibility) || float.IsInfinity(visibility) ? 1f
                 : visibility < BugVisibility.Floor ? BugVisibility.Floor : visibility;
             ClosingSpeed = NpcAiMath.IsFinite(closingSpeed) ? closingSpeed : 0f;
+            ApproachSpeed = NpcAiMath.IsFinite(approachSpeed) ? approachSpeed : 0f;
             Combat = combat;
         }
     }

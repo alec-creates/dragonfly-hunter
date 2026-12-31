@@ -82,14 +82,15 @@ namespace DragonflyHunter.Networking
 
         /// <summary>
         /// Called by the spawner right after Instantiate, before it is spawned for clients. The brain is seeded so the same
-        /// spawn order replays the same choices; the area is the box it lives in and its centre is the brain's home.
+        /// spawn order replays the same choices; the area's centre is the brain's home and its height the band it flies in, and it
+        /// never leaves <paramref name="bounds"/> (world X/Z).
         /// <paramref name="profile"/> may be null: the driver then uses its own profile, or the code defaults.
         /// </summary>
-        public void Begin(NpcAiProfile profile, int seed, Vector3 centre, Vector3 halfSize)
+        public void Begin(NpcAiProfile profile, int seed, Vector3 centre, Vector3 halfSize, Rect bounds)
         {
             // NPC backfill is unaffiliated (lineage 0) and hatches like any bug, spawn protection included.
             vitals.Hatch(MarshStrikes.IdOf(transform), 0, species, LifeStageId.Adult, false);
-            driver.Begin(this, profile, seed, centre, halfSize);
+            driver.Begin(this, profile, seed, centre, halfSize, bounds);
         }
 
         private void Awake()
