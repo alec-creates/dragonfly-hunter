@@ -23,11 +23,11 @@ Stay high-level. You plan, split work, delegate, and review. Do not do large sea
 | :- | :- | :- |
 | Find files, trace usages, summarize code | `Explore` | Haiku 5.5, effort low |
 | Compile checks, EditMode/PlayMode tests, log parsing | `test-runner` | Haiku 5.5, effort low |
-| Write or refactor C# under `Assets/Scripts/` | `gameplay-coder` | Sonnet 5.6, effort medium |
-| Scenes, prefabs, materials, IMGUI wiring, Input System, Unity CLI / plugin | `unity-specialist` | Sonnet 5.6, effort medium |
-| Pre-commit diff review | `code-reviewer` | Sonnet 5.6, effort medium |
+| Write or refactor C# under `Assets/Scripts/` | `gameplay-coder` | Opus, effort medium |
+| Scenes, prefabs, materials, IMGUI wiring, Input System, Unity CLI / plugin | `unity-specialist` | Opus, effort medium |
+| Pre-commit diff review | `code-reviewer` | Opus, effort high |
 
-Keep subagents off Opus and Fable to protect the Pro 5-hour and weekly limits.
+Claude Max: gameplay-coder, unity-specialist and code-reviewer run on Opus; Explore and test-runner stay on Haiku; never Fable.
 
 Give each subagent a self-contained prompt: goal, relevant bare file paths, constraints from `AGENTS.md`, and the expected output format.
 

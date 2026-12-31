@@ -1,7 +1,7 @@
 ---
 name: gameplay-coder
 description: Writes and refactors Unity 6 C# gameplay systems. Use for implementing features, fixing gameplay bugs, and refactoring scripts under Assets/Scripts.
-model: sonnet
+model: opus
 effort: medium
 disallowedTools: Agent
 color: green

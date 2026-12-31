@@ -1,7 +1,7 @@
 ---
 name: unity-specialist
 description: Handles Unity 6 Editor workflows, scenes, prefabs, IMGUI wiring, Input System, materials, and live Editor actions through the Unity CLI. Use for anything that touches the open Unity Editor or engine assets.
-model: sonnet
+model: opus
 effort: medium
 disallowedTools: Agent
 color: blue

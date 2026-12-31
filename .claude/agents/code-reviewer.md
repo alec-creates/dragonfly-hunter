@@ -1,8 +1,8 @@
 ---
 name: code-reviewer
 description: Read-only pre-commit reviewer. Reviews git diffs for Unity pitfalls and interview-ready code quality. Use before committing or merging changes.
-model: sonnet
-effort: medium
+model: opus
+effort: high
 tools: Read, Grep, Glob, Bash
 maxTurns: 10
 color: purple
