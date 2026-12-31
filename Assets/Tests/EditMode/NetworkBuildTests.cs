@@ -13,7 +13,7 @@ namespace DragonflyHunter.Tests.EditMode
             Assert.AreEqual(NetworkBuild.TagFor(Application.version, NetworkBuild.ProtocolRevision), NetworkBuild.LocalTag);
         }
 
-        [Test]
+        [Test, Category("Smoke")]
         public void OnlyTheSameVersionAndProtocol_Match()
         {
             string local = NetworkBuild.TagFor("0.1.0", 2);

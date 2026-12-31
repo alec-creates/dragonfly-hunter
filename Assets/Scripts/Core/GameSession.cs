@@ -1,6 +1,5 @@
 using System;
 using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -9,7 +8,7 @@ namespace DragonflyHunter.Core
     /// <summary>
     /// Lives across scene loads and owns the run as a whole: the lineage (generation, banked EP,
     /// body part tiers, mutations, history), the moves
-    /// between phases (molt, lay eggs, death), evolution between generations, and saving.
+    /// between phases (molt, lay eggs, death), the step from one generation to the next, and saving.
     /// In a scene with a <see cref="LiveMarsh"/> every move happens in place (no scene load); the
     /// nymph and flight sandboxes without one still load the next scene.
     /// Each scene's <see cref="RunState"/> handles moment-to-moment counters. Created automatically
@@ -27,7 +26,6 @@ namespace DragonflyHunter.Core
         public const int MemoryPerGeneration = 5;
         /// <summary>The most bonus EP a new lineage can start with.</summary>
         public const int MaxStartingBonus = 50;
-        public const int MutationChoices = 3;
 
         private const float FadeSeconds = 0.6f;
         // Quick, so losing or finishing a life leads straight into the next one.
@@ -63,8 +61,6 @@ namespace DragonflyHunter.Core
 
         /// <summary>The permanent ecosystem account and its Eco-Points, which gate nothing now. Saved with <see cref="SaveAccount"/>.</summary>
         public AccountProgressionService Account => account ??= new AccountProgressionService(save.Account);
-        /// <summary>Eco-Points from the most recent completed life.</summary>
-        public LifeReward LastLifeReward { get; private set; }
 
         /// <summary>Writes the save after an account or lineage change, such as picking a species.</summary>
         public void SaveAccount() => Persist();
@@ -161,16 +157,6 @@ namespace DragonflyHunter.Core
         public int EvolutionPoints => Lineage.EvolutionPoints;
         public bool GenerationComplete => Lineage.AwaitingEvolution;
         public bool IsTransitioning { get; private set; }
-        public int GeneticMemory => save.GeneticMemory;
-        public int BestGeneration => save.BestGeneration;
-        public int StartingBonus => Mathf.Min(save.GeneticMemory, MaxStartingBonus);
-
-        /// <summary>The lineage that just died, kept for the summary screen.</summary>
-        public LineageData FallenLineage { get; private set; }
-        public int MemoryEarned { get; private set; }
-
-        /// <summary>The next generation can hatch once the mutation is picked.</summary>
-        public bool CanHatch => GenerationComplete && Lineage.PendingOffer.Count == 0;
 
         /// <summary>
         /// True while the local player is an adult: after molting in the live marsh, or anywhere in an
@@ -180,9 +166,6 @@ namespace DragonflyHunter.Core
 
         /// <summary>Species of the lineage that died last, so Species Select can offer to keep it. Null before any death.</summary>
         public SpeciesId? PreviousLineageSpecies { get; private set; }
-
-        /// <summary>True while Species Select is open before a new life. Holds the pond still like the other menus.</summary>
-        public bool ChoosingSpecies => Screens.Current == MenuScreen.SpeciesSelect;
 
         /// <summary>True when the lineage is in its juvenile stage and still has to pick its species.</summary>
         public bool NeedsSpecies => !InAdultStage && Lineage.NeedsSpeciesPick;
@@ -231,7 +214,6 @@ namespace DragonflyHunter.Core
             DontDestroyOnLoad(gameObject);
             LastLoad = SaveSystem.LoadWithReport();
             save = LastLoad.Data;
-            ScrubOwnedFromOffer();
             if (!sceneHooked)
             {
                 SceneManager.sceneLoaded += OnSceneLoaded;
@@ -475,16 +457,15 @@ namespace DragonflyHunter.Core
             BankEvolutionPoints();
             Lineage.AwaitingEvolution = true;
             Lineage.PartsBoughtThisGeneration = "";
-            Lineage.PendingOffer = RollMutationOffer();
             if (Generation > save.BestGeneration) save.BestGeneration = Generation;
             // Laying eggs completes this life's goal, credited to the lineage's species. Abdomen parts add eggs to the clutch.
-            LastLifeReward = Account.RecordLifeCompleted(PartsEvolutionRules.WithExtraEggs(completion, LocalBuild), null);
+            Account.RecordLifeCompleted(PartsEvolutionRules.WithExtraEggs(completion, LocalBuild));
             Persist();
         }
 
         public void NextGeneration()
         {
-            if (IsTransitioning || !CanHatch) return;
+            if (IsTransitioning || !GenerationComplete) return;
             LastLifeRecord = null;
             Life.Reset();
             RecordGeneration();
@@ -502,10 +483,8 @@ namespace DragonflyHunter.Core
             // Before the lineage is replaced, so the card names the generation that ended.
             BeginRecap(true, RunState.Instance != null ? RunState.Instance.DeathCause : "");
             BankEvolutionPoints();
-            FallenLineage = Lineage;
             PreviousLineageSpecies = Lineage.SpeciesId;
-            LineageEnd.Apply(save, MemoryPerGeneration, MaxStartingBonus, out int memoryEarned);
-            MemoryEarned = memoryEarned;
+            LineageEnd.Apply(save, MemoryPerGeneration, MaxStartingBonus, out _);
             localBuild = null;
             Persist();
         }
@@ -514,7 +493,6 @@ namespace DragonflyHunter.Core
         public void NewLineage()
         {
             if (IsTransitioning) return;
-            FallenLineage = null;
             LastLifeRecord = null;
             Life.Reset();
             if (liveMarsh != null) StartCoroutine(FadeInPlace("A new lineage begins", StartJuvenileStage));
@@ -561,42 +539,9 @@ namespace DragonflyHunter.Core
                 NewLineage();
                 return;
             }
-            // The recap card offers no mutation pick, so the unused offer is dropped to let the next generation hatch.
+            // A save from an older version can still hold a mutation offer nobody can pick from.
             Lineage.PendingOffer.Clear();
             NextGeneration();
-        }
-
-        // ---------- Evolution ----------
-
-        public int NextTierCost(BodyPart part)
-        {
-            int tier = Lineage.TierOf(part);
-            return tier >= EvolutionCatalog.MaxTier ? -1 : EvolutionCatalog.GetPart(part).TierCosts[tier];
-        }
-
-        public bool TryBuyPart(BodyPart part)
-        {
-            if (!GenerationComplete) return false;
-            int cost = NextTierCost(part);
-            if (cost < 0 || Lineage.EvolutionPoints < cost) return false;
-
-            Lineage.EvolutionPoints -= cost;
-            Lineage.PartTiers[(int)part]++;
-            string bought = $"{EvolutionCatalog.GetPart(part).Name} {Roman(Lineage.TierOf(part))}";
-            Lineage.PartsBoughtThisGeneration = string.IsNullOrEmpty(Lineage.PartsBoughtThisGeneration)
-                ? bought
-                : Lineage.PartsBoughtThisGeneration + ", " + bought;
-            Persist();
-            return true;
-        }
-
-        public void PickMutation(string id)
-        {
-            if (!GenerationComplete || !Lineage.PendingOffer.Contains(id)) return;
-            if (!IsInMutationPool(id)) return;
-            Lineage.Mutations.Add(id);
-            Lineage.PendingOffer.Clear();
-            Persist();
         }
 
         // ---------- Rare prey ----------
@@ -607,9 +552,9 @@ namespace DragonflyHunter.Core
         /// <summary><see cref="RarePreyGene"/> calls this after a catch.</summary>
         public void RaiseRareCaught(string speciesName) => RareCaught?.Invoke(speciesName);
 
-        // ---------- Generation history and mutation offers ----------
+        // ---------- Generation history ----------
 
-        /// <summary>Writes this generation into the history. Called when hatching so late part purchases count.</summary>
+        /// <summary>Writes this generation into the saved history as the next one hatches.</summary>
         private void RecordGeneration()
         {
             string mutation = Lineage.Mutations.Count > 0 ? Lineage.Mutations[Lineage.Mutations.Count - 1] : null;
@@ -620,56 +565,6 @@ namespace DragonflyHunter.Core
                 PartsBought = Lineage.PartsBoughtThisGeneration,
             });
         }
-
-        private void ScrubOwnedFromOffer()
-        {
-            List<string> offer = Lineage.PendingOffer;
-            if (offer == null) return;
-            for (int i = offer.Count - 1; i >= 0; i--)
-            {
-                // Drop owned cards, unknown ids, and rare genes this save has not unlocked.
-                if (!IsInMutationPool(offer[i])) offer.RemoveAt(i);
-            }
-        }
-
-        private bool IsInMutationPool(string id)
-        {
-            if (string.IsNullOrEmpty(id) || OwnsMutation(id)) return false;
-            MutationDefinition mutation = EvolutionCatalog.GetMutation(id);
-            if (mutation == null) return false;
-            return !mutation.RequiresUnlock || IsGeneUnlocked(id);
-        }
-
-        // Rare genes can no longer be unlocked; an older save keeps the ones it has.
-        private bool IsGeneUnlocked(string id) => save.UnlockedGenes != null && save.UnlockedGenes.Contains(id);
-
-        private bool OwnsMutation(string id)
-        {
-            for (int i = 0; i < Lineage.Mutations.Count; i++)
-                if (Lineage.Mutations[i] == id) return true;
-            return false;
-        }
-
-        private List<string> RollMutationOffer()
-        {
-            var pool = new List<string>();
-            for (int i = 0; i < EvolutionCatalog.Mutations.Length; i++)
-            {
-                string id = EvolutionCatalog.Mutations[i].Id;
-                if (IsInMutationPool(id)) pool.Add(id);
-            }
-
-            var offer = new List<string>();
-            for (int i = 0; i < MutationChoices && pool.Count > 0; i++)
-            {
-                int pick = UnityEngine.Random.Range(0, pool.Count);
-                offer.Add(pool[pick]);
-                pool.RemoveAt(pick);
-            }
-            return offer;
-        }
-
-        public static string Roman(int n) => n switch { 1 => "I", 2 => "II", 3 => "III", _ => n.ToString() };
 
         // ---------- Saving ----------
 
@@ -686,7 +581,6 @@ namespace DragonflyHunter.Core
             save = new SaveData();
             account = null;
             localBuild = null;
-            FallenLineage = null;
             LastLifeRecord = null;
             Life.Reset();
             Persist();

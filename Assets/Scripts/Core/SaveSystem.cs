@@ -21,13 +21,14 @@ namespace DragonflyHunter.Core
     {
         public int Generation = 1;
         public int EvolutionPoints;
+        /// <summary>Tiers bought in older versions, indexed by <see cref="EvolutionCatalog.Parts"/>. Nothing raises them now, but <see cref="Traits"/> still counts them.</summary>
         public int[] PartTiers = new int[4];
         public List<string> Mutations = new List<string>();
         public List<GenerationRecord> History = new List<GenerationRecord>();
 
         /// <summary>True between laying eggs and hatching the next generation.</summary>
         public bool AwaitingEvolution;
-        /// <summary>The three mutations on offer. Saved so quitting can't reroll them.</summary>
+        /// <summary>The mutation offer older versions saved between generations. Never filled now; dropped as the next generation hatches.</summary>
         public List<string> PendingOffer = new List<string>();
         public string PartsBoughtThisGeneration = "";
 
@@ -75,8 +76,6 @@ namespace DragonflyHunter.Core
             Species = (int)species;
             SpeciesChosen = true;
         }
-
-        public int TierOf(BodyPart part) => PartTiers[(int)part];
     }
 
     /// <summary>Everything written to disk: the current lineage plus progress that survives death.</summary>
@@ -98,9 +97,7 @@ namespace DragonflyHunter.Core
         /// </summary>
         public List<string> UnlockedGenes = new List<string>();
         /// <summary>
-        /// Permanent ecosystem account (unlocked species, Eco-Points, power-tree nodes).
-        /// Saves written before that account omit this object. Load replaces null with a fresh account,
-        /// and starter species stay unlocked when the bought-species list is empty, so an old lineage.json still plays.
+        /// Permanent ecosystem account. Saves written before it omit this object, and load replaces null with a fresh one.
         /// </summary>
         public AccountProgressionData Account = new AccountProgressionData();
         /// <summary>The life that just ended, until the player continues past its recap card.</summary>

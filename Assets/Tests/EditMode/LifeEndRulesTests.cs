@@ -18,13 +18,13 @@ namespace DragonflyHunter.Tests.EditMode
             Assert.IsFalse(LifeEndRules.CanDie(isDead: true, inArena: true, generationComplete: false, transitioning: false));
         }
 
-        [Test]
+        [Test, Category("Smoke")]
         public void EggsLaid_TheFinishedLifeCannotBeLost()
         {
             Assert.IsFalse(LifeEndRules.CanDie(isDead: false, inArena: false, generationComplete: true, transitioning: false));
         }
 
-        [Test]
+        [Test, Category("Smoke")]
         public void AFadeToTheNextLife_CannotBeInterruptedByALateBite()
         {
             Assert.IsFalse(LifeEndRules.CanDie(isDead: false, inArena: false, generationComplete: false, transitioning: true));

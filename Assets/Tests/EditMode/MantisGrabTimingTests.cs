@@ -60,7 +60,7 @@ namespace DragonflyHunter.Tests.EditMode
             Assert.IsFalse(grab.TryBegin(false), "On cooldown after a miss.");
         }
 
-        [Test]
+        [Test, Category("Smoke")]
         public void OutOfRangeMissesAndEntersRecovery()
         {
             MantisGrab grab = GrabWith(Build(SpeciesId.PrayingMantis, Raptorial));

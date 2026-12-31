@@ -43,7 +43,7 @@ namespace DragonflyHunter.Tests.EditMode
             Assert.Less(position.magnitude, brain.Tuning.TerritoryRadius + 1f, "back home");
         }
 
-        [Test]
+        [Test, Category("Smoke")]
         public void ChasingAPlayerPastTheGlassSlidesAlongItAndNeverShakes()
         {
             var position = new Vector2(30f, 0f);
