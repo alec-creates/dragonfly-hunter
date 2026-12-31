@@ -21,8 +21,10 @@ namespace DragonflyHunter.Adult
         [SerializeField] private AudioClip catchSound;
 
         private const float WhiffSeconds = 0.7f;
+        // The dash reports its end before its last bit of motion is flown and checked, whichever script runs first.
+        private const int WhiffSteps = 2;
 
-        /// <summary>Raised after each catch with the EP it gave. The HUD uses it for the pop-up.</summary>
+        /// <summary>Raised after each catch with the EP it gave. Hunger and growth listen.</summary>
         public event Action<int> CaughtFly;
 
         /// <summary>Any catcher caught a fly: the catcher and where the fly was. Raised while an intercept that made the catch is still flying, so hit feedback can tell the two apart.</summary>
@@ -40,6 +42,7 @@ namespace DragonflyHunter.Adult
         private readonly Collider[] hits = new Collider[32];
         private Vector3 lastPosition;
         private bool caughtOnStrike;
+        private int whiffIn;
         private float whiffedAt = float.NegativeInfinity;
         private WhiffCue whiff;
         private int lastExtraFlies;
@@ -70,7 +73,11 @@ namespace DragonflyHunter.Adult
             Vector3 previous = lastPosition;
             lastPosition = here;
             if (!dragonfly.IsIntercepting) caughtOnStrike = false;
-            if (GameSession.GameplayPaused) return;
+            if (GameSession.GameplayPaused)
+            {
+                whiffIn = 0;
+                return;
+            }
 
             Vector3 basket = BasketCentre;
             float radius = BasketRadius;
@@ -87,6 +94,7 @@ namespace DragonflyHunter.Adult
                 if (ep < 0) continue;
                 CatchCount++;
                 caughtOnStrike = dragonfly.IsIntercepting;
+                whiffIn = 0;
                 NoteClutchPressure();
                 PlayCatchSound(where);
                 if (RunState.Instance != null) RunState.Instance.RaiseFeedback(ThreatBeat.FlyCatch);
@@ -94,11 +102,16 @@ namespace DragonflyHunter.Adult
                 AnyCaught?.Invoke(transform, where);
                 return; // one per physics step keeps the feedback readable
             }
+            if (whiffIn > 0 && --whiffIn == 0) Whiff();
         }
 
         private void OnInterceptFlown()
         {
-            if (caughtOnStrike) return;
+            if (!caughtOnStrike) whiffIn = WhiffSteps;
+        }
+
+        private void Whiff()
+        {
             whiffedAt = Time.unscaledTime;
             if (whiff == null) whiff = WhiffCue.Create(transform);
             whiff.Play();
