@@ -12,6 +12,11 @@ namespace DragonflyHunter.UI
     public class RunScreens : MonoBehaviour
     {
         private const float RareCatchToastSeconds = 2.3f;
+        // Right of the middle, across from the territory badge: the middle is the dive warning's and a timed run's clock's,
+        // and the marsh panel has the right corner. The width still clears that panel on a 16:10 screen.
+        private const float ToastFromMiddle = 200f;
+        private const float ToastWidth = 320f;
+        private const float ToastHeight = 44f;
         /// <summary>Continue is dead this long after the recap opens, so a key mashed in flight cannot skip it.</summary>
         private const float RecapGuardSeconds = 0.6f;
         /// <summary>The most one frame adds to the recap's time on screen: a scene loading behind it must not use up the guard unseen.</summary>
@@ -189,10 +194,12 @@ namespace DragonflyHunter.UI
 
             float remain = toastUntil - Time.unscaledTime;
             float alpha = remain < 0.45f ? remain / 0.45f : 1f;
-            float width = Mathf.Min(560f, Screen.width - 80f);
-            const float height = 40f;
-            float x = (Screen.width - width) * 0.5f;
-            const float y = 16f;
+            float width = UiTheme.S(ToastWidth);
+            float height = UiTheme.S(ToastHeight);
+            float x = Screen.width * 0.5f + UiTheme.S(ToastFromMiddle);
+            float y = UiTheme.S(12f);
+            float padding = UiTheme.S(12f);
+            toastStyle.fontSize = Mathf.RoundToInt(UiTheme.S(16f));
 
             int previousDepth = GUI.depth;
             Color previous = GUI.color;
@@ -203,7 +210,7 @@ namespace DragonflyHunter.UI
             GUI.color = new Color(0.45f, 0.62f, 0.32f, 0.92f * alpha);
             GUI.DrawTexture(new Rect(x, y, width, height), Texture2D.whiteTexture);
             GUI.color = new Color(0.95f, 0.98f, 0.9f, alpha);
-            GUI.Label(new Rect(x + 16f, y + 4f, width - 32f, height - 8f), toastText, toastStyle);
+            GUI.Label(new Rect(x + padding, y, width - padding * 2f, height), toastText, toastStyle);
 
             GUI.color = previous;
             GUI.depth = previousDepth;
@@ -226,7 +233,6 @@ namespace DragonflyHunter.UI
             title ??= new GUIStyle(GUI.skin.label) { fontSize = 34, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, wordWrap = true };
             toastStyle ??= new GUIStyle(GUI.skin.label)
             {
-                fontSize = 16,
                 fontStyle = FontStyle.Bold,
                 alignment = TextAnchor.MiddleCenter,
                 wordWrap = true,
