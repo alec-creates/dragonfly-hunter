@@ -305,14 +305,16 @@ namespace DragonflyHunter.Networking
         {
             seconds = HitStopRules.Seconds(seconds);
             if (seconds <= 0f) return;
-            if (NetSession.IsActive)
+            switch (HitStopRules.ModeFor(NetSession.IsActive, Time.timeScale, hitStopUntil >= 0f, settings.HitStopTimeScale))
             {
-                HoldCamera(seconds);
-                return;
+                case HitStopRules.Mode.Camera:
+                    HoldCamera(seconds);
+                    break;
+                case HitStopRules.Mode.Clock:
+                    Time.timeScale = settings.HitStopTimeScale;
+                    hitStopUntil = Mathf.Max(hitStopUntil, Time.unscaledTime + seconds);
+                    break;
             }
-            if (!HitStopRules.MaySlowTime(Time.timeScale, hitStopUntil >= 0f, settings.HitStopTimeScale)) return;
-            Time.timeScale = settings.HitStopTimeScale;
-            hitStopUntil = Mathf.Max(hitStopUntil, Time.unscaledTime + seconds);
         }
 
         /// <summary>Holds whichever camera is showing: the adult's chase camera, or the juvenile's.</summary>

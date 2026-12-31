@@ -171,16 +171,18 @@ namespace DragonflyHunter.Nymph
 
         private void LateUpdate()
         {
-            if (Time.unscaledTime < holdUntil) return;
             if (target == null)
             {
                 ClearFeel();
                 return;
             }
 
+            // Look and cursor input is read here, so it must keep working while the picture holds.
+            Orbit();
+            if (Time.unscaledTime < holdUntil) return;
+
             // SmoothDamp has to see the unshaken position, or the rumble is absorbed into the follow.
             transform.position -= appliedOffset;
-            Orbit();
 
             bool wet = underwaterTilt && UnderwaterView.IsUnder(target.position.y);
             float goal = wet ? 1f : 0f;

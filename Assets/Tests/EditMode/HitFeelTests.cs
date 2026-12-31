@@ -54,6 +54,19 @@ namespace DragonflyHunter.Tests.EditMode
         }
 
         [Test]
+        public void ASessionHoldsTheCameraAndNeverTheClock()
+        {
+            const float slowed = 0.05f;
+            foreach (float scale in new[] { 0f, slowed, 1f })
+            {
+                Assert.AreEqual(HitStopRules.Mode.Camera, HitStopRules.ModeFor(true, scale, false, slowed));
+                Assert.AreEqual(HitStopRules.Mode.Camera, HitStopRules.ModeFor(true, scale, true, slowed));
+            }
+            Assert.AreEqual(HitStopRules.Mode.Clock, HitStopRules.ModeFor(false, 1f, false, slowed));
+            Assert.AreEqual(HitStopRules.Mode.None, HitStopRules.ModeFor(false, 0f, false, slowed));
+        }
+
+        [Test]
         public void TheFieldOfViewCeilingLeavesEveryReachableKickWhole()
         {
             const float dartKick = 18f;
