@@ -13,7 +13,7 @@ namespace DragonflyHunter.Nymph
     {
         [Header("Reward")]
         [SerializeField] private int evolutionPoints = 5;
-        [Tooltip("Worth against a standard food: 10 is one food, 14 is 1.4. JuvenilePacing sets how many fill the molt bar.")]
+        [Tooltip("Worth against a standard food: 10 is one food, 14 is 1.4. Rare prey counts as at least two. JuvenilePacing sets how many fill the molt bar.")]
         [SerializeField] private float growth = 10f;
 
         [Header("Movement")]
@@ -145,7 +145,8 @@ namespace DragonflyHunter.Nymph
             {
                 ep = Mathf.RoundToInt(evolutionPoints * Traits.Get(Stat.EvolutionPointsPerCatch));
                 RunState run = RunState.Instance;
-                run.AddCatch(ep, JuvenilePacing.GrowthForCatch(run.GrowthPerFood, growth) * Traits.Get(Stat.NymphGrowthPerCatch));
+                float worth = rareGene != null ? RareCatchBonus.JuvenileGrowth(growth) : growth;
+                run.AddCatch(ep, JuvenilePacing.GrowthForCatch(run.GrowthPerFood, worth) * Traits.Get(Stat.NymphGrowthPerCatch));
             }
 
             if (rareGene != null) ep += rareGene.NotifyCaught();

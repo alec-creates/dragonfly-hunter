@@ -7,9 +7,9 @@ namespace DragonflyHunter.Adult
     public interface ICatchablePrey
     {
         /// <summary>
-        /// Tries to be caught by a hunter of this species standing here. Returns the EP the hunter earns, or
-        /// a negative number when this prey cannot be taken (not legal prey for that hunter, or not in play).
+        /// Tries to be caught by a hunter of this species standing here. False when this prey cannot be taken (not legal
+        /// prey for that hunter, or not in play).
         /// </summary>
-        int TryCatch(SpeciesId hunter, Vector3 hunterPosition);
+        bool TryCatch(SpeciesId hunter, Vector3 hunterPosition);
     }
 }

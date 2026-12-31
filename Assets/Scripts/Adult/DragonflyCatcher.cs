@@ -22,15 +22,15 @@ namespace DragonflyHunter.Adult
 
         private const float WhiffSeconds = 0.7f;
 
-        /// <summary>Raised after each catch with the EP it gave. Hunger and growth listen.</summary>
-        public event Action<int> CaughtFly;
+        /// <summary>Raised once for each catch that counts: on a client, when the host confirms it. Hunger and growth listen.</summary>
+        public event Action<FlyCatch> CaughtFly;
 
-        /// <summary>Any catcher caught a fly: the catcher and where the fly was. Raised while an intercept that made the catch is still flying, so hit feedback can tell the two apart.</summary>
+        /// <summary>Any catcher caught a fly: the catcher and where the fly was. Raised at once, before a host confirms it, and while an intercept that made the catch is still flying, so hit feedback can tell the two apart.</summary>
         public static event Action<Transform, Vector3> AnyCaught;
 
         public int CatchCount { get; private set; }
 
-        /// <summary>True just after an intercept caught nothing, for the HUD to say so.</summary>
+        /// <summary>True just after an intercept caught nothing, or a catch went to another player, for the HUD to say so.</summary>
         public bool JustWhiffed => Time.unscaledTime - whiffedAt < WhiffSeconds;
 
         private DragonflyController dragonfly;
@@ -89,20 +89,28 @@ namespace DragonflyHunter.Adult
                 if (prey == null || (prey is FlyPrey fly && fly.IsGone)) continue;
 
                 Vector3 where = hits[i].transform.position;
-                int ep = prey.TryCatch(SpeciesId.Dragonfly, transform.position);
-                if (ep < 0) continue;
-                CatchCount++;
+                if (!prey.TryCatch(SpeciesId.Dragonfly, transform.position)) continue;
                 caughtOnStrike = dragonfly.IsIntercepting;
                 missPending = false;
-                NoteClutchPressure();
                 PlayCatchSound(where);
                 if (RunState.Instance != null) RunState.Instance.RaiseFeedback(ThreatBeat.FlyCatch);
-                CaughtFly?.Invoke(ep);
+                if (prey is FlyPrey caught) caught.Credit(this, caughtOnStrike);
                 AnyCaught?.Invoke(transform, where);
                 return; // one per physics step keeps the feedback readable
             }
             if (missPending && !dragonfly.IsIntercepting) Whiff();
         }
+
+        /// <summary>A catch by this dragonfly counts: called by <see cref="FlyPrey"/> once for each fly it really got.</summary>
+        public void TakeCredit(FlyCatch caught)
+        {
+            CatchCount++;
+            NoteClutchPressure();
+            CaughtFly?.Invoke(caught);
+        }
+
+        /// <summary>The host gave the fly this dragonfly closed on to somebody else, so nothing was eaten.</summary>
+        public void LoseCatch() => whiffedAt = Time.unscaledTime;
 
         private void OnInterceptFlown()
         {

@@ -16,6 +16,34 @@ namespace DragonflyHunter.Tests.EditMode
         }
 
         [Test]
+        public void RarePrey_IsWorthMoreThanAnOrdinaryCatch_ButLessThanAKill()
+        {
+            GrowthLifecycle plain = Adult(), rare = Adult(), kill = Adult();
+            plain.RecordCatch(true);
+            rare.RecordCatch(true, true);
+            kill.RecordKill();
+
+            Assert.Greater(rare.Points, plain.Points);
+            Assert.Less(rare.Points, kill.Points);
+        }
+
+        [Test]
+        public void ARareJuvenileCatch_NeverPaysLessThanThePreyItselfOrAnOrdinaryFood()
+        {
+            float food = JuvenilePacing.StandardFoodGrowth;
+
+            Assert.Greater(RareCatchBonus.JuvenileGrowth(food), food);
+            Assert.AreEqual(food * 5f, RareCatchBonus.JuvenileGrowth(food * 5f));
+        }
+
+        private static GrowthLifecycle Adult()
+        {
+            var growth = new GrowthLifecycle();
+            growth.BecomeAdult();
+            return growth;
+        }
+
+        [Test]
         public void ADeadCatcher_GetsNothing()
         {
             bool consumed = false;

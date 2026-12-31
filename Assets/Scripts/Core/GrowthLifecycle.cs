@@ -13,6 +13,10 @@ namespace DragonflyHunter.Core
         public const float FlyCatchPoints = 2f;
         /// <summary>A fly taken with a focused intercept is worth more than two that drifted into the basket.</summary>
         public const float InterceptCatchPoints = 5f;
+        /// <summary>
+        /// On top of the catch itself: rare prey is a rich meal, worth crossing the marsh for but still well under a kill.
+        /// </summary>
+        public const float RareCatchBonusPoints = 8f;
         /// <summary>Hunting something that bites back. A mantis lives on these alone.</summary>
         public const float BugKillPoints = 25f;
         /// <summary>Barely moves the bar: hiding for an hour is not a way to grow up.</summary>
@@ -53,7 +57,8 @@ namespace DragonflyHunter.Core
             if (Stage == GrowthStage.Nymph) Stage = GrowthStage.YoungAdult;
         }
 
-        public void RecordCatch(bool intercepted) => Earn(intercepted ? InterceptCatchPoints : FlyCatchPoints);
+        public void RecordCatch(bool intercepted, bool rare = false) =>
+            Earn((intercepted ? InterceptCatchPoints : FlyCatchPoints) + (rare ? RareCatchBonusPoints : 0f));
 
         public void RecordKill() => Earn(BugKillPoints);
 

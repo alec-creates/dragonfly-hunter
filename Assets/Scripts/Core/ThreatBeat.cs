@@ -16,7 +16,9 @@ namespace DragonflyHunter.Core
         ReedAmbush,
         ClutchHeat,
         RareCatch,
-        /// <summary>A mantis killed a perched dragonfly with one latch. Raised for both players.</summary>
-        PerchAmbush
+        /// <summary>A mantis killed this perched dragonfly with one latch. The mantis gets <see cref="BugKill"/>.</summary>
+        PerchAmbush,
+        /// <summary>The local player killed and ate another bug.</summary>
+        BugKill
     }
 }
