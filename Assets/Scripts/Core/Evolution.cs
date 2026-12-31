@@ -49,9 +49,6 @@ namespace DragonflyHunter.Core
 
     public enum BodyPart { Eyes, Wings, Jaws, Legs }
 
-    /// <summary>Which hunt a rare prey belongs to. Ordinary mutations leave this unused.</summary>
-    public enum PreyStage { Nymph, Adult }
-
     /// <summary>A percentage change to one stat. Bonus 0.2 = +20%, -0.25 = -25%.</summary>
     [Serializable]
     public struct StatModifier
@@ -92,10 +89,6 @@ namespace DragonflyHunter.Core
         public MutationHook Hook;
         /// <summary>When true, the mutation offer skips this unless it is in <see cref="SaveData.UnlockedGenes"/>.</summary>
         public bool RequiresUnlock;
-        /// <summary>Prey this gene is named after. Empty unless <see cref="RequiresUnlock"/> is set.</summary>
-        public string SourceSpecies;
-        /// <summary>Life stage of <see cref="SourceSpecies"/>.</summary>
-        public PreyStage SourceStage;
     }
 
     /// <summary>
@@ -250,8 +243,6 @@ namespace DragonflyHunter.Core
                 Modifiers = new[] { new StatModifier(Stat.NymphSwimSpeed, 0.12f) },
                 Shields = 1,
                 RequiresUnlock = true,
-                SourceSpecies = "Armored Beetle Larva",
-                SourceStage = PreyStage.Nymph,
             },
             new MutationDefinition
             {
@@ -264,8 +255,6 @@ namespace DragonflyHunter.Core
                     new StatModifier(Stat.NymphSwimSpeed, 0.18f),
                 },
                 RequiresUnlock = true,
-                SourceSpecies = "Swift Minnow",
-                SourceStage = PreyStage.Nymph,
             },
             new MutationDefinition
             {
@@ -277,8 +266,6 @@ namespace DragonflyHunter.Core
                     new StatModifier(Stat.CatchRadius, 0.35f),
                 },
                 RequiresUnlock = true,
-                SourceSpecies = "Speedy Horsefly",
-                SourceStage = PreyStage.Adult,
             },
             new MutationDefinition
             {
@@ -291,8 +278,6 @@ namespace DragonflyHunter.Core
                     new StatModifier(Stat.EvolutionPointsPerCatch, 0.25f),
                 },
                 RequiresUnlock = true,
-                SourceSpecies = "Glowing Moth",
-                SourceStage = PreyStage.Adult,
             },
         };
 

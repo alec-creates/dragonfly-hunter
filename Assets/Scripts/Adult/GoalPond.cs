@@ -69,7 +69,7 @@ namespace DragonflyHunter.Adult
                     Progress = 1f;
                     EggsLaid = true;
                     int extra = ClutchBonus.ExtraFlies(FliesEaten, FliesNeeded);
-                    GameSession.Instance.CompleteGeneration(ClutchBonus.BonusEp(extra), ClutchBonus.RerollsFrom(extra));
+                    GameSession.Instance.CompleteGeneration(ClutchBonus.BonusEp(extra));
                 }
             }
             else
