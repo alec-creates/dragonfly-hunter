@@ -89,7 +89,7 @@ namespace DragonflyHunter.Adult
 
         private InterceptVerdict Judge() =>
             InterceptLock.Judge(assist.TryGetFocusPoint(out Vector3 point) && controller.InInterceptReach(point),
-                                stamina.CanAffordIntercept);
+                                stamina.CanAffordIntercept, controller.CanIntercept);
 
         private void Strike()
         {

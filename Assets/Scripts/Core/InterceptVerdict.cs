@@ -7,6 +7,8 @@ namespace DragonflyHunter.Core
         /// <summary>The meeting point is further than the dash flies, or there is no meeting point.</summary>
         OutOfReach,
         /// <summary>Too tired to strike, however close the prey is.</summary>
-        NoStamina
+        NoStamina,
+        /// <summary>In reach and rested, but held, dashing or still flying the last strike.</summary>
+        Busy
     }
 }

@@ -6,12 +6,14 @@ namespace DragonflyHunter.Tests.EditMode
     public class InterceptLockTests
     {
         [Test]
-        public void TirednessIsToldBeforeDistance()
+        public void ReadyMeansReachStaminaAndAFreeBody()
         {
-            Assert.AreEqual(InterceptVerdict.Ready, InterceptLock.Judge(true, true));
-            Assert.AreEqual(InterceptVerdict.OutOfReach, InterceptLock.Judge(false, true));
-            Assert.AreEqual(InterceptVerdict.NoStamina, InterceptLock.Judge(true, false));
-            Assert.AreEqual(InterceptVerdict.NoStamina, InterceptLock.Judge(false, false));
+            Assert.AreEqual(InterceptVerdict.Ready, InterceptLock.Judge(true, true, true));
+            Assert.AreEqual(InterceptVerdict.OutOfReach, InterceptLock.Judge(false, true, true));
+            Assert.AreEqual(InterceptVerdict.NoStamina, InterceptLock.Judge(true, false, true));
+            Assert.AreEqual(InterceptVerdict.NoStamina, InterceptLock.Judge(false, false, false));
+            Assert.AreEqual(InterceptVerdict.OutOfReach, InterceptLock.Judge(false, true, false));
+            Assert.AreEqual(InterceptVerdict.Busy, InterceptLock.Judge(true, true, false));
         }
 
         [Test]
@@ -27,12 +29,12 @@ namespace DragonflyHunter.Tests.EditMode
             const float quarterBeat = 1f / 12f;
             Assert.Greater(InterceptLock.MarkerSize(InterceptVerdict.Ready, 20f, quarterBeat),
                            InterceptLock.MarkerSize(InterceptVerdict.Ready, 20f, 0f));
-            foreach (InterceptVerdict verdict in new[] { InterceptVerdict.OutOfReach, InterceptVerdict.NoStamina })
+            foreach (InterceptVerdict verdict in new[] { InterceptVerdict.OutOfReach, InterceptVerdict.NoStamina, InterceptVerdict.Busy })
                 Assert.AreEqual(InterceptLock.MarkerSize(verdict, 20f, 0f), InterceptLock.MarkerSize(verdict, 20f, quarterBeat));
         }
 
         [Test]
-        public void TheThreeAnswersDifferInSize()
+        public void ReadyReachAndTiredDifferInSize()
         {
             float ready = InterceptLock.MarkerSize(InterceptVerdict.Ready, 20f, 0f);
             float tired = InterceptLock.MarkerSize(InterceptVerdict.NoStamina, 20f, 0f);

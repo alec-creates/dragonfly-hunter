@@ -15,12 +15,19 @@ namespace DragonflyHunter.Core
 
         private const float BeatsPerSecond = 3f;
         private const float BeatDepth = 0.18f;
-        private const float TiredSize = 0.8f;
+        private const float SteadySize = 0.8f;
         private const float OutOfReachSize = 0.55f;
 
-        /// <summary>Tiredness comes first: flying closer would not help.</summary>
-        public static InterceptVerdict Judge(bool inReach, bool hasStamina) =>
-            !hasStamina ? InterceptVerdict.NoStamina : inReach ? InterceptVerdict.Ready : InterceptVerdict.OutOfReach;
+        /// <summary>
+        /// Tiredness comes first: flying closer would not help. <paramref name="isFree"/> is whether the body could start a
+        /// strike at all right now, which passes by itself and so comes last.
+        /// </summary>
+        public static InterceptVerdict Judge(bool inReach, bool hasStamina, bool isFree)
+        {
+            if (!hasStamina) return InterceptVerdict.NoStamina;
+            if (!inReach) return InterceptVerdict.OutOfReach;
+            return isFree ? InterceptVerdict.Ready : InterceptVerdict.Busy;
+        }
 
         /// <summary>The marker's diameter in metres at <paramref name="distance"/> from the hunter.</summary>
         public static float MarkerSize(InterceptVerdict verdict, float distance, float time)
@@ -29,7 +36,8 @@ namespace DragonflyHunter.Core
             switch (verdict)
             {
                 case InterceptVerdict.Ready: return size * (1f + BeatDepth * Mathf.Sin(time * BeatsPerSecond * 2f * Mathf.PI));
-                case InterceptVerdict.NoStamina: return size * TiredSize;
+                case InterceptVerdict.NoStamina:
+                case InterceptVerdict.Busy: return size * SteadySize;
                 default: return size * OutOfReachSize;
             }
         }
