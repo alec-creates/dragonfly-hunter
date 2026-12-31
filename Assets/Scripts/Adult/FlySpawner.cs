@@ -45,7 +45,7 @@ namespace DragonflyHunter.Adult
         private Rect marshLimits;
         private int nextHotspot;
         private int fliesKept;
-        // True in a generated marsh for common flies: rare prey stays as rare as the scene sets it.
+        // True in a generated marsh for common flies, with or without a hotspot in this area.
         private bool scalesWithPlayers;
         // Regrowth runs on its own clock, so more hungry dragonflies can hurry it.
         private float regrowClock;
@@ -108,11 +108,12 @@ namespace DragonflyHunter.Adult
                     Vector2 p = spots[i];
                     marshLimits.min = Vector2.Min(marshLimits.min, p);
                     marshLimits.max = Vector2.Max(marshLimits.max, p);
-                    if (Mathf.Abs(p.x - areaCentre.x) <= areaHalfSize.x && Mathf.Abs(p.y - areaCentre.z) <= areaHalfSize.z) hotspots.Add(p);
                 }
+                MarshHotspots.InArea(spots, areaCentre, areaHalfSize, hotspots);
             }
             nextHotspot = Mathf.Max(0, MarshHotspots.Pick(Random.value, hotspots.Count));
-            scalesWithPlayers = hotspots.Count > 0 && flyPrefab != null && flyPrefab.GetComponentInChildren<RarePreyGene>(true) == null;
+            scalesWithPlayers = spots != null && flyPrefab != null &&
+                PreySupply.Scales(spots.Count, flyPrefab.GetComponentInChildren<RarePreyGene>(true) != null);
             fliesKept = targetCount;
             regrowRate = 1f;
             if (!started || role == WorldRole.Remote) return;
@@ -173,10 +174,10 @@ namespace DragonflyHunter.Adult
             for (int i = 0; i < slots.Length && flies.Count < fliesKept; i++)
             {
                 if (slots[i] != null || !regrowth.IsAlive(i)) continue;
-                Vector3 position = ClampToArea(regrowth.PositionOf(i));
+                Vector3 position = ClampToReach(regrowth.PositionOf(i));
                 if (HiddenFromPlayers(position)) slots[i] = Spawn(position);
             }
-            if (hotspots.Count > 0) RefillAhead();
+            if (scalesWithPlayers) RefillAhead();
         }
 
         /// <summary>Sets how many flies to keep and how fast they regrow, and opens slots for any extra ones.</summary>
@@ -271,10 +272,7 @@ namespace DragonflyHunter.Adult
             old.Caught -= OnCaught;
             flies.Remove(old);
             NetSession.Remove(old.gameObject);
-            var half = new Vector3(hotspotRoamHalfSize, areaHalfSize.y, hotspotRoamHalfSize);
-            var centre = new Vector3(
-                Mathf.Clamp(position.x, marshLimits.xMin + half.x, marshLimits.xMax - half.x), areaCentre.y,
-                Mathf.Clamp(position.z, marshLimits.yMin + half.z, marshLimits.yMax - half.z));
+            LocalBox(position, out Vector3 centre, out Vector3 half);
             slots[slot] = Spawn(position, centre, half);
             regrowth.SetPosition(slot, position);
         }
@@ -316,9 +314,13 @@ namespace DragonflyHunter.Adult
         // A fly near a hotspot keeps to a small box round where it appeared; elsewhere it roams the whole area.
         private void RoamBox(Vector3 at, out Vector3 centre, out Vector3 half)
         {
+            if (scalesWithPlayers && ClampToArea(at) != at)
+            {
+                LocalBox(at, out centre, out half);
+                return;
+            }
             centre = areaCentre;
             half = areaHalfSize;
-            if (hotspots.Count == 0) return;
             for (int i = 0; i < hotspots.Count; i++)
             {
                 Vector2 spot = hotspots[i];
@@ -331,6 +333,25 @@ namespace DragonflyHunter.Adult
                 centre = new Vector3(Mathf.Clamp(spot.x, min.x, max.x), areaCentre.y, Mathf.Clamp(spot.y, min.z, max.z));
                 return;
             }
+        }
+
+        /// <summary>A small box round <paramref name="at"/>, inside the marsh, for a fly placed away from this area's hotspots.</summary>
+        private void LocalBox(Vector3 at, out Vector3 centre, out Vector3 half)
+        {
+            half = new Vector3(hotspotRoamHalfSize, areaHalfSize.y, hotspotRoamHalfSize);
+            centre = new Vector3(
+                Mathf.Clamp(at.x, marshLimits.xMin + half.x, marshLimits.xMax - half.x), areaCentre.y,
+                Mathf.Clamp(at.z, marshLimits.yMin + half.z, marshLimits.yMax - half.z));
+        }
+
+        // A fly moved ahead of a player regrows where it was eaten, even outside this spawner's own area.
+        private Vector3 ClampToReach(Vector3 point)
+        {
+            if (!scalesWithPlayers) return ClampToArea(point);
+            return new Vector3(
+                Mathf.Clamp(point.x, marshLimits.xMin, marshLimits.xMax),
+                Mathf.Clamp(point.y, areaCentre.y - areaHalfSize.y, areaCentre.y + areaHalfSize.y),
+                Mathf.Clamp(point.z, marshLimits.yMin, marshLimits.yMax));
         }
 
         private Vector3 ClampToArea(Vector3 point)
