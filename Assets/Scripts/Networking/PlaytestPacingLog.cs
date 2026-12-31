@@ -22,8 +22,8 @@ namespace DragonflyHunter.Networking
     /// <list type="bullet">
     /// <item>Catches: prey the nymph ate, and flies and moths the dragonfly really got (on a client, once the host agrees).</item>
     /// <item>Strikes: intercept dashes launched, and how many of them caught something. A strike that sweeps up two flies
-    /// caught once. Only the dragonfly has them. On a client, a host answer that arrives after the next launch counts for
-    /// that next strike, so read a laggy client's hit rate loosely.</item>
+    /// caught once. Only the dragonfly has them. On a client, a late host answer still counts for the strike that made the
+    /// catch (<see cref="StrikeLedger"/>).</item>
     /// <item>Kills: bugs that died to this player's bite or grab, the same ones that pay growth.</item>
     /// </list>
     /// It listens for these itself because the life's own counters keep points and streaks, not totals over time.
@@ -38,6 +38,8 @@ namespace DragonflyHunter.Networking
         private readonly Tally strikes = new Tally();
         private readonly Tally strikesCaught = new Tally();
         private readonly Tally kills = new Tally();
+        private readonly StrikeLedger ledger = new StrikeLedger();
+        private static readonly Predicate<object> IsLost = IsLostFly;
         // Seconds in play when each stage began, by GrowthStage.
         private readonly float[] stageAt = new float[(int)GrowthStage.ApexElder + 1];
         private readonly StringBuilder line = new StringBuilder(512);
@@ -54,7 +56,6 @@ namespace DragonflyHunter.Networking
         private DragonflyController flyer;
         private DragonflyCatcher catcher;
         private bool wasStriking;
-        private bool strikeScored;
         private Vector3 strikeLine;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -122,7 +123,7 @@ namespace DragonflyHunter.Networking
             alive = 0f;
             nextLineAt = WindowSeconds;
             wasStriking = false;
-            strikeScored = false;
+            ledger.StartLife();
             catches.Reset();
             strikes.Reset();
             strikesCaught.Reset();
@@ -193,14 +194,20 @@ namespace DragonflyHunter.Networking
         private void Watch(GameObject next)
         {
             if (next == body) return;
-            if (catcher != null) catcher.CaughtFly -= OnCaughtFly;
+            if (catcher != null)
+            {
+                catcher.ClosedOnFly -= ledger.Close;
+                catcher.CaughtFly -= OnCaughtFly;
+            }
             body = next;
             flyer = null;
             catcher = null;
             wasStriking = false;
             if (body == null) return;
             body.TryGetComponent(out flyer);
-            if (body.TryGetComponent(out catcher)) catcher.CaughtFly += OnCaughtFly;
+            if (!body.TryGetComponent(out catcher)) return;
+            catcher.ClosedOnFly += ledger.Close;
+            catcher.CaughtFly += OnCaughtFly;
         }
 
         private void WatchStrikes()
@@ -213,7 +220,7 @@ namespace DragonflyHunter.Networking
                 if (!wasStriking || !direction.Equals(strikeLine))
                 {
                     strikeLine = direction;
-                    strikeScored = false;
+                    ledger.Launch();
                     strikes.Add(alive);
                 }
             }
@@ -222,11 +229,19 @@ namespace DragonflyHunter.Networking
 
         private void OnCaughtFly(FlyCatch caught)
         {
+            // Between lives too, so the claims stay in step with the host's answers.
+            bool landed = ledger.Confirm(caught.OnIntercept, IsLost);
             if (!isOpen) return;
             catches.Add(alive);
-            if (!caught.OnIntercept || strikeScored) return;
-            strikeScored = true;
-            strikesCaught.Add(alive);
+            if (landed) strikesCaught.Add(alive);
+        }
+
+        // Taken by another player (despawned) or refused by the host (shown again). Where the world is decided a catch
+        // counts at once, after its fly has already left the network.
+        private static bool IsLostFly(object prey)
+        {
+            var fly = (FlyPrey)prey;
+            return fly == null || !fly.IsGone || (!NetSession.HasWorldAuthority && !fly.IsSpawned);
         }
 
         private void OnPreyCaught(Transform hunter, Vector3 where)

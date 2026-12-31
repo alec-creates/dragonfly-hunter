@@ -7,7 +7,7 @@ namespace DragonflyHunter.Core
     /// One fly area's part of the <see cref="TerritoryStock"/>: which of its slots the apex territory ties up. A slot counts
     /// while its fly lives there, grows back there, or was lent and is not home yet. One that grew
     /// back and only waits to be out of sight keeps its place, but one the marsh no longer needs gives it up, and must find
-    /// room again to return.
+    /// room again to return, or a new home outside.
     /// </summary>
     public sealed class TerritoryShare
     {
@@ -46,6 +46,17 @@ namespace DragonflyHunter.Core
         /// <summary>Whether the slot's regrown fly may return to the marsh now: one that would live in the territory needs room in the budget.</summary>
         public bool MayReturn(int slot, Vector3 position, Vector3 anchor) =>
             Others(slot) < TerritoryStock.FlyBudget || !(stock.Contains(position) || stock.Contains(anchor));
+
+        /// <summary>
+        /// Gives a regrown fly the full budget keeps out (<see cref="MayReturn"/>) a new home at <paramref name="spot"/>, so
+        /// it does not wait for room that a camper may never leave. It has served its regrowth delay, so it is due at the next
+        /// tick, under the usual area cap. False, and nothing changes, when the spot is in the territory too.
+        /// </summary>
+        public bool TryRehome(int slot, FoodRegrowth regrowth, float now, Vector3 spot)
+        {
+            if (stock.Contains(spot)) return false;
+            return regrowth.Eat(slot, now - regrowth.TuningFor(FoodKind.Fly).MaxDelay, spot);
+        }
 
         /// <summary>The slot's fly was sent to the territory.</summary>
         public void Lend(int slot, float now)

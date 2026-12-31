@@ -115,5 +115,30 @@ namespace DragonflyHunter.Tests.EditMode
             for (int i = 0; i < flies; i++) other.Lend(i, 0f);
             Assert.IsFalse(share.MayReturn(1, Middle, Middle), "A full circle takes none of them back.");
         }
+
+        [Test]
+        public void AFlyKeptOutByAFullCircle_ComesBackElsewhere_WithoutWaitingForRoom()
+        {
+            TerritoryStock stock = NewStock();
+            FoodRegrowth area = NewArea(0, 1);
+            var share = new TerritoryShare(stock);
+            share.Reset(1);
+            area.Eat(0, 0f, Middle);
+            const float Regrown = 200f;
+            area.Tick(Regrown, null);
+            var camped = new TerritoryShare(stock);
+            camped.Reset(TerritoryStock.FlyBudget);
+            for (int i = 0; i < TerritoryStock.FlyBudget; i++) camped.Lend(i, Regrown);
+            Assert.IsFalse(share.MayReturn(0, area.PositionOf(0), area.AnchorOf(0)), "The circle is full and stays full.");
+
+            Assert.IsFalse(share.TryRehome(0, area, Regrown, Middle), "Another spot in the circle is no help.");
+            Assert.IsTrue(share.TryRehome(0, area, Regrown, new Vector3(0f, 4f, 60f)));
+            area.Tick(Regrown + 0.5f, null);
+            share.Track(0, false, area.IsAlive(0), false, area.AnchorOf(0), false);
+
+            Assert.IsTrue(area.IsAlive(0), "It has already waited its regrowth delay.");
+            Assert.IsTrue(share.MayReturn(0, area.PositionOf(0), area.AnchorOf(0)), "It returns while the circle is still full.");
+            Assert.AreEqual(TerritoryStock.FlyBudget, stock.CommittedFlies, "It takes no place in the budget.");
+        }
     }
 }

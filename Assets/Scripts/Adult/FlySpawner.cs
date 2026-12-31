@@ -192,7 +192,11 @@ namespace DragonflyHunter.Adult
             {
                 if (slots[i] != null || !regrowth.IsAlive(i)) continue;
                 Vector3 position = ClampToReach(regrowth.PositionOf(i));
-                if (scalesWithPlayers && !share.MayReturn(i, position, regrowth.AnchorOf(i))) continue;
+                if (scalesWithPlayers && !share.MayReturn(i, position, regrowth.AnchorOf(i)))
+                {
+                    RehomeOutsideTerritory(i);
+                    continue;
+                }
                 if (!HiddenFromPlayers(position)) continue;
                 slots[i] = Spawn(position);
                 if (!scalesWithPlayers) continue;
@@ -202,6 +206,16 @@ namespace DragonflyHunter.Adult
             if (!scalesWithPlayers) return;
             StockTerritory();
             RefillAhead();
+        }
+
+        // A failed roll is tried again on the next pass.
+        private void RehomeOutsideTerritory(int slot)
+        {
+            for (int attempt = 0; attempt < ArrivalTries; attempt++)
+            {
+                Vector3 spot = RandomPoint();
+                if (HiddenFromPlayers(spot) && share.TryRehome(slot, regrowth, regrowClock, spot)) return;
+            }
         }
 
         /// <summary>

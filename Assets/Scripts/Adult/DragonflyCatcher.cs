@@ -25,6 +25,9 @@ namespace DragonflyHunter.Adult
         /// <summary>Raised once for each catch that counts: on a client, when the host confirms it. Hunger and growth listen.</summary>
         public event Action<FlyCatch> CaughtFly;
 
+        /// <summary>This catcher closed on a fly. Raised at once, before the <see cref="CaughtFly"/> that may follow for it.</summary>
+        public event Action<FlyPrey> ClosedOnFly;
+
         /// <summary>Any catcher caught a fly: the catcher and where the fly was. Raised at once, before a host confirms it, and while an intercept that made the catch is still flying, so hit feedback can tell the two apart.</summary>
         public static event Action<Transform, Vector3> AnyCaught;
 
@@ -90,7 +93,11 @@ namespace DragonflyHunter.Adult
                 missPending = false;
                 PlayCatchSound(where);
                 if (RunState.Instance != null) RunState.Instance.RaiseFeedback(ThreatBeat.FlyCatch);
-                if (prey is FlyPrey caught) caught.Credit(this, caughtOnStrike);
+                if (prey is FlyPrey caught)
+                {
+                    ClosedOnFly?.Invoke(caught);
+                    caught.Credit(this, caughtOnStrike);
+                }
                 AnyCaught?.Invoke(transform, where);
                 return; // one per physics step keeps the feedback readable
             }
