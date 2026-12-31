@@ -51,6 +51,35 @@ namespace DragonflyHunter.Tests.EditMode
             }
         }
 
+        [TestCase(0f)]
+        [TestCase(0.25f)]
+        [TestCase(0.5f)]
+        [TestCase(-1f)]
+        [TestCase(float.NaN)]
+        public void InTheLoopingDayBirdsAreCalmUntilSunset(float dusk)
+        {
+            Assert.AreEqual(0f, NightThreatRules.LevelInLight(dusk));
+        }
+
+        [Test]
+        public void ALoopingNightIsAMildShiftThatEndsBySunrise()
+        {
+            const float cycle = 540f;
+            float strongest = 0f;
+            for (double t = 0.0; t <= cycle * 4.0; t += 1.0)
+            {
+                float phase = MarshDayLoop.PhaseAt(t, cycle, 0f);
+                float level = NightThreatRules.LevelInLight(MarshDayLoop.LookAt(phase));
+                Assert.LessOrEqual(level, NightThreatRules.LoopNightLevel + 1e-5f);
+                if (phase < 0.24f || phase > 0.76f) Assert.AreEqual(0f, level, 1e-4f, "still dangerous by day at " + t);
+                strongest = level > strongest ? level : strongest;
+            }
+            Assert.AreEqual(NightThreatRules.LoopNightLevel, strongest, 1e-3f, "it never builds up from night to night");
+            Assert.AreEqual(0, NightThreatRules.ExtraBirds(strongest));
+            Assert.LessOrEqual(NightThreatRules.ExtraDives(strongest), 1);
+            Assert.Less(NightThreatRules.TurnRateScale(strongest), 1.45f);
+        }
+
         [Test]
         public void EveryCurveIsExactlyTheDayValueAtLevelZero()
         {

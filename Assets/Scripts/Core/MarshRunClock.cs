@@ -8,9 +8,17 @@ namespace DragonflyHunter.Core
     /// Night from 14); a shorter or longer <see cref="RunSeconds"/> scales every phase with it, so tests and play-mode
     /// checks can fast-forward a whole run. Night escalation climbs from 0 at nightfall to 1 at the end of the run (the
     /// 15th minute) and stays there. Plain C#: the day cycle feeds it the run's elapsed seconds.
+    /// The marsh only plays by it while <see cref="ExtractionRunEnabled"/> is on.
     /// </summary>
     public sealed class MarshRunClock
     {
+        /// <summary>
+        /// Off by default: a life lasts until it is lost or completed, and the marsh's day goes round (<see cref="MarshDayLoop"/>).
+        /// On, the marsh is a one-way extraction run with its countdown and relentless Night. Every machine in a session
+        /// must agree on it.
+        /// </summary>
+        public static bool ExtractionRunEnabled { get; set; }
+
         /// <summary>The design run length: 15 minutes.</summary>
         public const float DefaultRunSeconds = 900f;
 
