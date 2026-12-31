@@ -49,28 +49,24 @@ The same panel is the whole multiplayer menu.
 
 A full marsh says so. A bad code says the code is not valid, or that the marsh is gone. A version mismatch says which version the marsh is on and which one you have. Update, then try again.
 
-Up to 12 players. Your nymph pond and your caterpillar meadow are private. Friends cannot see you, and you cannot see them, until you emerge as an adult. If someone "isn't in the game," they may still be growing up.
+Up to 12 players. Your life as a juvenile is private. Friends cannot see you, and you cannot see them, until you emerge as an adult. If someone "isn't in the game," they may still be growing up.
 
 ## Pick a bug and play
 
-Species select opens at the start of a new lineage.
+Pick a species, then a colour and one Instinct, and press **Hatch**. New colours unlock as your bloodline grows, and they are only for looks.
 
-- **Dragonfly.** Hunt tadpoles in the pond, hide from the fish, molt in the reeds, catch flies, dodge birds, lay eggs at the better pond.
-- **Moth.** Eat leaves in the meadow, spin a cocoon, sip nectar from yellow flowers, lay eggs on the dark green host plant. You cannot bite. Dragonflies and wild dragonflies can bite you. Birds leave you alone.
-- **Praying mantis.** Not playable. The card says Coming soon (it may ask for Eco-Points first). A mantis in the reeds can still bite you, and that bite can kill.
+- **Dragonfly.** Grow up in the pond, hide from the fish, and molt in the reeds. Then hunt in the air: hold right click to focus on prey, wait for the gold marker, and let go to strike. Strikes cost stamina. Rest on a perch to get it back, but watch the edge of the screen for danger.
+- **Praying mantis.** Grow up in the reeds, then hunt from the ground. Keep still or stalk with Ctrl to hide, pounce with Space, and grab with right click. Take dragonflies off their perches.
 
-After you emerge, the bottom of the screen shows a vitality bar.
+Growing up takes about 40 seconds. After that you grow by eating, hunting and staying alive, up to Apex Elder. An Elder finishes its life by holding the territory in the middle of the marsh, or, as a dragonfly, by laying eggs.
 
-- Dragonfly bite: left click (mouse captured) or F, or X / Square. Look at a bug that is close.
-- Flee: hold Left Shift. A tap of Shift is your dart or flutter, and that burst is also your dodge.
-- For a few seconds after you emerge, nobody can bite, including you. The screen counts that down.
-- Eating a bug pays Eco-Points immediately and fills some of a dragonfly's food bar.
-- Wild moths and flies still go in the dragonfly's leg basket. Another player's moth is a bite, not a basket catch.
-- Wild dragonflies hunt moths. They do not start a fight with a dragonfly. If you bite one, it chases you back for a few seconds.
+- Dash with a tap of Shift, and flee by holding it. A quick dash also slips a mantis that is about to grab.
+- Bite with left click, F, or X / Square.
+- For a few seconds after you emerge, nobody can bite, including you.
+- Birds chase dragonflies, and more so at dusk and at night.
+- Death ends the life. The recap shows how far you got, then **R** (or Start) hatches the next one.
 
-Death ends the lineage. The screen shows why, your genetic memory, and a life score. **R** (or Start) begins a new lineage. Laying eggs opens the evolution screen, which includes the same life score. Press **R** there to hatch once you have picked a mutation.
-
-Controls in full are in `itch-page.md`.
+The full controls are in the game under **Controls**, on the main menu and the pause menu.
 
 ## Voice
 
@@ -99,7 +95,7 @@ Paste this into File Explorer's address bar:
 | --- | --- |
 | `Player.log` | This run. Attach it to a bug report. |
 | `Player-prev.log` | The run before that, if the game closed. |
-| `lineage.json` | Your save: lineage, genes, Eco-Points. Deleting it starts fresh and wipes that progress. |
+| `lineage.json`, `bloodline.json` | Your save and your bloodline, with the colours you unlocked. Deleting them starts you over. |
 
 The build stamp sits next to the exe, not in that folder:
 
@@ -117,7 +113,7 @@ Post in the Discord `#bug-reports` channel using the template in `discord-setup.
 
 - `label` and `playerVersion` from `build-info.json`
 - Whether you were hosting, joining, or alone, and about how many players were there
-- Dragonfly or moth, nymph/caterpillar or adult
+- Dragonfly or mantis, juvenile or adult
 - What you expected, what happened, and whether you can do it again
 - `Player.log` (the whole file, or the last page if Discord refuses the size)
 - A screenshot of the marsh panel if it was an online or voice problem

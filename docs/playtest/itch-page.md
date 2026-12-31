@@ -1,124 +1,87 @@
 # Itch.io page copy
 
-For a **Restricted** itch.io page. People with a download key can get the build. The page stays out of search and off your public profile. Setup, butler, and keys are in `RELEASING.md`. Leave the project Restricted. A Draft link cannot be downloaded, and a Public page is the wrong audience for this build.
+For the **Restricted** itch.io page. Setup, uploads and keys are in `RELEASING.md`. Paste everything between the two lines into the itch editor. The screenshot list at the end is for you.
 
-Paste the sections below into the itch editor. The screenshot list at the end is for you, not for the page.
+---
 
-## Tagline
+## Dragonfly Hunter: friends playtest
 
-Live a bug's life in one greybox marsh, then share the sky with friends.
+**Real dragonflies catch about 98% of what they chase. Now it is your turn.**
 
-## Description
+Hatch in a marsh as a dragonfly or a praying mantis. Grow up, hunt, and stay alive long enough to become an Apex Elder. A dragonfly flies to where its prey will be and takes it in midair. A mantis keeps still, waits, and grabs. If you die, that life is over, and you hatch again.
 
-Dragonfly Hunter is an early Windows playtest of a life-cycle survival game. You pick a dragonfly or a moth and live one generation in a single marsh: grow up, emerge, eat, lay eggs, and spend what you learned on the next body. Dragonflies hunt. Moths sip nectar and try not to get eaten. The art is still grey boxes and simple shapes, and the game will change between builds.
+This is an early greybox build. Things are made of simple shapes, numbers will change, and you will find bugs (the other kind). Thank you for being here.
 
-Up to 12 people can share that marsh over the internet. You do not open a port. Your childhood (the pond, or the meadow) is yours alone. Once you emerge, everyone can see you. Wild moths, dragonflies, and mantises fill the gaps. Hold a key to talk, and voices fade as you fly apart. If the person hosting leaves, the marsh ends for everyone.
+### What you can do
 
-## Features
+- **Dragonfly:** focus on prey, read where your paths will meet, and let go to strike. Every strike costs stamina, and the best place to get it back is a perch, where something may be waiting for you.
+- **Praying mantis:** stalk through the reeds, build camouflage, and pounce. A dragonfly caught resting on its perch dies at once.
+- **Grow** from juvenile to Young Adult, Prime and Apex Elder. You get visibly bigger.
+- **Finish a life** by holding the territory in the middle of the marsh, or, as a dragonfly, by laying eggs. Finished lives add to your bloodline and unlock new colours.
+- **Survive** birds, hunger, weather, nightfall and the other players.
+- Play alone, or with up to 12 people over the internet. No port forwarding.
+- Fight short rounds in the separate **Arena**.
+- Proximity voice: hold **V** to talk. Voices fade with distance.
 
-- One continuous marsh. Molting, dying, and hatching do not load a new level.
-- Play a dragonfly: nymph in the pond, instar perk, molt in the reeds, emergence perk, then flight, flies, birds, and eggs at the better pond.
-- Play a moth: caterpillar in the meadow grass, cocoon, then a slower flight among flowers. Four sips of nectar, then eggs on the host plant.
-- A praying mantis is on the species card and is not playable yet. Mantis NPCs still wait in the reeds.
-- Wild bugs stock the marsh and thin out as players join. Scoop wild moths and flies into your basket. Bite other adult bugs once you have emerged.
-- Dragonflies bite with the mouse or F. Holding Shift flees. A fresh adult is protected for a few seconds.
-- Eco-Points for a kill arrive when the bite lands. A life recap (time, growth, damage, eggs, what you ate) shows when you die and again after you lay eggs.
-- Evolution between generations: body parts, one mutation, and rare genes you unlock by eating rare prey.
-- Quick Play, a browser of public marshes, public or private host, and join-by-code. Everyone must be on the same version.
-- Proximity voice. Hold V to talk, or turn on open mic. Full volume within 6 metres, silent by 40.
-
-## Controls
-
-Left Shift is the Shift key on the left. Click the game once to capture the mouse. Esc gives it back so you can use the marsh panel.
-
-### Dragonfly nymph (your pond, private)
+### Controls
 
 | Action | Keyboard and mouse | Gamepad |
 | --- | --- | --- |
-| Swim forward / back | W / S, or Up / Down | Left stick up / down |
-| Turn | A / D, or Left / Right | Left stick left / right |
-| Jet dash | Left Shift | B / Circle |
-| Strike (jaw, for prey) | Space, or left click | A / Cross |
-| Molt (grown, in a reed bed) | E | Y / Triangle |
-
-The fish will not enter a nursery patch. A new nymph starts in the nursery furthest from the fish. Hide in reeds when it hunts the open water.
-
-### Moth caterpillar (the meadow, private)
-
-| Action | Keyboard and mouse | Gamepad |
-| --- | --- | --- |
-| Crawl forward / back | W / S, or Up / Down | Left stick up / down |
-| Turn | A / D, or Left / Right | Left stick left / right |
-| Scurry | Left Shift | B / Circle |
-| Pupate (grown) | E | Y / Triangle |
-
-Crawl over leaves to eat. There is no bite at this stage.
-
-### In the air (dragonfly or moth)
-
-| Action | Keyboard and mouse | Gamepad |
-| --- | --- | --- |
+| Move | W A S D | Left stick |
 | Look | Mouse | Right stick |
-| Fly | W A S D | Left stick |
-| Climb | Space (hold) | RB / R1 |
-| Drop | Left Ctrl, or C (hold) | LB / L1 |
-| Dart (dragonfly) or flutter (moth) | Left Shift (tap) | A / Cross, or RT / R2 |
-| Flee | Left Shift (hold) | Hold A / Cross, or RT / R2 |
-| Lay eggs | Hold E | Hold Y / Triangle |
-| Bite (dragonfly only) | Left click while the mouse is captured, or F | X / Square |
+| Molt, lay eggs (hold) | E | Y / Triangle |
+| Next life | R | Start |
+| Talk | V | View / Share |
+| Mute other players | M | |
+| Menu | Esc | Start |
+| **Dragonfly** | | |
+| Climb, drop | Space, Ctrl or C | RB, LB |
+| Focus (hold), strike (let go) | Right click | B / Circle |
+| Dash (tap), flee (hold) | Shift | A / Cross or RT |
+| Bite | Left click or F | X / Square |
+| **Mantis** | | |
+| Stalk | Ctrl or C | LB |
+| Sprint | Shift | L3 |
+| Pounce (hold to glide) | Space | A / Cross |
+| Grab | Right click or Q | LT |
+| Bite | Left click or F | X / Square |
+| **Dragonfly nymph** | | |
+| Strike | Space or left click | A / Cross |
 
-A moth's Shift is a short flutter, and the moth sinks a little when you are not climbing. Birds chase dragonflies. They leave moths alone. A moth cannot bite. Dragonflies bite a bug that is close and roughly in front of them. The line under your vitality bar repeats the bite and flee keys.
+The same list is in the game under **Controls**.
 
-Hover a moth inside a yellow flower to sip. The glowing purple flower is a milestone. With a full nectar bar, hold E on the dark green host plant in the meadow's north-west corner.
+### Playing together
 
-A dragonfly needs 3 flies (wild moths count) before the better pond will take eggs. Extra catches past that are a clutch bonus, and the birds get meaner.
+- **To host:** press **Play**, then use the marsh panel at the top right. **Host private** gives you a join code to share. **Host public** lists your marsh for anyone on the same version.
+- **To join:** paste a code into **Join code**, use **Quick Play**, or pick one from **Browse Marshes** on the main menu.
+- Everyone needs the same build. If a join fails with a version message, download the latest one.
+- When the host leaves, the marsh ends for everyone.
 
-### Cards, death, and voice
+### Known issues
 
-| Action | Keyboard and mouse | Gamepad |
-| --- | --- | --- |
-| Pick an instar or emergence perk | Click a card, or 1 / 2 / 3 | Mouse |
-| Hatch, or start over after death | R | Start / Options |
-| Keep your last species | R, on the species card | Start / Options |
-| Talk | Hold V | Hold View / Share |
-| Open mic, mute | Toggles on the marsh panel (top right) | Mouse |
+- Other players only see you once you are an adult.
+- A mantis cannot lay eggs yet. It finishes a life by holding the territory.
+- Placeholder art everywhere. Saves stay on your PC.
 
-Perk cards and the evolution screen are clicked. A gamepad flies and swims, and it does not drive those cards.
+### Requirements
 
-## System requirements
+Windows 64-bit, an internet connection to play with others, and a microphone if you want voice. Keyboard and mouse, or an Xbox or PlayStation pad.
 
-| | |
-| --- | --- |
-| OS | Windows 64-bit. This is the only build. Windows 10 or 11 is the intended target. Confirm it on the machines you care about before you promise a minimum. |
-| CPU, GPU, RAM | Not measured yet. After the second-PC check in `playtest-checklist.md`, add what that PC was if you want numbers here. |
-| Internet | Needed to meet other players. Traffic goes out through Unity Relay. Nobody forwards a port. |
-| Microphone | Optional. Voice needs it, and Windows has to allow desktop apps to use the microphone. |
-| Audio | Headphones when two PCs are in the same room. |
-| Input | Keyboard and mouse. An Xbox-style or PlayStation pad works for movement, bites, and voice. |
-| Account | A free itch.io account to download. Inside the game, sign-in is automatic. There is no password to make. |
+### Feedback
 
-## This is an early playtest
+Join the Discord (link in your invite) and drop bugs in `#bug-reports` and thoughts in `#feedback`. A screenshot plus your `Player.log` helps a lot.
 
-This build is a greybox. Expect missing polish, placeholder creatures, and bugs. Saves stay on your PC. A new upload can be a new version, and two versions cannot see each other's marsh. The host is the marsh: when they leave, everyone else is back on their own. Read `known-issues.md` before you promise a feature in a caption.
+---
 
 ## Screenshots and GIFs to capture
 
-Capture these from a Release player with MarshRun as the startup scene, at a window size friends will recognize. Caption the species screen honestly: moth is playable, mantis is not.
-
-1. Species select: dragonfly, moth, and the mantis card (locked or Coming soon).
-2. Nymph in a nursery patch, fish outside it, growth bar visible.
-3. Nymph striking a tadpole, then hiding in reeds as the fish closes. A short GIF.
-4. Instar card (keys 1 / 2 / 3 visible).
-5. "Press E to climb the reeds and molt."
-6. Adult dragonfly in flight: gold intercept marker, crosshair, food bar.
-7. Scooping a fly or a wild moth. A short GIF of the catch.
-8. Bird dive: red edge and the on-screen warning.
-9. Better pond: "Hold E to lay your eggs," with a clutch line if you hunted past the quota.
-10. Moth caterpillar on a leaf, and the pupate prompt.
-11. Adult moth in a yellow flower, nectar bar and the four milestones. Include the purple rare bloom and the dark green host plant if they fit.
-12. Combat: vitality bar, "Bite: Left click / F", a bite line ("You bit the moth"), and the hatch-protection countdown.
-13. Two adults in frame, one vitality bar over the other player. A GIF of a bite and a Shift flee.
-14. A mantis sitting in the reed thicket. Do not caption it as playable.
-15. Life recap on the death screen, and the same block on the evolution screen.
-16. Marsh panel: offline (Quick Play, Browse, Host, Join code) and in a private marsh (join code, voice toggles, "Voice: hold V to talk").
-17. The "talking" tag over another player.
+1. A dragonfly strike from focus to catch. This is the GIF that sells the game.
+2. The gold marker ahead of a fly, with the stamina bar in view.
+3. Species Select with both cards, and the Hatch screen with a morph picked.
+4. A nymph in the pond with the fish close.
+5. A dragonfly on a perch with a danger arrow at the edge of the screen.
+6. A mantis stalking in the reeds, then the pounce. A short GIF.
+7. A bird diving at dusk.
+8. An Apex Elder in the territory, with the claim bar.
+9. The life recap with a new morph.
+10. Two players in one frame, and the marsh panel with a join code.

@@ -1,6 +1,6 @@
 # Playtest Discord
 
-A small server is enough. Make `#announcements` read-only for everyone except you. Keep bug reports and feelings in different channels so a crash log does not bury "the moth flight felt good."
+A small server is enough. Make `#announcements` read-only for everyone except you. Keep bug reports and feelings in different channels so a crash log does not bury "that strike felt good."
 
 ## Channels
 
@@ -10,7 +10,7 @@ A small server is enough. Make `#announcements` read-only for everyone except yo
 | `#playtest-chat` | Coordination while people are installing and playing. |
 | `#bug-reports` | One thread or message per problem, with the template. |
 | `#feedback` | The form answers, after a session. |
-| `#lfg` | Who is hosting, join codes, "one more moth?" |
+| `#lfg` | Who is hosting, join codes, "one more mantis?" |
 | Voice: `Marsh` | Drop-in voice for people who cannot get in-game chat working. In-game voice is still the one to test. |
 
 Optional later: `#media` for clips. Skip it until someone actually posts one.
@@ -31,7 +31,7 @@ Current build: <playerVersion> (<label from build-info.json>)
 Old builds cannot see this marsh. If join fails with a version message, download again.
 
 The host is the session. When they leave, the marsh ends for everyone.
-Your pond or meadow is private until you emerge. Friends see the adult, not the nymph or the caterpillar.
+You grow up in private. Friends see you once you are an adult.
 ```
 
 Replace the version line on every upload.
@@ -46,9 +46,9 @@ In game, wait until the top-right panel says you are signed in.
 Host private, send the join code here, or use Quick Play for a public marsh.
 Hold V to talk once you are in. Headphones if you are in the same room.
 
-You only show up for other people after you molt or pupate.
-Dragonflies bite with left click or F. Hold Shift to flee. Moths cannot bite.
-Mantis is not playable. The ones in the reeds can still bite you.
+You only show up for other people after you molt.
+Dragonfly: hold right click to focus, let go to strike. Hold Shift to flee.
+Mantis: Ctrl to stalk, Space to pounce, right click to grab.
 ```
 
 ### `#bug-reports`
@@ -67,15 +67,15 @@ A bug you cannot repeat is still useful if the log is attached.
 
 ```
 After a session, answer the questions in the pinned form (or the Google Form, if Alec posted a link).
-Say which bug you played. Dragonfly and moth feel different on purpose.
-PvP is adult bites only. Assists are not paid yet. Mantis is not a playable species yet.
+Say which bug you played. Dragonfly and mantis feel different on purpose.
+Only adults can fight each other.
 ```
 
 ### `#lfg`
 
 ```
 Post: host or looking, public or private, your playerVersion, and the join code if you are hosting private.
-Example: "Hosting private 0.1.1, code ABCD, need one moth."
+Example: "Hosting private 0.1.1, code ABCD, need one mantis."
 Close the marsh when you are done so people are not left in a dead session.
 Voice channel "Marsh" is for when in-game push-to-talk is the thing that broke.
 ```
@@ -86,8 +86,8 @@ Voice channel "Marsh" is for when in-game push-to-talk is the thing that broke.
 Build label:
 playerVersion:
 Windows version:
-Dragonfly or moth:
-Stage (nymph / caterpillar / adult):
+Dragonfly or mantis:
+Stage (juvenile / Young Adult / Prime / Apex Elder):
 Online? (alone / hosting / joined)  Players in the marsh:
 Voice on? (hold V / open mic / failed):
 
@@ -106,11 +106,11 @@ Screenshot: attached / none
 Ask these in `#feedback`, or copy them into a Google Form. Keep the scale questions to a number plus one sentence.
 
 1. **Fun.** How much fun was this session, 1 to 5? What moment do you remember?
-2. **Which bug.** Did you play dragonfly, moth, or both? Which one would you pick next time, and why?
-3. **The life.** Did growing up, emerging, and laying eggs feel like one life? Where did you get stuck?
-4. **PvP.** Did bites feel fair between a dragonfly and a moth, and between two dragonflies? Was Shift flee/dodge readable? Did hatch protection make sense?
-5. **Wild bugs.** Did wild dragonflies, moths, the fish, the birds, and the reed mantis feel like the right amount of danger? Wild dragonflies do not start fights with dragonflies. Did that feel empty, or fine?
-6. **Mantis.** You cannot play one yet. After seeing them in the reeds, do you want that life in a later build?
+2. **Which bug.** Did you play dragonfly, mantis, or both? Which one would you pick next time, and why?
+3. **The hunt.** Did a strike feel good? When you missed, did you know why? As a mantis, did stalking pay off?
+4. **PvP.** Did fights feel fair between a dragonfly and a mantis, and between two dragonflies? When a mantis got you, did you have a chance to dodge?
+5. **Wild bugs.** Did the birds, the fish, wild mantises and wild dragonflies feel like the right amount of danger? Was there enough to eat?
+6. **Growing up.** How far did you get: Young Adult, Prime or Apex Elder? Did that feel too slow or too fast?
 7. **Performance.** Rough frame feel, stutters, and your resolution. Anything that made you stop?
 8. **Voice.** Could you hear people at the distance you expected? Did push-to-talk (V) get in the way of Shift and the bite keys? Echo, dropouts, or "voice failed"?
 9. **First fix.** If the next build changes one thing, what should it be?
@@ -124,14 +124,14 @@ Same questions, with these answer types:
 | --- | --- | --- |
 | 1 | Fun, 1 to 5 | Linear scale |
 | 1b | The moment you remember | Paragraph |
-| 2 | Species you played | Checkboxes: Dragonfly, Moth |
+| 2 | Species you played | Checkboxes: Dragonfly, Mantis |
 | 2b | Which you would pick next, and why | Paragraph |
-| 3 | Did one life feel connected? Where did you get stuck? | Paragraph |
-| 4 | Bite fairness, 1 to 5 | Linear scale |
+| 3 | Did strikes and stalking feel good? Did misses make sense? | Paragraph |
+| 4 | Fight fairness, 1 to 5 | Linear scale |
 | 4b | Flee, dodge, and hatch protection | Paragraph |
 | 5 | Wild danger, 1 to 5 (1 = empty, 5 = too much) | Linear scale |
 | 5b | Fish, birds, wild dragonflies, mantis: anything wrong? | Paragraph |
-| 6 | Do you want a playable mantis later? | Multiple choice: Yes, No, Only as a threat |
+| 6 | Highest stage you reached | Multiple choice: Juvenile, Young Adult, Prime, Apex Elder |
 | 7 | Stutters or frame problems? | Multiple choice: Smooth enough, Some hitches, Hard to play |
 | 7b | Resolution and anything that made you stop | Short answer |
 | 8 | Voice, 1 to 5 | Linear scale |

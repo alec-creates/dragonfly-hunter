@@ -21,13 +21,16 @@ PLAY TOGETHER
 • When the host leaves, the marsh ends for everyone.
 
 CONTROLS
-WASD move · Mouse look · Click / F bite · Shift tap to dodge, hold to flee · Hold E to molt or lay eggs · R new life · Hold V to talk · M mute · Esc menu
+WASD move · Mouse look · Click / F bite · E molt · R new life · Hold V to talk · M mute · Esc menu
+Dragonfly: hold right click to focus, let go to strike · Space / Ctrl climb and drop · Shift dash, hold to flee
+Mantis: Ctrl stalk · Space pounce · right click grab
 (Full list: Controls on the main menu.)
 
 GOOD TO KNOW
-• Play a dragonfly or a moth. The mantis has no body yet ("Coming soon"), but wild ones in the reeds can still bite.
+• Play a dragonfly or a praying mantis. Moths are food.
+• Resting on a perch refills stamina. It is also where mantises wait.
 • Other players see you only after you emerge as an adult.
-• Birds hunt dragonflies and ignore moths.
+• Death ends that life. Hatch again and keep your bloodline.
 
 Found a bug? Post it in #bug-reports with a screenshot and your Player.log.
 Have thoughts? #feedback. Have fun out there!

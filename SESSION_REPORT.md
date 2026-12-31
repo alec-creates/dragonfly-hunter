@@ -21,6 +21,8 @@ Dragonfly Hunter is now a focused insect survival game built around the dragonfl
 | After the cut | 1000 of 1000 | same |
 | After the main pass | 1144 of 1144 | same |
 
+From 31 December the pass uses lean testing, as Alec asked: only the tests for changed code while working, the `Smoke` category (37 tests, a few seconds) before each merge, and the full suite once at the end. The rule is in `AGENTS.md` section 9.
+
 Every pass was reviewed separately before it landed, and review findings were fixed first.
 
 ## Kept, cut, simplified
@@ -47,7 +49,11 @@ Every pass was reviewed separately before it landed, and review findings were fi
 
 **Scenes and prefabs.** No scene changed. `NpcDragonfly`, `NpcMantis` and `NpcMoth` each lost one component whose script was cut (`NpcPartLooks`).
 
-**Online.** `NetworkBuild.ProtocolRevision` is new and now 3. It keeps older builds out of a marsh they would misread.
+**Wild mantises.** They now rear up for 0.35 s before they strike, and a dash slips it. They leave a dragonfly alone for 0.6 s after it lands, and they keep their cover while creeping.
+
+**Online.** Other players now see your real size and morph, also when they join late. `NetworkBuild.ProtocolRevision` is new and now 3. It keeps older builds out of a marsh they would misread.
+
+**Dead code.** The part shop, mutation offers, account power tree, species unlock costs and life perks are gone. Old saves still load. A save that owned a power-tree upgrade banks slightly fewer Eco-Points, which buy nothing.
 
 ## Switches
 
@@ -75,13 +81,16 @@ Both reset to off at each Play.
 | MantisPlaceholderShape | Rename only |
 | MantisGrabTiming, MantisCamouflage | Ambush wind-up is now 0.25 s |
 | MantisGround | Extra cases for slopes and ledges |
-| StillnessTracker | Players keep cover while stalking and refill after 0.25 s; NPCs do not yet |
+| StillnessTracker | Players and wild mantises keep cover while stalking or creeping; players refill after 0.25 s |
 | ApexTerritory | A crowned Elder may leave for 10 s |
 | LifeRecapTracker | New growth thresholds and recap fields |
 | NightThreatRules, BloodlineStore | Cases added |
 | NpcAiFixtures | Helper gained an attacker speed |
+| SpeciesSelect | Unlock checks removed with the unlock system |
+| MantisHudText, SnapFlight | New arguments; same rules |
+| 24 classes | 37 tests tagged `Smoke`; nothing else changed |
 
-**Added:** CatchSweep, DodgeReflex, EncounterDensity, GrowthPacing, HitFeel, InterceptDash, InterceptLock, LifeEndRules, MantisStalk, MarshDayLoop, NetworkBuild, NpcRoam, PerchAlarmDirection, PreyRefill, PreySupply, PreyTier, RareCatchBonus, SnapFlight, SpeciesSelect, StaminaReadout.
+**Added:** CatchSweep, DodgeReflex, EncounterDensity, GrowthPacing, HitFeel, InterceptDash, InterceptLock, LifeEndRules, MantisStalk, MarshDayLoop, NetworkBuild, NpcMantisStrike, NpcRoam, PerchAlarmDirection, PreyRefill, PreySupply, PreyTier, RareCatchBonus, SharedLook, SharedStageWait, SnapFlight, SpeciesSelect, StaminaReadout.
 
 ## Open questions for Alec
 
@@ -105,19 +114,25 @@ Both reset to off at each Play.
 - Walk and sprint should feel faster, because friction no longer eats about 1.2 m/s.
 - Stand, stalk and pounce on steep pond banks, facing up, down and across.
 - Is 0.25 s enough warning for the victim, especially online?
+- Is a wild mantis's 0.35 s rear-up easy to see and fair? Are wild mantises still a threat to something flying past?
 - Pouncing with S held goes backward. Is that wanted?
 
 **Everything else**
 - Screen layout at 720p and 4K: stamina bar, territory badge, dive warning, controls list.
 - Hit-stop strength, crunch volume, and Screen Shake at 0%.
 - Does the recap's 0.6 s guard feel slow?
-- A host and a client on two machines: catches, grabs, pounce sound, time of day.
+- A host and a client on two machines.
+
+Step-by-step lists for single player and for host and client are in [playtest-checklist.md](docs/playtest/playtest-checklist.md).
 
 ## Known gaps
 
 - The time of day jumps when you start or leave an online marsh.
 - Two players who reach the same fly at the same moment can both be credited. This is older than this pass.
-- The itch page and friend guide still describe the old game. Rewrite them before the next upload.
+- On a connection slower than about half a second, another player can still appear small and green for a moment.
+- A mantis stands about 0.1 m above some small logs.
+- Bloodline shimmer and scars show only to the player who has them.
+
 
 ## Next
 
