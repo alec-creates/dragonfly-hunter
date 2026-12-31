@@ -33,7 +33,7 @@ A whole life happens in one live scene, `MarshRun`. Nothing loads between stages
 1. **Hatch.** Pick Dragonfly or Praying Mantis, then a colour morph, and press Hatch. Morphs are unlocked by your bloodline and are only for looks. Your first morph also opens one Instinct, a small bonus for dragonflies.
 2. **Juvenile (about 40 seconds).** A dragonfly nymph hunts in the sunken pond and hides from the fish; a mantis nymph hunts in the reeds. Fill the growth bar, then molt with **E** (or **Y**).
 3. **Adult.** You grow by living, eating and winning fights: Young Adult, Prime, then Apex Elder. Each stage is visibly bigger.
-4. **Apex Elder.** Claim the territory in the middle of the marsh and defend it for a minute, or, as a dragonfly, lay eggs at the better pond. Either one adds to your bloodline.
+4. **Apex Elder.** Claim the territory in the middle of the marsh and defend it for a minute, or lay eggs: a dragonfly at the better pond, a mantis that holds the territory on the reed inside it. Each life adds to your bloodline once. Eggs end the life; defending does not. While someone holds the territory, extra flies and moths come to it.
 5. **Death ends the life.** The recap shows how far you got. Press **R** (or **Start**) and hatch again.
 
 The day loops every 9 minutes. Birds hunt harder at dusk and at night.
@@ -63,7 +63,11 @@ The marsh is stocked with NPC dragonflies, moths, mantises and birds, run by the
 
 `BirdMantisRules.Enabled` is on. Turn it off to stop birds hunting player mantises.
 
-All three are static properties set from code, and they reset at each Play. Eco-Points are still counted and saved, but they buy nothing and the marsh does not show them. Old saves still load.
+All three are static properties set from code, and they reset at each Play. Eco-Points are gone; old saves that have them still load.
+
+## Pacing log
+
+In the Editor and in development builds, the console gets a `[Pacing]` line every 60 seconds of play and one when a life ends: catches, strikes and kills per minute, the time each growth stage was reached, and how the life ended. Release builds do not contain it (`PlaytestPacingLog`).
 
 ## Quick Test Mode
 
@@ -99,9 +103,7 @@ Catch tadpoles to grow. Hide in the reeds when the fish comes. Fill the growth b
 | Climb / drop | Space / Ctrl or C | RB / LB |
 | Dash (Double Dash: 2 charges, back one at a time) | Left Shift | A / Cross or RT |
 | Bite | Left click / F | X / Square |
-| Flutter (moth) | Right click | B / Circle |
-| Dust Burst (moth) | Q | LT |
-| Lay eggs (in the better pond) | Hold E | Hold Y / Triangle |
+| Lay eggs (dragonfly in the better pond, mantis at the territory's reed) | Hold E | Hold Y / Triangle |
 | Next generation / restart | R | Start |
 | Focus (hold), intercept (release) | Right click | B / Circle |
 

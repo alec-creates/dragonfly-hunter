@@ -14,7 +14,7 @@ If your own connection drops and the host is still there, **Rejoin last marsh** 
 
 Moths are prey, not a playable species. Older builds had it the other way round.
 
-A mantis finishes a life by defending the territory in the middle of the marsh. It cannot lay eggs yet; only a dragonfly can, and only as an Apex Elder.
+Only an Apex Elder can lay eggs. A dragonfly lays them at the better pond. A mantis must hold the territory in the middle of the marsh and lays them on the reed there. It can also keep hunting.
 
 Wild mantises often wait beside perches and in the reeds. One that has charged an ambush can kill a dragonfly outright. Look before you land.
 
@@ -27,10 +27,6 @@ Players on an older build cannot join this one, even if the version number looks
 Wild dragonflies hunt moths. They do not fly over and open a fight with a dragonfly.
 
 If a dragonfly bites a wild dragonfly, that wild dragonfly holds a grudge for a few seconds and bites back. That chase is the whole rivalry. They will not pick it on their own.
-
-## Eco-Points do nothing
-
-They are still counted in your save, but nothing costs them and the marsh does not show them.
 
 ## Fights start after you emerge
 

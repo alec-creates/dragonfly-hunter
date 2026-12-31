@@ -58,7 +58,7 @@ Pick a species, then a colour, and press **Hatch**. New colours unlock as your b
 - **Dragonfly.** Grow up in the pond, hide from the fish, and molt in the reeds. Then hunt in the air: hold right click to focus on prey, wait for the gold marker, and let go to strike. Strikes cost stamina. Rest on a perch to get it back, but watch the edge of the screen for danger.
 - **Praying mantis.** Grow up in the reeds, then hunt from the ground. Keep still or stalk with Ctrl to hide, pounce with Space, and grab with right click. Take dragonflies off their perches.
 
-Growing up takes about 40 seconds. After that you grow by eating, hunting and staying alive, up to Apex Elder. An Elder finishes its life by holding the territory in the middle of the marsh, or, as a dragonfly, by laying eggs.
+Growing up takes about 40 seconds. After that you grow by eating, hunting and staying alive, up to Apex Elder. An Elder finishes its life by laying eggs: a dragonfly at the better pond, a mantis on the reed in the middle of the marsh once it holds the territory.
 
 - Dash with a tap of Shift, and flee by holding it. A quick dash also slips a mantis that is about to grab.
 - Bite with left click, F, or X / Square.

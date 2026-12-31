@@ -20,17 +20,38 @@ Dragonfly Hunter is now a focused insect survival game built around the dragonfl
 | Before | 1193 of 1193 | 0 errors, 2 old CS0618 warnings |
 | After the cut | 1000 of 1000 | same |
 | After the main pass | 1144 of 1144 | same |
-| Final, everything included | 1171 of 1171 | same |
+| After the backlog and final review | 1171 of 1171 | same |
+| After Alec's six answers | @@ALL@@ | same |
 
 From 31 December the pass uses lean testing, as Alec asked: only the tests for changed code while working, the `Smoke` category (38 tests, a few seconds) before each merge, and the full suite once at the end. The rule is in `AGENTS.md` section 9.
 
 Every pass was reviewed separately before it landed, and review findings were fixed first.
 
+## Alec's six answers, 31 December
+
+1. **Mantis egg case.** An Apex Elder mantis that holds the territory can lay an egg case on a reed inside the circle: hold E or Y for 2 seconds. It completes the life as a dragonfly's eggs do, and adds to the bloodline once per life, even if the mantis also defended. It is optional. Only about 1 marsh in 6 grows reeds there, so each marsh now gets one extra reed near the middle, in the same place for everyone.
+2. **Grab escape.** No change: the 0.5 s hold cannot be escaped.
+3. **Territory.** Still 60 s of defense and 10 s trips. The circle is now a prey hotspot. While someone holds the crown, the host also sends flies there, at most 7 at a time out of about 21, and a moth every 15 s at most. The flies go home once eaten, so the rest of the marsh stays stocked.
+4. **Eco-Points.** Removed from the game, the network messages, the logs and new saves. Old saves of every version still load, and the old data is dropped at the next save.
+5. **Arena.** The moth is no longer a choice, and a host turns any request for one into a dragonfly. Nothing else changed.
+6. **Pacing log.** The Editor and development builds write a `[Pacing]` line to the console every 60 s and at the end of each life. Release builds do not contain it. No tuning changed.
+
+**Pacing target:** Apex Elder in about 20 to 25 minutes of good play. The current numbers predict about 16 minutes of adult life for an average dragonfly, so expect to tune once real logs exist.
+
+In a simulation of one crowned dragonfly that never leaves the circle:
+
+| | Flies far away after 10 min | Flies eaten in 10 min |
+| --- | --- | --- |
+| Before | 3.9 | 23.7 |
+| Now | 8.6 | 57.6 |
+
+It survived a 60 s defense without starving in 98% of runs, up from 38%.
+
 ## Kept, cut, simplified
 
 **Kept:** the dragonfly, playable mantis, juvenile stage and molt, growth stages, Apex territory, egg-laying, bloodline and morphs, one Instinct, birds, weather, day and night, hazards, online play, voice, and the Arena.
 
-**Cut:** the creature editor and blueprints, part looks and part economy, loadouts, mid-run perks, Mutation Snap, mutation rerolls, extraction, gene pods, species unlocks, and Eco-Point totals on the marsh HUDs.
+**Cut:** the creature editor and blueprints, part looks and part economy, loadouts, mid-run perks, Mutation Snap, mutation rerolls, extraction, gene pods, species unlocks, and Eco-Points.
 
 **Simplified:** each species has one fixed look plus a morph. The menus go Species Select, Hatch (morph and Instinct), play. Moths are prey only.
 
@@ -54,7 +75,7 @@ Every pass was reviewed separately before it landed, and review findings were fi
 
 **Wild mantises.** They now rear up for 0.35 s before they strike, and a dash slips it. They leave a dragonfly alone for 0.6 s after it lands, and they keep their cover while creeping. They now creep close enough to strike a resting bug; before, they stopped 1 m too far away and never struck. They stay out of the water.
 
-**Online.** Other players now see your real size and morph, also when they join late. `NetworkBuild.ProtocolRevision` is new and now 4. It keeps older builds out of a marsh they would misread. When two players reach the same fly together, only the first one the host hears from is fed; the other sees "Missed". The host also checks that the catcher is alive and near the fly. A mantis cannot grab a bug that another mantis holds.
+**Online.** Other players now see your real size and morph, also when they join late. `NetworkBuild.ProtocolRevision` is new and now 5. It keeps older builds out of a marsh they would misread. When two players reach the same fly together, only the first one the host hears from is fed; the other sees "Missed". The host also checks that the catcher is alive and near the fly. A mantis cannot grab a bug that another mantis holds.
 
 **Found by the final review of the whole branch.** These were problems between the parts, and all are fixed:
 - A dragonfly was told to lay eggs after 3 flies, which ended the life with no reward. Eggs now need an Apex Elder.
@@ -67,7 +88,7 @@ Every pass was reviewed separately before it landed, and review findings were fi
 
 **Saves.** A save file that is locked, broken or from a newer version is never overwritten without a copy. The main menu says so when a session cannot be saved.
 
-**Dead code.** The part shop, mutation offers, account power tree, species unlock costs and life perks are gone. Old saves still load. A save that owned a power-tree upgrade banks slightly fewer Eco-Points, which buy nothing.
+**Dead code.** The part shop, mutation offers, account power tree, species unlock costs and life perks are gone. Old saves still load.
 
 ## Switches
 
@@ -105,18 +126,19 @@ All reset to these at each Play.
 | MantisHudText, SnapFlight | New arguments; same rules |
 | BirdPreyChoice | Birds do hunt mantises now, so that check is gone |
 | NpcAiTransition | Case added: a wild mantis reaches resting prey |
+| LifeScore, now LifeStatsAccumulator | Point and score checks removed with Eco-Points; the rest kept |
+| PvpReward, PvpCombatConfig, MantisGrabStrikes, SessionLog, PlaytestStats, PartEffectRules | Eco-Point checks removed. PvpReward lost its assist test and PartEffectRules its extra-egg test, because those rules only paid points |
+| HawkEyesTradeOff | One constant moved |
+| ArenaMatch, ArenaBuildMode | Players pick a mantis where they picked a moth |
 | 24 classes | 37 existing tests tagged `Smoke`; nothing else changed |
 
-**Added:** BirdDiveRules, BirdMantisRules, CatchSweep, DodgeReflex, EggLayingRules, EncounterDensity, GrowthPacing, HitFeel, InterceptDash, InterceptLock, LifeEndRules, MantisStalk, MarshDayLoop, NetworkBuild, NpcMantisStrike, NpcRoam, PerchAlarmDirection, PreyRefill, PreySupply, PreyTier, RareCatchBonus, SaveSystemFile, SharedLook, SharedStageWait, SnapFlight, SpeciesSelect, StaminaReadout.
+**Added:** BirdDiveRules, BirdMantisRules, CatchSweep, DodgeReflex, EggLayingRules, EncounterDensity, GrowthPacing, HitFeel, InterceptDash, InterceptLock, LifeEndRules, MantisStalk, MarshDayLoop, NetworkBuild, NpcMantisStrike, NpcRoam, PerchAlarmDirection, PreyRefill, PreySupply, PreyTier, RareCatchBonus, SaveSystemFile, SharedLook, SharedStageWait, SnapFlight, SpeciesSelect, StaminaReadout, TerritoryStock.
 
 ## Open questions for Alec
 
-1. **Mantis endings.** Holding the territory adds to a mantis's bloodline, but its life goes on until it dies. Should it lay eggs too, or be able to end the life there?
-2. **Mashing out of a grab.** The default 0.5 s hold cannot be mashed out of. I kept that. The alternative scales the presses with the hold, so 4 quick presses would escape it. Which do you want?
-3. **Territory.** Are 60 s of defense and 10 s trips right? The circle usually holds no flies, so a dragonfly has to leave about twice to eat.
-4. **Eco-Points.** Should they return for something, or be removed from saves later?
-5. **Arena.** It still offers the moth, and its bugs no longer show the parts they picked (stats are unchanged). Keep it that way?
-6. **Pacing.** The growth times assume an average dragonfly makes 6 catches a minute, 2 of them strikes, and one kill every 2 minutes. An average mantis makes one kill a minute. Do real players match that?
+The first six are answered above. One is new:
+
+1. **Evolution points.** A separate hidden counter, "EP", is still earned from catches and carried between lineages. Nothing spends it or shows it. Should it go too?
 
 ## Needs a playtest
 
@@ -138,7 +160,8 @@ All reset to these at each Play.
 - Screen layout at 720p and 4K: stamina bar, territory badge, dive warning, controls list.
 - Hit-stop strength, crunch volume, and Screen Shake at 0%.
 - Is the gold flash on a kill clear, and is rare prey worth chasing?
-- Holding the center circle as a dragonfly: is there enough food in reach of a 10 s trip?
+- Holding the center circle: is there enough food for a dragonfly and for a mantis, and is it too good a place to stay? Are the far ends of the marsh still stocked afterwards?
+- Is the egg reed easy to find, is it clear that laying ends the life, and is a 2 s hold right?
 - Does the recap's 0.6 s guard feel slow?
 - A host and a client on two machines.
 - Is a bird hunting a mantis fair, at night above all? By day you have about a second to freeze; at night, half of that.
@@ -146,6 +169,10 @@ All reset to these at each Play.
 
 ## Known gaps
 
+- Unity plans to drop the symbol that puts the pacing log in development builds in version 6000.8. The file says what to use then.
+- On a slow connection, the pacing log can credit a catch to the next strike.
+- After long camping in the circle, one or two eaten flies can stay away until there is room again.
+- Two Arena parts still say "+1 egg per clutch", which does nothing.
 - The time of day jumps when you start or leave an online marsh.
 - On a connection slower than about half a second, another player can still appear small and green for a moment.
 - A mantis stands about 0.1 m above some small logs.
@@ -154,7 +181,7 @@ All reset to these at each Play.
 
 ## Next
 
-The backlog is done. Next is a playtest with the two lists below, then your answers to the open questions.
+Next is a playtest with the two lists below. Keep the `[Pacing]` lines from the console: they show whether Apex Elder takes the 20 to 25 minutes you want.
 
 ## Play-mode checklist: single player
 
@@ -171,7 +198,8 @@ Open `MarshRun`, press Play, and stay offline. About 20 minutes.
 - [ ] Reach Prime and Apex Elder. You are visibly bigger each time.
 - [ ] Rest on a lily pad and on a log until a bird comes. You have time to leave, and the bird does not enter the ground or water.
 - [ ] Before Apex Elder, nothing on screen asks you to lay eggs. As an Apex Elder, lay them. The recap opens once, and the next life starts clean.
-- [ ] In another life, claim and defend the territory. Your bloodline grows, and you play on.
+- [ ] In another life, claim and defend the territory without leaving. Flies keep coming and none appears in view. Your bloodline grows, and you play on.
+- [ ] Then fly to both ends of the marsh. There are still flies.
 
 **Mantis**
 - [ ] Stalk in the reeds. Cover holds while you stalk, and drops when you walk.
@@ -179,11 +207,15 @@ Open `MarshRun`, press Play, and stay offline. About 20 minutes.
 - [ ] Stand and stalk on a steep pond bank. You do not slide or hop.
 - [ ] Walk in the open until a bird calls. Freeze or reach reeds and it loses you. Keep walking and it takes you.
 - [ ] Press Esc. The marsh stops. Go on playing through a molt: the time of day and the weather do not jump.
+- [ ] As an Apex Elder, claim the territory. A marker leads to the egg reed. Let go early or get hit: the hold resets.
+- [ ] Lay the egg case. The recap opens once and your bloodline grows once, even if you defended first.
 
 **Ends of a life**
 - [ ] Die, press R, and hatch. Nothing from the last life is left on screen.
 - [ ] Abandon a life from the pause menu. The recap opens once.
 - [ ] Press Leave Marsh while alive. It asks first.
+- [ ] The console shows a `[Pacing]` line each minute and one per life end, with the right cause. Pausing adds no time.
+- [ ] Load an old save. Your generation and species are right.
 - [ ] Quit at the recap, start again, and press Continue. The next generation hatches.
 
 ## Play-mode checklist: host and client
@@ -205,6 +237,8 @@ Use two built players on two PCs, or **Window > Multiplayer > Multiplayer Play M
 - [ ] Each player kills a bug. The killer gets one gold flash; the victim gets none of it.
 - [ ] Both see the same time of day and the same weather.
 - [ ] Two Apex Elders contest the territory. Only one holds the crown, and both screens agree.
-- [ ] Play one Arena round. Every bug is visible from the first frame.
+- [ ] A mantis on the client claims the territory. Prey arrives, and it can lay its egg case. The host sees the body go.
+- [ ] Hold E at the reed with the pause menu open. No eggs are laid.
+- [ ] Play one Arena round. The lobby offers only the dragonfly and the mantis, with a mouse and with a gamepad. Every bug is visible from the first frame.
 - [ ] Open the pause menu while online. The marsh keeps running.
 - [ ] The host leaves. The client is told, and can play on alone.

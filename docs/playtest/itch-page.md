@@ -17,7 +17,7 @@ This is an early greybox build. Things are made of simple shapes, numbers will c
 - **Dragonfly:** focus on prey, read where your paths will meet, and let go to strike. Every strike costs stamina, and the best place to get it back is a perch, where something may be waiting for you.
 - **Praying mantis:** stalk through the reeds, build camouflage, and pounce. A dragonfly caught resting on its perch dies at once.
 - **Grow** from juvenile to Young Adult, Prime and Apex Elder. You get visibly bigger.
-- **Finish a life** by holding the territory in the middle of the marsh, or, as a dragonfly, by laying eggs. Finished lives add to your bloodline and unlock new colours.
+- **Finish a life** by laying eggs as an Apex Elder. A mantis has to hold the territory in the middle of the marsh first. Defending it counts too. Finished lives add to your bloodline and unlock new colours.
 - **Survive** birds, hunger, weather, nightfall and the other players.
 - Play alone, or with up to 12 people over the internet. No port forwarding.
 - Fight short rounds in the separate **Arena**.
@@ -60,7 +60,6 @@ The same list is in the game under **Controls**.
 ### Known issues
 
 - Fights between players start once both are adults.
-- A mantis cannot lay eggs yet. It finishes a life by holding the territory.
 - Wild creatures do not notice you until you molt, except the fish in the pond.
 - Placeholder art everywhere. Saves stay on your PC.
 
