@@ -5,7 +5,7 @@ using UnityEngine;
 namespace DragonflyHunter.UI
 {
     /// <summary>
-    /// IMGUI HUD for the mantis nymph, in the moth HUD's style: generation, Evolution Points, growth toward the molt, the
+    /// IMGUI HUD for the mantis nymph, in the moth HUD's style: generation, growth toward the molt, the
     /// camouflage charge (and whether it is hidden or in the reeds), grab and scuttle readiness, and the molt prompt.
     /// Interact molts a grown nymph standing in the reeds. The live marsh switches it on only for the mantis nymph stage.
     /// </summary>
@@ -52,7 +52,6 @@ namespace DragonflyHunter.UI
             JuvenileDefinition juvenile = JuvenileCatalog.Get(SpeciesId.PrayingMantis);
             int generation = GameSession.Exists ? GameSession.Instance.Generation : 1;
             GUI.Label(new Rect(20, 16, 420, 30), $"{juvenile.Name}  ·  Generation {generation}", label);
-            GUI.Label(new Rect(20, 44, 400, 30), $"Evolution points: {run.EvolutionPoints}", label);
 
             MantisNymphHunt hunt = nymph.Hunt;
             DrawBar(new Rect(20, 78, 260, 18), run.GrowthNormalized, GrowthColor, run.MoltLabel);

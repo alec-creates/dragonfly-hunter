@@ -31,7 +31,7 @@ namespace DragonflyHunter.Core
         public List<string> PendingOffer = new List<string>();
         public string PartsBoughtThisGeneration = "";
 
-        /// <summary>Free mutation rerolls earned from a clutch. Spent on the evolution screen. Old saves load this as 0.</summary>
+        /// <summary>Mutation rerolls older versions paid for a clutch. No longer read or changed; kept so their saves round-trip.</summary>
         public int MutationRerolls;
 
         /// <summary>The mid-run perks older versions offered. No longer read or changed; kept so their saves round-trip.</summary>
@@ -41,8 +41,8 @@ namespace DragonflyHunter.Core
         public bool EmergenceChosen;
 
         /// <summary>
-        /// The species this lineage plays, picked when the lineage starts (in the larva stage) and kept through
-        /// molting and every hatch. Stored as an int so old saves load it as 0, Dragonfly.
+        /// The species this lineage plays, picked on Species Select before each life and kept through its molt. The next
+        /// generation may pick another. Stored as an int so old saves load it as 0, Dragonfly.
         /// </summary>
         public int Species;
         /// <summary>False until the player picks the species for a new lineage. Old saves load this as false.</summary>

@@ -5,8 +5,9 @@ namespace DragonflyHunter.UI
 {
     /// <summary>
     /// Species Select, drawn only while <see cref="ScreenFlow"/> says it is the screen up (after every Play from the main
-    /// menu, or after a recap Continue for a new lineage), before the juvenile can move. The pick is saved on the lineage
-    /// and carries through molting and every hatch. The species played last (the lineage's own, or after a death the one
+    /// menu and after every recap Continue), before the juvenile can move. The pick is saved on the lineage and lasts for
+    /// that life; the next generation opens this again, so a morph just unlocked can be worn. The species
+    /// played last (the lineage's own, or after a death the one
     /// that died) is marked and focused first ("Keep", or R), so swapping is a choice and keeping is one key. Picking a
     /// species opens its hatch page (<see cref="HatchPanel"/>), whose Hatch saves the species and starts the life; Back
     /// (or Esc) returns to the cards.
@@ -37,7 +38,9 @@ namespace DragonflyHunter.UI
             get
             {
                 LineageData lineage = GameSession.Instance.Lineage;
-                SpeciesId? previous = lineage.SpeciesChosen ? lineage.SpeciesId : GameSession.Instance.PreviousLineageSpecies;
+                // An old save can be generations in without the chosen flag.
+                bool played = lineage.SpeciesChosen || lineage.Generation > 1;
+                SpeciesId? previous = played ? lineage.SpeciesId : GameSession.Instance.PreviousLineageSpecies;
                 return previous.HasValue && SpeciesCatalog.IsSelectable(previous.Value) ? previous : null;
             }
         }
@@ -58,13 +61,13 @@ namespace DragonflyHunter.UI
             if (up != wasUp)
             {
                 wasUp = up;
-                if (up) ShowSpecies();
+                if (up) ShowSpecies(PreviousFocus);
             }
             if (!up) return;
             nav.Poll();
             if (hatching)
             {
-                if (nav.BackPressed) ShowSpecies();
+                if (nav.BackPressed) BackToSpecies();
                 return;
             }
             if (!CommonInput.RestartPressed) return;
@@ -86,16 +89,18 @@ namespace DragonflyHunter.UI
             }
             switch (hatch.Draw(nav, session.Bloodline, session.SaveBloodline))
             {
-                case HatchPanel.Result.Back: ShowSpecies(); break;
+                case HatchPanel.Result.Back: BackToSpecies(); break;
                 case HatchPanel.Result.Hatch: Hatch(hatch.Species); break;
             }
         }
 
-        private void ShowSpecies()
+        private void ShowSpecies(int focus)
         {
             hatching = false;
-            nav.Reset(PreviousFocus);
+            nav.Reset(focus);
         }
+
+        private void BackToSpecies() => ShowSpecies(SpeciesCatalog.SelectableIndexOf(hatch.Species));
 
         private void ShowHatch(SpeciesId species)
         {

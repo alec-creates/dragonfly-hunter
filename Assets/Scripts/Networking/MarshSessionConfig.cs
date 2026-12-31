@@ -17,7 +17,7 @@ namespace DragonflyHunter.Networking
         /// <summary>Session type: Multiplayer Services tracks one active session per type on each machine.</summary>
         public const string SessionType = "marsh";
 
-        /// <summary>Public session property holding the build version, so players only ever meet matching builds.</summary>
+        /// <summary>Public session property holding <see cref="NetworkBuild.LocalTag"/>, so players only ever meet matching builds.</summary>
         public const string BuildVersionKey = "build";
 
         /// <summary>Public session property holding the session type (marsh or arena), so Quick Play and the browser keep them apart.</summary>

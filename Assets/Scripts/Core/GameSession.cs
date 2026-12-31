@@ -28,8 +28,6 @@ namespace DragonflyHunter.Core
         /// <summary>The most bonus EP a new lineage can start with.</summary>
         public const int MaxStartingBonus = 50;
         public const int MutationChoices = 3;
-        /// <summary>EP cost of a mutation reroll once free clutch rerolls are spent.</summary>
-        public const int RerollEpCost = 8;
 
         private const float FadeSeconds = 0.6f;
 
@@ -60,12 +58,12 @@ namespace DragonflyHunter.Core
         /// <summary>The life that just ended, shown on the recap card until the player continues.</summary>
         public LifeRecap PendingRecap => save.Recap;
 
-        /// <summary>The permanent ecosystem account: Eco-Points and unlocked species. Saved with <see cref="SaveAccount"/>.</summary>
+        /// <summary>The permanent ecosystem account and its Eco-Points, which gate nothing now. Saved with <see cref="SaveAccount"/>.</summary>
         public AccountProgressionService Account => account ??= new AccountProgressionService(save.Account);
-        /// <summary>Eco-Points from the most recent completed life, for the evolution screen.</summary>
+        /// <summary>Eco-Points from the most recent completed life.</summary>
         public LifeReward LastLifeReward { get; private set; }
 
-        /// <summary>Writes the save after an account or lineage change, such as unlocking or picking a species.</summary>
+        /// <summary>Writes the save after an account or lineage change, such as picking a species.</summary>
         public void SaveAccount() => Persist();
 
         // ---------- The local bug's parts ----------
@@ -171,7 +169,6 @@ namespace DragonflyHunter.Core
         /// <summary>The next generation can hatch once the mutation is picked.</summary>
         public bool CanHatch => GenerationComplete && Lineage.PendingOffer.Count == 0;
 
-        public int MutationRerolls => Lineage.MutationRerolls;
         /// <summary>
         /// True while the local player is an adult: after molting in the live marsh, or anywhere in an
         /// adult-only scene. The flight HUD keys off this.
@@ -181,7 +178,7 @@ namespace DragonflyHunter.Core
         /// <summary>Species of the lineage that died last, so Species Select can offer to keep it. Null before any death.</summary>
         public SpeciesId? PreviousLineageSpecies { get; private set; }
 
-        /// <summary>True while Species Select is open for a new lineage. Holds the pond still like the other menus.</summary>
+        /// <summary>True while Species Select is open before a new life. Holds the pond still like the other menus.</summary>
         public bool ChoosingSpecies => Screens.Current == MenuScreen.SpeciesSelect;
 
         /// <summary>True when the lineage is in its juvenile stage and still has to pick its species.</summary>
@@ -441,16 +438,14 @@ namespace DragonflyHunter.Core
         /// <summary>
         /// Play on the main menu. A pending recap comes first; then Species Select and its hatch page open every time,
         /// with the species played last focused, so a run never starts locked into the last pick but keeping
-        /// it is still two clicks. After a recap the pick opens with the life that follows it.
+        /// it is still two clicks. After a recap the pick opens with the life that follows it (<see cref="ContinueFromRecap"/>).
         /// </summary>
         public void PlayFromMenu()
         {
-            bool recap = save.Recap.Pending || GenerationComplete;
-            speciesPickOwed = recap;
-            Screens.Play(recap, true);
+            Screens.Play(save.Recap.Pending || GenerationComplete, true);
         }
 
-        // A new juvenile opens Species Select when its lineage has no species yet, or when Play promised the pick.
+        // A new juvenile opens Species Select when its lineage has no species yet, or when the recap before it promised the pick.
         private bool TakeSpeciesPick()
         {
             bool owed = speciesPickOwed;
@@ -459,23 +454,22 @@ namespace DragonflyHunter.Core
         }
 
         /// <summary>
-        /// Eggs laid in the better pond: bank EP (plus any clutch bonus), roll the mutation offer, open the evolution screen.
+        /// Eggs laid in the better pond: bank EP (plus any clutch bonus) and put up the recap, whose Continue hatches the next generation.
         /// </summary>
-        public void CompleteGeneration(int clutchBonusEp = 0, int clutchRerolls = 0) =>
-            CompleteGeneration(new LifeCompletion(Lineage.SpeciesId, true, 1, 0), clutchBonusEp, clutchRerolls);
+        public void CompleteGeneration(int clutchBonusEp = 0) =>
+            CompleteGeneration(new LifeCompletion(Lineage.SpeciesId, true, 1, 0), clutchBonusEp);
 
         /// <summary>
         /// Eggs laid, with the species' own account of the life (a moth's milestones and clutch, from its
         /// <see cref="MothLifeTracker"/>), which the account banks instead of the plain "goal met" record.
         /// </summary>
-        public void CompleteGeneration(in LifeCompletion completion, int clutchBonusEp = 0, int clutchRerolls = 0)
+        public void CompleteGeneration(in LifeCompletion completion, int clutchBonusEp = 0)
         {
             if (GenerationComplete) return;
             TryEarnBloodline(out _);
             BeginRecap(false, "");
             if (clutchBonusEp > 0 && RunState.Instance != null) RunState.Instance.AddEvolutionPoints(clutchBonusEp);
             BankEvolutionPoints();
-            if (clutchRerolls > 0) Lineage.MutationRerolls += clutchRerolls;
             Lineage.AwaitingEvolution = true;
             Lineage.PartsBoughtThisGeneration = "";
             Lineage.PendingOffer = RollMutationOffer();
@@ -549,13 +543,15 @@ namespace DragonflyHunter.Core
 
         /// <summary>
         /// Continue on the recap card: a dead lineage starts over, and a finished generation hatches the next one.
-        /// Species Select follows when the new juvenile's lineage still needs a species.
+        /// Either way Species Select and its hatch page open over the new juvenile, focused on the species just played: it is
+        /// the only place to wear a morph this life unlocked.
         /// </summary>
         public void ContinueFromRecap()
         {
             if (IsTransitioning || !Screens.ContinueRecap()) return;
             bool lineageEnded = save.Recap.LineageEnded;
             save.Recap.Pending = false;
+            speciesPickOwed = true;
             Persist();
             if (lineageEnded || !GenerationComplete)
             {
@@ -600,21 +596,6 @@ namespace DragonflyHunter.Core
             Persist();
         }
 
-        public bool CanRerollMutations =>
-            GenerationComplete && Lineage.PendingOffer.Count > 0 && RerollWouldChange
-            && (Lineage.MutationRerolls > 0 || Lineage.EvolutionPoints >= RerollEpCost);
-
-        /// <summary>Spend a clutch reroll, or EP, to replace the current 1-of-3. Owned and still-locked rare mutations stay out of the pool.</summary>
-        public bool TryRerollMutations()
-        {
-            if (!CanRerollMutations) return false;
-            if (Lineage.MutationRerolls > 0) Lineage.MutationRerolls--;
-            else Lineage.EvolutionPoints -= RerollEpCost;
-            Lineage.PendingOffer = RollMutationOffer();
-            Persist();
-            return true;
-        }
-
         // ---------- Rare prey ----------
 
         /// <summary>The local player caught a rare prey, by name. The run screens draw the callout.</summary>
@@ -635,16 +616,6 @@ namespace DragonflyHunter.Core
                 MutationId = mutation,
                 PartsBought = Lineage.PartsBoughtThisGeneration,
             });
-        }
-
-        private bool RerollWouldChange => CountUnownedMutations() > Lineage.PendingOffer.Count;
-
-        private int CountUnownedMutations()
-        {
-            int count = 0;
-            for (int i = 0; i < EvolutionCatalog.Mutations.Length; i++)
-                if (IsInMutationPool(EvolutionCatalog.Mutations[i].Id)) count++;
-            return count;
         }
 
         private void ScrubOwnedFromOffer()

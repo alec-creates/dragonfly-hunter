@@ -8,14 +8,14 @@ namespace DragonflyHunter.Networking
 {
     /// <summary>
     /// Spawns a player's shared bug only when the player asks, instead of NGO's automatic player prefab.
-    /// Connection approval admits up to <see cref="MarshSessionConfig.MaxPlayers"/> players on the host's game
-    /// version (sent as the connection payload) and never creates a player object. In the live marsh a new life
+    /// Connection approval admits up to <see cref="MarshSessionConfig.MaxPlayers"/> players on the host's
+    /// <see cref="NetworkBuild"/> (sent as the connection payload) and never creates a player object. In the live marsh a new life
     /// starts as a local juvenile, so a client asks for its adult when it molts (at its emergence point) and asks
-    /// for it to be removed when its next life starts. Every juvenile is seen by the others (<see cref="JuvenileCatalog"/>:
-    /// the dragonfly nymph, the moth larva and the mantis nymph), so a new life asks for its shared copy, a
+    /// for it to be removed when its next life starts. Every juvenile is seen by the others (<see cref="JuvenileCatalog"/>), so a new life asks for its shared copy, a
     /// <see cref="NetworkJuvenile"/> stamped with the species, as the player object until the molt replaces it. All of these go through one
     /// named message to the host, which owns every spawn; <see cref="PrefabFor"/> picks the body. A request names the species
     /// and nothing about its looks or stats: every marsh bug is its species' own model with its default parts.
+    /// The host refuses a species players cannot pick (<see cref="SpeciesCatalog.IsSelectable"/>), whatever a client asks for.
     /// Plain C#: the connect panel owns one.
     /// </summary>
     public sealed class MarshPlayerSpawner
@@ -29,7 +29,7 @@ namespace DragonflyHunter.Networking
         private readonly GameObject mothPrefab;
         private GameObject mantisPrefab;
         private GameObject juvenilePrefab;
-        private readonly string version;
+        private readonly string buildTag;
         private bool handlerRegistered;
 
         public MarshPlayerSpawner(NetworkManager manager, GameObject mothPrefab = null)
@@ -40,20 +40,20 @@ namespace DragonflyHunter.Networking
             // as a network prefab; approval below stops NGO from spawning it automatically.
             dragonflyPrefab = manager.NetworkConfig.PlayerPrefab;
             manager.NetworkConfig.ConnectionApproval = true;
-            // Quick Play and the browser already skip other versions; this also covers join codes.
-            version = Application.version;
-            manager.NetworkConfig.ConnectionData = Encoding.UTF8.GetBytes(version);
+            // Quick Play and the browser already skip other builds; this also covers join codes.
+            buildTag = NetworkBuild.LocalTag;
+            manager.NetworkConfig.ConnectionData = Encoding.UTF8.GetBytes(buildTag);
             manager.ConnectionApprovalCallback = Approve;
             manager.OnServerStarted += RegisterHandler;
             manager.OnServerStopped += UnregisterHandler;
         }
 
-        /// <summary>True for species whose adult has a shared marsh body: the Dragonfly, the Moth and the Praying Mantis.</summary>
-        public bool IsPlayable(SpeciesId species) => PrefabFor(species, LifeStageId.Adult) != null;
+        /// <summary>True for species a player can bring into the marsh: one they can pick, whose adult has a shared body.</summary>
+        public bool IsPlayable(SpeciesId species) => SpeciesCatalog.IsSelectable(species) && PrefabFor(species, LifeStageId.Adult) != null;
 
-        /// <summary>True when other players see this species' juvenile, so it gets a shared body too (every juvenile).</summary>
+        /// <summary>True when other players see this species' juvenile, so it gets a shared body too (every species a player can pick).</summary>
         public bool HasSharedJuvenile(SpeciesId species) =>
-            JuvenileCatalog.IsSharedOnline(species) && PrefabFor(species, JuvenileCatalog.Get(species).Stage) != null;
+            SpeciesCatalog.IsSelectable(species) && JuvenileCatalog.IsSharedOnline(species) && PrefabFor(species, JuvenileCatalog.Get(species).Stage) != null;
 
         /// <summary>True once this machine's player bug is in the marsh.</summary>
         public bool HasLocalBug => LocalBugId != ulong.MaxValue;
@@ -185,11 +185,11 @@ namespace DragonflyHunter.Networking
         private void Approve(NetworkManager.ConnectionApprovalRequest request, NetworkManager.ConnectionApprovalResponse response)
         {
             response.CreatePlayerObject = false;
-            string theirs = request.Payload != null && request.Payload.Length > 0 ? Encoding.UTF8.GetString(request.Payload) : "unknown";
-            if (theirs != version)
+            string theirs = request.Payload != null && request.Payload.Length > 0 ? Encoding.UTF8.GetString(request.Payload) : "";
+            if (!NetworkBuild.Matches(buildTag, theirs))
             {
                 response.Approved = false;
-                response.Reason = "This marsh runs game version " + version + " and you have " + theirs + ". Update to join.";
+                response.Reason = NetworkBuild.RefusalReason("marsh", buildTag, theirs);
                 return;
             }
             bool room = manager.ConnectedClientsIds.Count < MarshSessionConfig.MaxPlayers;
@@ -224,9 +224,19 @@ namespace DragonflyHunter.Networking
 
         private void Handle(ulong clientId, int request, LifeStageId stage, Vector3 position, float yaw, int lineage, int quirk)
         {
-            if (request == RemoveRequest) Remove(clientId);
-            else if (stage == LifeStageId.Adult) Spawn(clientId, (SpeciesId)request, position, yaw, lineage, quirk);
-            else SpawnJuvenile(clientId, (SpeciesId)request, stage, position, yaw);
+            if (request == RemoveRequest)
+            {
+                Remove(clientId);
+                return;
+            }
+            var species = (SpeciesId)request;
+            if (!SpeciesCatalog.IsSelectable(species))
+            {
+                Debug.LogWarning("Dragonfly Hunter: refused client " + clientId + "'s request to spawn species " + request + ".");
+                return;
+            }
+            if (stage == LifeStageId.Adult) Spawn(clientId, species, position, yaw, lineage, quirk);
+            else SpawnJuvenile(clientId, species, stage, position, yaw);
         }
 
         /// <summary>Host only: the player's shared bug goes away while their next juvenile grows.</summary>
