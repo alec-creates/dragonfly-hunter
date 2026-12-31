@@ -74,7 +74,7 @@ namespace DragonflyHunter.Adult
             if (IsFocused && assist != null)
             {
                 assist.SetFocusSpeed(controller.InterceptDashSpeed);
-                assist.FocusReady = stamina.CanAffordIntercept && controller.InInterceptReach(assist.InterceptPoint);
+                assist.Verdict = Judge();
             }
         }
 
@@ -83,9 +83,13 @@ namespace DragonflyHunter.Adult
             if (assist == null) assist = GetComponent<InterceptAssist>();
             if (assist == null || !assist.isActiveAndEnabled) return;
             IsFocused = true;
-            assist.FocusReady = stamina.CanAffordIntercept;
             assist.BeginFocus(controller.InterceptDashSpeed);
+            assist.Verdict = Judge();
         }
+
+        private InterceptVerdict Judge() =>
+            InterceptLock.Judge(assist.TryGetFocusPoint(out Vector3 point) && controller.InInterceptReach(point),
+                                stamina.CanAffordIntercept);
 
         private void Strike()
         {
