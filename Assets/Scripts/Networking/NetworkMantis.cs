@@ -69,6 +69,8 @@ namespace DragonflyHunter.Networking
         public MantisGrabber Grabber => grabber;
         /// <summary>The stalk key is held: the body goes low, on every machine.</summary>
         public bool IsLow => IsOwner ? controller.LocalIntent.StalkHeld : sharedStalk.Value;
+        /// <summary>The glide key is held, on every machine.</summary>
+        public bool HoldsGlide => IsOwner ? controller.LocalIntent.GlideHeld : sharedGlide.Value;
         public VisibilityFactors SightFactors => grabber != null ? grabber.SightFactors : VisibilityFactors.Open;
 
         private static bool LocalHuntable
@@ -127,6 +129,14 @@ namespace DragonflyHunter.Networking
             if (GameSession.Exists && GameSession.Instance.InArena) stageWait.Skip();
             ShowSharedLook();
             ShowPuppet();
+        }
+
+        /// <summary>This machine just joined: the mantises already here molted long ago, so their wings are open.</summary>
+        protected override void OnNetworkSessionSynchronized()
+        {
+            wasShown = true;
+            if (animator != null) animator.Unfurl(0f);
+            base.OnNetworkSessionSynchronized();
         }
 
         public override void OnNetworkDespawn()

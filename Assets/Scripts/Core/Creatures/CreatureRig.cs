@@ -8,7 +8,7 @@ namespace DragonflyHunter.Core
     /// remembers how they rest and moves them together as one body, so the Model's own transform stays free for what already
     /// owns it (the flight controller's bank, which is networked, the mantis's tell, and growth's scale).
     /// Each frame: <see cref="Begin"/>, set the body and turn pieces, then <see cref="Commit"/>. Everything is in the
-    /// model's space. It never touches a piece's scale.
+    /// model's space. A piece's scale is only touched once <see cref="Grow"/> is used on it: the wing beat owns the wings'.
     /// </summary>
     public sealed class CreatureRig
     {
@@ -17,9 +17,12 @@ namespace DragonflyHunter.Core
             public Transform Transform;
             public Vector3 RestPosition;
             public Quaternion RestRotation;
+            public Vector3 RestScale;
             public Vector3 Position;
             public Quaternion Rotation;
+            public float Growth;
             public bool KeepsRotation;
+            public bool Grows;
         }
 
         private readonly Transform root;
@@ -52,7 +55,7 @@ namespace DragonflyHunter.Core
             {
                 Transform child = root.GetChild(i);
                 if (IndexOf(child) >= 0) continue;
-                pieces.Add(new Piece { Transform = child, RestPosition = child.localPosition, RestRotation = child.localRotation });
+                pieces.Add(new Piece { Transform = child, RestPosition = child.localPosition, RestRotation = child.localRotation, RestScale = child.localScale });
                 added = true;
             }
             for (int i = pieces.Count - 1; i >= 0; i--)
@@ -91,6 +94,8 @@ namespace DragonflyHunter.Core
         public Transform PieceAt(int index) => pieces[index].Transform;
         public Vector3 RestPosition(int index) => index >= 0 ? pieces[index].RestPosition : Vector3.zero;
 
+        public Quaternion RestRotation(int index) => index >= 0 ? pieces[index].RestRotation : Quaternion.identity;
+
         /// <summary>Someone else turns this piece (the wing beat, the tell's forelegs): only its position follows the body.</summary>
         public void KeepRotation(int index)
         {
@@ -118,6 +123,7 @@ namespace DragonflyHunter.Core
                 Piece piece = pieces[i];
                 piece.Position = piece.RestPosition;
                 piece.Rotation = piece.RestRotation;
+                piece.Growth = 1f;
                 pieces[i] = piece;
             }
         }
@@ -138,6 +144,17 @@ namespace DragonflyHunter.Core
             for (int i = 0; i < group.Count; i++) Turn(group[i], pivot, rotation);
         }
 
+        /// <summary>Makes a piece larger or smaller about <paramref name="pivot"/>: the give of a leg that has no knee.</summary>
+        public void Grow(int index, Vector3 pivot, float factor)
+        {
+            if (index < 0) return;
+            Piece piece = pieces[index];
+            piece.Position = pivot + (piece.Position - pivot) * factor;
+            piece.Growth *= factor;
+            piece.Grows = true;
+            pieces[index] = piece;
+        }
+
         public void Move(int index, Vector3 offset)
         {
             if (index < 0) return;
@@ -154,6 +171,7 @@ namespace DragonflyHunter.Core
                 if (piece.Transform == null) continue;
                 piece.Transform.localPosition = BodyOffset + BodyRotation * Vector3.Scale(piece.Position, BodyStretch);
                 if (!piece.KeepsRotation) piece.Transform.localRotation = BodyRotation * piece.Rotation;
+                if (piece.Grows) piece.Transform.localScale = piece.RestScale * piece.Growth;
             }
         }
 

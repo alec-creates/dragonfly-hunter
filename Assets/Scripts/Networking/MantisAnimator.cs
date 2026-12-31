@@ -36,6 +36,9 @@ namespace DragonflyHunter.Networking
         /// <summary>Metres from the body's centre to its feet: how far they walk as it turns on the spot.</summary>
         private const float TurnRadius = 0.35f;
         private const float StepLift = 0.13f;
+        // How far a leg gives to keep its foot planted. It has no knee to bend.
+        private const float MinLegLength = 0.7f;
+        private const float MaxLegLength = 1.25f;
         private const float WalkBob = 0.012f;
         private const float WalkRoll = 2.5f;
 
@@ -55,6 +58,9 @@ namespace DragonflyHunter.Networking
         // A waiting mantis is hiding: its head creeps round, so it is no easier to spot than its body.
         private const float StillHeadRate = 40f;
         private const float MovingHeadRate = 260f;
+
+        /// <summary>From the middle of an antenna to where it joins the head.</summary>
+        private static readonly Vector3 AntennaRoot = new Vector3(0f, 0f, -0.11f);
 
         private const float CrouchDrop = 0.1f;
         private const float WingShiver = 0.3f;
@@ -186,9 +192,10 @@ namespace DragonflyHunter.Networking
 
         private void LateUpdate()
         {
+            // Every frame, even when the pose is skipped: a gap in the samples would read as a leap.
+            motion.Sample(transform.position, transform.eulerAngles.y, Time.deltaTime);
             if (!lod.Tick(transform.position, Time.deltaTime, out float step)) return;
             if (rig.Refresh()) FindPieces();
-            motion.Sample(transform.position, transform.eulerAngles.y, step);
             clock += step;
 
             bool grounded = TickLeap(step);
@@ -212,7 +219,7 @@ namespace DragonflyHunter.Networking
 
             float open = leap.Extend * presence;
             wings.Drive(new WingPose { FrequencyScale = 1f, AmplitudeScale = WingShiver, Raise = 22f * open, Sweep = -45f * open },
-                rig.BodyRotation, step);
+                rig.BodyRotation);
             float breath = Mathf.Sin(clock * BreathHertz * Mathf.PI * 2f);
             // Read by the tell next frame. Curled in, not cocked: cocked forelegs mean a strike.
             idle.Offer(rig.BodyRotation * Quaternion.Euler(breath * ForelegBreath + 30f * curl, 0f, 0f));
@@ -224,7 +231,7 @@ namespace DragonflyHunter.Networking
             if (mantis == null) return true; // An NPC mantis never leaps.
             MantisController body = mantis.Controller;
             bool pouncing = body.IsPouncing;
-            flight.Tick(pouncing, body.Velocity.y, step);
+            flight.Tick(pouncing, mantis.HoldsGlide, body.Velocity.y, step);
             bool airborne = body.Simulates ? body.Locomotion.IsAirborne : flight.IsAirborne;
             leap.Tick(pouncing, airborne, step);
             return !airborne;
@@ -267,7 +274,10 @@ namespace DragonflyHunter.Networking
         {
             if (headPiece < 0) return;
             for (int i = 0; i < antennae.Count; i++)
-                rig.Turn(antennae[i], rig.RestPosition(antennae[i]), Quaternion.Euler(fidget.Flick(i) * presence, 0f, 0f));
+            {
+                Vector3 root = rig.RestPosition(antennae[i]) + rig.RestRotation(antennae[i]) * AntennaRoot;
+                rig.Turn(antennae[i], root, Quaternion.Euler(fidget.Flick(i) * presence, 0f, 0f));
+            }
 
             float alive = presence * (1f - curl);
             Quaternion look = Quaternion.Euler(gaze.Pitch * alive, gaze.Yaw * alive, 0f)
@@ -285,12 +295,13 @@ namespace DragonflyHunter.Networking
         }
 
         /// <summary>
-        /// Swings the leg about its hip so it points at where its foot should be. The foot is placed on the ground under the
-        /// body's root, so it stays put while the body above it rocks, crouches or lies low.
+        /// Swings the leg about its hip and lets it give in length, so its foot is where it should be: on the ground the
+        /// body's root stands on, not where the leg happens to end in the pitched model. It stays put while the body above it rocks, crouches or lies low.
         /// </summary>
         private void PoseLeg(in Leg leg)
         {
             Vector3 foot = restPosition + restRotation * (leg.Foot * scale);
+            foot.y = 0f;
             float phase = gait.LegPhase(leg.Row, leg.IsLeft);
             if (stepping > 0f)
             {
@@ -309,6 +320,8 @@ namespace DragonflyHunter.Networking
 
             Quaternion aim = Quaternion.FromToRotation(leg.Foot - leg.Hip, target - hip);
             aim = Quaternion.Slerp(Quaternion.identity, aim, presence);
+            float length = (target - hip).magnitude / Mathf.Max(0.01f, (leg.Foot - leg.Hip).magnitude);
+            rig.Grow(leg.Index, leg.Hip, Mathf.Lerp(1f, Mathf.Clamp(length, MinLegLength, MaxLegLength), presence));
             // The rig turns the leg with the body afterwards: take that out first, since the foot does not follow it.
             rig.Turn(leg.Index, leg.Hip, Quaternion.Inverse(rig.BodyRotation) * aim);
         }

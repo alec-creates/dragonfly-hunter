@@ -299,6 +299,15 @@ namespace DragonflyHunter.Networking
             ShowPuppet();
         }
 
+        /// <summary>This machine just joined: the dragonflies already here molted long ago, so their wings are open.</summary>
+        protected override void OnNetworkSessionSynchronized()
+        {
+            hasEmerged = true;
+            WingFlap wings = WingFlap.Ensure(model);
+            if (wings != null) wings.Unfurl(0f);
+            base.OnNetworkSessionSynchronized();
+        }
+
         private void ShowPuppet()
         {
             bool visible = sharedState.Value != PlayState.Down && !stageWait.IsWaiting;

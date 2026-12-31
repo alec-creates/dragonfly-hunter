@@ -39,9 +39,22 @@ namespace DragonflyHunter.Tests.EditMode
             Assert.AreEqual(0f, leap.Extend, 1e-4f);
         }
 
+        [TestCase(-3f, false, false, TestName = "AMantisThatLandsRunningDownhillHasLanded")]
+        [TestCase(3f, false, false, TestName = "AMantisThatLandsRunningUphillHasLanded")]
+        [TestCase(-2f, true, true, TestName = "AGlidingMantisIsStillInTheAir")]
+        public void ASteadyClimbOrSinkAfterTheFallIsOnlyFlightInAGlide(float climb, bool gliding, bool airborne)
+        {
+            const float Dt = 1f / 60f;
+            var flight = new MantisFlightGuess();
+            for (float up = 8f; up > -8f; up -= 26f * Dt) flight.Tick(true, false, up, Dt);
+            Assert.IsTrue(flight.IsAirborne);
+            for (float t = 0f; t < 0.5f; t += Dt) flight.Tick(false, gliding, climb, Dt);
+            Assert.AreEqual(airborne, flight.IsAirborne);
+        }
+
         private static void Step(MantisFlightGuess flight, MantisLeap leap, bool pouncing, float climb, float deltaTime)
         {
-            flight.Tick(pouncing, climb, deltaTime);
+            flight.Tick(pouncing, false, climb, deltaTime);
             leap.Tick(pouncing, flight.IsAirborne, deltaTime);
         }
     }
