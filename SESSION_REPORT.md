@@ -20,6 +20,7 @@ Dragonfly Hunter is now a focused insect survival game built around the dragonfl
 | Before | 1193 of 1193 | 0 errors, 2 old CS0618 warnings |
 | After the cut | 1000 of 1000 | same |
 | After the main pass | 1144 of 1144 | same |
+| Final, everything included | 1171 of 1171 | same |
 
 From 31 December the pass uses lean testing, as Alec asked: only the tests for changed code while working, the `Smoke` category (38 tests, a few seconds) before each merge, and the full suite once at the end. The rule is in `AGENTS.md` section 9.
 
@@ -51,7 +52,7 @@ Every pass was reviewed separately before it landed, and review findings were fi
 
 **Scenes and prefabs.** No scene changed. `NpcDragonfly`, `NpcMantis` and `NpcMoth` each lost one component whose script was cut (`NpcPartLooks`).
 
-**Wild mantises.** They now rear up for 0.35 s before they strike, and a dash slips it. They leave a dragonfly alone for 0.6 s after it lands, and they keep their cover while creeping. They now creep close enough to strike a resting bug; before, they stopped 1 m too far away and never struck.
+**Wild mantises.** They now rear up for 0.35 s before they strike, and a dash slips it. They leave a dragonfly alone for 0.6 s after it lands, and they keep their cover while creeping. They now creep close enough to strike a resting bug; before, they stopped 1 m too far away and never struck. They stay out of the water.
 
 **Online.** Other players now see your real size and morph, also when they join late. `NetworkBuild.ProtocolRevision` is new and now 4. It keeps older builds out of a marsh they would misread. When two players reach the same fly together, only the first one the host hears from is fed; the other sees "Missed". The host also checks that the catcher is alive and near the fly. A mantis cannot grab a bug that another mantis holds.
 
