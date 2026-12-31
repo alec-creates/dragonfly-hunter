@@ -36,7 +36,7 @@ namespace DragonflyHunter.Tests.EditMode
             Assert.IsNotNull(result.Data);
             Assert.AreEqual(1, result.Data.Lineage.Generation);
             Assert.IsFalse(result.Data.Lineage.AwaitingEvolution);
-            Assert.AreEqual(0, result.Data.GeneticMemory);
+            Assert.AreEqual(0, result.Data.BestGeneration);
             Assert.AreEqual(SaveSystem.CurrentVersion, result.Data.Version);
             Assert.IsNotEmpty(result.Detail);
         }
@@ -53,28 +53,17 @@ namespace DragonflyHunter.Tests.EditMode
             Assert.AreEqual(1, data.Lineage.Generation);
             Assert.IsFalse(data.Lineage.AwaitingEvolution);
             Assert.IsFalse(data.Lineage.SpeciesChosen);
-            Assert.AreEqual(30, data.Lineage.EvolutionPoints);
             Assert.Greater(data.Lineage.LineageId, 0);
             Assert.AreNotEqual(77, data.Lineage.LineageId);
             Assert.IsFalse(data.Recap.Pending);
-            Assert.AreEqual(30, data.GeneticMemory);
             Assert.AreEqual(6, data.BestGeneration);
             CollectionAssert.AreEqual(new[] { "old-gene" }, data.UnlockedGenes);
         }
 
         [Test]
-        public void AnOldSave_StartingBonusIsCapped()
-        {
-            SaveLoadResult result = SaveSystem.Parse(OldSave.Replace("\"GeneticMemory\":30", "\"GeneticMemory\":900"));
-
-            Assert.AreEqual(GameSession.MaxStartingBonus, result.Data.Lineage.EvolutionPoints);
-            Assert.AreEqual(900, result.Data.GeneticMemory);
-        }
-
-        [Test]
         public void ACurrentSaveWithAPendingRecap_LoadsAsWrittenAndKeepsTheRecap()
         {
-            var written = new SaveData { Version = SaveSystem.CurrentVersion, GeneticMemory = 12 };
+            var written = new SaveData { Version = SaveSystem.CurrentVersion, BestGeneration = 12 };
             written.Lineage.Generation = 3;
             written.Lineage.LineageId = 41;
             written.Recap = new LifeRecap { Pending = true, LineageEnded = true, Generation = 3, SecondsAlive = 130, Hunts = 4, Cause = "Eaten by a fish" };
@@ -85,7 +74,7 @@ namespace DragonflyHunter.Tests.EditMode
             Assert.AreEqual(SaveSystem.CurrentVersion, result.FoundVersion);
             Assert.AreEqual(3, result.Data.Lineage.Generation);
             Assert.AreEqual(41, result.Data.Lineage.LineageId);
-            Assert.AreEqual(12, result.Data.GeneticMemory);
+            Assert.AreEqual(12, result.Data.BestGeneration);
             LifeRecap recap = result.Data.Recap;
             Assert.IsTrue(recap.Pending);
             Assert.IsTrue(recap.LineageEnded);
@@ -152,13 +141,13 @@ namespace DragonflyHunter.Tests.EditMode
         [Test, Category("Smoke")]
         public void ANewerSave_IsUnsupported_AndStartsFresh()
         {
-            var written = new SaveData { Version = 99, GeneticMemory = 500 };
+            var written = new SaveData { Version = 99, BestGeneration = 500 };
 
             SaveLoadResult result = SaveSystem.Parse(JsonUtility.ToJson(written));
 
             Assert.AreEqual(SaveLoadStatus.Unsupported, result.Status);
             Assert.AreEqual(99, result.FoundVersion);
-            Assert.AreEqual(0, result.Data.GeneticMemory);
+            Assert.AreEqual(0, result.Data.BestGeneration);
             Assert.AreEqual(1, result.Data.Lineage.Generation);
             Assert.AreEqual(SaveSystem.CurrentVersion, result.Data.Version);
         }

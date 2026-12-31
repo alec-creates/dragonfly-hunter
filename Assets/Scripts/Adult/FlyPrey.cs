@@ -19,9 +19,6 @@ namespace DragonflyHunter.Adult
     /// </summary>
     public class FlyPrey : NetworkBehaviour, ICatchablePrey
     {
-        [Header("Reward")]
-        [SerializeField] private int evolutionPoints = 5;
-
         [Header("Flight")]
         [SerializeField] private float speed = 5.5f;
         [SerializeField] private float turnRate = 6f;
@@ -50,7 +47,6 @@ namespace DragonflyHunter.Adult
         private static void ResetStatics() => active.Clear();
 
         public Vector3 Velocity { get; private set; }
-        public int EvolutionPoints => Mathf.RoundToInt(evolutionPoints * Traits.Get(Stat.EvolutionPointsPerCatch));
         public bool UsesCustomMovement => useCustomMovement;
         public Vector3 AreaCentre => areaCentre;
         public Vector3 AreaHalfSize => areaHalfSize;
@@ -270,12 +266,9 @@ namespace DragonflyHunter.Adult
 
         private void Pay(DragonflyCatcher catcher, bool onIntercept)
         {
-            if (RunState.Instance != null)
-            {
-                // The life can end while the host's answer is on its way, by death or by laying eggs: its recap is written.
-                if (RunState.Instance.IsDead || (GameSession.Exists && GameSession.Instance.GenerationComplete)) return;
-                RunState.Instance.AddCatch(EvolutionPoints, 0f);
-            }
+            // The life can end while the host's answer is on its way, by death or by laying eggs: its recap is written.
+            if (RunState.Instance != null
+                && (RunState.Instance.IsDead || (GameSession.Exists && GameSession.Instance.GenerationComplete))) return;
             if (rareGene != null) rareGene.NotifyCaught();
             catcher.TakeCredit(new FlyCatch(onIntercept, IsRare));
         }

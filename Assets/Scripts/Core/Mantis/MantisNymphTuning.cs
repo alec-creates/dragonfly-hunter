@@ -11,7 +11,7 @@ namespace DragonflyHunter.Core
     {
         public static readonly MantisNymphTuning Default = new MantisNymphTuning(
             windUpSeconds: 0.12f, cooldownSeconds: 0.9f, reach: 0.8f, coneDot: 0.3f,
-            ambushReachScale: 1.35f, ambushCooldownScale: 0.5f, ambushBonusEp: 3,
+            ambushReachScale: 1.35f, ambushCooldownScale: 0.5f,
             reedCamouflage: 0.6f, preyNoticeRange: 2.5f, camouflage: MantisCamouflageTuning.Default,
             verticalReach: 0.6f, hiddenPreyScatter: 0.5f);
 
@@ -27,8 +27,6 @@ namespace DragonflyHunter.Core
         public readonly float AmbushReachScale;
         /// <summary>A grab from full camouflage recovers this much faster.</summary>
         public readonly float AmbushCooldownScale;
-        /// <summary>Extra Evolution Points for a catch made from full camouflage.</summary>
-        public readonly int AmbushBonusEp;
         /// <summary>Camouflage multiplier while inside the reeds (1 in the open), before stillness. 0 to 1.</summary>
         public readonly float ReedCamouflage;
         /// <summary>Metres at which small prey notices a nymph in plain sight and scatters.</summary>
@@ -44,7 +42,7 @@ namespace DragonflyHunter.Core
         public readonly float HiddenPreyScatter;
 
         public MantisNymphTuning(float windUpSeconds, float cooldownSeconds, float reach, float coneDot,
-            float ambushReachScale, float ambushCooldownScale, int ambushBonusEp, float reedCamouflage,
+            float ambushReachScale, float ambushCooldownScale, float reedCamouflage,
             float preyNoticeRange, MantisCamouflageTuning camouflage, float verticalReach = 0.6f, float hiddenPreyScatter = 0.5f)
         {
             WindUpSeconds = MantisMath.AtLeast(windUpSeconds, 0f);
@@ -53,7 +51,6 @@ namespace DragonflyHunter.Core
             ConeDot = float.IsNaN(coneDot) ? 0f : Mathf.Clamp(coneDot, -1f, 1f);
             AmbushReachScale = MantisMath.AtLeast(ambushReachScale, 1f);
             AmbushCooldownScale = MantisMath.Clamp01(ambushCooldownScale);
-            AmbushBonusEp = ambushBonusEp < 0 ? 0 : ambushBonusEp;
             ReedCamouflage = MantisMath.Clamp01(reedCamouflage);
             PreyNoticeRange = MantisMath.AtLeast(preyNoticeRange, 0f);
             Camouflage = camouflage;

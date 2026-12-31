@@ -4,7 +4,7 @@ using UnityEngine;
 namespace DragonflyHunter.Core
 {
     /// <summary>
-    /// Holds the state of the current run: evolution points, growth, and whether the player is alive.
+    /// Holds the state of the current run: growth, and whether the player is alive.
     /// One instance per scene. Other scripts read it through <see cref="Instance"/> and listen to its events.
     /// Threat intensity and one-shot feedback beats travel through here too, so presentation can listen
     /// without a second singleton. Awake runs early so listeners can subscribe before the first FixedUpdate.
@@ -19,7 +19,6 @@ namespace DragonflyHunter.Core
         [Tooltip("Growth each tadpole gives. Quick Test Mode uses it to molt after a few catches.")]
         [SerializeField] private float growthPerTadpole = 10f;
 
-        public int EvolutionPoints { get; private set; }
         public float Growth { get; private set; }
         public float GrowthToMolt => QuickTest.Enabled ? growthPerTadpole * QuickTest.TadpolesToMolt : growthToMolt;
         public float GrowthNormalized => Mathf.Clamp01(Growth / GrowthToMolt);
@@ -57,7 +56,7 @@ namespace DragonflyHunter.Core
         private float predatorsStunnedUntil;
         private float huskBurstUntil;
 
-        /// <summary>Raised whenever EP or growth changes.</summary>
+        /// <summary>Raised whenever growth changes.</summary>
         public event Action Changed;
         /// <summary>Raised once, the moment growth first reaches the molt threshold.</summary>
         public event Action MoltReady;
@@ -86,9 +85,6 @@ namespace DragonflyHunter.Core
                 return;
             }
             Instance = this;
-
-            // Carry evolution points over from the previous phase or generation.
-            if (GameSession.Exists) EvolutionPoints = GameSession.Instance.EvolutionPoints;
             ShieldsLeft = Traits.ShieldsPerStage;
         }
 
@@ -98,24 +94,15 @@ namespace DragonflyHunter.Core
         }
 
         /// <summary>Called by prey when the player catches it.</summary>
-        public void AddCatch(int evolutionPoints, float growth)
+        public void AddCatch(float growth)
         {
             if (IsDead) return;
 
             bool wasReady = ReadyToMolt;
-            EvolutionPoints += evolutionPoints;
             Growth += growth;
             Changed?.Invoke();
 
             if (!wasReady && ReadyToMolt) MoltReady?.Invoke();
-        }
-
-        /// <summary>EP that does not move the growth bar (ambush bonus, clutch bonus).</summary>
-        public void AddEvolutionPoints(int points)
-        {
-            if (IsDead || points <= 0) return;
-            EvolutionPoints += points;
-            Changed?.Invoke();
         }
 
         /// <summary>
@@ -182,16 +169,12 @@ namespace DragonflyHunter.Core
             Died?.Invoke();
         }
 
-        /// <summary>
-        /// Starts a fresh life in the same scene: alive, no growth, shields refilled, and EP taken from the
-        /// lineage again (a new lineage's starting bonus, or what is left after evolution spending).
-        /// </summary>
+        /// <summary>Starts a fresh life in the same scene: alive, no growth, and shields refilled.</summary>
         public void BeginNewLife()
         {
             IsDead = false;
             DeathCause = null;
             Growth = 0f;
-            EvolutionPoints = GameSession.Exists ? GameSession.Instance.EvolutionPoints : 0;
             ShieldsLeft = Traits.ShieldsPerStage;
             invulnerableUntil = 0f;
             predatorsStunnedUntil = 0f;
@@ -203,12 +186,11 @@ namespace DragonflyHunter.Core
 
         /// <summary>
         /// Molting in the live marsh: the same life moves to its next stage. Growth starts over and shields refill,
-        /// as they did when the adult phase was its own scene; EP and everything else carry on.
+        /// as they did when the adult phase was its own scene; everything else carries on.
         /// </summary>
         public void BeginStage()
         {
             Growth = 0f;
-            EvolutionPoints = GameSession.Exists ? GameSession.Instance.EvolutionPoints : EvolutionPoints;
             ShieldsLeft = Traits.ShieldsPerStage;
             invulnerableUntil = 0f;
             predatorsStunnedUntil = 0f;

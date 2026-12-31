@@ -13,8 +13,6 @@ namespace DragonflyHunter.Core
     public class MothLife : MonoBehaviour
     {
         [SerializeField] private LiveMarsh liveMarsh;
-        [Tooltip("EP for each sip of nectar.")]
-        [SerializeField] private int nectarEvolutionPoints = 3;
 
         /// <summary>The current life's tracker. Replaced, never reset, when a new life starts.</summary>
         public MothLifeTracker Tracker { get; private set; } = new MothLifeTracker();
@@ -67,14 +65,12 @@ namespace DragonflyHunter.Core
             float before = Tracker.NectarCollected;
             Tracker.AddNectar(amount);
             if (Tracker.NectarCollected <= before) return;
-            if (RunState.Instance != null) RunState.Instance.AddEvolutionPoints(nectarEvolutionPoints);
             News(Tracker.ForageProgress >= 1f ? "Nectar full: find the host plant to lay eggs" : "Nectar " + Tracker.NectarCollected + "/" + MothRules.NectarToFinish);
         }
 
         public void DiscoverRareBloom()
         {
             if (!Tracker.TryDiscoverRareBloom()) return;
-            if (RunState.Instance != null) RunState.Instance.AddEvolutionPoints(nectarEvolutionPoints * 3);
             News("Milestone: rare bloom pollinated");
         }
 

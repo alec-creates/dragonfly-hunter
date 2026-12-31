@@ -23,7 +23,7 @@ namespace DragonflyHunter.Tests.EditMode
         [Test, Category("Smoke")]
         public void ALockedSave_IsNotCorrupt_AndIsNeverWrittenOver()
         {
-            SaveSystem.Save(new SaveData { GeneticMemory = 30 }, path);
+            SaveSystem.Save(new SaveData { BestGeneration = 30 }, path);
             string written = File.ReadAllText(path);
 
             SaveLoadResult locked;
@@ -35,7 +35,7 @@ namespace DragonflyHunter.Tests.EditMode
             Assert.AreEqual(written, File.ReadAllText(path));
             Assert.AreEqual(1, Directory.GetFiles(directory).Length);
             // The next launch can read it again.
-            Assert.AreEqual(30, SaveSystem.LoadWithReport(path, SaveFileBackup.TryCopyAside).Data.GeneticMemory);
+            Assert.AreEqual(30, SaveSystem.LoadWithReport(path, SaveFileBackup.TryCopyAside).Data.BestGeneration);
         }
 
         [TestCase(true)]
@@ -74,7 +74,6 @@ namespace DragonflyHunter.Tests.EditMode
             SaveLoadResult again = SaveSystem.LoadWithReport(path, SaveFileBackup.TryCopyAside);
             Assert.AreEqual(SaveLoadStatus.Loaded, again.Status);
             Assert.AreEqual(generation, again.Data.Lineage.Generation);
-            Assert.AreEqual(14, again.Data.GeneticMemory);
             Assert.AreEqual(7, again.Data.BestGeneration);
             if (version < SaveSystem.OldestKeptLineageVersion) return;
             Assert.AreEqual(88, again.Data.Lineage.LineageId);

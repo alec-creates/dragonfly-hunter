@@ -5,7 +5,7 @@ namespace DragonflyHunter.Core
     /// <summary>
     /// The mantis nymph's ambush hunt on the ground, as plain rules: hold still (in the reeds, best) until the shared
     /// <see cref="StillnessTracker"/> is full, then snap the forelegs shut on small prey in front of the head. A grab
-    /// from full camouflage is an ambush: it reaches further, recovers faster and pays bonus Evolution Points. Any grab
+    /// from full camouflage is an ambush: it reaches further and recovers faster. Any grab
     /// gives away the cover. Prey notices the nymph at <see cref="NoticeRange"/>, the usual <see cref="BugVisibility"/>
     /// rule (rain, reeds, stillness), so a frozen nymph lets prey wander into reach. A grown nymph molts only in the reeds.
     /// The controller that moves the nymph owns one and feeds it the speed each frame.
@@ -136,9 +136,6 @@ namespace DragonflyHunter.Core
         /// plain sight, easing down to <see cref="MantisNymphTuning.HiddenPreyScatter"/> as the camouflage fills.
         /// </summary>
         public float PreyScatter => Mathf.Lerp(1f, tuning.HiddenPreyScatter, stillness.Charge);
-
-        /// <summary>Evolution Points on top of the prey's own for a catch from this grab.</summary>
-        public int BonusEp => GrabIsAmbush ? tuning.AmbushBonusEp : 0;
 
         /// <summary>A grown nymph molts in the reeds, and not mid-grab.</summary>
         public bool CanMolt(bool grown) => grown && InReeds && !IsGrabbing;

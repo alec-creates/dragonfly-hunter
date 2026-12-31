@@ -90,17 +90,15 @@ namespace DragonflyHunter.Tests.EditMode
             Assert.IsTrue(hunt.TryStartGrab());
             Assert.IsTrue(hunt.GrabIsAmbush);
             Assert.AreEqual(T.Reach * T.AmbushReachScale, hunt.GrabReach, 1e-5f);
-            Assert.AreEqual(T.AmbushBonusEp, hunt.BonusEp);
         }
 
         [Test]
-        public void AGrabInTheOpenIsPlainAndPaysNoBonus()
+        public void AGrabInTheOpenIsPlain()
         {
             var hunt = new MantisNymphHunt();
             Assert.IsTrue(hunt.TryStartGrab());
             Assert.IsFalse(hunt.GrabIsAmbush);
             Assert.AreEqual(T.Reach, hunt.GrabReach, 1e-5f);
-            Assert.AreEqual(0, hunt.BonusEp);
         }
 
         [Test]
@@ -250,14 +248,13 @@ namespace DragonflyHunter.Tests.EditMode
             Assert.IsFalse(hunt.Tick(-1f, 0f, true));
             Assert.AreEqual(0f, hunt.Camouflage);
 
-            var odd = new MantisNymphTuning(float.NaN, -1f, float.NaN, 5f, 0.5f, 2f, -3, float.NaN, -2f, MantisCamouflageTuning.Default);
+            var odd = new MantisNymphTuning(float.NaN, -1f, float.NaN, 5f, 0.5f, 2f, float.NaN, -2f, MantisCamouflageTuning.Default);
             Assert.AreEqual(0f, odd.WindUpSeconds);
             Assert.AreEqual(0f, odd.CooldownSeconds);
             Assert.Greater(odd.Reach, 0f);
             Assert.AreEqual(1f, odd.ConeDot);
             Assert.AreEqual(1f, odd.AmbushReachScale);
             Assert.AreEqual(1f, odd.AmbushCooldownScale);
-            Assert.AreEqual(0, odd.AmbushBonusEp);
             Assert.AreEqual(0f, odd.PreyNoticeRange);
 
             var instant = new MantisNymphHunt(odd);

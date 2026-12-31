@@ -6,13 +6,12 @@ namespace DragonflyHunter.Nymph
 {
     /// <summary>
     /// Simple prey (tadpole). Wanders slowly, flees when the nymph gets close,
-    /// and gives evolution points and growth when caught.
+    /// and gives growth when caught.
     /// </summary>
     [RequireComponent(typeof(Rigidbody))]
     public class Prey : MonoBehaviour
     {
         [Header("Reward")]
-        [SerializeField] private int evolutionPoints = 5;
         [Tooltip("Worth against a standard food: 10 is one food, 14 is 1.4. Rare prey counts as at least two. JuvenilePacing sets how many fill the molt bar.")]
         [SerializeField] private float growth = 10f;
 
@@ -137,22 +136,19 @@ namespace DragonflyHunter.Nymph
             wanderTimer = wanderTurnInterval * UnityEngine.Random.Range(0.6f, 1.4f);
         }
 
-        /// <summary>Called by <see cref="NymphStrike"/> when the jaw hits this prey. Returns the EP awarded, including a rare-gene bonus.</summary>
-        public int GetCaught()
+        /// <summary>Called by <see cref="NymphStrike"/> when the jaw hits this prey.</summary>
+        public void GetCaught()
         {
-            int ep = 0;
             if (RunState.Instance != null)
             {
-                ep = Mathf.RoundToInt(evolutionPoints * Traits.Get(Stat.EvolutionPointsPerCatch));
                 RunState run = RunState.Instance;
                 float worth = rareGene != null ? RareCatchBonus.JuvenileGrowth(growth) : growth;
-                run.AddCatch(ep, JuvenilePacing.GrowthForCatch(run.GrowthPerFood, worth) * Traits.Get(Stat.NymphGrowthPerCatch));
+                run.AddCatch(JuvenilePacing.GrowthForCatch(run.GrowthPerFood, worth) * Traits.Get(Stat.NymphGrowthPerCatch));
             }
 
-            if (rareGene != null) ep += rareGene.NotifyCaught();
+            if (rareGene != null) rareGene.NotifyCaught();
             Caught?.Invoke(this);
             Destroy(gameObject);
-            return ep;
         }
     }
 }

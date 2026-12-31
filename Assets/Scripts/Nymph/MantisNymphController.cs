@@ -191,8 +191,7 @@ namespace DragonflyHunter.Nymph
             if (run != null) run.RaiseFeedback(ThreatBeat.PreyCatch);
             AnyPreyCaught?.Invoke(transform, best.transform.position);
             best.GetCaught();
-            if (run == null || run.IsDead || hunt.BonusEp <= 0) return;
-            run.AddEvolutionPoints(hunt.BonusEp);
+            if (run == null || run.IsDead || !hunt.GrabIsAmbush) return;
             run.RaiseFeedback(ThreatBeat.ReedAmbush);
         }
 

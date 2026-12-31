@@ -1,6 +1,6 @@
 namespace DragonflyHunter.Core
 {
-    /// <summary>What a rare catch is worth, and who gets paid for it. <see cref="RarePreyGene"/> keeps the flag.</summary>
+    /// <summary>What a rare catch is worth, and which catch of it counts. <see cref="RarePreyGene"/> keeps the flag.</summary>
     public static class RareCatchBonus
     {
         /// <summary>One rare catch fills a stomach, or a juvenile's molt bar, like this many ordinary ones.</summary>
@@ -17,14 +17,14 @@ namespace DragonflyHunter.Core
         }
 
         /// <summary>
-        /// Uses up this prey's one bonus and returns the EP to pay: <paramref name="bonusEp"/> the first time for a living
-        /// catcher, otherwise 0. A dead catcher uses it up too.
+        /// Uses up this prey's one rare catch. True the first time for a living catcher, otherwise false. A dead catcher
+        /// uses it up too.
         /// </summary>
-        public static int Claim(ref bool consumed, bool catcherAlive, int bonusEp)
+        public static bool Claim(ref bool consumed, bool catcherAlive)
         {
-            if (consumed) return 0;
+            if (consumed) return false;
             consumed = true;
-            return catcherAlive && bonusEp > 0 ? bonusEp : 0;
+            return catcherAlive;
         }
     }
 }

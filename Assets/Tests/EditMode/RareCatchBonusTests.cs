@@ -6,13 +6,13 @@ namespace DragonflyHunter.Tests.EditMode
     public class RareCatchBonusTests
     {
         [Test]
-        public void TheBonus_IsPaidOnce()
+        public void ARareCatch_CountsOnce()
         {
             bool consumed = false;
 
-            Assert.AreEqual(8, RareCatchBonus.Claim(ref consumed, true, 8));
+            Assert.IsTrue(RareCatchBonus.Claim(ref consumed, true));
             Assert.IsTrue(consumed);
-            Assert.AreEqual(0, RareCatchBonus.Claim(ref consumed, true, 8), "A second call on the same prey pays nothing.");
+            Assert.IsFalse(RareCatchBonus.Claim(ref consumed, true), "A second call on the same prey does nothing.");
         }
 
         [Test]
@@ -29,16 +29,8 @@ namespace DragonflyHunter.Tests.EditMode
         {
             bool consumed = false;
 
-            Assert.AreEqual(0, RareCatchBonus.Claim(ref consumed, false, 8));
-            Assert.AreEqual(0, RareCatchBonus.Claim(ref consumed, true, 8), "The prey is already spent.");
-        }
-
-        [Test]
-        public void ANegativeBonus_NeverTakesPoints()
-        {
-            bool consumed = false;
-
-            Assert.AreEqual(0, RareCatchBonus.Claim(ref consumed, true, -5));
+            Assert.IsFalse(RareCatchBonus.Claim(ref consumed, false));
+            Assert.IsFalse(RareCatchBonus.Claim(ref consumed, true), "The prey is already spent.");
         }
     }
 }

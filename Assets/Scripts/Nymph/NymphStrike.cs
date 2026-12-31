@@ -75,7 +75,6 @@ namespace DragonflyHunter.Nymph
                     prey.GetCaught();
                     if (ambush && RunState.Instance != null && !RunState.Instance.IsDead)
                     {
-                        RunState.Instance.AddEvolutionPoints(EvolutionCatalog.ReedAmbushBonusEp);
                         nymph.ResetDashCooldown();
                         RunState.Instance.RaiseFeedback(ThreatBeat.ReedAmbush);
                     }

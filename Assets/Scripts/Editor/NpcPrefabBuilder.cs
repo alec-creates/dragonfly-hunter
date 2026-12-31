@@ -45,7 +45,6 @@ namespace DragonflyHunter.EditorTools
 
             var prey = root.AddComponent<FlyPrey>();
             var so = new SerializedObject(prey);
-            so.FindProperty("evolutionPoints").intValue = 8;
             so.FindProperty("useCustomMovement").boolValue = true;
             so.ApplyModifiedPropertiesWithoutUndo();
 

@@ -19,7 +19,6 @@ namespace DragonflyHunter.Core
     public class LineageData
     {
         public int Generation = 1;
-        public int EvolutionPoints;
         /// <summary>Tiers bought in older versions, indexed by <see cref="EvolutionCatalog.Parts"/>. Nothing raises them now, but <see cref="Traits"/> still counts them.</summary>
         public int[] PartTiers = new int[4];
         public List<string> Mutations = new List<string>();
@@ -87,8 +86,6 @@ namespace DragonflyHunter.Core
         /// </summary>
         public int Version;
         public LineageData Lineage = new LineageData();
-        /// <summary>Meta currency earned when a lineage ends. New lineages start with bonus EP from it.</summary>
-        public int GeneticMemory;
         public int BestGeneration;
         /// <summary>
         /// Rare mutation ids unlocked by an older version. Nothing adds to it now. Survives lineage death.
@@ -183,11 +180,11 @@ namespace DragonflyHunter.Core
             if (found < OldestKeptLineageVersion)
             {
                 // The lineage layout and recap flow changed: keep what outlives a lineage and start a new one.
-                data.Lineage = new LineageData { EvolutionPoints = Math.Min(data.GeneticMemory, GameSession.MaxStartingBonus) };
+                data.Lineage = new LineageData();
                 data.Recap = new LifeRecap();
                 data.Version = CurrentVersion;
                 LineageIdentity.Ensure(data.Lineage);
-                return new SaveLoadResult(data, SaveLoadStatus.Upgraded, found, "Kept the genetic memory and started a new lineage.");
+                return new SaveLoadResult(data, SaveLoadStatus.Upgraded, found, "Kept the best generation and started a new lineage.");
             }
 
             NormalizeLineage(data.Lineage);

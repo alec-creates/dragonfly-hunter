@@ -10,7 +10,6 @@ namespace DragonflyHunter.Core
         NymphStrikeReach,
         NymphStrikeCooldown,
         NymphGrowthPerCatch,
-        EvolutionPointsPerCatch,
         FlySpeed,
         DartCooldown,
         TargetRange,
@@ -100,7 +99,6 @@ namespace DragonflyHunter.Core
                 PerTier = new[]
                 {
                     new StatModifier(Stat.NymphStrikeReach, 0.2f),
-                    new StatModifier(Stat.EvolutionPointsPerCatch, 0.2f),
                     new StatModifier(Stat.FoodPerFly, 0.2f),
                 },
             },
@@ -114,9 +112,6 @@ namespace DragonflyHunter.Core
                 },
             },
         };
-
-        /// <summary>Bonus EP when Reed Ambush catches a tadpole from cover.</summary>
-        public const int ReedAmbushBonusEp = 4;
 
         // Rare genes. The strings are the save keys.
         public const string ChitinPlatingId = "chitin_plating";
@@ -229,7 +224,6 @@ namespace DragonflyHunter.Core
                 {
                     new StatModifier(Stat.TargetRange, 0.7f),
                     new StatModifier(Stat.AimAssist, 0.5f),
-                    new StatModifier(Stat.EvolutionPointsPerCatch, 0.25f),
                 },
             },
         };

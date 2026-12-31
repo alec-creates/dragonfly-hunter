@@ -43,7 +43,7 @@ namespace DragonflyHunter.EditorTools
         private static void ClearSaveData()
         {
             if (!EditorUtility.DisplayDialog("Clear save data?",
-                    "This wipes the current lineage, genetic memory, best generation, discovered genes, and any pending recap. "
+                    "This wipes the current lineage, best generation, discovered genes, and any pending recap. "
                     + "Backups of unreadable saves are kept.", "Clear", "Cancel"))
                 return;
 

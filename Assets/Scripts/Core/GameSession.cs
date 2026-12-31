@@ -6,9 +6,8 @@ using UnityEngine.SceneManagement;
 namespace DragonflyHunter.Core
 {
     /// <summary>
-    /// Lives across scene loads and owns the run as a whole: the lineage (generation, banked EP,
-    /// body part tiers, mutations, history), the moves
-    /// between phases (molt, lay eggs, death), the step from one generation to the next, and saving.
+    /// Lives across scene loads and owns the run as a whole: the lineage (generation, body part tiers, mutations,
+    /// history), the moves between phases (molt, lay eggs, death), the step from one generation to the next, and saving.
     /// In a scene with a <see cref="LiveMarsh"/> every move happens in place (no scene load); the
     /// nymph and flight sandboxes without one still load the next scene.
     /// Each scene's <see cref="RunState"/> handles moment-to-moment counters. Created automatically
@@ -21,11 +20,6 @@ namespace DragonflyHunter.Core
         public const string AdultScene = "MarshRun";
         public const string MenuScene = "MainMenu";
         public const string ArenaScene = "Arena";
-
-        /// <summary>Genetic memory earned per generation completed when a lineage ends.</summary>
-        public const int MemoryPerGeneration = 5;
-        /// <summary>The most bonus EP a new lineage can start with.</summary>
-        public const int MaxStartingBonus = 50;
 
         private const float FadeSeconds = 0.6f;
         // Quick, so losing or finishing a life leads straight into the next one.
@@ -132,7 +126,6 @@ namespace DragonflyHunter.Core
 
         public LineageData Lineage => save.Lineage;
         public int Generation => Lineage.Generation;
-        public int EvolutionPoints => Lineage.EvolutionPoints;
         public bool GenerationComplete => Lineage.AwaitingEvolution;
         public bool IsTransitioning { get; private set; }
 
@@ -365,7 +358,6 @@ namespace DragonflyHunter.Core
         public void Molt()
         {
             if (IsTransitioning || moltBeat != null) return;
-            BankEvolutionPoints();
             Persist();
             if (liveMarsh != null)
             {
@@ -432,16 +424,14 @@ namespace DragonflyHunter.Core
         }
 
         /// <summary>
-        /// Eggs laid, in the better pond or on the territory's reed: bank EP (plus any clutch bonus), count the life toward the
-        /// bloodline if it hasn't already, and put up the recap, whose Continue hatches the next generation.
+        /// Eggs laid, in the better pond or on the territory's reed: count the life toward the bloodline if it hasn't
+        /// already, and put up the recap, whose Continue hatches the next generation.
         /// </summary>
-        public void CompleteGeneration(int clutchBonusEp = 0)
+        public void CompleteGeneration()
         {
             if (GenerationComplete) return;
             TryEarnBloodline(out _);
             BeginRecap(false, "");
-            if (clutchBonusEp > 0 && RunState.Instance != null) RunState.Instance.AddEvolutionPoints(clutchBonusEp);
-            BankEvolutionPoints();
             Lineage.AwaitingEvolution = true;
             Lineage.PartsBoughtThisGeneration = "";
             if (Generation > save.BestGeneration) save.BestGeneration = Generation;
@@ -462,14 +452,13 @@ namespace DragonflyHunter.Core
             else StartCoroutine(LoadWithFade(NymphScene, text));
         }
 
-        /// <summary>Called by RunState when the player dies. Ends the lineage and banks genetic memory.</summary>
+        /// <summary>Called by RunState when the player dies. Ends the lineage.</summary>
         public void OnPlayerDied()
         {
             // Before the lineage is replaced, so the card names the generation that ended.
             BeginRecap(true, RunState.Instance != null ? RunState.Instance.DeathCause : "");
-            BankEvolutionPoints();
             PreviousLineageSpecies = Lineage.SpeciesId;
-            LineageEnd.Apply(save, MemoryPerGeneration, MaxStartingBonus, out _);
+            LineageEnd.Apply(save);
             localBuild = null;
             Persist();
         }
@@ -553,14 +542,9 @@ namespace DragonflyHunter.Core
 
         // ---------- Saving ----------
 
-        private void BankEvolutionPoints()
-        {
-            if (RunState.Instance != null) Lineage.EvolutionPoints = RunState.Instance.EvolutionPoints;
-        }
-
         private void Persist() => SaveSystem.Save(save);
 
-        /// <summary>Wipes the whole lineage save, including genetic memory and discovered genes. The bloodline has its own file and stays. Used by the editor menu. False when the save file could not be changed.</summary>
+        /// <summary>Wipes the whole lineage save, including the best generation and discovered genes. The bloodline has its own file and stays. Used by the editor menu. False when the save file could not be changed.</summary>
         public bool ResetAllProgress()
         {
             save = new SaveData();

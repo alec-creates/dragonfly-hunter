@@ -54,7 +54,7 @@ namespace DragonflyHunter.EditorTools
             root.AddComponent<Rigidbody>();
             var prey = root.AddComponent<Prey>();
             root.AddComponent<ReedHuggerMotion>();
-            ConfigurePrey(prey, 6, 14f);
+            ConfigurePrey(prey, 14f);
 
             // Three fat segments with raised plates make a chunky, armoured silhouette next to a tadpole.
             for (int i = 0; i < 3; i++)
@@ -95,7 +95,7 @@ namespace DragonflyHunter.EditorTools
             root.AddComponent<Rigidbody>();
             var prey = root.AddComponent<Prey>();
             root.AddComponent<BurstSwimmerMotion>();
-            ConfigurePrey(prey, 6, 10f);
+            ConfigurePrey(prey, 10f);
 
             // Long, thin and pointed: reads as fast at a glance.
             GameObject body = Visual(PrimitiveType.Capsule, root.transform, scales, "Body");
@@ -129,7 +129,7 @@ namespace DragonflyHunter.EditorTools
 
             GameObject root = NewFlyRoot("SpeedyHorsefly", 0.4f, out FlyPrey fly);
             root.AddComponent<ZigZagFlightMotion>();
-            ConfigureFly(fly, 6);
+            ConfigureFly(fly);
 
             // Bigger than a common fly, with bold bands so it pops against the marsh.
             GameObject body = Visual(PrimitiveType.Sphere, root.transform, yellow, "Body");
@@ -161,7 +161,7 @@ namespace DragonflyHunter.EditorTools
 
             GameObject root = NewFlyRoot("GlowingMoth", 0.45f, out FlyPrey fly);
             var motion = root.AddComponent<GlowBobFlightMotion>();
-            ConfigureFly(fly, 6);
+            ConfigureFly(fly);
 
             GameObject b = Visual(PrimitiveType.Capsule, root.transform, body, "Body");
             b.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
@@ -233,19 +233,17 @@ namespace DragonflyHunter.EditorTools
             return pivot;
         }
 
-        private static void ConfigurePrey(Prey prey, int evolutionPoints, float growth)
+        private static void ConfigurePrey(Prey prey, float growth)
         {
             var so = new SerializedObject(prey);
-            so.FindProperty("evolutionPoints").intValue = evolutionPoints;
             so.FindProperty("growth").floatValue = growth;
             so.FindProperty("useCustomMovement").boolValue = true;
             so.ApplyModifiedPropertiesWithoutUndo();
         }
 
-        private static void ConfigureFly(FlyPrey fly, int evolutionPoints)
+        private static void ConfigureFly(FlyPrey fly)
         {
             var so = new SerializedObject(fly);
-            so.FindProperty("evolutionPoints").intValue = evolutionPoints;
             so.FindProperty("useCustomMovement").boolValue = true;
             so.ApplyModifiedPropertiesWithoutUndo();
         }

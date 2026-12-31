@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using DragonflyHunter.Core;
 using NUnit.Framework;
@@ -10,9 +9,8 @@ namespace DragonflyHunter.Tests.EditMode
     {
         private static SaveData MidRunSave()
         {
-            var save = new SaveData { GeneticMemory = 4, BestGeneration = 3 };
+            var save = new SaveData { BestGeneration = 3 };
             save.Lineage.Generation = 3;
-            save.Lineage.EvolutionPoints = 40;
             save.Lineage.ChooseSpecies(SpeciesId.PrayingMantis);
             save.Lineage.PartLoadouts.Add(new SpeciesLoadoutRecord { Species = (int)SpeciesId.PrayingMantis, PartIds = new List<string> { "mt_reed_claws" } });
             save.UnlockedGenes.Add(EvolutionCatalog.ChitinPlatingId);
@@ -44,12 +42,10 @@ namespace DragonflyHunter.Tests.EditMode
             SaveData save = MidRunSave();
             List<SpeciesLoadoutRecord> savedParts = save.Lineage.PartLoadouts;
 
-            LineageData fallen = LineageEnd.Apply(save, GameSession.MemoryPerGeneration, GameSession.MaxStartingBonus, out int memory);
+            LineageData fallen = LineageEnd.Apply(save);
 
             Assert.AreEqual(3, fallen.Generation);
             Assert.AreEqual(SpeciesId.PrayingMantis, fallen.SpeciesId);
-            Assert.AreEqual(2 * GameSession.MemoryPerGeneration + 4, memory, "Two generations finished plus a tenth of 40 EP.");
-            Assert.AreEqual(4 + memory, save.GeneticMemory);
 
             CollectionAssert.AreEqual(new[] { EvolutionCatalog.ChitinPlatingId }, save.UnlockedGenes, "Banked genes stay.");
             Assert.AreEqual(3, save.BestGeneration);
@@ -57,7 +53,6 @@ namespace DragonflyHunter.Tests.EditMode
 
             Assert.AreEqual(1, save.Lineage.Generation, "The run state is cleared: a fresh generation-1 lineage.");
             Assert.IsFalse(save.Lineage.SpeciesChosen, "So Species Select opens for it instead of a locked-in larva.");
-            Assert.AreEqual(Math.Min(save.GeneticMemory, GameSession.MaxStartingBonus), save.Lineage.EvolutionPoints);
         }
 
         [Test, Category("Smoke")]

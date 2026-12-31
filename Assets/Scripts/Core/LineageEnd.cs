@@ -1,28 +1,17 @@
 namespace DragonflyHunter.Core
 {
     /// <summary>
-    /// What a lineage ending (a death, or Abandon Run from the pause menu) does to the save, as plain rules: genetic
-    /// memory is banked and a fresh generation-1 lineage takes over, starting with the memory bonus and keeping the
-    /// saved part records. It needs a species again, so Species Select opens for it. Banked genes and
-    /// the best generation are never touched.
+    /// What a lineage ending (a death, or Abandon Run from the pause menu) does to the save, as plain rules: a
+    /// fresh generation-1 lineage takes over, keeping the saved part records. It needs a species again, so Species Select
+    /// opens for it. Banked genes and the best generation are never touched.
     /// </summary>
     public static class LineageEnd
     {
-        /// <summary>Genetic memory a lineage earns as it ends: per generation it finished, plus a tenth of its unspent EP.</summary>
-        public static int MemoryFor(LineageData lineage, int memoryPerGeneration) =>
-            lineage == null ? 0 : (lineage.Generation - 1) * memoryPerGeneration + lineage.EvolutionPoints / 10;
-
-        /// <summary>
-        /// Ends <paramref name="save"/>'s lineage and returns it. <paramref name="memoryEarned"/> is what was banked; the new
-        /// lineage starts with the banked memory as bonus EP, capped at <paramref name="maxStartingBonus"/>.
-        /// </summary>
-        public static LineageData Apply(SaveData save, int memoryPerGeneration, int maxStartingBonus, out int memoryEarned)
+        /// <summary>Ends <paramref name="save"/>'s lineage and returns it.</summary>
+        public static LineageData Apply(SaveData save)
         {
             LineageData fallen = save.Lineage ?? new LineageData();
-            memoryEarned = MemoryFor(fallen, memoryPerGeneration);
-            save.GeneticMemory += memoryEarned;
-            int bonus = save.GeneticMemory < maxStartingBonus ? save.GeneticMemory : maxStartingBonus;
-            save.Lineage = new LineageData { EvolutionPoints = bonus, PartLoadouts = fallen.PartLoadouts };
+            save.Lineage = new LineageData { PartLoadouts = fallen.PartLoadouts };
             return fallen;
         }
     }

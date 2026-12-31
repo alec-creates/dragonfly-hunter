@@ -5,7 +5,7 @@ using UnityEngine;
 namespace DragonflyHunter.Nymph
 {
     /// <summary>
-    /// A tender leaf in the moth larva's grass. Crawling over it eats it: EP and one standard food of growth
+    /// A tender leaf in the moth larva's grass. Crawling over it eats it: one standard food of growth
     /// (<see cref="JuvenilePacing"/> sets how many leaves fill the molt bar), and the first leaf of a life is the
     /// "larva fed" milestone. It grows back after a while.
     /// </summary>
@@ -13,7 +13,6 @@ namespace DragonflyHunter.Nymph
     {
         [SerializeField] private MothLarvaController larva;
         [SerializeField] private MothLife life;
-        [SerializeField] private int evolutionPoints = 2;
         [SerializeField] private float radius = 0.9f;
         [SerializeField] private float regrowSeconds = 25f;
         [SerializeField] private GameObject visual;
@@ -43,7 +42,7 @@ namespace DragonflyHunter.Nymph
             RunState run = RunState.Instance;
             if (run == null || run.IsDead) return;
             regrowAt = Time.time + regrowSeconds;
-            run.AddCatch(evolutionPoints, run.GrowthPerFood);
+            run.AddCatch(run.GrowthPerFood);
             run.RaiseFeedback(ThreatBeat.FlyCatch);
             AnyEaten?.Invoke(larva.transform, transform.position);
             if (life != null) life.FeedLarva();
