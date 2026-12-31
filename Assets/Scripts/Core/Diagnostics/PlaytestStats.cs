@@ -11,7 +11,6 @@ namespace DragonflyHunter.Core
     /// Kills are the <see cref="SessionEventKind.Kill"/> lines, grouped by victim species.
     /// Life length is the mean of <see cref="SessionEventKind.LifeEnd"/> durations.
     /// <see cref="DeathCause.None"/> is left out of the death list: that is how a life that laid eggs is closed, not a death.
-    /// Eco-Points are the sum of <c>recapTotal</c>, which <see cref="SessionLog"/> copied from <see cref="LifeScoreRules"/>.
     /// </summary>
     public sealed class PlaytestStats
     {
@@ -22,7 +21,6 @@ namespace DragonflyHunter.Core
             int sessionCount,
             int lifeCount,
             double averageLifeSeconds,
-            long totalRecapEcoPoints,
             bool hasFps,
             double averageFps,
             long fpsFrames,
@@ -35,7 +33,6 @@ namespace DragonflyHunter.Core
             SessionCount = sessionCount;
             LifeCount = lifeCount;
             AverageLifeSeconds = averageLifeSeconds;
-            TotalRecapEcoPoints = totalRecapEcoPoints;
             HasFps = hasFps;
             AverageFps = averageFps;
             FpsFrames = fpsFrames;
@@ -49,7 +46,6 @@ namespace DragonflyHunter.Core
         public int SessionCount { get; }
         public int LifeCount { get; }
         public double AverageLifeSeconds { get; }
-        public long TotalRecapEcoPoints { get; }
         public bool HasFps { get; }
         public double AverageFps { get; }
         public long FpsFrames { get; }
@@ -87,7 +83,6 @@ namespace DragonflyHunter.Core
                 totals.Sessions,
                 totals.Lives,
                 averageLife,
-                totals.Recap,
                 hasFps,
                 averageFps,
                 totals.FpsFrames,
@@ -104,7 +99,6 @@ namespace DragonflyHunter.Core
             Line(text, "Lives", LifeCount.ToString(CultureInfo.InvariantCulture));
             if (LifeCount == 0) Line(text, "Average life", "n/a");
             else Line(text, "Average life", AverageLifeSeconds.ToString("0.###", CultureInfo.InvariantCulture) + "s");
-            Line(text, "Eco-Points (recap)", TotalRecapEcoPoints.ToString(CultureInfo.InvariantCulture));
             if (!HasFps) Line(text, "Average FPS", "n/a");
             else
             {
@@ -140,7 +134,6 @@ namespace DragonflyHunter.Core
                 0,
                 0,
                 0d,
-                0L,
                 false,
                 0d,
                 0L,
@@ -213,9 +206,6 @@ namespace DragonflyHunter.Core
                         && TryCause(causeName, out cause)
                         && cause != DeathCause.None)
                         AddDeath(totals.Deaths, cause);
-                    int recap;
-                    if (document.TryGetInt(SessionEventFields.RecapTotal, out recap) && recap > 0)
-                        totals.Recap += recap;
                     return;
                 case SessionEventKind.Fps:
                     double fps;
@@ -299,7 +289,6 @@ namespace DragonflyHunter.Core
             public int Sessions;
             public int Lives;
             public double LifeSeconds;
-            public long Recap;
             public double FpsWeighted;
             public long FpsFrames;
             public int Skipped;

@@ -113,7 +113,7 @@ namespace DragonflyHunter.UI
         {
             GameSession session = GameSession.Instance;
             session.Lineage.ChooseSpecies(species);
-            session.SaveAccount();
+            session.SaveProgress();
             session.Screens.SpeciesPicked();
         }
     }

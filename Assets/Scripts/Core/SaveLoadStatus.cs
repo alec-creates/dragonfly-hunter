@@ -8,8 +8,8 @@ namespace DragonflyHunter.Core
         /// <summary>A current-version file, read as written.</summary>
         Loaded,
         /// <summary>
-        /// An older file brought up to date. Before version 2 the account was kept and a new lineage started; from
-        /// version 2 the lineage is kept too and newer account fields take their defaults.
+        /// An older file brought up to date. Before version 2 only what outlives a lineage was kept and a new one started;
+        /// from version 2 the lineage is kept too and newer fields take their defaults.
         /// </summary>
         Upgraded,
         /// <summary>Unreadable or the wrong shape: a new game, with the bad file backed up.</summary>

@@ -120,7 +120,7 @@ namespace DragonflyHunter.Tests.EditMode
             Assert.AreEqual(0.2f, PartsEvolutionRules.Multiplier(-0.95f), 1e-6f);
             Assert.AreEqual(0.2f, PartsEvolutionRules.Multiplier(-5f), 1e-6f);
             Assert.AreEqual(1.3f, PartsEvolutionRules.Multiplier(0.3f), 1e-6f);
-            Assert.AreEqual(AccountProgressionService.MinStatMultiplier, PartsEvolutionRules.Multiplier(-1f), 1e-6f);
+            Assert.AreEqual(PartsEvolutionRules.MinStatMultiplier, PartsEvolutionRules.Multiplier(-1f), 1e-6f);
         }
 
         [Test]

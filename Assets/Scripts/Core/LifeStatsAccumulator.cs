@@ -3,14 +3,14 @@ using System;
 namespace DragonflyHunter.Core
 {
     /// <summary>
-    /// Per-life counters the death screen and <see cref="LifeScoreRules"/> read.
+    /// Per-life counters behind the <see cref="LifeRecord"/> that the recap and the playtest log read.
     /// One instance per bug, constructed with <c>new</c>, dropped when the life ends.
     /// Not thread-safe: the server updates it on the simulation thread.
     /// <see cref="Begin"/> wipes the previous life. The first <see cref="TryFinish"/> wins, same as a run that ignores a second death.
     /// Call <see cref="ObserveOutgoing"/> and <see cref="ObserveIncoming"/> before <see cref="TryFinish"/>
     /// so the killing bite is on the record. Later calls do not move a finished life.
     /// Instar is the instar of the furthest stage, not the best instar of an earlier one:
-    /// a nymph that molts to a fresh adult does not keep the nymph's instar on the score.
+    /// a nymph that molts to a fresh adult does not keep the nymph's instar on the record.
     /// </summary>
     public sealed class LifeStatsAccumulator
     {
@@ -30,10 +30,6 @@ namespace DragonflyHunter.Core
         private float damageDealt;
         private float damageTaken;
         private int eggsLaid;
-        private int npcKillEcoPoints;
-        private int playerKillEcoPoints;
-        private int pvpKillEcoPoints;
-        private int assistEcoPoints;
         private DeathCause cause;
         private bool hasKiller;
         private SpeciesId killerSpecies;
@@ -61,10 +57,6 @@ namespace DragonflyHunter.Core
             damageDealt = 0f;
             damageTaken = 0f;
             eggsLaid = 0;
-            npcKillEcoPoints = 0;
-            playerKillEcoPoints = 0;
-            pvpKillEcoPoints = 0;
-            assistEcoPoints = 0;
             cause = DeathCause.None;
             hasKiller = false;
             killerSpecies = default;
@@ -102,7 +94,7 @@ namespace DragonflyHunter.Core
 
         /// <summary>
         /// Killer's book. Same-species player victims count as <see cref="LifeRecord.PvpKills"/> only,
-        /// so the score does not pay a player hunt and a rivalry on the same bite.
+        /// so one bite never counts as both a player hunt and a rivalry.
         /// An NPC of your own species stays in the NPC tally.
         /// </summary>
         public void ObserveOutgoing(in BugStrikeResult result, in BugCombatant victim)
@@ -111,22 +103,9 @@ namespace DragonflyHunter.Core
             AddDamage(ref damageDealt, result.Damage);
             if (!result.Eaten) return;
 
-            int eco = result.Reward.Granted && result.Reward.EcoPoints > 0 ? result.Reward.EcoPoints : 0;
-            if (!victim.IsPlayer)
-            {
-                npcPreyEaten = Increment(npcPreyEaten);
-                npcKillEcoPoints = AddInt(npcKillEcoPoints, eco);
-            }
-            else if (victim.Species == species)
-            {
-                pvpKills = Increment(pvpKills);
-                pvpKillEcoPoints = AddInt(pvpKillEcoPoints, eco);
-            }
-            else
-            {
-                playerPreyEaten = Increment(playerPreyEaten);
-                playerKillEcoPoints = AddInt(playerKillEcoPoints, eco);
-            }
+            if (!victim.IsPlayer) npcPreyEaten = Increment(npcPreyEaten);
+            else if (victim.Species == species) pvpKills = Increment(pvpKills);
+            else playerPreyEaten = Increment(playerPreyEaten);
         }
 
         public void ObserveIncoming(in BugStrikeResult result)
@@ -139,12 +118,6 @@ namespace DragonflyHunter.Core
         {
             if (!IsActive || count <= 0) return;
             eggsLaid = AddInt(eggsLaid, count);
-        }
-
-        public void AddAssistEcoPoints(int points)
-        {
-            if (!IsActive || points <= 0) return;
-            assistEcoPoints = AddInt(assistEcoPoints, points);
         }
 
         /// <summary>
@@ -203,10 +176,6 @@ namespace DragonflyHunter.Core
             record.DamageDealt = damageDealt;
             record.DamageTaken = damageTaken;
             record.EggsLaid = eggsLaid;
-            record.NpcKillEcoPoints = npcKillEcoPoints;
-            record.PlayerKillEcoPoints = playerKillEcoPoints;
-            record.PvpKillEcoPoints = pvpKillEcoPoints;
-            record.AssistEcoPoints = assistEcoPoints;
             record.IsComplete = complete;
             record.Cause = cause;
             record.HasKiller = hasKiller;

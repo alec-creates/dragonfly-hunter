@@ -16,7 +16,6 @@ namespace DragonflyHunter.Tests.EditMode
             save.Lineage.ChooseSpecies(SpeciesId.PrayingMantis);
             save.Lineage.PartLoadouts.Add(new SpeciesLoadoutRecord { Species = (int)SpeciesId.PrayingMantis, PartIds = new List<string> { "mt_reed_claws" } });
             save.UnlockedGenes.Add(EvolutionCatalog.ChitinPlatingId);
-            save.Account.EcoPoints = 120;
             return save;
         }
 
@@ -40,7 +39,7 @@ namespace DragonflyHunter.Tests.EditMode
         }
 
         [Test]
-        public void EndingTheLineageKeepsBankedGenesAccountAndSavedPartsAndNeedsASpeciesAgain()
+        public void EndingTheLineageKeepsBankedGenesAndSavedPartsAndNeedsASpeciesAgain()
         {
             SaveData save = MidRunSave();
             List<SpeciesLoadoutRecord> savedParts = save.Lineage.PartLoadouts;
@@ -53,7 +52,6 @@ namespace DragonflyHunter.Tests.EditMode
             Assert.AreEqual(4 + memory, save.GeneticMemory);
 
             CollectionAssert.AreEqual(new[] { EvolutionCatalog.ChitinPlatingId }, save.UnlockedGenes, "Banked genes stay.");
-            Assert.AreEqual(120, save.Account.EcoPoints);
             Assert.AreEqual(3, save.BestGeneration);
             Assert.AreSame(savedParts, save.Lineage.PartLoadouts, "Parts saved by older versions carry into the new lineage.");
 

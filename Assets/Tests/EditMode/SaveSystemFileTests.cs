@@ -50,5 +50,37 @@ namespace DragonflyHunter.Tests.EditMode
             Assert.AreEqual(SaveLoadStatus.Corrupt, result.Status);
             Assert.AreEqual(copied, File.ReadAllText(path) != "{ broken");
         }
+
+        // Before version 2 the lineage is started over by design; what outlives a lineage is kept from every version.
+        [TestCase(0, 1)]
+        [TestCase(1, 1)]
+        [TestCase(2, 5)]
+        [TestCase(3, 5)]
+        public void ASaveFullOfEcoPoints_LoadsKeepsItsProgress_AndSavesAgainWithoutThem(int version, int generation)
+        {
+            File.WriteAllText(path,
+                "{\"Version\":" + version + ",\"Lineage\":{\"Generation\":5,\"EvolutionPoints\":9,\"PartTiers\":[1,0,2,0],\"Species\":2,"
+                + "\"SpeciesChosen\":true,\"LineageId\":88},\"GeneticMemory\":14,\"BestGeneration\":7,"
+                + "\"Account\":{\"EcoPoints\":2147483647,\"UnlockedSpecies\":[1,2],\"UnlockedNodeIds\":[\"mo_bloom_sense\"],"
+                + "\"SpeciesEvolution\":[{\"Species\":0,\"Xp\":160}],\"UnlockedPartIds\":[\"df_razor_wings\"],"
+                + "\"ReachedMilestoneIds\":[\"dragonfly_first_hunt\"]},"
+                + "\"Recap\":{\"Pending\":true,\"Generation\":5,\"EcoPoints\":68,\"Hunts\":4}}");
+
+            SaveLoadResult first = SaveSystem.LoadWithReport(path, SaveFileBackup.TryCopyAside);
+            Assert.AreEqual(version == SaveSystem.CurrentVersion ? SaveLoadStatus.Loaded : SaveLoadStatus.Upgraded, first.Status);
+            Assert.IsTrue(SaveSystem.Save(first.Data, path));
+            StringAssert.DoesNotContain("EcoPoints", File.ReadAllText(path));
+
+            SaveLoadResult again = SaveSystem.LoadWithReport(path, SaveFileBackup.TryCopyAside);
+            Assert.AreEqual(SaveLoadStatus.Loaded, again.Status);
+            Assert.AreEqual(generation, again.Data.Lineage.Generation);
+            Assert.AreEqual(14, again.Data.GeneticMemory);
+            Assert.AreEqual(7, again.Data.BestGeneration);
+            if (version < SaveSystem.OldestKeptLineageVersion) return;
+            Assert.AreEqual(88, again.Data.Lineage.LineageId);
+            Assert.AreEqual(SpeciesId.PrayingMantis, again.Data.Lineage.SpeciesId);
+            Assert.IsTrue(again.Data.Recap.Pending);
+            Assert.AreEqual(4, again.Data.Recap.Hunts);
+        }
     }
 }

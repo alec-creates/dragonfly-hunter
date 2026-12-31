@@ -3,7 +3,7 @@ using System;
 namespace DragonflyHunter.Core
 {
     /// <summary>
-    /// Strike, size, reward, and assist numbers for one marsh.
+    /// Strike, size, and reward numbers for one marsh.
     /// Construct with <c>new</c> or <see cref="CreateDefault"/>. The tuning array is copied,
     /// same as <see cref="MarshEcosystemConfig"/>, so a later edit of the caller's buffer cannot change a live marsh.
     /// Share one instance. Each bug keeps its own <see cref="BugCombatant"/>.
@@ -19,11 +19,6 @@ namespace DragonflyHunter.Core
         public const float DefaultMaxEscapeChance = 0.65f;
         public const float DefaultPlayerHungerFraction = 0.50f;
         public const float DefaultNpcHungerFraction = 0.28f;
-        public const int DefaultPlayerKillEcoPoints = 14;
-        public const int DefaultNpcKillEcoPoints = 4;
-        public const float DefaultAssistWindowSeconds = 8f;
-        public const float DefaultAssistMinShare = 0.15f;
-        public const float DefaultAssistFraction = 0.35f;
 
         private readonly SpeciesCombatTuning[] tunings;
         private readonly float spawnProtectionSeconds;
@@ -35,11 +30,6 @@ namespace DragonflyHunter.Core
         private readonly float maxEscapeChance;
         private readonly float playerHungerFraction;
         private readonly float npcHungerFraction;
-        private readonly int playerKillEcoPoints;
-        private readonly int npcKillEcoPoints;
-        private readonly float assistWindowSeconds;
-        private readonly float assistMinShare;
-        private readonly float assistFraction;
 
         public PvpCombatConfig(SpeciesCombatTuning[] tunings)
             : this(
@@ -52,12 +42,7 @@ namespace DragonflyHunter.Core
                 DefaultEscapeChancePerDisadvantage,
                 DefaultMaxEscapeChance,
                 DefaultPlayerHungerFraction,
-                DefaultNpcHungerFraction,
-                DefaultPlayerKillEcoPoints,
-                DefaultNpcKillEcoPoints,
-                DefaultAssistWindowSeconds,
-                DefaultAssistMinShare,
-                DefaultAssistFraction)
+                DefaultNpcHungerFraction)
         {
         }
 
@@ -71,12 +56,7 @@ namespace DragonflyHunter.Core
             float escapeChancePerDisadvantage,
             float maxEscapeChance,
             float playerHungerFraction,
-            float npcHungerFraction,
-            int playerKillEcoPoints,
-            int npcKillEcoPoints,
-            float assistWindowSeconds,
-            float assistMinShare,
-            float assistFraction)
+            float npcHungerFraction)
         {
             if (tunings == null) throw new ArgumentNullException(nameof(tunings));
             int count = SpeciesCatalog.Count;
@@ -121,21 +101,6 @@ namespace DragonflyHunter.Core
                 throw new ArgumentException(
                     "Eating a player must fill at least as much hunger as eating an NPC.",
                     nameof(playerHungerFraction));
-
-            if (playerKillEcoPoints < 0)
-                throw new ArgumentOutOfRangeException(nameof(playerKillEcoPoints), "Eco-Points cannot be negative.");
-            if (npcKillEcoPoints < 0)
-                throw new ArgumentOutOfRangeException(nameof(npcKillEcoPoints), "Eco-Points cannot be negative.");
-            if (playerKillEcoPoints < npcKillEcoPoints)
-                throw new ArgumentException(
-                    "A player kill must be worth at least as many Eco-Points as an NPC kill.",
-                    nameof(playerKillEcoPoints));
-
-            this.playerKillEcoPoints = playerKillEcoPoints;
-            this.npcKillEcoPoints = npcKillEcoPoints;
-            this.assistWindowSeconds = RequireNonNegative(nameof(assistWindowSeconds), assistWindowSeconds);
-            this.assistMinShare = RequireRange(nameof(assistMinShare), assistMinShare, 0f, 1f);
-            this.assistFraction = RequireRange(nameof(assistFraction), assistFraction, 0f, 1f);
         }
 
         public float SpawnProtectionSeconds => spawnProtectionSeconds;
@@ -147,12 +112,6 @@ namespace DragonflyHunter.Core
         public float MaxEscapeChance => maxEscapeChance;
         public float PlayerHungerFraction => playerHungerFraction;
         public float NpcHungerFraction => npcHungerFraction;
-        public int PlayerKillEcoPoints => playerKillEcoPoints;
-        public int NpcKillEcoPoints => npcKillEcoPoints;
-        public float AssistWindowSeconds => assistWindowSeconds;
-        public float AssistMinShare => assistMinShare;
-        /// <summary>Share of the kill's Eco-Points an assist can pay. 0 turns assists off.</summary>
-        public float AssistFraction => assistFraction;
 
         public SpeciesCombatTuning TuningFor(SpeciesId species)
         {
@@ -195,12 +154,7 @@ namespace DragonflyHunter.Core
                 escapeChancePerDisadvantage,
                 maxEscapeChance,
                 playerHungerFraction,
-                npcHungerFraction,
-                playerKillEcoPoints,
-                npcKillEcoPoints,
-                assistWindowSeconds,
-                assistMinShare,
-                assistFraction);
+                npcHungerFraction);
         }
 
         public static PvpCombatConfig CreateDefault()

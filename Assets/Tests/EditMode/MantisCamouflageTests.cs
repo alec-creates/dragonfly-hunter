@@ -118,7 +118,7 @@ namespace DragonflyHunter.Tests.EditMode
             var extreme = new MantisCamouflageTuning(0.1f, 1f, 0.25f, 1f);
             var camo = new MantisCamouflage(extreme, Build(SpeciesId.PrayingMantis, "ma_lichen_shell"));
             camo.Tick(5f, 0f, true, false);
-            Assert.AreEqual(AccountProgressionService.MinStatMultiplier, camo.Visibility, 1e-6f);
+            Assert.AreEqual(PartsEvolutionRules.MinStatMultiplier, camo.Visibility, 1e-6f);
         }
 
         [Test]

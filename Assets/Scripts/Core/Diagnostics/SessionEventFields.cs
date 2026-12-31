@@ -26,10 +26,6 @@ namespace DragonflyHunter.Core
         public const string KillerLineageId = "killerLineageId";
         public const string VictimSpecies = "victimSpecies";
         public const string VictimWasPlayer = "victimWasPlayer";
-        public const string EcoPoints = "ecoPoints";
-        public const string BankAtDeath = "bankAtDeath";
-        public const string AlreadyBanked = "alreadyBanked";
-        public const string RecapTotal = "recapTotal";
         public const string NpcPreyEaten = "npcPreyEaten";
         public const string PlayerPreyEaten = "playerPreyEaten";
         public const string PvpKills = "pvpKills";

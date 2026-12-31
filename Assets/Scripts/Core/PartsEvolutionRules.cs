@@ -3,6 +3,9 @@ namespace DragonflyHunter.Core
     /// <summary>Tuning for parts and builds, from docs/design/parts-evolution.md.</summary>
     public static class PartsEvolutionRules
     {
+        /// <summary>The floor every stat multiplier shares, so stacked penalties cannot zero a stat.</summary>
+        public const float MinStatMultiplier = 0.2f;
+
         /// <summary>Sum of part complexity one build may carry. Defaults cost 0, so a pure species is always legal.</summary>
         public const int ComplexityBudget = 6;
         /// <summary>Parts from other species one build may carry, so hybrids stay readable.</summary>
@@ -38,13 +41,13 @@ namespace DragonflyHunter.Core
             build == null || !build.HasDrawback(PartDrawback.NoNectarFeeding) || build.HasAbility(PartAbility.NectarFeeding);
 
         /// <summary>
-        /// Turns a summed bonus into a stat multiplier, floored at <see cref="AccountProgressionService.MinStatMultiplier"/>
+        /// Turns a summed bonus into a stat multiplier, floored at <see cref="MinStatMultiplier"/>
         /// like <see cref="Traits"/>, so stacked penalties never push a stat below 20% of base.
         /// </summary>
         public static float Multiplier(float bonus)
         {
             float multiplier = 1f + bonus;
-            return multiplier < AccountProgressionService.MinStatMultiplier ? AccountProgressionService.MinStatMultiplier : multiplier;
+            return multiplier < MinStatMultiplier ? MinStatMultiplier : multiplier;
         }
 
         /// <summary>
@@ -58,17 +61,6 @@ namespace DragonflyHunter.Core
         }
 
         /// <summary>
-        /// A finished life with the build's extra eggs (Pollen Abdomen, Leaf Abdomen) added to the clutch it laid. A life
-        /// that laid nothing gets none: the parts add to a clutch, they do not make one.
-        /// </summary>
-        public static LifeCompletion WithExtraEggs(in LifeCompletion completion, PartBuild build)
-        {
-            if (build == null || build.ExtraEggs <= 0 || completion.EggsLaid <= 0) return completion;
-            return new LifeCompletion(completion.Species, completion.Ascended, completion.EggsLaid + build.ExtraEggs,
-                completion.SurvivalMilestones);
-        }
-
-        /// <summary>
         /// Range at which a predator spots a bug, as a multiple of its base range: the lineage's detection multiplier
         /// times the build's <see cref="Stat.Visibility"/> multiplier, with the same 20% floor so the two layers together
         /// never make a bug all but invisible.
@@ -76,7 +68,7 @@ namespace DragonflyHunter.Core
         public static float SpotRange(float detectMultiplier, float visibilityMultiplier)
         {
             float range = detectMultiplier * visibilityMultiplier;
-            return range < AccountProgressionService.MinStatMultiplier ? AccountProgressionService.MinStatMultiplier : range;
+            return range < MinStatMultiplier ? MinStatMultiplier : range;
         }
     }
 }

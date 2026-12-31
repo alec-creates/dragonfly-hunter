@@ -10,7 +10,7 @@ namespace DragonflyHunter.Core
     public static class BugVisibility
     {
         /// <summary>Lowest visibility anything can have: the same 20% floor every stat multiplier uses.</summary>
-        public const float Floor = AccountProgressionService.MinStatMultiplier;
+        public const float Floor = PartsEvolutionRules.MinStatMultiplier;
         /// <summary>Camouflage multiplier inside a hiding plant (a moth in a Broad Fern). The floor still applies.</summary>
         public const float InCover = 0f;
         /// <summary>Share of visibility a full stillness charge removes from an ordinary bug. A tuning guess.</summary>
