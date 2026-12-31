@@ -47,6 +47,7 @@ namespace DragonflyHunter.Networking
         private sealed class Dimmed
         {
             public Renderer[] Renderers;
+            public MorphLook Look;
             public bool Seen;
         }
 
@@ -455,6 +456,7 @@ namespace DragonflyHunter.Networking
             if (!dimmed.TryGetValue(body, out Dimmed d))
             {
                 d = new Dimmed { Renderers = body.GetComponentsInChildren<Renderer>() };
+                body.TryGetComponent(out d.Look);
                 dimmed[body] = d;
             }
             d.Seen = true;
@@ -467,8 +469,9 @@ namespace DragonflyHunter.Networking
                 if (material == null) continue;
                 int id = material.HasProperty(BaseColorId) ? BaseColorId : material.HasProperty(ColorId) ? ColorId : -1;
                 if (id < 0) continue;
-                Color color = material.GetColor(id);
                 block.Clear();
+                // A morph is a property block too, so this one has to carry its colours.
+                if (d.Look == null || !d.Look.TryFill(renderer, block, out Color color)) color = material.GetColor(id);
                 block.SetColor(id, new Color(color.r * brightness, color.g * brightness, color.b * brightness, color.a));
                 renderer.SetPropertyBlock(block);
             }

@@ -64,6 +64,25 @@ namespace DragonflyHunter.Adult
             sharedMorph = worn;
         }
 
+        /// <summary>
+        /// For an effect that takes over <paramref name="renderer"/>'s block for a while (a flash, a dim): puts this look's
+        /// colours in <paramref name="into"/> and returns the base colour to start from. False, with nothing written, for a
+        /// piece this look leaves alone.
+        /// </summary>
+        public bool TryFill(Renderer renderer, MaterialPropertyBlock into, out Color baseColour)
+        {
+            baseColour = default;
+            for (int i = 0; i < painted.Count; i++)
+            {
+                if (painted[i].Renderer != renderer) continue;
+                Material material = renderer != null ? renderer.sharedMaterial : null;
+                if (material == null) return false;
+                baseColour = Fill(material, painted[i].Role, into);
+                return true;
+            }
+            return false;
+        }
+
         private static bool InArena => GameSession.Exists && GameSession.Instance.InArena;
 
         private bool IsPlayedHere => dragonfly != null ? dragonfly.IsFlownHere : mantis != null && mantis.ReadsInput;
@@ -155,33 +174,37 @@ namespace DragonflyHunter.Adult
             Material material = piece.Renderer.sharedMaterial;
             if (material == null) return;
             block.Clear();
-            if (piece.Role == Role.Wing) PaintWing(material);
-            else PaintBody(material, piece.Role);
+            Fill(material, piece.Role, block);
             piece.Renderer.SetPropertyBlock(block);
         }
 
-        private void PaintWing(Material material)
-        {
-            if (morph != null)
-            {
-                block.SetColor(BaseColorId, morph.Wing);
-                block.SetColor(SheenColorId, morph.Sheen);
-            }
-            block.SetFloat(SheenStrengthId, material.GetFloat(SheenStrengthId) + BloodlinePrestige.ExtraSheen(bloodline));
-        }
-
-        private void PaintBody(Material material, Role role)
+        private Color Fill(Material material, Role role, MaterialPropertyBlock into)
         {
             Color own = material.HasProperty(BaseColorId) ? material.GetColor(BaseColorId) : material.color;
+            return role == Role.Wing ? FillWing(material, own, into) : FillBody(material, own, role, into);
+        }
+
+        private Color FillWing(Material material, Color own, MaterialPropertyBlock into)
+        {
+            into.SetFloat(SheenStrengthId, material.GetFloat(SheenStrengthId) + BloodlinePrestige.ExtraSheen(bloodline));
+            if (morph == null) return own;
+            into.SetColor(BaseColorId, morph.Wing);
+            into.SetColor(SheenColorId, morph.Sheen);
+            return morph.Wing;
+        }
+
+        private Color FillBody(Material material, Color own, Role role, MaterialPropertyBlock into)
+        {
             Color colour = morph == null ? own : role == Role.Accent ? morph.Accent : morph.Body;
             colour.a = own.a;
             colour = BloodlinePrestige.Scarred(colour, bloodline);
-            block.SetColor(BaseColorId, colour);
-            block.SetColor(ColorId, colour);
+            into.SetColor(BaseColorId, colour);
+            into.SetColor(ColorId, colour);
             // The mantis glows faintly in its own green so it reads in shade: keep the strength, change the colour.
-            if (!material.IsKeywordEnabled("_EMISSION")) return;
+            if (!material.IsKeywordEnabled("_EMISSION")) return colour;
             float strength = material.GetColor(EmissionId).maxColorComponent / Mathf.Max(0.01f, own.maxColorComponent);
-            block.SetColor(EmissionId, colour * strength);
+            into.SetColor(EmissionId, colour * strength);
+            return colour;
         }
     }
 }
