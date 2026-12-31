@@ -23,6 +23,11 @@ namespace DragonflyHunter.Adult
 
         public float Level => stamina.Level;
         public bool CanAffordIntercept => stamina.CanAffordIntercept;
+        /// <summary>What one intercept costs, as a share of the bar.</summary>
+        public float InterceptCost => stamina.InterceptCost;
+        public bool IsRecovering => stamina.IsRecovering;
+        /// <summary>What the bar means for the hunt right now.</summary>
+        public StaminaMood Mood => StaminaReadout.Mood(stamina, controller != null && controller.IsPerched);
         public bool TrySpendIntercept() => stamina.TrySpendIntercept();
         public void ResetForNewLife() => stamina.Refill();
 

@@ -54,9 +54,11 @@ namespace DragonflyHunter.Nymph
         private Vector3 velocity;
         private Vector3 appliedOffset;
         private Vector3 impulse;
+        private float shakeScale = 1f;
         private float rumbleAmplitude;
         private float rumbleFrequency = 1.5f;
         private float rumblePhase;
+        private float holdUntil = -1f;
 
         private bool snapNext = true;
         private float tilt = -1f;
@@ -128,6 +130,13 @@ namespace DragonflyHunter.Nymph
             yaw = wantedYaw = JuvenileOrbit.YawOf(newTarget.forward);
         }
 
+        /// <summary>The player's screen shake setting, 0 (off) to 1: scales every punch and rumble.</summary>
+        public float ShakeScale
+        {
+            get => shakeScale;
+            set => shakeScale = Mathf.Clamp01(value);
+        }
+
         /// <summary>World-unit rumble added after the follow. Call every frame; amplitude 0 clears it.</summary>
         public void SetRumble(float amplitude, float frequency)
         {
@@ -138,12 +147,19 @@ namespace DragonflyHunter.Nymph
         /// <summary>A short positional kick in the view plane. Used for strikes, catches, and shield hits.</summary>
         public void Punch(float amplitude)
         {
+            amplitude *= shakeScale;
             if (amplitude <= 0f) return;
             Vector2 disk = UnityEngine.Random.insideUnitCircle;
             impulse += transform.right * (disk.x * amplitude) + transform.up * (disk.y * amplitude);
             float cap = maxPunch;
             if (cap > 0f && impulse.sqrMagnitude > cap * cap)
                 impulse *= cap / impulse.magnitude;
+        }
+
+        /// <summary>Freezes the view where it is for a moment (a hit-stop that leaves the world running).</summary>
+        public void Hold(float seconds)
+        {
+            if (seconds > 0f) holdUntil = Mathf.Max(holdUntil, Time.unscaledTime + seconds);
         }
 
         private void OnDisable()
@@ -161,9 +177,12 @@ namespace DragonflyHunter.Nymph
                 return;
             }
 
+            // Look and cursor input is read here, so it must keep working while the picture holds.
+            Orbit();
+            if (Time.unscaledTime < holdUntil) return;
+
             // SmoothDamp has to see the unshaken position, or the rumble is absorbed into the follow.
             transform.position -= appliedOffset;
-            Orbit();
 
             bool wet = underwaterTilt && UnderwaterView.IsUnder(target.position.y);
             float goal = wet ? 1f : 0f;
@@ -237,12 +256,13 @@ namespace DragonflyHunter.Nymph
             if (punchSharpness <= 0f) impulse = Vector3.zero;
             else impulse *= Mathf.Exp(-punchSharpness * dt);
 
-            if (rumbleAmplitude <= 0.0001f) return impulse;
+            float rumble = rumbleAmplitude * shakeScale;
+            if (rumble <= 0.0001f) return impulse;
 
             rumblePhase += dt * rumbleFrequency;
             float along = Mathf.Sin(rumblePhase * 6.2831853f);
             float up = Mathf.Sin(rumblePhase * 4.586f + 1.3f);
-            return impulse + transform.right * (along * rumbleAmplitude) + transform.up * (up * rumbleAmplitude * 0.6f);
+            return impulse + transform.right * (along * rumble) + transform.up * (up * rumble * 0.6f);
         }
     }
 }

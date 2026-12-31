@@ -47,10 +47,25 @@ namespace DragonflyHunter.Tests.EditMode
             BloodlineProgress loaded = new BloodlineStore(disk).Load();
 
             Assert.AreEqual(2, loaded.BloodlineCount);
+            Assert.AreEqual(MorphCatalog.OrchidMantis, loaded.LastUnlocked.Id);
             Assert.AreEqual(MorphCatalog.CrimsonDarner, loaded.WornMorph(SpeciesId.Dragonfly).Id);
             Assert.AreEqual(MorphCatalog.OrchidMantis, loaded.WornMorph(SpeciesId.PrayingMantis).Id);
             Assert.AreEqual(InstinctId.SunWarmUp, loaded.ActiveInstinct);
             Assert.AreEqual(MorphCatalog.EmperorBlue, loaded.NextMorph(SpeciesId.Dragonfly).Id);
+        }
+
+        [Test]
+        public void LastUnlocked_IsEmptyWhenTheLatestLifeHadNothingLeftToUnlock()
+        {
+            var bloodline = new BloodlineProgress();
+            Assert.IsNull(bloodline.LastUnlocked);
+            bloodline.CompleteLife(SpeciesId.PrayingMantis, GrowthStage.ApexElder, out _);
+            Assert.AreEqual(MorphCatalog.OrchidMantis, bloodline.LastUnlocked.Id);
+            bloodline.CompleteLife(SpeciesId.PrayingMantis, GrowthStage.ApexElder, out _);
+            Assert.IsNull(bloodline.LastUnlocked);
+
+            Assert.IsNull(new BloodlineProgress(new BloodlineData { LastUnlocked = MorphCatalog.CrimsonDarner }).LastUnlocked, "never unlocked");
+            Assert.IsNull(new BloodlineProgress(new BloodlineData { LastUnlocked = null }).LastUnlocked);
         }
 
         [Test]

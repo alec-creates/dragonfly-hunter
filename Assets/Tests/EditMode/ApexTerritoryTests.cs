@@ -45,7 +45,7 @@ namespace DragonflyHunter.Tests.EditMode
         }
 
         [Test]
-        public void Leaving_EndsTheClaimAndTheHold()
+        public void Leaving_EndsTheClaimAtOnce_AndTheHoldAfterOneHunt()
         {
             var claiming = new ApexTerritory();
             Hold(claiming, ApexTerritory.ClaimSeconds - Step);
@@ -55,13 +55,43 @@ namespace DragonflyHunter.Tests.EditMode
 
             ApexTerritory crowned = Crowned();
             Hold(crowned, 10f);
+            Hold(crowned, ApexTerritory.AwaySeconds, inside: false);
+            Assert.IsTrue(crowned.IsCrowned);
+            Assert.IsTrue(crowned.IsAway);
+            Assert.AreEqual(0f, crowned.AwayLeft, 0.01f);
             Hold(crowned, Step, inside: false);
             Assert.IsFalse(crowned.IsCrowned);
+            Assert.IsFalse(crowned.IsAway);
             Assert.AreEqual(0f, crowned.DefenseSeconds);
         }
 
         [Test]
-        public void Defense_CountsOneUnbrokenHoldToTheGoal()
+        public void AHuntOutside_PausesTheDefense_AndComingBackAllowsAnother()
+        {
+            ApexTerritory territory = Crowned();
+            Hold(territory, 20f);
+            for (int trip = 0; trip < 3; trip++)
+            {
+                Hold(territory, ApexTerritory.AwaySeconds - Step, inside: false);
+                Assert.AreEqual(20f + trip * Step, territory.DefenseSeconds, 0.01f, "time outside is not defense");
+                Hold(territory, Step);
+                Assert.IsFalse(territory.IsAway);
+                Assert.AreEqual(ApexTerritory.AwaySeconds, territory.AwayLeft, 0.01f);
+            }
+            Assert.IsTrue(territory.IsCrowned);
+        }
+
+        [Test]
+        public void ARival_TakesTheCrownFromOneWhoIsAwayToo()
+        {
+            ApexTerritory territory = Crowned();
+            Hold(territory, Step, inside: false);
+            Hold(territory, Step, inside: false, rival: true);
+            Assert.IsFalse(territory.IsCrowned);
+        }
+
+        [Test]
+        public void Defense_CountsOneHoldToTheGoal()
         {
             ApexTerritory territory = Crowned();
             Hold(territory, ApexTerritory.DefenseGoalSeconds - Step);

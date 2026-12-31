@@ -44,21 +44,18 @@ namespace DragonflyHunter.UI
 
             int generation = GameSession.Exists ? GameSession.Instance.Generation : 1;
             GUI.Label(new Rect(20, 16, 400, 30), $"Generation {generation}", label);
-            DrawBar(new Rect(20, 78, 260, 18), run.GrowthNormalized, new Color(0.35f, 0.8f, 0.35f), run.MoltLabel);
+            DrawBar(new Rect(20, 50, 260, 18), run.GrowthNormalized, new Color(0.35f, 0.8f, 0.35f), run.MoltLabel);
 
             if (nymph != null)
             {
-                DrawBar(new Rect(20, 104, 260, 10), nymph.DashReadiness, new Color(0.3f, 0.6f, 1f), null);
-                if (nymph.IsHidden) GUI.Label(new Rect(20, 120, 300, 30), "Hidden in the reeds", label);
+                DrawBar(new Rect(20, 76, 260, 10), nymph.DashReadiness, new Color(0.3f, 0.6f, 1f), null);
+                if (nymph.IsHidden) GUI.Label(new Rect(20, 92, 300, 30), "Hidden in the reeds", label);
             }
 
             FlightHUD.DrawQuickTestBadge(label);
 
             if (run.FeedbackFresh(ThreatBeat.ReedAmbush, 1.1f))
-            {
-                GUI.Label(new Rect(0, Screen.height * 0.2f, Screen.width, 40),
-                    $"Reed ambush  +{EvolutionCatalog.ReedAmbushBonusEp} EP", big);
-            }
+                GUI.Label(new Rect(0, Screen.height * 0.2f, Screen.width, 40), "Reed ambush!", big);
 
             if (run.ReadyToMolt && !run.IsDead && !GameSession.GameplayPaused)
             {

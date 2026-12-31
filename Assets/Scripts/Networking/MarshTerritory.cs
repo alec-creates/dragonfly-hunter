@@ -11,8 +11,8 @@ namespace DragonflyHunter.Networking
     /// ticks this life's hold, shows the ring (<see cref="TerritoryRing"/>) and the badge (<see cref="TerritoryHUD"/>), and
     /// counts a finished defense toward the bloodline. Each machine judges only its own player and shares one flag,
     /// <see cref="PlayerCombat.WearsApexCrown"/>, which is how the others know the crown is taken. A defense does not end
-    /// the life: a dragonfly can go on to lay eggs at the pond, while a mantis lays none, so the defense is its Apex goal. Nothing happens in the Arena. Created automatically
-    /// and kept across scene loads.
+    /// the life: a dragonfly can go on to lay eggs at the pond, while a mantis lays none, so the defense is its Apex goal.
+    /// Nothing happens in the Arena. Created automatically and kept across scene loads.
     /// </summary>
     public sealed class MarshTerritory : MonoBehaviour
     {
@@ -35,7 +35,10 @@ namespace DragonflyHunter.Networking
         /// <summary>Metres from the local player to the territory's centre, along the ground.</summary>
         public float Distance { get; private set; }
 
-        /// <summary>When the local player last finished a defense (unscaled time), and the morph that unlocked with it, if any.</summary>
+        /// <summary>
+        /// When the local player last finished a defense that grew the bloodline (unscaled time), and the morph that unlocked
+        /// with it, if any was left.
+        /// </summary>
         public float DefendedTime { get; private set; } = -100f;
         public MorphDefinition DefendedMorph { get; private set; }
 
@@ -93,7 +96,7 @@ namespace DragonflyHunter.Networking
             Hold = territory;
             Distance = Vector2.Distance(new Vector2(position.x, position.z), ApexTerritory.CenterOf(layout.PlayableBounds));
             if (wasDefended || !territory.IsDefended) return;
-            GameSession.Instance.TryEarnBloodline(out MorphDefinition unlocked);
+            if (!GameSession.Instance.TryEarnBloodline(out MorphDefinition unlocked)) return;
             DefendedMorph = unlocked;
             DefendedTime = Time.unscaledTime;
         }
@@ -110,6 +113,9 @@ namespace DragonflyHunter.Networking
         private void Plan(MarshLayout layout)
         {
             planned = layout;
+            // A hold belongs to the marsh it was won in: joining another marsh or leaving for the menu ends it.
+            if (GameSession.Exists) GameSession.Instance.Life.Territory.Release();
+            if (owned != null) owned.SetApexCrown(false);
             if (ring != null) Destroy(ring.gameObject);
             ring = layout != null ? TerritoryRing.Build(transform, layout) : null;
         }

@@ -7,15 +7,19 @@ namespace DragonflyHunter.Core
     /// </summary>
     public sealed class GrowthLifecycle
     {
-        public const float FlyCatchPoints = 10f;
-        /// <summary>A fly taken with a focused intercept is worth more than one that drifted into the basket.</summary>
-        public const float InterceptCatchPoints = 15f;
+        // Hunger already makes a dragonfly eat about six flies a minute, so a plain catch is worth little: skill and risk
+        // decide the pace. An average hunter reaches Prime in 6 to 8 minutes and Apex Elder in 15 to 20
+        // (GrowthPacingTests has the hunters this is worked out from).
+        public const float FlyCatchPoints = 2f;
+        /// <summary>A fly taken with a focused intercept is worth more than two that drifted into the basket.</summary>
+        public const float InterceptCatchPoints = 5f;
+        /// <summary>Hunting something that bites back. A mantis lives on these alone.</summary>
         public const float BugKillPoints = 25f;
-        /// <summary>A careful adult reaches Prime on survival alone in under seven minutes of a fifteen-minute run.</summary>
-        public const float SurvivalPointsPerSecond = 0.25f;
+        /// <summary>Barely moves the bar: hiding for an hour is not a way to grow up.</summary>
+        public const float SurvivalPointsPerSecond = 0.0625f;
 
-        public const float PrimePoints = 100f;
-        public const float ApexElderPoints = 300f;
+        public const float PrimePoints = 220f;
+        public const float ApexElderPoints = 550f;
 
         public GrowthStage Stage { get; private set; }
         public float Points { get; private set; }

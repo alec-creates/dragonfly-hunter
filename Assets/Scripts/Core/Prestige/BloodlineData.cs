@@ -15,6 +15,8 @@ namespace DragonflyHunter.Core
         public int BloodlineCount;
         /// <summary><see cref="MorphDefinition.Id"/>s. The default look is never listed.</summary>
         public List<string> UnlockedMorphs = new List<string>();
+        /// <summary>The morph the latest completed life unlocked, or empty when there was none left for its species.</summary>
+        public string LastUnlocked = "";
         /// <summary>The morph worn by each species that wears one: at most one id per species.</summary>
         public List<string> WornMorphs = new List<string>();
         /// <summary>An <see cref="InstinctId"/> by name.</summary>

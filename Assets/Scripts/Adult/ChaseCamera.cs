@@ -5,11 +5,12 @@ namespace DragonflyHunter.Adult
 {
     /// <summary>
     /// Third-person chase camera that sits behind and slightly above where the dragonfly is aiming.
-    /// Widens the field of view while darting so speed reads on screen, and a few degrees while a walker sprints or
-    /// pounces (<see cref="IChaseBurst"/>, <see cref="ChaseFovKick"/>). A target with its own rig (<see cref="IChaseRig"/>,
-    /// the walking mantis) gets a closer, lower, slower camera that pulls in against anything solid and stays above the ground.
-    /// Distance, height and look-ahead grow with the followed bug (<see cref="CreatureSize"/>), so a full-grown adult never
-    /// crowds the lens.
+    /// Widens the field of view while darting or intercepting so speed reads on screen, and a few degrees while a flyer
+    /// dives or a walker sprints or pounces (<see cref="IChaseBurst"/>, <see cref="ChaseFovKick"/>). A target with its own
+    /// rig (<see cref="IChaseRig"/>, the walking mantis) gets a closer, lower, slower camera that pulls in against
+    /// anything solid and stays above the ground.
+    /// Distance, height, look-ahead and the resting view grow with the followed bug (<see cref="CreatureSize"/>),
+    /// so a full-grown adult never crowds the lens.
     /// </summary>
     [RequireComponent(typeof(Camera))]
     public class ChaseCamera : MonoBehaviour
@@ -32,6 +33,8 @@ namespace DragonflyHunter.Adult
         [SerializeField, Range(0f, 15f)] private float sprintFovKick = ChaseFovKick.DefaultSprintDegrees;
         [Tooltip("Degrees the view opens through a pounce.")]
         [SerializeField, Range(0f, 15f)] private float pounceFovKick = ChaseFovKick.DefaultPounceDegrees;
+        [Tooltip("Degrees the view opens in a full-speed dive.")]
+        [SerializeField, Range(0f, 15f)] private float diveFovKick = ChaseFovKick.DefaultDiveDegrees;
 
         [Header("Feel")]
         [Tooltip("How fast punches, fov kicks, and pitch kicks return. Higher is snappier.")]
@@ -45,6 +48,7 @@ namespace DragonflyHunter.Adult
         private float appliedFovKick;
         private float fovKick;
         private float pitchKick;
+        private float shakeScale = 1f;
         private float rumbleAmplitude;
         private float rumbleFrequency = 1.5f;
         private float rumblePhase;
@@ -104,6 +108,13 @@ namespace DragonflyHunter.Adult
             dartFov = degrees + dartKick;
         }
 
+        /// <summary>The player's screen shake setting, 0 (off) to 1: scales every punch, rumble and pitch kick.</summary>
+        public float ShakeScale
+        {
+            get => shakeScale;
+            set => shakeScale = Mathf.Clamp01(value);
+        }
+
         /// <summary>World-unit rumble added after the chase follow. Call every frame; amplitude 0 clears it.</summary>
         public void SetRumble(float amplitude, float frequency)
         {
@@ -114,6 +125,7 @@ namespace DragonflyHunter.Adult
         /// <summary>A short kick in the view plane.</summary>
         public void Punch(float amplitude)
         {
+            amplitude *= shakeScale;
             if (amplitude <= 0f) return;
             Vector2 disk = UnityEngine.Random.insideUnitCircle;
             impulse += transform.right * (disk.x * amplitude) + transform.up * (disk.y * amplitude);
@@ -206,6 +218,7 @@ namespace DragonflyHunter.Adult
             float scale = FramingScale(followed.transform);
             Quaternion follow;
             float restingFov = baseFov;
+            float diveKick = 0f;
             if (followed is IChaseRig rigged && rigged.TryGetRig(out ChaseRig rig))
             {
                 follow = RigFollow(followed, rig, look, pivot);
@@ -213,6 +226,7 @@ namespace DragonflyHunter.Adult
             }
             else
             {
+                diveKick = ChaseFovKick.Dive(followed.Velocity.y, diveFovKick);
                 rigActive = false;
                 ClearReedPart();
                 Vector3 desired = pivot - look * Vector3.forward * (distance * scale) + Vector3.up * (height * scale);
@@ -222,19 +236,23 @@ namespace DragonflyHunter.Adult
                          * Quaternion.Euler(0f, 0f, followed.Bank * bankFollow);
             }
 
+            float sizeFov = CreatureFraming.FovOffset(scale);
+            restingFov += sizeFov;
+
             appliedOffset = FeelOffset();
             transform.position += appliedOffset;
-            transform.rotation = follow * Quaternion.Euler(pitchKick, 0f, 0f);
+            transform.rotation = follow * Quaternion.Euler(pitchKick * shakeScale, 0f, 0f);
             pitchKick = Decay(pitchKick);
 
             DragonflyController flyer = followed as DragonflyController;
             float targetFov = followed.IsDarting || (flyer != null && flyer.IsIntercepting)
-                ? dartFov
+                ? dartFov + sizeFov
                 : flyer != null && flyer.IsFocusing
                     ? restingFov - focusFovTighten
                     : followed is IChaseBurst burst
-                        ? ChaseFovKick.Target(restingFov, burst.IsSprinting, burst.IsPouncing, sprintFovKick, pounceFovKick)
-                        : restingFov;
+                        ? Mathf.Max(ChaseFovKick.Target(restingFov, burst.IsSprinting, burst.IsPouncing, sprintFovKick, pounceFovKick), restingFov + diveKick)
+                        : restingFov + diveKick;
+            targetFov = Mathf.Min(targetFov, ChaseFovKick.MaxFieldOfView);
             unshakenFov = Mathf.Lerp(unshakenFov, targetFov, fovLerpSpeed * Time.deltaTime);
             appliedFovKick = fovKick;
             cam.fieldOfView = unshakenFov + appliedFovKick;
@@ -365,12 +383,13 @@ namespace DragonflyHunter.Adult
         private Vector3 FeelOffset()
         {
             impulse = Decay(impulse);
-            if (rumbleAmplitude <= 0.0001f) return impulse;
+            float rumble = rumbleAmplitude * shakeScale;
+            if (rumble <= 0.0001f) return impulse;
 
             rumblePhase += Time.unscaledDeltaTime * rumbleFrequency;
             float along = Mathf.Sin(rumblePhase * 6.2831853f);
             float up = Mathf.Sin(rumblePhase * 4.586f + 1.3f);
-            return impulse + transform.right * (along * rumbleAmplitude) + transform.up * (up * rumbleAmplitude * 0.65f);
+            return impulse + transform.right * (along * rumble) + transform.up * (up * rumble * 0.65f);
         }
 
         private float Decay(float value)

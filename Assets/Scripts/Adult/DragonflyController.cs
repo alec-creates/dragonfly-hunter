@@ -1,3 +1,4 @@
+using System;
 using DragonflyHunter.Core;
 using DragonflyHunter.Networking;
 using UnityEngine;
@@ -31,7 +32,7 @@ namespace DragonflyHunter.Adult
 
         [Header("Intercept dash")]
         [SerializeField] private float interceptDashSpeed = 34f;
-        [Tooltip("Metres flown past the intercept point, so the legs sweep through it.")]
+        [Tooltip("Metres flown past the intercept point while braking, so the legs sweep through it.")]
         [SerializeField] private float interceptOvershoot = 2f;
         [SerializeField] private float maxInterceptDistance = 26f;
         [SerializeField] private float maxInterceptSeconds = 0.8f;
@@ -70,12 +71,14 @@ namespace DragonflyHunter.Adult
         private bool wasDashing;
         private readonly WeatherLookup weather = new WeatherLookup();
         private const float LiftOffSpeed = 3f;
+        private const float MinInterceptPace = 0.2f;
         private DragonflyPerch perch;
         private DragonflyStamina stamina;
         private CompoundEyeFocus focus;
         private GrabbedPin pin;
-        private float interceptLeft;
+        private InterceptDash intercept;
         private Vector3 interceptDirection;
+        private double interceptFlownAt = double.NegativeInfinity;
         private bool liftingOff;
         private float perchLevel;
 
@@ -94,10 +97,19 @@ namespace DragonflyHunter.Adult
         /// <summary>True when an intercept dash from here gets as far as <paramref name="point"/> before it runs out.</summary>
         public bool InInterceptReach(Vector3 point)
         {
-            float reach = Mathf.Min(maxInterceptDistance, InterceptDashSpeed * maxInterceptSeconds);
+            float reach = InterceptReach;
             return (point - body.position).sqrMagnitude <= reach * reach;
         }
-        public bool IsIntercepting => interceptLeft > 0f;
+        private float InterceptReach => Mathf.Min(maxInterceptDistance, InterceptDashSpeed * maxInterceptSeconds);
+        /// <summary>
+        /// On an intercept, up to the moment its last bit of motion has been flown and checked for prey. A step's motion is
+        /// only seen in the next one, so this outlasts the dash itself by one physics step.
+        /// </summary>
+        public bool IsIntercepting => intercept.IsActive || Time.fixedTimeAsDouble - interceptFlownAt < Time.fixedDeltaTime * 1.5;
+        /// <summary>Where the legs reach: along the line of an intercept, otherwise where the player looks.</summary>
+        public Vector3 StrikeDirection => IsIntercepting ? interceptDirection : LookRotation * Vector3.forward;
+        /// <summary>An intercept flew its whole line, whether or not it caught anything. Not raised for one broken off.</summary>
+        public event Action InterceptFlown;
         public bool IsPerched => perch != null && perch.IsPerched;
         public bool IsFocusing => focus != null && focus.IsFocused;
         /// <summary>True when an intercept dash would start now.</summary>
@@ -144,8 +156,7 @@ namespace DragonflyHunter.Adult
             Vector3 to = point - body.position;
             float distance = to.magnitude;
             interceptDirection = distance > 0.001f ? to / distance : LookRotation * Vector3.forward;
-            float length = Mathf.Min(distance + interceptOvershoot, maxInterceptDistance);
-            interceptLeft = Mathf.Min(length / InterceptDashSpeed, maxInterceptSeconds);
+            intercept = new InterceptDash(Mathf.Min(distance, InterceptReach), InterceptDashSpeed, interceptOvershoot);
             perch.TakeOff();
             return IsIntercepting;
         }
@@ -156,7 +167,18 @@ namespace DragonflyHunter.Adult
         private static bool InputBlocked => GameSession.GameplayPaused || FlightInput.Suppressed;
 
         private void OnEnable() => LockCursor(true);
-        private void OnDisable() => LockCursor(false);
+        private void OnDisable()
+        {
+            EndIntercept();
+            LockCursor(false);
+        }
+
+        /// <summary>Breaks off an intercept, or drops one that has just been flown.</summary>
+        private void EndIntercept()
+        {
+            intercept = default;
+            interceptFlownAt = double.NegativeInfinity;
+        }
 
         private void Update()
         {
@@ -165,7 +187,7 @@ namespace DragonflyHunter.Adult
                 // Free the mouse for the evolution and end screens.
                 if (Cursor.lockState == CursorLockMode.Locked) LockCursor(false);
                 Abilities.Halt();
-                interceptLeft = 0f;
+                EndIntercept();
                 UpdateBank();
                 return;
             }
@@ -190,7 +212,7 @@ namespace DragonflyHunter.Adult
             // It breaks off an intercept, so a committed hunter can still dodge.
             if (FlightInput.DartPressed && Abilities.TryDash(LookRotation * Vector3.forward))
             {
-                interceptLeft = 0f;
+                EndIntercept();
                 perch.TakeOff();
             }
 
@@ -201,7 +223,7 @@ namespace DragonflyHunter.Adult
         {
             if (InputBlocked)
             {
-                interceptLeft = 0f;
+                EndIntercept();
                 body.linearVelocity = Vector3.zero;
                 return;
             }
@@ -214,19 +236,25 @@ namespace DragonflyHunter.Adult
             bool heldFast = IsHeldFast;
             if (heldFast)
             {
-                interceptLeft = 0f;
+                EndIntercept();
                 perch.TakeOff();
             }
 
             Vector3 target;
-            bool intercepting = IsIntercepting;
+            bool intercepting = intercept.IsActive;
             bool dashing = Abilities.IsDashing;
             if (intercepting)
             {
                 perch.TakeOff();
-                // Full speed at once and no steering: the prediction only holds for a ballistic flight.
-                body.linearVelocity = interceptDirection * InterceptDashSpeed;
-                interceptLeft = Mathf.Max(0f, interceptLeft - Time.fixedDeltaTime);
+                // No steering: the prediction only holds for a ballistic flight. Dust or a sundew slows it along the line,
+                // but never to a standstill that would not end.
+                float pace = Mathf.Max(MinInterceptPace, InterceptDashSpeed / intercept.Speed);
+                body.linearVelocity = interceptDirection * (intercept.Step(Time.fixedDeltaTime * pace) / Time.fixedDeltaTime);
+                if (!intercept.IsActive)
+                {
+                    interceptFlownAt = Time.fixedTimeAsDouble;
+                    InterceptFlown?.Invoke();
+                }
             }
             else if (dashing)
             {
@@ -258,7 +286,8 @@ namespace DragonflyHunter.Adult
                 float rate = hasInput ? acceleration * Traits.Get(Stat.TurnSpeed) : hoverBrake;
                 body.linearVelocity = Vector3.MoveTowards(body.linearVelocity, target, rate * Time.fixedDeltaTime);
             }
-            wasDashing = dashing || intercepting;
+            // An intercept that ran its course has already braked; one that was cut short still has to.
+            wasDashing = dashing || intercept.IsActive;
 
             // Low flight stays impossible except on a perch: climb back up after leaving one.
             if (liftingOff && body.position.y >= minHeight) liftingOff = false;
@@ -276,7 +305,7 @@ namespace DragonflyHunter.Adult
         {
             RunState run = RunState.Instance;
             if (run == null || !run.HuskBurstActive) return false;
-            interceptLeft = 0f;
+            EndIntercept();
             perch.TakeOff();
             Vector3 dir = run.HuskBurstDirection;
             if (dir.sqrMagnitude < 0.01f) dir = LookRotation * Vector3.forward;
@@ -297,7 +326,7 @@ namespace DragonflyHunter.Adult
             bank = 0f;
             Abilities.Reset();
             wasDashing = false;
-            interceptLeft = 0f;
+            EndIntercept();
             liftingOff = false;
             perchLevel = 0f;
             if (perch != null) perch.TakeOff();
