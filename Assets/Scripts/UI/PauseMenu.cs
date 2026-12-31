@@ -13,7 +13,7 @@ namespace DragonflyHunter.UI
     /// (marsh only, <see cref="RunAbandon"/>), Leave Marsh.
     /// Report a bug bundles the playtest logs (<see cref="PlaytestProbe.CreateReport"/>) and opens the folder.
     /// Abandon Run ends the life like a death; the recap then replaces this menu.
-    /// Offline it pauses time; in an online marsh the world keeps running, so it only takes over the controls.
+    /// Offline (an offline mantis's private host included) it pauses time; in an online marsh the world keeps running, so it only takes over the controls.
     /// It opens only when <see cref="ScreenFlow"/> has no other screen up, so never over the recap or Species Select.
     /// Leaving loads the main menu; the marsh's online panel leaves the session as it unloads.
     /// Created automatically and kept across scene loads.
@@ -113,6 +113,12 @@ namespace DragonflyHunter.UI
                 ClosePause();
                 return;
             }
+            if (pausedTime && NetSession.IsShared)
+            {
+                // A join that was under way when the menu opened came through.
+                pausedTime = false;
+                Time.timeScale = 1f;
+            }
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
             nav.Poll();
@@ -171,7 +177,7 @@ namespace DragonflyHunter.UI
             held = true;
             FlightInput.Suppressed = true;
             NymphInput.Suppressed = true;
-            pausedTime = !NetSession.IsActive;
+            pausedTime = !NetSession.IsShared;
             if (pausedTime) Time.timeScale = 0f;
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
@@ -246,7 +252,7 @@ namespace DragonflyHunter.UI
 
         private void DrawMain()
         {
-            bool online = NetSession.IsActive;
+            bool online = NetSession.IsShared;
             float itemHeight = UiTheme.S(54f);
             float gap = UiTheme.S(4f);
             bool showReport = reportStatus.Length > 0 && Time.unscaledTime - reportAt < 8f;
