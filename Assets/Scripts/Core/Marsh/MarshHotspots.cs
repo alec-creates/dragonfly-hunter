@@ -21,6 +21,14 @@ namespace DragonflyHunter.Core
         /// <summary>Share of NPC and fly spawns placed round a hotspot; the rest keep their usual spread for variety.</summary>
         public const float SpawnShare = 0.75f;
 
+        /// <summary>Half size, in metres, of the box an NPC keeps to, so its home stays at the place it was put.</summary>
+        public const float NpcRoamHalfSize = 12f;
+        /// <summary>The same for an ambusher beside a perch: small enough that it never leaves the perch unguarded.</summary>
+        public const float PerchGuardHalfSize = 6f;
+        // How far from a perch's edge an ambusher waits, in metres: clear of the log or rock, within a stalk of whoever lands.
+        private const float PerchGapMin = 0.5f;
+        private const float PerchGapMax = 2f;
+
         private static readonly List<int> Order = new List<int>();
 
         /// <summary>
@@ -53,6 +61,28 @@ namespace DragonflyHunter.Core
             });
             for (int i = 0; i < Order.Count && i < MaxObstacles; i++)
                 into.Add(Clamp(obstacles[Order[i]].Position, playable));
+        }
+
+        /// <summary>
+        /// Fills <paramref name="into"/> with the places a flyer rests, each with its footprint radius: every log and rock,
+        /// then every reed bed. An NPC mantis waits beside one of these.
+        /// </summary>
+        public static void CollectPerches(MarshLayout layout, List<MarshSpawnZone> into)
+        {
+            into.Clear();
+            if (layout == null) return;
+            for (int i = 0; i < layout.Obstacles.Count; i++)
+                into.Add(new MarshSpawnZone(layout.Obstacles[i].Position, layout.Obstacles[i].Radius));
+            for (int i = 0; i < layout.ReedBeds.Count; i++)
+                into.Add(new MarshSpawnZone(layout.ReedBeds[i].Center, layout.ReedBeds[i].Radius));
+        }
+
+        /// <summary>A waiting spot just outside <paramref name="perch"/>'s footprint, kept inside <paramref name="playable"/>. Rolls are 0 to 1.</summary>
+        public static Vector2 PointBeside(MarshSpawnZone perch, float rollAngle, float rollGap, Rect playable)
+        {
+            float angle = rollAngle * Mathf.PI * 2f;
+            float reach = perch.Radius + Mathf.Lerp(PerchGapMin, PerchGapMax, rollGap);
+            return Clamp(perch.Center + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * reach, playable);
         }
 
         /// <summary>True when a spawn rolled <paramref name="roll"/> (0 to 1) goes to a hotspot.</summary>
