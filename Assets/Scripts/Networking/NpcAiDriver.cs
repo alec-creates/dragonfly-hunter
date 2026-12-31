@@ -39,6 +39,8 @@ namespace DragonflyHunter.Networking
 
         private readonly NpcAiContact[] contacts = new NpcAiContact[MaxContacts];
         private readonly IMarshBug[] contactBugs = new IMarshBug[MaxContacts];
+        // The combat body of the bug in the same contact slot, kept while that same bug stays in it.
+        private readonly ICombatBug[] contactFighters = new ICombatBug[MaxContacts];
 
         private NpcBug bug;
         private NpcAiBrain brain;
@@ -191,7 +193,7 @@ namespace DragonflyHunter.Networking
 
                 // A hatched combat body makes the row a possible cannibal rival; anything else is food chain only.
                 NpcAiCombat combat = NpcAiCombat.Unknown;
-                ICombatBug fighter = other as ICombatBug ?? other.Body.GetComponent<ICombatBug>();
+                ICombatBug fighter = FighterIn(count, other);
                 if (fighter != null && fighter.Vitals != null && fighter.Vitals.Hatched)
                 {
                     BugCombatant b = fighter.Vitals.State;
@@ -204,10 +206,26 @@ namespace DragonflyHunter.Networking
                     new NpcPlanePoint(position.x, position.z), other.IsPlayerControlled, other.IsHuntable,
                     MarshSight.Of(other), closing, combat);
                 contactBugs[count] = other;
+                contactFighters[count] = fighter;
                 count++;
             }
-            for (int i = count; i < MaxContacts; i++) contactBugs[i] = null;
+            for (int i = count; i < MaxContacts; i++)
+            {
+                contactBugs[i] = null;
+                contactFighters[i] = null;
+            }
             return count;
+        }
+
+        /// <summary>
+        /// The combat body of <paramref name="other"/>, looked up again whenever the slot held another bug, or its combat
+        /// body is missing or destroyed.
+        /// </summary>
+        private ICombatBug FighterIn(int slot, IMarshBug other)
+        {
+            if (other is ICombatBug own) return own;
+            ICombatBug kept = contactFighters[slot];
+            return ReferenceEquals(contactBugs[slot], other) && IsAlive(kept) ? kept : other.Body.GetComponent<ICombatBug>();
         }
 
         private void TryStrike(in NpcAiDecision decision, int count)
