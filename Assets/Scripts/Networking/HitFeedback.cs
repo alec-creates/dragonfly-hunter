@@ -2,7 +2,6 @@ using System.Collections.Generic;
 using DragonflyHunter.Adult;
 using DragonflyHunter.Core;
 using DragonflyHunter.Nymph;
-using DragonflyHunter.UI;
 using Unity.Collections;
 using Unity.Netcode;
 using UnityEngine;
@@ -324,9 +323,7 @@ namespace DragonflyHunter.Networking
         private void Shake(float amplitude)
         {
             ChaseCamera cam = Chase();
-            if (cam == null) return;
-            cam.ShakeScale = GameSettings.Current.ScreenShake;
-            cam.Punch(amplitude * settings.Intensity);
+            if (cam != null) cam.Punch(amplitude * settings.Intensity);
         }
 
         private ChaseCamera Chase()

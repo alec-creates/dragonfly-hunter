@@ -54,6 +54,7 @@ namespace DragonflyHunter.Nymph
         private Vector3 velocity;
         private Vector3 appliedOffset;
         private Vector3 impulse;
+        private float shakeScale = 1f;
         private float rumbleAmplitude;
         private float rumbleFrequency = 1.5f;
         private float rumblePhase;
@@ -128,6 +129,13 @@ namespace DragonflyHunter.Nymph
             yaw = wantedYaw = JuvenileOrbit.YawOf(newTarget.forward);
         }
 
+        /// <summary>The player's screen shake setting, 0 (off) to 1: scales every punch and rumble.</summary>
+        public float ShakeScale
+        {
+            get => shakeScale;
+            set => shakeScale = Mathf.Clamp01(value);
+        }
+
         /// <summary>World-unit rumble added after the follow. Call every frame; amplitude 0 clears it.</summary>
         public void SetRumble(float amplitude, float frequency)
         {
@@ -138,6 +146,7 @@ namespace DragonflyHunter.Nymph
         /// <summary>A short positional kick in the view plane. Used for strikes, catches, and shield hits.</summary>
         public void Punch(float amplitude)
         {
+            amplitude *= shakeScale;
             if (amplitude <= 0f) return;
             Vector2 disk = UnityEngine.Random.insideUnitCircle;
             impulse += transform.right * (disk.x * amplitude) + transform.up * (disk.y * amplitude);
@@ -237,12 +246,13 @@ namespace DragonflyHunter.Nymph
             if (punchSharpness <= 0f) impulse = Vector3.zero;
             else impulse *= Mathf.Exp(-punchSharpness * dt);
 
-            if (rumbleAmplitude <= 0.0001f) return impulse;
+            float rumble = rumbleAmplitude * shakeScale;
+            if (rumble <= 0.0001f) return impulse;
 
             rumblePhase += dt * rumbleFrequency;
             float along = Mathf.Sin(rumblePhase * 6.2831853f);
             float up = Mathf.Sin(rumblePhase * 4.586f + 1.3f);
-            return impulse + transform.right * (along * rumbleAmplitude) + transform.up * (up * rumbleAmplitude * 0.6f);
+            return impulse + transform.right * (along * rumble) + transform.up * (up * rumble * 0.6f);
         }
     }
 }
