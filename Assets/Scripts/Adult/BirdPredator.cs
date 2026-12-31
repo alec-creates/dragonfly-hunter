@@ -90,6 +90,9 @@ namespace DragonflyHunter.Adult
         /// <summary>Where this bird is in its visit, on every machine.</summary>
         public Phase CurrentPhase => IsSpawned && !IsServer ? sharedPhase.Value : state;
 
+        /// <summary>Committed to this machine's player and about to dive.</summary>
+        public bool IsWarning => CurrentPhase == Phase.Warning && (IsSpawned && !IsServer ? TargetsLocalClient : PreyIsLocal);
+
         /// <summary>Diving at this machine's player.</summary>
         public bool IsDiving
         {

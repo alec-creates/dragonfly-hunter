@@ -10,7 +10,7 @@ namespace DragonflyHunter.UI
     /// grab as a ring marked Q that fills through the wind-up, glows while holding and refills through the cooldown; a hop
     /// pip beside it; and a thin camouflage meter below with one line saying whether the mantis is hidden and from how far off
     /// it is noticed. While it holds a bug that can mash free in time, the meter
-    /// shows that bug's struggle instead. A bird diving at the mantis flashes a warning at the top. The rest is
+    /// shows that bug's struggle instead. A bird hunting the mantis flashes a warning at the top. The rest is
     /// what the host replicated on <see cref="MantisGrabber"/>, so it shows the host's truth. Created at start-up and kept
     /// across scene loads, like the ability HUD, so no scene needs wiring.
     /// </summary>
@@ -76,17 +76,27 @@ namespace DragonflyHunter.UI
             DrawBirdWarning();
         }
 
-        /// <summary>The dragonfly's dive warning, with the mantis's way out: freeze or get under cover.</summary>
+        /// <summary>
+        /// The way out of a bird's attack: freeze while it still only warns, since camouflage takes longer to build than the
+        /// dive lasts, and jump clear once it dives.
+        /// </summary>
         private void DrawBirdWarning()
         {
             if (Mathf.Repeat(Time.unscaledTime * 4f, 1f) >= 0.6f) return;
+            string line = null;
             for (int i = 0; i < birds.Length; i++)
             {
-                if (birds[i] == null || !birds[i].IsDiving) continue;
-                warningStyle ??= new GUIStyle(UiTheme.Heading) { alignment = TextAnchor.MiddleCenter };
-                UiTheme.Label(new Rect(0f, UiTheme.S(70f), Screen.width, UiTheme.S(40f)), "BIRD DIVING - HIDE!", warningStyle, UiTheme.Danger);
-                return;
+                if (birds[i] == null) continue;
+                if (birds[i].IsDiving)
+                {
+                    line = "POUNCE!";
+                    break;
+                }
+                if (birds[i].IsWarning) line = "BIRD ABOVE - FREEZE!";
             }
+            if (line == null) return;
+            warningStyle ??= new GUIStyle(UiTheme.Heading) { alignment = TextAnchor.MiddleCenter };
+            UiTheme.Label(new Rect(0f, UiTheme.S(70f), Screen.width, UiTheme.S(40f)), line, warningStyle, UiTheme.Danger);
         }
 
         /// <summary>The growth stage and a thin bar toward the next one, as on the dragonfly's HUD.</summary>
