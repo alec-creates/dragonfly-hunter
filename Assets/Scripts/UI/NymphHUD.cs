@@ -6,7 +6,7 @@ namespace DragonflyHunter.UI
 {
     /// <summary>
     /// Placeholder HUD for the nymph phase, drawn with IMGUI so it needs no Canvas setup.
-    /// Shows generation, EP, growth toward molting, dash readiness and hidden status, and
+    /// Shows generation, growth toward molting, dash readiness and hidden status, and
     /// triggers the molt when the grown nymph is in the reeds and the player presses Interact.
     /// Death and generation screens are drawn by <see cref="GameSession"/>.
     /// </summary>
@@ -44,7 +44,6 @@ namespace DragonflyHunter.UI
 
             int generation = GameSession.Exists ? GameSession.Instance.Generation : 1;
             GUI.Label(new Rect(20, 16, 400, 30), $"Generation {generation}", label);
-            GUI.Label(new Rect(20, 44, 400, 30), $"Evolution points: {run.EvolutionPoints}", label);
             DrawBar(new Rect(20, 78, 260, 18), run.GrowthNormalized, new Color(0.35f, 0.8f, 0.35f), run.MoltLabel);
 
             if (nymph != null)
