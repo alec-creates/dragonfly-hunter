@@ -50,7 +50,7 @@ namespace DragonflyHunter.UI
             if (IsLarva) DrawLarva(run);
             else DrawAdult(tracker);
 
-            float y = 150f;
+            float y = 122f;
             DrawMilestone(ref y, "Larva fed", tracker.HasFedLarva);
             DrawMilestone(ref y, "Rare bloom", tracker.HasRareBloom);
             DrawMilestone(ref y, "Evaded a predator", tracker.HasEvadedPredator);
@@ -64,9 +64,9 @@ namespace DragonflyHunter.UI
 
         private void DrawLarva(RunState run)
         {
-            DrawBar(new Rect(20, 78, 260, 18), run.GrowthNormalized, new Color(0.45f, 0.8f, 0.3f), run.MoltLabel);
-            if (larva != null) DrawBar(new Rect(20, 104, 260, 10), larva.ScurryReadiness, new Color(0.3f, 0.6f, 1f), null);
-            GUI.Label(new Rect(20, 118, 420, 30), "Crawl over leaves to eat", label);
+            DrawBar(new Rect(20, 50, 260, 18), run.GrowthNormalized, new Color(0.45f, 0.8f, 0.3f), run.MoltLabel);
+            if (larva != null) DrawBar(new Rect(20, 76, 260, 10), larva.ScurryReadiness, new Color(0.3f, 0.6f, 1f), null);
+            GUI.Label(new Rect(20, 90, 420, 30), "Crawl over leaves to eat", label);
 
             if (run.ReadyToMolt && !run.IsDead && !GameSession.GameplayPaused)
             {
@@ -77,11 +77,11 @@ namespace DragonflyHunter.UI
 
         private void DrawAdult(MothLifeTracker tracker)
         {
-            DrawBar(new Rect(20, 78, 260, 18), tracker.ForageProgress, new Color(1f, 0.8f, 0.25f),
+            DrawBar(new Rect(20, 50, 260, 18), tracker.ForageProgress, new Color(1f, 0.8f, 0.25f),
                 $"Nectar {tracker.NectarCollected:0}/{MothRules.NectarToFinish:0}");
             MothController moth = life.LocalMoth != null ? life.LocalMoth.GetComponent<MothController>() : null;
-            if (moth != null) DrawBar(new Rect(20, 104, 260, 10), moth.FlutterReadiness, new Color(0.3f, 0.6f, 1f), null);
-            GUI.Label(new Rect(20, 118, 460, 30), "Hover in flowers to sip nectar", label);
+            if (moth != null) DrawBar(new Rect(20, 76, 260, 10), moth.FlutterReadiness, new Color(0.3f, 0.6f, 1f), null);
+            GUI.Label(new Rect(20, 90, 460, 30), "Hover in flowers to sip nectar", label);
 
             if (hostPlant == null || !hostPlant.MothHere || GameSession.GameplayPaused) return;
             Rect top = new Rect(0, Screen.height * 0.12f, Screen.width, 50);

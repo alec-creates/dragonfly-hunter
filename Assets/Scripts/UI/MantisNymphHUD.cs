@@ -54,18 +54,18 @@ namespace DragonflyHunter.UI
             GUI.Label(new Rect(20, 16, 420, 30), $"{juvenile.Name}  ·  Generation {generation}", label);
 
             MantisNymphHunt hunt = nymph.Hunt;
-            DrawBar(new Rect(20, 78, 260, 18), run.GrowthNormalized, GrowthColor, run.MoltLabel);
-            DrawBar(new Rect(20, 104, 260, 12), hunt.Camouflage, CamouflageColor, hunt.IsHidden ? "Hidden" : "Camouflage");
-            DrawBar(new Rect(20, 124, 125, 8), hunt.GrabReadiness, ReadyColor, null);
-            DrawBar(new Rect(155, 124, 125, 8), nymph.ScuttleReadiness, ReadyColor, null);
+            DrawBar(new Rect(20, 50, 260, 18), run.GrowthNormalized, GrowthColor, run.MoltLabel);
+            DrawBar(new Rect(20, 76, 260, 12), hunt.Camouflage, CamouflageColor, hunt.IsHidden ? "Hidden" : "Camouflage");
+            DrawBar(new Rect(20, 96, 125, 8), hunt.GrabReadiness, ReadyColor, null);
+            DrawBar(new Rect(155, 96, 125, 8), nymph.ScuttleReadiness, ReadyColor, null);
             string where = hunt.InReeds ? "In the reeds. Hold still and let prey come close" : "Out in the open: prey sees you coming";
-            GUI.Label(new Rect(20, 138, 560, 30), where, label);
-            GUI.Label(new Rect(20, 164, 560, 30), "Space or click to grab  ·  Shift to scuttle", label);
+            GUI.Label(new Rect(20, 110, 560, 30), where, label);
+            GUI.Label(new Rect(20, 136, 560, 30), "Space or click to grab  ·  Shift to scuttle", label);
 
             FlightHUD.DrawQuickTestBadge(label);
 
             if (run.FeedbackFresh(ThreatBeat.ReedAmbush, 1.1f))
-                GUI.Label(new Rect(0, Screen.height * 0.3f, Screen.width, 34), $"Ambush!  +{hunt.Tuning.AmbushBonusEp} EP", sub);
+                GUI.Label(new Rect(0, Screen.height * 0.3f, Screen.width, 34), "Ambush!", sub);
 
             if (!Grown || GameSession.GameplayPaused) return;
             GUI.Label(new Rect(0, Screen.height * 0.12f, Screen.width, 50), "Ready to molt!", big);
