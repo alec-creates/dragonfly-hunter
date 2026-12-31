@@ -88,8 +88,8 @@ namespace DragonflyHunter.Tests.EditMode
         {
             var npc = new MantisAmbushTracker();
             var player = new MantisCamouflage(MantisCamouflageTuning.Default, null);
-            // Still or walking; a player's stalk (MantisCamouflageTuning.StalkSpeed) drains slower and has its own tests.
-            float[] speeds = { 0f, 0f, 0.2f, 2.5f, 0f, 0f, 0f, 3f, 0f };
+            // Still, creeping (1 m/s, which drains slowly for both) and walking.
+            float[] speeds = { 0f, 0f, 0.2f, 1f, 0f, 0f, 0f, 3f, 0f };
             bool moved = false;
             foreach (float speed in speeds)
             {
@@ -105,6 +105,20 @@ namespace DragonflyHunter.Tests.EditMode
 
             Assert.AreSame(npc.Stillness, npc.Stillness);
             Assert.AreEqual(npc.AmbushCharge, npc.Stillness.Charge);
+        }
+
+        [Test]
+        public void ACreepingNpcMantisKeepsCoverButMustStopToLunge()
+        {
+            var npc = new MantisAmbushTracker();
+            npc.Tick(3f, 0f);
+            // The starving hunt creep: 1.25 m/s patrol speed x 1.6 chase x 0.2 urgency.
+            npc.Tick(1f, 0.4f);
+            Assert.AreEqual(0.8f, npc.AmbushCharge, 1e-4f);
+            Assert.GreaterOrEqual(npc.AmbushCharge, PerchAlarm.HiddenCamouflage, "The perch alarm still feels it coming.");
+            Assert.IsFalse(npc.IsLungeReady);
+            npc.Tick(0.5f, 0f);
+            Assert.IsTrue(npc.IsLungeReady);
         }
 
         [Test]

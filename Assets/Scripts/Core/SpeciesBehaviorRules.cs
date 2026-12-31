@@ -151,7 +151,8 @@ namespace DragonflyHunter.Core
 
     /// <summary>
     /// Tuning for a mantis life. Stillness fills <see cref="MantisAmbushTracker.AmbushCharge"/> through the shared
-    /// <see cref="StillnessTracker"/>, whose <see cref="StillnessTuning"/> owns the still speed and fill times. Movement empties it. The lunge uses <see cref="LungeRange"/> and then waits <see cref="LungeCooldown"/>.
+    /// <see cref="StillnessTracker"/>, whose <see cref="StillnessTuning"/> owns the still speed and fill times.
+    /// Movement empties it, a creep slowly (<see cref="MantisCamouflageTuning.CoverStep"/>). The lunge uses <see cref="LungeRange"/> and then waits <see cref="LungeCooldown"/>.
     /// </summary>
     public static class MantisRules
     {
@@ -206,7 +207,8 @@ namespace DragonflyHunter.Core
         {
             if (float.IsNaN(deltaTime) || deltaTime <= 0f) return;
 
-            stillness.Tick(deltaTime, speed);
+            // A creep keeps most of its cover, as a player's does.
+            stillness.Tick(MantisCamouflageTuning.Default.CoverStep(deltaTime, speed), speed);
             if (stillness.IsReady) stillnessMastered = true;
 
             if (lungeCooldown > 0f)
