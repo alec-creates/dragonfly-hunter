@@ -55,7 +55,7 @@ namespace DragonflyHunter.Core
             return changed;
         }
 
-        /// <summary>The style B mesh for a worn part piece, or null to keep the primitive's.</summary>
+        /// <summary>The style B mesh for a piece SpeciesLook adds, or null to keep the primitive's.</summary>
         public static Mesh PieceMesh(CreatureKind kind, string pieceName) => Set != null ? Set.PieceMesh(kind, pieceName) : null;
 
         private static void Find(Transform model, string paths, List<Transform> found)
@@ -83,7 +83,7 @@ namespace DragonflyHunter.Core
             Transform from = string.IsNullOrEmpty(part.materialFrom) ? null : model.Find(part.materialFrom);
             if (from != null && from.TryGetComponent(out Renderer source))
             {
-                // A copy, so recolouring the body (PartLooks) never repaints the legs.
+                // A copy, so recolouring the body (SpeciesLook) never repaints the legs.
                 string key = source.sharedMaterial != null ? source.sharedMaterial.GetEntityId().ToString() : "none";
                 if (!borrowed.TryGetValue(key, out Material copy) || copy == null)
                 {

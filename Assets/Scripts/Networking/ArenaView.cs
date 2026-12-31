@@ -104,9 +104,9 @@ namespace DragonflyHunter.Networking
                 writer.WriteValueSafe(rematchVotes.Contains(s.PlayerId));
                 writer.WriteValueSafe(names.TryGetValue(s.PlayerId, out string name) ? name : "Player");
                 match.CopyBuildIds(s.PlayerId, scratch);
-                writer.WriteValueSafe(string.Join(PartBuildSync.Separator.ToString(), scratch));
+                writer.WriteValueSafe(ArenaBuildSync.Join(scratch));
                 match.CopyOffer(s.PlayerId, scratch);
-                writer.WriteValueSafe(string.Join(PartBuildSync.Separator.ToString(), scratch));
+                writer.WriteValueSafe(ArenaBuildSync.Join(scratch));
             }
         }
 
@@ -166,9 +166,9 @@ namespace DragonflyHunter.Networking
                 reader.ReadValueSafe(out string name);
                 p.Name = name;
                 reader.ReadValueSafe(out string build);
-                p.Build = PartBuildSync.Split(build);
+                p.Build = ArenaBuildSync.Split(build);
                 reader.ReadValueSafe(out string offer);
-                p.Offer = PartBuildSync.Split(offer);
+                p.Offer = ArenaBuildSync.Split(offer);
             }
             receivedAt = Time.unscaledTime;
         }

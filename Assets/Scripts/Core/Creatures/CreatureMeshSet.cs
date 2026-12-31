@@ -8,7 +8,7 @@ namespace DragonflyHunter.Core
     /// Assets/Models/Creatures. Each entry names a piece of a bug's "Model" and the mesh it wears. Most meshes are made in
     /// the unit space of the primitive they replace (capsule, sphere or cube), so the body keeps its transforms, colliders
     /// and part sockets; a model-space mesh (legs) is fitted to its piece's transform when applied. The same names cover
-    /// the worn part pieces <c>PartLooks</c> builds (Abdomen, Foreleg, Forearm). Data only.
+    /// the pieces <c>SpeciesLook</c> adds (Abdomen, Foreleg, Forearm). Data only.
     /// </summary>
     [CreateAssetMenu(fileName = "CreatureMeshes", menuName = "Dragonfly Hunter/Creature Mesh Set")]
     public sealed class CreatureMeshSet : ScriptableObject
@@ -29,7 +29,7 @@ namespace DragonflyHunter.Core
             public bool addIfMissing;
             [Tooltip("Only for added pieces: the piece whose material it borrows, such as Head.")]
             public string materialFrom;
-            [Tooltip("Also the mesh of a worn part piece of this name, built by PartLooks.")]
+            [Tooltip("Also the mesh of the piece of this name that SpeciesLook adds.")]
             public string partPiece;
         }
 
@@ -44,7 +44,7 @@ namespace DragonflyHunter.Core
             mantis = mantisParts ?? new Part[0];
         }
 
-        /// <summary>The mesh a worn part piece called <paramref name="pieceName"/> wears on <paramref name="kind"/>, or null.</summary>
+        /// <summary>The mesh an added piece called <paramref name="pieceName"/> wears on <paramref name="kind"/>, or null.</summary>
         public Mesh PieceMesh(CreatureKind kind, string pieceName)
         {
             Part[] parts = For(kind);

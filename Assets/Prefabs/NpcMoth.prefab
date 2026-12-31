@@ -229,7 +229,6 @@ GameObject:
   - component: {fileID: 7711367923502441853}
   - component: {fileID: 4503624265921566965}
   - component: {fileID: 6168433211139601681}
-  - component: {fileID: 3689277403468770285}
   m_Layer: 0
   m_Name: NpcMoth
   m_TagString: Untagged
@@ -421,18 +420,6 @@ MonoBehaviour:
   strikeCooldown: 0.8
   grudgeSeconds: 8
   grudgeBiteRange: 3
---- !u!114 &3689277403468770285
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1310916070873714069}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: ba269b8a75e19e444bdc73867005d4fe, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DragonflyHunter.Networking.NpcPartLooks
 --- !u!1 &1333289872857421514
 GameObject:
   m_ObjectHideFlags: 0

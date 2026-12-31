@@ -1,12 +1,11 @@
-using System.Collections.Generic;
 using DragonflyHunter.Core;
 using UnityEngine;
 
 namespace DragonflyHunter.Adult
 {
     /// <summary>
-    /// What the local player's parts build does on this machine, apart from stats (which <see cref="Traits.Get"/> folds in):
-    /// shows the build on the offline adult body (online, the networked bug shows the build the host replicated), tells
+    /// What the local player's parts do on this machine, apart from stats (which <see cref="Traits.Get"/> folds in):
+    /// finishes the offline adult's model with <see cref="SpeciesLook"/> (online, the networked bug does its own), tells
     /// <see cref="GameSession.BuildConditions"/> the light (day or dusk) and what the local flyer is doing (still, slow,
     /// fast, darting, in the mantis reeds; see <see cref="PartConditions"/>, with "still" from the shared
     /// <see cref="StillnessTracker"/> so part effects agree with mantis camouflage), and runs Night Vision Eyes. Night vision is
@@ -23,7 +22,6 @@ namespace DragonflyHunter.Adult
         private const float AmbientLift = 1.6f;
         private static readonly Color NightTint = new Color(0.10f, 0.22f, 0.10f);
 
-        private readonly List<string> ids = new List<string>(6);
         private readonly StillnessTracker stillness = new StillnessTracker();
         private LiveMarsh liveMarsh;
         private MarshDayCycle dayCycle;
@@ -31,7 +29,6 @@ namespace DragonflyHunter.Adult
         private HabitatZone reeds;
         private float nextSearch;
         private GameObject dressedBody;
-        private PartBuild dressedBuild;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void Bootstrap()
@@ -47,7 +44,7 @@ namespace DragonflyHunter.Adult
             FindScene();
             GameSession session = GameSession.Instance;
             session.BuildConditions = Conditions();
-            DressOfflineAdult(session);
+            DressOfflineAdult();
         }
 
         private void LateUpdate()
@@ -92,17 +89,13 @@ namespace DragonflyHunter.Adult
             return light | PartConditions.FromMotion(stillness, speed, flyer.IsDarting, inReeds);
         }
 
-        /// <summary>The offline adult (the scene's own body) wears the lineage's build; re-dressed when either changes.</summary>
-        private void DressOfflineAdult(GameSession session)
+        /// <summary>The offline adult is the scene's own body, swapped when the lineage changes species.</summary>
+        private void DressOfflineAdult()
         {
             GameObject body = liveMarsh != null ? liveMarsh.ActiveAdultBody : null;
-            if (body == null) return;
-            PartBuild build = session.LocalBuild;
-            if (body == dressedBody && build == dressedBuild) return;
+            if (body == null || body == dressedBody) return;
             dressedBody = body;
-            dressedBuild = build;
-            build.CopyPartIds(ids);
-            PartLooks.Ensure(body).Apply(liveMarsh.CurrentSpecies, ids);
+            SpeciesLook.Ensure(body).Dress(liveMarsh.CurrentSpecies);
         }
     }
 }

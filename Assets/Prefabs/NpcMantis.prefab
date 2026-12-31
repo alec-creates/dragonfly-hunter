@@ -1025,7 +1025,6 @@ GameObject:
   - component: {fileID: 198461187594805756}
   - component: {fileID: 4999115885529657816}
   - component: {fileID: 6796356373766163882}
-  - component: {fileID: 5619029423953105413}
   m_Layer: 0
   m_Name: NpcMantis
   m_TagString: Untagged
@@ -1143,15 +1142,3 @@ MonoBehaviour:
   strikeCooldown: 0.8
   grudgeSeconds: 8
   grudgeBiteRange: 3
---- !u!114 &5619029423953105413
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 8335933094825320245}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: ba269b8a75e19e444bdc73867005d4fe, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DragonflyHunter.Networking.NpcPartLooks

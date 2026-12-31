@@ -37,11 +37,11 @@ namespace DragonflyHunter.Adult
         private readonly List<Renderer> found = new List<Renderer>();
         private DragonflyController dragonfly;
         private MantisController mantis;
-        private PartLooks parts;
+        private SpeciesLook look;
         private MaterialPropertyBlock block;
         private MorphDefinition morph;
         private int bloodline;
-        private string dressedAs;
+        private bool wasDressed;
 
         /// <summary>Adds the look to <paramref name="body"/> unless it already has it.</summary>
         public static MorphLook Ensure(GameObject body)
@@ -59,20 +59,20 @@ namespace DragonflyHunter.Adult
             block = new MaterialPropertyBlock();
         }
 
-        // After the parts and the hit flash have had their say this frame.
+        // After the species look and the hit flash have had their say this frame.
         private void LateUpdate()
         {
             if (!IsPlayedHere || !GameSession.Exists) return;
             BloodlineProgress progress = GameSession.Instance.Bloodline;
             MorphDefinition wanted = progress.WornMorph(dragonfly != null ? SpeciesId.Dragonfly : SpeciesId.PrayingMantis);
-            if (parts == null) TryGetComponent(out parts);
-            string signature = parts != null ? parts.Signature : null;
-            if (wanted != morph || progress.BloodlineCount != bloodline || !ReferenceEquals(signature, dressedAs))
+            if (look == null) TryGetComponent(out look);
+            bool dressed = look != null && look.IsDressed;
+            if (wanted != morph || progress.BloodlineCount != bloodline || dressed != wasDressed)
             {
                 Clear();
                 morph = wanted;
                 bloodline = progress.BloodlineCount;
-                dressedAs = signature;
+                wasDressed = dressed;
                 if (morph != null || bloodline > 0) Collect();
             }
 
@@ -103,7 +103,7 @@ namespace DragonflyHunter.Adult
             found.Clear();
         }
 
-        /// <summary>By the names the species models and <see cref="PartLooks"/> give their pieces. Eyes, mouths and patterns stay as they are.</summary>
+        /// <summary>By the names the species models and <see cref="SpeciesLook"/> give their pieces. Eyes, mouths and patterns stay as they are.</summary>
         private static Role RoleOf(Renderer renderer)
         {
             if (renderer.sharedMaterial.HasProperty(SheenColorId)) return Role.Wing;
@@ -116,7 +116,6 @@ namespace DragonflyHunter.Adult
                 case "Abdomen":
                 case "Coxa":
                     return Role.Body;
-                case "Band":
                 case "Forearm":
                 case "Spine":
                     return Role.Accent;

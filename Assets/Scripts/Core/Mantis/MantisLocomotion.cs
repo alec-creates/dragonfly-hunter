@@ -40,7 +40,7 @@ namespace DragonflyHunter.Core
         /// <summary>True while grounded and sprinting this tick.</summary>
         public bool IsSprinting { get; private set; }
 
-        /// <summary>Swaps the worn parts (a new life or a rebuilt loadout) and returns the body to the ground.</summary>
+        /// <summary>Swaps the parts behind its stats (a new life) and returns the body to the ground.</summary>
         public void SetBuild(PartBuild build)
         {
             CanGlide = build != null && build.HasAbility(PartAbility.Glide);

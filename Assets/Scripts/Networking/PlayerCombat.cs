@@ -70,7 +70,6 @@ namespace DragonflyHunter.Networking
         /// <summary>Host only, before spawning: the vitality scale of the owner's <see cref="HatchQuirk"/> for this life.</summary>
         public void SetHatchVitality(float scale) => hatchVitalityScale = scale > 0f ? scale : 1f;
         private IMarshBug bug;
-        private IPartBuildCarrier wearer;
         private IChaseTarget mover;
         private IAbilityFlyer flyer;
         private DragonflyHunger hunger;
@@ -127,7 +126,6 @@ namespace DragonflyHunter.Networking
         private void Awake()
         {
             bug = GetComponent<IMarshBug>();
-            wearer = GetComponent<IPartBuildCarrier>();
             mover = GetComponent<IChaseTarget>();
             flyer = GetComponent<IAbilityFlyer>();
             hunger = GetComponent<DragonflyHunger>();
@@ -245,7 +243,7 @@ namespace DragonflyHunter.Networking
             if (!NetworkManager.SpawnManager.SpawnedObjects.TryGetValue(targetId, out NetworkObject target)) return;
             ICombatBug defender = target.GetComponent<ICombatBug>();
             if (defender == null) return;
-            if (wearer != null && wearer.Build.HasDrawback(PartDrawback.NoBite)) return;
+            if (bug != null && bug.Build.HasDrawback(PartDrawback.NoBite)) return;
             biteDashing = dashing;
             // Snapping Jaws: only a dash the host confirmed counts, and a committed swing spends it.
             BugStrikeResult result = MarshStrikes.Strike(this, defender, hostAfterDart.Ready);
@@ -257,13 +255,13 @@ namespace DragonflyHunter.Networking
         [Rpc(SendTo.Server)]
         private void DashCutRpc(ulong targetId, RpcParams rpcParams = default)
         {
-            if (rpcParams.Receive.SenderClientId != OwnerClientId || wearer == null) return;
+            if (rpcParams.Receive.SenderClientId != OwnerClientId || bug == null) return;
             if (Time.time > hostDashUntil + CutGraceSeconds) return;
             if (!NetworkManager.SpawnManager.SpawnedObjects.TryGetValue(targetId, out NetworkObject target)) return;
             ICombatBug defender = target.GetComponent<ICombatBug>();
             if (defender == null) return;
             biteDashing = true;
-            MarshStrikes.DashCut(this, defender, wearer.Build.AbilityStrength(PartAbility.DashDamage));
+            MarshStrikes.DashCut(this, defender, bug.Build.AbilityStrength(PartAbility.DashDamage));
             biteDashing = false;
             Publish();
         }
@@ -382,8 +380,8 @@ namespace DragonflyHunter.Networking
         public void OnStruck(in BugStrikeResult result, ICombatBug attacker)
         {
             if (IsServer && grabber != null && result.Outcome == StrikeOutcome.Hit) grabber.OnHit();
-            if (IsServer && result.Outcome == StrikeOutcome.Hit && wearer != null && attacker != null
-                && scaleDust.TryTrigger(wearer.Build, out float seconds))
+            if (IsServer && result.Outcome == StrikeOutcome.Hit && bug != null && attacker != null
+                && scaleDust.TryTrigger(bug.Build, out float seconds))
                 DropScaleDust(attacker, seconds);
             Publish();
             BugCombatant a = attacker.Vitals.State;
@@ -424,11 +422,11 @@ namespace DragonflyHunter.Networking
             if (darting && !wasDarting && inPlay) DodgeRpc();
             wasDarting = darting;
             bool dashing = abilities != null && abilities.IsDashing;
-            if (inPlay && wearer != null && wearer.Build.HasAbility(PartAbility.DashDamage)) CutWhileDarting(dashing);
+            if (inPlay && bug != null && bug.Build.HasAbility(PartAbility.DashDamage)) CutWhileDarting(dashing);
 
             PinWhileHeld(inPlay);
 
-            bool bites = canBite && (wearer == null || !wearer.Build.HasDrawback(PartDrawback.NoBite));
+            bool bites = canBite && (bug == null || !bug.Build.HasDrawback(PartDrawback.NoBite));
             if (local != null && sharedMaxVitality.Value > 0f)
                 local.ReportVitals(sharedVitality.Value, sharedMaxVitality.Value, sharedProtection.Value, bites);
 

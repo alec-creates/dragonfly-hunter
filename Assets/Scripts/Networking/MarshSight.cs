@@ -7,7 +7,7 @@ namespace DragonflyHunter.Networking
     /// <summary>
     /// How visible a live marsh bug is right now: <see cref="BugVisibility"/> fed with the current rain, the hiding plant
     /// it may be in (<see cref="HazardCover"/>), and its own parts and stillness (<see cref="ISightFactors"/>, else its
-    /// <see cref="IPartBuildCarrier"/> build). NPC senses, birds and the dragonfly's aim assist scale their ranges by it.
+    /// <see cref="IMarshBug.Build"/>). NPC senses, birds and the dragonfly's aim assist scale their ranges by it.
     /// The weather code calls <see cref="SetWeather"/> when the rain changes; every machine runs the same seeded schedule,
     /// so each one can feed its own copy. Static beside <see cref="MarshBugs"/> and <see cref="HazardCover"/> for the same
     /// reason: predators ask it every frame without a scene reference.
@@ -78,10 +78,11 @@ namespace DragonflyHunter.Networking
         public static VisibilityFactors FactorsOf(IMarshBug bug)
         {
             if (bug is ISightFactors sight) return sight.SightFactors;
-            if (bug is IPartBuildCarrier carrier && carrier.Build != null)
+            PartBuild build = bug.Build;
+            if (build != null)
             {
                 PartCondition motion = PartConditions.FromMotion(bug.Velocity.magnitude, false, false);
-                return new VisibilityFactors(1f, carrier.Build.StatMultiplier(Stat.Visibility, motion), 0f, 0f);
+                return new VisibilityFactors(1f, build.StatMultiplier(Stat.Visibility, motion), 0f, 0f);
             }
             return VisibilityFactors.Open;
         }

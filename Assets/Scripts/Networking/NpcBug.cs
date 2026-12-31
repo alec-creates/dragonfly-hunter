@@ -38,6 +38,7 @@ namespace DragonflyHunter.Networking
         private FlyPrey asPrey;
         private NpcAiDriver driver;
         private bool registered;
+        private PartBuild build;
         private bool dead;
         private readonly BugVitals vitals = new BugVitals();
         private readonly DustExposure dusted = new DustExposure();
@@ -56,6 +57,7 @@ namespace DragonflyHunter.Networking
 
         public Transform Body => transform;
         public SpeciesId Species => species;
+        public PartBuild Build => build ??= PartsEvolutionService.DefaultBuild(species);
         public bool Flies => flies;
         public float FleeSpeedScale => fleeSpeedScale;
         public float ChaseSpeedScale => chaseSpeedScale;
@@ -102,6 +104,7 @@ namespace DragonflyHunter.Networking
 
         private void Start()
         {
+            SpeciesLook.Ensure(gameObject).Dress(species);
             // Offline there is no network spawn; the deciding machine lists the bug here instead.
             if (!IsSpawned && NetSession.HasWorldAuthority) Register();
         }

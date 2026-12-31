@@ -295,7 +295,7 @@ namespace DragonflyHunter.Networking
 
         /// <summary>Normalized mode: ask for this build; the host applies the marsh rules and sends back what it kept.</summary>
         public void SetLoadout(IReadOnlyList<string> partIds) =>
-            SendCommand(Command.Loadout, 0, partIds == null ? "" : string.Join(PartBuildSync.Separator.ToString(), partIds));
+            SendCommand(Command.Loadout, 0, ArenaBuildSync.Join(partIds));
 
         /// <summary>
         /// A client asks for a rematch; the host starts it for everyone still here. Draft builds go back to the defaults;
@@ -360,7 +360,7 @@ namespace DragonflyHunter.Networking
                     match.TryChoosePreset(client, number);
                     break;
                 case Command.Loadout:
-                    if (match.TrySetLoadout(client, PartBuildSync.Split(text), out PartBuildResult result) == ArenaDeny.None && !result.IsValid)
+                    if (match.TrySetLoadout(client, ArenaBuildSync.Split(text), out PartBuildResult result) == ArenaDeny.None && !result.IsValid)
                         Debug.Log("Arena: " + NameFor(client) + "'s build broke the marsh rules; kept the defaults for " + Issues(result));
                     break;
             }
@@ -533,24 +533,24 @@ namespace DragonflyHunter.Networking
                 SpeciesId species = standings[i].Species;
                 GameObject instance = Instantiate(PrefabFor(species), point.position, Quaternion.Euler(0f, point.eulerAngles.y, 0f));
                 match.CopyBuildIds(client, scratch);
-                string build = string.Join(PartBuildSync.Separator.ToString(), scratch);
+                string build = ArenaBuildSync.Join(scratch);
                 // Free for all: no family immunity, so each bug is its own family (its connection), even two
                 // copies of one save on the same PC.
                 if (instance.TryGetComponent(out NetworkDragonfly bug))
                 {
                     bug.SetSpecies(species);
                     bug.SetLineage(0);
-                    bug.SetBuild(build);
+                    bug.SetArenaBuild(build);
                 }
                 else if (instance.TryGetComponent(out NetworkMoth moth))
                 {
                     moth.SetLineage(0);
-                    moth.SetBuild(build);
+                    moth.SetArenaBuild(build);
                 }
                 else if (instance.TryGetComponent(out NetworkMantis mantis))
                 {
                     mantis.SetLineage(0);
-                    mantis.SetBuild(build);
+                    mantis.SetArenaBuild(build);
                 }
                 instance.GetComponent<NetworkObject>().SpawnAsPlayerObject(client, true);
                 SendSpawnPose(client, point.position, point.eulerAngles.y);
@@ -738,8 +738,8 @@ namespace DragonflyHunter.Networking
         /// <summary>The local bug's stats and abilities follow the build the host put on it this round.</summary>
         private void FollowLocalBuild()
         {
-            if (localBody == null || !localBody.TryGetComponent(out IPartBuildCarrier carrier)) return;
-            PartBuild build = carrier.Build;
+            if (localBody == null || !localBody.TryGetComponent(out IMarshBug bug)) return;
+            PartBuild build = bug.Build;
             if (build == lastLocalBuild) return;
             lastLocalBuild = build;
             GameSession.Instance.SetArenaBuild(build);

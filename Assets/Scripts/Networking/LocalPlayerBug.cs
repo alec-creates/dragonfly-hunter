@@ -14,7 +14,7 @@ namespace DragonflyHunter.Networking
     /// It fights with <see cref="GameSession.LocalBuild"/>; part abilities work here as on the host (see
     /// <see cref="PlayerCombat"/>). A moth's Dust Burst is released here too, and slows and blinds the NPCs inside the cloud.
     /// </summary>
-    public class LocalPlayerBug : MonoBehaviour, IMarshBug, ICombatBug, IPartBuildCarrier
+    public class LocalPlayerBug : MonoBehaviour, IMarshBug, ICombatBug
     {
         [Tooltip("How far, in metres, a bite looks for a target. The rules still check the species' strike range.")]
         [SerializeField] private float biteReach = 3.5f;

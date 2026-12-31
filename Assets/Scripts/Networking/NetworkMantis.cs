@@ -12,11 +12,11 @@ namespace DragonflyHunter.Networking
     /// intent the owner sends (stick, facing, glide and sprint held, and each pounce as an RPC), which the host sanitizes first. The
     /// owner keeps the camera's look locally and sees its body follow the host. Every other machine just shows the pose. The grab and camouflage live on
     /// <see cref="MantisGrabber"/>, bites and vitals on <see cref="PlayerCombat"/>. Listed in <see cref="MarshBugs"/> on
-    /// the host and wears the owner's parts build that the host checked and replicated, like the flyers. Others see it
+    /// the host. In the Arena it carries the build the host's match gave it, like the flyers. Others see it
     /// through <see cref="MarshSight"/> with the host's camouflage (stillness and parts) from the grabber.
     /// </summary>
     [RequireComponent(typeof(MantisController))]
-    public class NetworkMantis : NetworkBehaviour, IMarshBug, IPartBuildCarrier, ISightFactors
+    public class NetworkMantis : NetworkBehaviour, IMarshBug, ISightFactors
     {
         [Tooltip("Stick change before the owner sends a new one to the host.")]
         [SerializeField] private float moveSendThreshold = 0.05f;
@@ -36,8 +36,9 @@ namespace DragonflyHunter.Networking
         private readonly NetworkVariable<bool> sharedSprint =
             new NetworkVariable<bool>(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
         private readonly NetworkVariable<int> sharedLineage = new NetworkVariable<int>(0);
-        private readonly NetworkVariable<FixedString512Bytes> sharedBuild = new NetworkVariable<FixedString512Bytes>();
-        private WornBuild worn;
+        // Part ids of an Arena build (ArenaBuildSync); empty in the marsh, where every bug has its species' default parts.
+        private readonly NetworkVariable<FixedString512Bytes> sharedArenaBuild = new NetworkVariable<FixedString512Bytes>();
+        private PartBuild build;
 
         private MantisController controller;
         private MantisGrabber grabber;
@@ -49,7 +50,7 @@ namespace DragonflyHunter.Networking
         public bool IsHuntable => IsOwner ? LocalHuntable : sharedHuntable.Value;
         public Vector3 Velocity => controller.Velocity;
         public bool StunsPredators => IsOwner ? LocalStun : sharedStun.Value;
-        public PartBuild Build => worn.Build(SpeciesId.PrayingMantis);
+        public PartBuild Build => build ??= ArenaBuildSync.Resolve(SpeciesId.PrayingMantis, sharedArenaBuild.Value.ToString());
         public MantisController Controller => controller;
         public MantisGrabber Grabber => grabber;
         public VisibilityFactors SightFactors => grabber != null ? grabber.SightFactors : VisibilityFactors.Open;
@@ -71,22 +72,22 @@ namespace DragonflyHunter.Networking
         /// <summary>Host only, before spawning: the owner's save lineage id.</summary>
         public void SetLineage(int lineage) => sharedLineage.Value = lineage > 0 ? lineage : 0;
 
-        /// <summary>Host only, before spawning: the owner's parts build, already checked by the host.</summary>
-        public void SetBuild(string ids) => sharedBuild.Value = new FixedString512Bytes(ids ?? "");
+        /// <summary>Host only, before spawning into the Arena: the build its match gave this player, as part ids.</summary>
+        public void SetArenaBuild(string ids) => sharedArenaBuild.Value = new FixedString512Bytes(ids ?? "");
 
         private void Awake()
         {
             controller = GetComponent<MantisController>();
             grabber = GetComponent<MantisGrabber>();
-            worn = new WornBuild(gameObject);
         }
 
         public override void OnNetworkSpawn()
         {
             if (IsServer) MarshBugs.Register(this);
             controller.Configure(IsServer, IsOwner);
-            sharedBuild.OnValueChanged += OnBuildChanged;
-            ShowBuild();
+            SpeciesLook.Ensure(gameObject).Dress(SpeciesId.PrayingMantis);
+            controller.SetBuild(Build);
+            if (grabber != null) grabber.SetBuild(Build);
             if (IsOwner)
             {
                 ChaseCamera chase = FindAnyObjectByType<ChaseCamera>(FindObjectsInactive.Include);
@@ -107,24 +108,13 @@ namespace DragonflyHunter.Networking
         {
             MarshBugs.Unregister(this);
             sharedHuntable.OnValueChanged -= OnHuntableChanged;
-            sharedBuild.OnValueChanged -= OnBuildChanged;
         }
 
         private void OnHuntableChanged(bool previous, bool current) => SetVisible(current);
 
-        private void OnBuildChanged(FixedString512Bytes previous, FixedString512Bytes current) => ShowBuild();
-
-        private void ShowBuild()
-        {
-            worn.Show(SpeciesId.PrayingMantis, sharedBuild.Value.ToString());
-            controller.SetBuild(Build);
-            if (grabber != null) grabber.SetBuild(Build);
-            if (!IsOwner) SetVisible(sharedHuntable.Value);
-        }
-
         private void SetVisible(bool visible)
         {
-            // Read again each time: the parts build adds renderers after Awake. Only on a state change.
+            // Read again each time: the species look adds renderers after Awake. Only on a state change.
             Renderer[] renderers = GetComponentsInChildren<Renderer>(true);
             for (int i = 0; i < renderers.Length; i++) renderers[i].enabled = visible;
         }

@@ -14,10 +14,10 @@ namespace DragonflyHunter.Networking
     /// flee and flutter dodge count, and the moth's owner dies only when the host says it was eaten. The moth fights
     /// back the same way: a weak, short bite, one dash, and Dust Burst, in the marsh and in the Arena.
     /// On the host it is listed in <see cref="MarshBugs"/>, so NPC dragonflies hunt it like any player.
-    /// Like the dragonfly, it wears the owner's parts build that the host checked and replicated.
+    /// Like the dragonfly, it carries the build the host's match gave it in the Arena.
     /// </summary>
     [RequireComponent(typeof(MothController))]
-    public class NetworkMoth : NetworkBehaviour, IMarshBug, IPartBuildCarrier
+    public class NetworkMoth : NetworkBehaviour, IMarshBug
     {
         [Tooltip("Velocity change, in m/s, before the owner sends a new velocity to the host.")]
         [SerializeField] private float velocitySendThreshold = 0.25f;
@@ -29,8 +29,9 @@ namespace DragonflyHunter.Networking
         private readonly NetworkVariable<int> sharedLineage = new NetworkVariable<int>(0);
         private readonly NetworkVariable<bool> sharedStun =
             new NetworkVariable<bool>(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
-        private readonly NetworkVariable<FixedString512Bytes> sharedBuild = new NetworkVariable<FixedString512Bytes>();
-        private WornBuild worn;
+        // Part ids of an Arena build (ArenaBuildSync); empty in the marsh, where every bug has its species' default parts.
+        private readonly NetworkVariable<FixedString512Bytes> sharedArenaBuild = new NetworkVariable<FixedString512Bytes>();
+        private PartBuild build;
 
         private MothController controller;
         private Rigidbody body;
@@ -42,7 +43,7 @@ namespace DragonflyHunter.Networking
         public bool IsHuntable => IsOwner ? LocalHuntable : sharedHuntable.Value;
         public Vector3 Velocity => IsOwner ? controller.Velocity : sharedVelocity.Value;
         public bool StunsPredators => IsOwner ? LocalStun : sharedStun.Value;
-        public PartBuild Build => worn.Build(SpeciesId.Moth);
+        public PartBuild Build => build ??= ArenaBuildSync.Resolve(SpeciesId.Moth, sharedArenaBuild.Value.ToString());
 
         private static bool LocalHuntable
         {
@@ -62,21 +63,19 @@ namespace DragonflyHunter.Networking
         /// <summary>Host only, before spawning: the owner's save lineage id, sent with its spawn request.</summary>
         public void SetLineage(int lineage) => sharedLineage.Value = lineage > 0 ? lineage : 0;
 
-        /// <summary>Host only, before spawning: the owner's parts build, already checked by the host.</summary>
-        public void SetBuild(string ids) => sharedBuild.Value = new FixedString512Bytes(ids ?? "");
+        /// <summary>Host only, before spawning into the Arena: the build its match gave this player, as part ids.</summary>
+        public void SetArenaBuild(string ids) => sharedArenaBuild.Value = new FixedString512Bytes(ids ?? "");
 
         private void Awake()
         {
             controller = GetComponent<MothController>();
             body = GetComponent<Rigidbody>();
-            worn = new WornBuild(gameObject);
         }
 
         public override void OnNetworkSpawn()
         {
             if (IsServer) MarshBugs.Register(this);
-            sharedBuild.OnValueChanged += OnBuildChanged;
-            ShowBuild();
+            SpeciesLook.Ensure(gameObject).Dress(SpeciesId.Moth);
             if (IsOwner)
             {
                 controller.enabled = true;
@@ -101,22 +100,13 @@ namespace DragonflyHunter.Networking
         {
             MarshBugs.Unregister(this);
             sharedHuntable.OnValueChanged -= OnHuntableChanged;
-            sharedBuild.OnValueChanged -= OnBuildChanged;
         }
 
         private void OnHuntableChanged(bool previous, bool current) => SetVisible(current);
 
-        private void OnBuildChanged(FixedString512Bytes previous, FixedString512Bytes current) => ShowBuild();
-
-        private void ShowBuild()
-        {
-            worn.Show(SpeciesId.Moth, sharedBuild.Value.ToString());
-            if (!IsOwner) SetVisible(sharedHuntable.Value);
-        }
-
         private void SetVisible(bool visible)
         {
-            // Read again each time: the parts build adds renderers after Awake. Only on a state change.
+            // Read again each time: the species look adds renderers after Awake. Only on a state change.
             Renderer[] renderers = GetComponentsInChildren<Renderer>(true);
             for (int i = 0; i < renderers.Length; i++) renderers[i].enabled = visible;
         }

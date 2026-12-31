@@ -25,6 +25,7 @@ namespace DragonflyHunter.Networking
         public bool IsHuntable => false;
         public Vector3 Velocity => Vector3.zero;
         public bool StunsPredators => false;
+        public PartBuild Build => null;
         public IMarshBug Bug => this;
         public BugVitals Vitals => vitals;
         public bool IsDashing => false;

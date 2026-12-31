@@ -11,7 +11,7 @@ namespace DragonflyHunter.Core
         /// <summary>Save key. Never rename an id that has shipped; saves keep it in unlock and loadout lists.</summary>
         public string Id;
         public string Name;
-        /// <summary>Art id the body builder puts on the slot's socket.</summary>
+        /// <summary>Art id: the colours the part shows on the Arena's pick cards.</summary>
         public string LookId;
         /// <summary>What the part looks like, from the design doc, for the slot screen.</summary>
         public string Look;

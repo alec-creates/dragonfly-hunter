@@ -7,9 +7,9 @@ namespace DragonflyHunter.Adult
     /// <summary>
     /// Builds the placeholder mantis from Unity primitives at start-up, from <see cref="MantisPlaceholderShape"/>, so the
     /// mantis is playable before it has a real model. It builds nothing when the body already has a "Model" child, so
-    /// dropping a real model in (named Model, with Head, Thorax, Abdomen and WingPivotL/R for the part sockets) replaces it.
+    /// dropping a real model in (named Model, with Head, Thorax, Abdomen and WingPivotL/R for the sockets) replaces it.
     /// The primitives carry no colliders: the body's own collider is the only one. Runs before the network glue so the
-    /// worn parts find their sockets. With <c>nymph</c> set it builds the wingless mantis nymph instead
+    /// species look finds its sockets. With <c>nymph</c> set it builds the wingless mantis nymph instead
     /// (<see cref="MantisPlaceholderShape.NymphParts"/>).
     /// </summary>
     [DefaultExecutionOrder(-50)]

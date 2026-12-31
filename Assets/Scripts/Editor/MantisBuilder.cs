@@ -9,9 +9,9 @@ namespace DragonflyHunter.EditorTools
 {
     /// <summary>
     /// The praying mantis body, laid out like the dragonfly and moth models (a "Model" child with Thorax, Head, Abdomen
-    /// and WingPivot L/R wings) so <see cref="PartLooks"/> can put the same part sockets on it: eyes on the head,
+    /// and WingPivot L/R wings) so <see cref="SpeciesLook"/> can put the same sockets on it: eyes on the head,
     /// mandibles under it, forelegs at the front of the thorax and the abdomen behind. The model is pitched up into the
-    /// mantis's upright stance, and its forelegs come from the worn part (Grasping or Raptorial Forelegs), not the body.
+    /// mantis's upright stance, and its forelegs come from the species look, not the body.
     /// </summary>
     public static class MantisBuilder
     {

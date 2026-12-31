@@ -24,6 +24,8 @@ namespace DragonflyHunter.Networking
         bool IsHuntable { get; }
         /// <summary>Current velocity, for predators leading their attack.</summary>
         Vector3 Velocity { get; }
+        /// <summary>The parts behind its stats: its species' defaults, or its Arena build. Null for something with no body (a plant's strike).</summary>
+        PartBuild Build { get; }
         /// <summary>True while a defence (Molt Husk) is stunning the predators hunting it.</summary>
         bool StunsPredators { get; }
     }

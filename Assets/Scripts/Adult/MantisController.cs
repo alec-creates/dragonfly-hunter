@@ -148,7 +148,7 @@ namespace DragonflyHunter.Adult
             if (readsInput) LockCursor(true);
         }
 
-        /// <summary>Swaps the worn parts: hop, glide and turn rate follow them. Returns the body to the ground state.</summary>
+        /// <summary>Swaps the parts behind its stats: hop, glide and turn rate follow them. Returns the body to the ground state.</summary>
         public void SetBuild(PartBuild worn)
         {
             build = worn;

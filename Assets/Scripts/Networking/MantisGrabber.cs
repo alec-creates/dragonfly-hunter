@@ -77,7 +77,7 @@ namespace DragonflyHunter.Networking
             tuning = MantisSettings.Load().Tuning;
         }
 
-        /// <summary>The worn parts changed (or arrived). The host rebuilds its rules; any hold in progress is dropped.</summary>
+        /// <summary>The parts behind its stats arrived. The host rebuilds its rules; any hold in progress is dropped.</summary>
         public void SetBuild(PartBuild worn)
         {
             build = worn;

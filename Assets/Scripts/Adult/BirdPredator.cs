@@ -565,7 +565,7 @@ namespace DragonflyHunter.Adult
             get
             {
                 PartBuild build;
-                if (moth != null) build = moth is IPartBuildCarrier carrier ? carrier.Build : null;
+                if (moth != null) build = moth.Build;
                 else build = PreyIsNetworked ? preyNetwork.Build : GameSession.Exists ? GameSession.Instance.LocalBuild : null;
                 return build != null ? build.AbilitySeconds(PartAbility.BirdHesitation) : 0f;
             }

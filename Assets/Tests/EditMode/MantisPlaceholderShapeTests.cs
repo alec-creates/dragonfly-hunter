@@ -39,7 +39,7 @@ namespace DragonflyHunter.Tests.EditMode
         [TestCase("Abdomen")]
         [TestCase("WingPivotL")]
         [TestCase("WingPivotR")]
-        public void TheSocketsPartLooksNeedArePresent(string name)
+        public void TheSocketsTheSpeciesLookNeedsArePresent(string name)
         {
             Assert.IsTrue(TryFind(name, out _), name);
         }

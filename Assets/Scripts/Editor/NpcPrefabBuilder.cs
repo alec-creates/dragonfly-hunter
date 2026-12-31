@@ -9,7 +9,7 @@ namespace DragonflyHunter.EditorTools
 {
     /// <summary>
     /// Builds the NPC bug prefabs the marsh's <see cref="MarshNpcSpawner"/> uses, each on its species' real model
-    /// (dragonfly, moth, mantis) so <see cref="NpcPartLooks"/> dresses it in the parts it wears, the same looks players
+    /// (dragonfly, moth, mantis) so <see cref="NpcBug"/> finishes it with the same <see cref="SpeciesLook"/> players
     /// get. Every one is host-driven: the host runs the brain and clients see the synced transform. The moth is also a
     /// <see cref="FlyPrey"/> with custom movement, so a player dragonfly catches it like a fly.
     /// </summary>
@@ -49,7 +49,7 @@ namespace DragonflyHunter.EditorTools
             so.FindProperty("useCustomMovement").boolValue = true;
             so.ApplyModifiedPropertiesWithoutUndo();
 
-            // The player moth's model, so the worn parts sit where they do on a player.
+            // The player moth's model, so its eyes, legs and abdomen sit where they do on a player.
             MothBuilder.BuildModel(root.transform, body, wing);
             // A faint glowing tail: with the marsh's bloom it shows moths up at dusk.
             Material glow = MakeGlowMaterial("NpcMothGlow", new Color(0.9f, 0.95f, 0.7f), new Color(1.6f, 1.8f, 0.9f));
@@ -69,7 +69,7 @@ namespace DragonflyHunter.EditorTools
             Material body = MakeMaterial("NpcMantisBody", new Color(0.45f, 0.70f, 0.25f));
             var root = new GameObject("NpcMantis");
             NetworkPrefabBuilder.MakeHostDriven(root);
-            // Bigger than a dragonfly, standing up in the reeds; the forelegs come from its worn part.
+            // Bigger than a dragonfly, standing up in the reeds; the forelegs come from its species look.
             MantisBuilder.BuildModel(root.transform, body, MantisBuilder.WingMaterial, 1.3f, 0.45f);
             NpcBug bug = AddBug(root, SpeciesId.PrayingMantis, flies: false);
             return Save(root, MantisPath, bug);
@@ -82,7 +82,6 @@ namespace DragonflyHunter.EditorTools
             so.FindProperty("species").enumValueIndex = (int)species;
             so.FindProperty("flies").boolValue = flies;
             so.ApplyModifiedPropertiesWithoutUndo();
-            root.AddComponent<NpcPartLooks>();
             root.AddComponent<NpcAiDriver>();
             return bug;
         }

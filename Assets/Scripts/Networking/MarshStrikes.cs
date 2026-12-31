@@ -173,14 +173,8 @@ namespace DragonflyHunter.Networking
             return result;
         }
 
-        /// <summary>The parts <paramref name="bug"/> wears, or null for a bug without a build.</summary>
-        public static PartBuild BuildOf(ICombatBug bug)
-        {
-            if (bug is IPartBuildCarrier carrier) return carrier.Build;
-            return bug is Component component && component != null
-                ? component.GetComponent<IPartBuildCarrier>()?.Build
-                : null;
-        }
+        /// <summary>The parts behind <paramref name="bug"/>'s stats, or null for something without a body of its own.</summary>
+        public static PartBuild BuildOf(ICombatBug bug) => bug?.Bug?.Build;
 
         /// <summary>
         /// How far, in metres, <paramref name="bug"/> looks for something to bite: <paramref name="baseReach"/> stretched by

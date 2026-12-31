@@ -20,11 +20,11 @@ namespace DragonflyHunter.Networking
     /// is stunning predators. It lives for one adult life: the live marsh asks the host to remove it when the
     /// owner's next life starts as a juvenile, and to spawn a fresh one when that juvenile molts.
     /// On the host it is listed in <see cref="MarshBugs"/>, the same list Phase 3's NPC bugs will join.
-    /// The host stamps the owner's checked parts build on it before spawning; every machine shows it with
-    /// <see cref="PartLooks"/>, so players can read each other's builds.
+    /// Every machine finishes the model with <see cref="SpeciesLook"/>. In the Arena the host also stamps the build its match
+    /// gave the player on it before spawning.
     /// </summary>
     [RequireComponent(typeof(DragonflyController))]
-    public class NetworkDragonfly : NetworkBehaviour, IMarshBug, IPartBuildCarrier
+    public class NetworkDragonfly : NetworkBehaviour, IMarshBug
     {
         /// <summary>What other machines should make of this player right now.</summary>
         public enum PlayState : byte
@@ -59,8 +59,9 @@ namespace DragonflyHunter.Networking
         private string playerId = "";
         private readonly NetworkVariable<SpeciesId> sharedSpecies = new NetworkVariable<SpeciesId>(SpeciesId.Dragonfly);
         private readonly NetworkVariable<int> sharedLineage = new NetworkVariable<int>(0);
-        private readonly NetworkVariable<FixedString512Bytes> sharedBuild = new NetworkVariable<FixedString512Bytes>();
-        private WornBuild worn;
+        // Part ids of an Arena build (ArenaBuildSync); empty in the marsh, where every bug has its species' default parts.
+        private readonly NetworkVariable<FixedString512Bytes> sharedArenaBuild = new NetworkVariable<FixedString512Bytes>();
+        private PartBuild build;
 
         private DragonflyController controller;
         private Rigidbody body;
@@ -73,7 +74,7 @@ namespace DragonflyHunter.Networking
         public string ServicesPlayerId => playerId;
         public bool IsPlayerControlled => true;
         public int LineageId => PlayerLineage.Resolve(sharedLineage.Value, this);
-        public PartBuild Build => worn.Build(Species);
+        public PartBuild Build => build ??= ArenaBuildSync.Resolve(Species, sharedArenaBuild.Value.ToString());
 
         /// <summary>True when flies should flee this player and birds may hunt it.</summary>
         public bool IsHuntable => CurrentState == PlayState.Playing;
@@ -114,7 +115,6 @@ namespace DragonflyHunter.Networking
             controller = GetComponent<DragonflyController>();
             body = GetComponent<Rigidbody>();
             colliders = GetComponentsInChildren<Collider>(true);
-            worn = new WornBuild(gameObject);
             WingBuzz.Ensure(gameObject);
         }
 
@@ -124,16 +124,15 @@ namespace DragonflyHunter.Networking
         /// <summary>Host only, before spawning: the owner's save lineage id, sent with its spawn request.</summary>
         public void SetLineage(int lineage) => sharedLineage.Value = lineage > 0 ? lineage : 0;
 
-        /// <summary>Host only, before spawning: the owner's parts build, already checked by the host.</summary>
-        public void SetBuild(string ids) => sharedBuild.Value = new FixedString512Bytes(ids ?? "");
+        /// <summary>Host only, before spawning into the Arena: the build its match gave this player, as part ids.</summary>
+        public void SetArenaBuild(string ids) => sharedArenaBuild.Value = new FixedString512Bytes(ids ?? "");
 
         public override void OnNetworkSpawn()
         {
             if (IsServer) MarshBugs.Register(this);
             sharedPlayerId.OnValueChanged += OnPlayerIdChanged;
-            sharedBuild.OnValueChanged += OnBuildChanged;
             playerId = sharedPlayerId.Value.ToString();
-            ShowBuild();
+            SpeciesLook.Ensure(gameObject).Dress(Species);
             if (IsOwner) BecomeLocalPlayer();
             else BecomePuppet();
         }
@@ -143,16 +142,6 @@ namespace DragonflyHunter.Networking
             MarshBugs.Unregister(this);
             sharedState.OnValueChanged -= OnRemoteStateChanged;
             sharedPlayerId.OnValueChanged -= OnPlayerIdChanged;
-            sharedBuild.OnValueChanged -= OnBuildChanged;
-        }
-
-        private void OnBuildChanged(FixedString512Bytes previous, FixedString512Bytes current) => ShowBuild();
-
-        private void ShowBuild()
-        {
-            worn.Show(Species, sharedBuild.Value.ToString());
-            // New part pieces start visible: a hidden puppet keeps them hidden.
-            if (!IsOwner) SetVisible(sharedState.Value != PlayState.Down);
         }
 
         private void OnPlayerIdChanged(FixedString64Bytes previous, FixedString64Bytes current) => playerId = current.ToString();
@@ -226,7 +215,7 @@ namespace DragonflyHunter.Networking
 
         private void SetVisible(bool visible)
         {
-            // Read again each time: the parts build adds renderers after Awake. Only on a state change.
+            // Read again each time: the species look adds renderers after Awake. Only on a state change.
             Renderer[] renderers = GetComponentsInChildren<Renderer>(true);
             for (int i = 0; i < renderers.Length; i++) renderers[i].enabled = visible;
         }

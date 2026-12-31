@@ -639,12 +639,12 @@ namespace DragonflyHunter.UI
             float x = card.x + pad;
             float width = card.width - pad * 2f;
             float y = card.y + pad;
-            PartLookStyle look = PartLookStyles.For(part.LookId);
+            (Color main, Color accent) = ArenaPartColors.For(part.LookId);
             float swatch = UiTheme.S(44f);
             var swatchRect = new Rect(x, y, swatch, swatch);
-            UiTheme.Fill(swatchRect, look.Color, swatch * 0.5f, UiTheme.LineStrong);
+            UiTheme.Fill(swatchRect, main, swatch * 0.5f, UiTheme.LineStrong);
             UiTheme.Fill(new Rect(swatchRect.center.x - swatch * 0.18f, swatchRect.center.y - swatch * 0.18f, swatch * 0.36f, swatch * 0.36f),
-                look.Accent, swatch * 0.18f);
+                accent, swatch * 0.18f);
             UiTheme.Label(new Rect(x, y, width, UiTheme.S(20f)), (index + 1).ToString(), UiTheme.SmallRight, UiTheme.Faint);
             GUI.Label(new Rect(x + swatch + UiTheme.S(14f), y + UiTheme.S(2f), width, UiTheme.S(20f)),
                 SlotNames[(int)part.Slot].ToUpperInvariant(), UiTheme.Eyebrow);

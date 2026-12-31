@@ -7,8 +7,8 @@ namespace DragonflyHunter.Core
     /// The placeholder praying mantis as data, so the runtime builder stays a loop and the layout can be tested without
     /// a scene. It follows the Editor's NPC mantis (<c>MantisBuilder</c>) and the dragonfly and moth models: a
     /// "Model" pitched up into the praying stance with Thorax, Head, Abdomen and WingPivotL/R, which is where
-    /// <c>PartLooks</c> puts the worn parts' sockets. The forelegs come from the worn part, so this body has none;
-    /// it adds four walking legs, since a mantis walks. The nymph wears no parts, so it carries its own small forelegs. Parents are always listed before their children.
+    /// <c>SpeciesLook</c> puts its sockets. It adds the forelegs, so this body has none;
+    /// it adds four walking legs, since a mantis walks. The nymph gets no such finish, so it carries its own small forelegs. Parents are always listed before their children.
     /// Replace it with a real model by giving the controller a model child; the builder then does nothing.
     /// <see cref="NymphParts"/> is the wingless nymph: the same body plan, smaller, lower and with the abdomen curled up.
     /// </summary>

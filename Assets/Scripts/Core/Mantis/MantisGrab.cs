@@ -65,7 +65,7 @@ namespace DragonflyHunter.Core
         /// <summary>0 to 1. The victim is freed at 1.</summary>
         public float EscapeProgress { get; private set; }
 
-        /// <summary>Swaps the worn parts and returns to Ready. Use between lives or when a loadout changes, not mid-hold.</summary>
+        /// <summary>Swaps the parts behind its stats and returns to Ready. Use between lives, not mid-hold.</summary>
         public void SetBuild(PartBuild build)
         {
             canGrab = build != null && build.HasAbility(PartAbility.Grab) && build.AbilitySeconds(PartAbility.Grab) > 0f;
