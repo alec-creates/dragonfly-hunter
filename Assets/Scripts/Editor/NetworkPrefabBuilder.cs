@@ -37,12 +37,12 @@ namespace DragonflyHunter.EditorTools
 
         /// <summary>The player prefab. Owner-authoritative movement; owner-only gameplay starts switched off.</summary>
         public static GameObject BuildPlayerPrefab(Material bodyMat, Material eyeMat, Material wingMat, Material leadMat,
-                                                   Material burstMat, Vector3 spawnPosition, Vector2 arenaHalfSize)
+                                                   Vector3 spawnPosition, Vector2 arenaHalfSize)
         {
             GameObject marker = Visual(PrimitiveType.Sphere, null, leadMat, "LeadMarker");
             marker.transform.localScale = Vector3.one * 0.35f;
 
-            DragonflyController controller = FlightTestSceneBuilder.BuildDragonfly(bodyMat, eyeMat, wingMat, marker.transform, burstMat);
+            DragonflyController controller = FlightTestSceneBuilder.BuildDragonfly(bodyMat, eyeMat, wingMat, marker.transform);
             GameObject root = controller.gameObject;
             root.name = "NetworkDragonfly";
             root.transform.SetPositionAndRotation(spawnPosition, Quaternion.identity);
