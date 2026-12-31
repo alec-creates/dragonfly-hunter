@@ -43,7 +43,7 @@ namespace DragonflyHunter.Tests.EditMode
             Assert.AreEqual(1f, PartsEvolutionRules.WeightSpeedScale(1f));
             Assert.AreEqual(1f, PartsEvolutionRules.WeightSpeedScale(0.9f), "lighter than base never speeds you up");
             Assert.AreEqual(0.95f, PartsEvolutionRules.WeightSpeedScale(1.1f), 1e-5f);
-            Assert.AreEqual(AccountProgressionService.MinStatMultiplier, PartsEvolutionRules.WeightSpeedScale(50f), 1e-5f);
+            Assert.AreEqual(PartsEvolutionRules.MinStatMultiplier, PartsEvolutionRules.WeightSpeedScale(50f), 1e-5f);
             Assert.AreEqual(1f, PartsEvolutionRules.WeightSpeedScale(float.NaN));
 
             // Crushing Mandibles carry +8% weight: about 4% slower flight.
@@ -51,24 +51,6 @@ namespace DragonflyHunter.Tests.EditMode
             float scale = PartsEvolutionRules.WeightSpeedScale(heavy.StatMultiplier(Stat.Weight));
             Assert.Less(scale, 1f);
             Assert.Greater(scale, 0.9f);
-        }
-
-        [Test]
-        public void AbdomenPartsAddEggsToALaidClutchOnly()
-        {
-            PartBuild pollen = Build(SpeciesId.Moth, "mo_pollen_abdomen");
-            Assert.AreEqual(1, pollen.ExtraEggs);
-
-            var laid = new LifeCompletion(SpeciesId.Moth, true, MothRules.ClutchEggs, 2);
-            LifeCompletion more = PartsEvolutionRules.WithExtraEggs(laid, pollen);
-            Assert.AreEqual(MothRules.ClutchEggs + 1, more.EggsLaid);
-            Assert.AreEqual(laid.SurvivalMilestones, more.SurvivalMilestones);
-            Assert.IsTrue(more.Ascended);
-
-            var none = new LifeCompletion(SpeciesId.Moth, false, 0, 1);
-            Assert.AreEqual(0, PartsEvolutionRules.WithExtraEggs(none, pollen).EggsLaid);
-            Assert.AreEqual(MothRules.ClutchEggs, PartsEvolutionRules.WithExtraEggs(laid, PartsEvolutionService.DefaultBuild(SpeciesId.Dragonfly)).EggsLaid);
-            Assert.AreEqual(MothRules.ClutchEggs, PartsEvolutionRules.WithExtraEggs(laid, null).EggsLaid);
         }
 
         [Test]

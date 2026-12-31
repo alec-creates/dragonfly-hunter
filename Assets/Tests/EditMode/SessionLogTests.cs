@@ -93,13 +93,11 @@ namespace DragonflyHunter.Tests.EditMode
         }
 
         [Test]
-        public void LifeEnd_UsesLifeScoreRules_AndIgnoresASecondFinish()
+        public void LifeEnd_WritesTheRecord_AndIgnoresASecondFinish()
         {
             using (var fx = new DiagnosticsTestSupport())
             using (SessionLog log = Open(fx, SessionRole.Host))
             {
-                LifeScoreConfig config = new LifeScoreConfig(
-                    10f, 100, 7, 8, 9, 2, 5, 5f, 50, 5f, 50, 4, 3);
                 var life = new LifeRecord
                 {
                     BugId = 4,
@@ -111,7 +109,7 @@ namespace DragonflyHunter.Tests.EditMode
                     SecondsAlive = 25f,
                     DamageDealt = 10f,
                     EggsLaid = 1,
-                    NpcKillEcoPoints = 3,
+                    NpcPreyEaten = 3,
                     IsComplete = true,
                     Cause = DeathCause.Eaten,
                     HasKiller = true,
@@ -119,20 +117,16 @@ namespace DragonflyHunter.Tests.EditMode
                     KillerWasPlayer = false,
                     KillerLineageId = 2,
                 };
-                LifeScoreBreakdown score = LifeScoreRules.Score(life, config);
 
                 Assert.IsTrue(log.BeginLife(4, SpeciesId.Dragonfly));
-                Assert.IsTrue(log.RecordKill(4, SpeciesId.Moth, false, 4));
-                Assert.IsTrue(log.EndLife(life, config));
-                Assert.IsFalse(log.EndLife(life, config));
+                Assert.IsTrue(log.RecordKill(4, SpeciesId.Moth, false));
+                Assert.IsTrue(log.EndLife(life));
+                Assert.IsFalse(log.EndLife(life));
 
                 string text = ReadShared(log.FilePath);
-                StringAssert.Contains("\"recapTotal\":" + score.RecapTotal.ToString(), text);
-                StringAssert.Contains("\"bankAtDeath\":" + score.BankAtDeath.ToString(), text);
-                StringAssert.Contains("\"alreadyBanked\":" + score.AlreadyBanked.ToString(), text);
+                StringAssert.Contains("\"npcPreyEaten\":3", text);
                 StringAssert.Contains("\"killerSpecies\":\"PrayingMantis\"", text);
                 StringAssert.Contains("\"victimSpecies\":\"Moth\"", text);
-                Assert.AreNotEqual(0, score.RecapTotal);
 
                 var starved = new LifeRecord
                 {
@@ -143,7 +137,7 @@ namespace DragonflyHunter.Tests.EditMode
                     HasKiller = false,
                     KillerSpecies = SpeciesId.Dragonfly,
                 };
-                Assert.IsTrue(log.EndLife(starved, config));
+                Assert.IsTrue(log.EndLife(starved));
                 string starvedLine = ReadSharedLines(log.FilePath)[4];
                 StringAssert.Contains("\"hasKiller\":false", starvedLine);
                 StringAssert.DoesNotContain("killerSpecies", starvedLine);
@@ -197,8 +191,7 @@ namespace DragonflyHunter.Tests.EditMode
                 Assert.IsFalse(log.End());
                 Assert.IsTrue(log.Begin(new SessionStart(SessionRole.Solo, "")));
                 Assert.IsFalse(log.Begin(new SessionStart(SessionRole.Host, "")));
-                Assert.Throws<ArgumentNullException>(() => log.EndLife(null, LifeScoreConfig.CreateDefault()));
-                Assert.Throws<ArgumentNullException>(() => log.EndLife(new LifeRecord(), null));
+                Assert.Throws<ArgumentNullException>(() => log.EndLife(null));
                 log.Dispose();
                 Assert.IsFalse(log.RecordRejoin());
                 string text = ReadShared(log.FilePath);

@@ -83,7 +83,7 @@ namespace DragonflyHunter.Tests.EditMode
         [Test]
         public void SpotRange_NeverDropsBelowTheStatFloor()
         {
-            Assert.AreEqual(AccountProgressionService.MinStatMultiplier, PartsEvolutionRules.SpotRange(0.3f, 0.3f), Tolerance);
+            Assert.AreEqual(PartsEvolutionRules.MinStatMultiplier, PartsEvolutionRules.SpotRange(0.3f, 0.3f), Tolerance);
         }
     }
 }

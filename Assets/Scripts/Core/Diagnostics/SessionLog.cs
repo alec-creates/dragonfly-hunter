@@ -9,7 +9,6 @@ namespace DragonflyHunter.Core
     /// <summary>
     /// Append-only JSONL for one play session. Each call writes one line and returns; none of these methods
     /// belong in a per-frame Update, because each one allocates the line it writes.
-    /// Eco-Points on a life end come from <see cref="LifeScoreRules.Score"/>, the same call as the death screen.
     /// A disk error or a full file returns false and does not throw, so a logging failure cannot take down a life.
     /// </summary>
     public sealed class SessionLog : IDisposable
@@ -130,7 +129,7 @@ namespace DragonflyHunter.Core
             }
         }
 
-        public bool RecordKill(int lifeId, SpeciesId victimSpecies, bool victimWasPlayer, int ecoPoints)
+        public bool RecordKill(int lifeId, SpeciesId victimSpecies, bool victimWasPlayer)
         {
             lock (sync)
             {
@@ -139,16 +138,13 @@ namespace DragonflyHunter.Core
                 DiagnosticJson.AddInt(line, SessionEventFields.LifeId, lifeId);
                 DiagnosticJson.AddString(line, SessionEventFields.VictimSpecies, victimSpecies.ToString());
                 DiagnosticJson.AddBool(line, SessionEventFields.VictimWasPlayer, victimWasPlayer);
-                DiagnosticJson.AddInt(line, SessionEventFields.EcoPoints, ecoPoints > 0 ? ecoPoints : 0);
                 return Append();
             }
         }
 
-        public bool EndLife(LifeRecord life, LifeScoreConfig scoreConfig)
+        public bool EndLife(LifeRecord life)
         {
             if (life == null) throw new ArgumentNullException(nameof(life));
-            if (scoreConfig == null) throw new ArgumentNullException(nameof(scoreConfig));
-            LifeScoreBreakdown score = LifeScoreRules.Score(life, scoreConfig);
             lock (sync)
             {
                 if (writer == null) return false;
@@ -173,9 +169,6 @@ namespace DragonflyHunter.Core
                 DiagnosticJson.AddInt(line, SessionEventFields.NpcPreyEaten, NonNegative(life.NpcPreyEaten));
                 DiagnosticJson.AddInt(line, SessionEventFields.PlayerPreyEaten, NonNegative(life.PlayerPreyEaten));
                 DiagnosticJson.AddInt(line, SessionEventFields.PvpKills, NonNegative(life.PvpKills));
-                DiagnosticJson.AddInt(line, SessionEventFields.BankAtDeath, score.BankAtDeath);
-                DiagnosticJson.AddInt(line, SessionEventFields.AlreadyBanked, score.AlreadyBanked);
-                DiagnosticJson.AddInt(line, SessionEventFields.RecapTotal, score.RecapTotal);
                 if (Append()) return true;
                 endedLives.Remove(life.BugId);
                 return false;

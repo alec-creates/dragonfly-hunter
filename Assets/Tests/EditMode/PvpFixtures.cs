@@ -5,7 +5,6 @@ namespace DragonflyHunter.Tests.EditMode
     internal static class PvpFixtures
     {
         public static readonly PvpCombatConfig Config = PvpCombatConfig.CreateDefault();
-        public static readonly LifeScoreConfig Scores = LifeScoreConfig.CreateDefault();
 
         public static BugCombatant Ready(
             SpeciesId species,
@@ -43,26 +42,6 @@ namespace DragonflyHunter.Tests.EditMode
         public static BugStrikeResult Strike(in BugCombatant attacker, in BugCombatant defender, float distance = 1f, float roll = 1f)
         {
             return PvpStrikeRules.Resolve(attacker, defender, distance, roll, Config);
-        }
-
-        public static PvpCombatConfig WithAssistFraction(float fraction)
-        {
-            return new PvpCombatConfig(
-                CopyTunings(),
-                Config.SpawnProtectionSeconds,
-                Config.InstarPower,
-                Config.MinDamageMultiplier,
-                Config.MaxDamageMultiplier,
-                Config.BaseEscapeChance,
-                Config.EscapeChancePerDisadvantage,
-                Config.MaxEscapeChance,
-                Config.PlayerHungerFraction,
-                Config.NpcHungerFraction,
-                Config.PlayerKillEcoPoints,
-                Config.NpcKillEcoPoints,
-                Config.AssistWindowSeconds,
-                Config.AssistMinShare,
-                fraction);
         }
 
         public static SpeciesCombatTuning[] CopyTunings()

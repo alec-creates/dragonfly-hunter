@@ -96,18 +96,18 @@ namespace DragonflyHunter.Networking
         }
 
         /// <summary>The local player's own bite ate something. Only the biter's machine calls this.</summary>
-        public static void RecordKill(int lifeId, SpeciesId victim, bool victimWasPlayer, int ecoPoints)
+        public static void RecordKill(int lifeId, SpeciesId victim, bool victimWasPlayer)
         {
             if (instance == null || instance.sessions == null) return;
-            instance.sessions.RecordKill(lifeId, victim, victimWasPlayer, ecoPoints);
+            instance.sessions.RecordKill(lifeId, victim, victimWasPlayer);
         }
 
-        /// <summary>The life ended and was scored with <see cref="MarshStrikes.Score"/>; the log stores the same totals.</summary>
+        /// <summary>The life ended: the log stores its record.</summary>
         public static void EndLife(LifeRecord record)
         {
             if (instance == null || record == null) return;
             if (instance.lifeOpen && instance.lifeId == record.BugId) instance.lifeOpen = false;
-            if (instance.sessions != null) instance.sessions.EndLife(record, MarshStrikes.Score);
+            if (instance.sessions != null) instance.sessions.EndLife(record);
         }
 
         // ---------- Report a bug ----------

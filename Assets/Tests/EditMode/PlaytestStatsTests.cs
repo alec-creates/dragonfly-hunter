@@ -20,15 +20,15 @@ namespace DragonflyHunter.Tests.EditMode
                     + "{\"kind\":\"kill\",\"victimSpecies\":\"Moth\"}\n"
                     + "{\"kind\":\"kill\",\"victimSpecies\":\"Dragonfly\"}\n"
                     + "{\"kind\":\"life_end\",\"secondsAlive\":10,\"cause\":\"Eaten\",\"recapTotal\":4}\n"
-                    + "{\"kind\":\"life_end\",\"secondsAlive\":30,\"cause\":\"Starved\",\"recapTotal\":6}\n"
+                    + "{\"kind\":\"life_end\",\"secondsAlive\":30,\"cause\":\"Starved\"}\n"
                     + "not json\n"
-                    + "{\"kind\":\"life_end\",\"secondsAlive\":20,\"cause\":\"Eaten\",\"recapTotal\":1}\n"
-                    + "{\"kind\":\"life_end\",\"secondsAlive\":40,\"cause\":\"None\",\"recapTotal\":8}\n"
+                    + "{\"kind\":\"life_end\",\"secondsAlive\":20,\"cause\":\"Eaten\"}\n"
+                    + "{\"kind\":\"life_end\",\"secondsAlive\":40,\"cause\":\"None\"}\n"
                     + "{\"kind\":\"fps\",\"averageFps\":50,\"fpsSamples\":10}\n"
                     + "{\"kind\":\"fps\",\"averageFps\":70,\"fpsSamples\":30}\n");
                 File.WriteAllText(Path.Combine(fx.Sessions, "b.jsonl"),
                     "{\"kind\":\"session_start\"}\n"
-                    + "{\"kind\":\"kill\",\"victimSpecies\":\"NotABug\"}\n"
+                    + "{\"kind\":\"kill\",\"victimSpecies\":\"NotABug\",\"ecoPoints\":4}\n"
                     + "{\"kind\":\"kill\",\"victimSpecies\":\"Dragonfly\"}\n");
 
                 PlaytestStats stats = PlaytestStats.Summarize(fx.Sessions);
@@ -36,7 +36,6 @@ namespace DragonflyHunter.Tests.EditMode
                 Assert.AreEqual(2, stats.SessionCount);
                 Assert.AreEqual(4, stats.LifeCount);
                 Assert.AreEqual(25d, stats.AverageLifeSeconds);
-                Assert.AreEqual(19L, stats.TotalRecapEcoPoints);
                 Assert.AreEqual(2, stats.KillsBySpecies.Count);
                 Assert.AreEqual(SpeciesId.Moth, stats.KillsBySpecies[0].Species);
                 Assert.AreEqual(3, stats.KillsBySpecies[0].Kills);
@@ -81,11 +80,10 @@ namespace DragonflyHunter.Tests.EditMode
         {
             using (var fx = new DiagnosticsTestSupport())
             {
-                var config = LifeScoreConfig.CreateDefault();
                 using (var log = new SessionLog(new SessionLogOptions(fx.Sessions), fx.Clock))
                 {
                     Assert.IsTrue(log.Begin(new SessionStart(SessionRole.Solo, "")));
-                    Assert.IsTrue(log.RecordKill(1, SpeciesId.Moth, false, 4));
+                    Assert.IsTrue(log.RecordKill(1, SpeciesId.Moth, false));
                     var life = new LifeRecord
                     {
                         BugId = 1,
@@ -97,7 +95,7 @@ namespace DragonflyHunter.Tests.EditMode
                         IsComplete = true,
                         Cause = DeathCause.Environment,
                     };
-                    Assert.IsTrue(log.EndLife(life, config));
+                    Assert.IsTrue(log.EndLife(life));
                     Assert.IsTrue(log.RecordFps(60f, 30));
                 }
 
@@ -109,14 +107,6 @@ namespace DragonflyHunter.Tests.EditMode
                 Assert.AreEqual(SpeciesId.Moth, stats.KillsBySpecies[0].Species);
                 Assert.AreEqual(DeathCause.Environment, stats.DeathCauses[0].Cause);
                 Assert.AreEqual(60d, stats.AverageFps, 0.001d);
-                LifeScoreBreakdown score = LifeScoreRules.Score(new LifeRecord
-                {
-                    Species = SpeciesId.Dragonfly,
-                    HasStage = true,
-                    HighestStage = LifeStageId.Adult,
-                    SecondsAlive = 24f,
-                }, config);
-                Assert.AreEqual(score.RecapTotal, stats.TotalRecapEcoPoints);
             }
         }
 

@@ -14,7 +14,6 @@ namespace DragonflyHunter.Core
         /// <summary>True when the lineage died; false when eggs were laid and the next generation is waiting.</summary>
         public bool LineageEnded;
         public int Generation;
-        public int EcoPoints;
         public int SecondsAlive;
         public int Hunts;
         public string Cause = "";

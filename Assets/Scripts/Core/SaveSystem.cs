@@ -95,10 +95,6 @@ namespace DragonflyHunter.Core
         /// Older lineage.json files omit this; load treats a missing list as empty.
         /// </summary>
         public List<string> UnlockedGenes = new List<string>();
-        /// <summary>
-        /// Permanent ecosystem account. Saves written before it omit this object, and load replaces null with a fresh one.
-        /// </summary>
-        public AccountProgressionData Account = new AccountProgressionData();
         /// <summary>The life that just ended, until the player continues past its recap card.</summary>
         public LifeRecap Recap = new LifeRecap();
     }
@@ -110,8 +106,7 @@ namespace DragonflyHunter.Core
         public const int CurrentVersion = 3;
 
         /// <summary>
-        /// Oldest version whose lineage still loads. Version 3 only added part records to the account, which
-        /// <see cref="AccountProgressionData.Normalize"/> fills with defaults, so a version 2 lineage carries on.
+        /// Oldest version whose lineage still loads. Version 3 only added part records, so a version 2 lineage carries on.
         /// </summary>
         public const int OldestKeptLineageVersion = 2;
 
@@ -183,7 +178,8 @@ namespace DragonflyHunter.Core
             if (found > CurrentVersion)
                 return Reject(SaveLoadStatus.Unsupported, found, $"The save was written by a newer version ({found}, this build reads {CurrentVersion}).");
 
-            NormalizeAccount(data);
+            // JsonUtility leaves a missing list null instead of the field initializer.
+            if (data.UnlockedGenes == null) data.UnlockedGenes = new List<string>();
             if (found < OldestKeptLineageVersion)
             {
                 // The lineage layout and recap flow changed: keep what outlives a lineage and start a new one.
@@ -191,7 +187,7 @@ namespace DragonflyHunter.Core
                 data.Recap = new LifeRecap();
                 data.Version = CurrentVersion;
                 LineageIdentity.Ensure(data.Lineage);
-                return new SaveLoadResult(data, SaveLoadStatus.Upgraded, found, "Kept the account and started a new lineage.");
+                return new SaveLoadResult(data, SaveLoadStatus.Upgraded, found, "Kept the genetic memory and started a new lineage.");
             }
 
             NormalizeLineage(data.Lineage);
@@ -244,14 +240,6 @@ namespace DragonflyHunter.Core
 
         private static SaveLoadResult Reject(SaveLoadStatus status, int foundVersion, string detail) =>
             new SaveLoadResult(CreateFresh(), status, foundVersion, detail);
-
-        // JsonUtility leaves a missing list or nested object null instead of the field initializer.
-        private static void NormalizeAccount(SaveData data)
-        {
-            if (data.UnlockedGenes == null) data.UnlockedGenes = new List<string>();
-            if (data.Account == null) data.Account = new AccountProgressionData();
-            AccountProgressionData.Normalize(data.Account);
-        }
 
         private static void NormalizeLineage(LineageData lineage)
         {

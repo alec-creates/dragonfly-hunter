@@ -50,14 +50,10 @@ namespace DragonflyHunter.Tests.EditMode
             Assert.AreEqual(0f, mothAdult.AttackDamage);
             Assert.Less(moth.Counterplay.FleeDamageMultiplier, dragonfly.Counterplay.FleeDamageMultiplier);
 
-            Assert.Greater(config.PlayerKillEcoPoints, config.NpcKillEcoPoints);
             Assert.Greater(config.PlayerHungerFraction, config.NpcHungerFraction);
-            Assert.AreEqual(PvpCombatConfig.DefaultPlayerKillEcoPoints, config.PlayerKillEcoPoints);
-            Assert.AreEqual(PvpCombatConfig.DefaultNpcKillEcoPoints, config.NpcKillEcoPoints);
             Assert.AreEqual(PvpCombatConfig.DefaultPlayerHungerFraction, config.PlayerHungerFraction);
             Assert.AreEqual(PvpCombatConfig.DefaultNpcHungerFraction, config.NpcHungerFraction);
             Assert.AreEqual(PvpCombatConfig.DefaultSpawnProtectionSeconds, config.SpawnProtectionSeconds);
-            Assert.AreEqual(LifeEssenceRules.MaxCountedEggs, LifeScoreConfig.DefaultMaxCountedEggs);
         }
 
         [Test]
@@ -101,13 +97,8 @@ namespace DragonflyHunter.Tests.EditMode
                 PvpCombatConfig.DefaultBaseEscapeChance,
                 PvpCombatConfig.DefaultEscapeChancePerDisadvantage,
                 PvpCombatConfig.DefaultMaxEscapeChance,
-                PvpCombatConfig.DefaultPlayerHungerFraction,
-                PvpCombatConfig.DefaultNpcHungerFraction,
-                1,
-                PvpCombatConfig.DefaultNpcKillEcoPoints,
-                PvpCombatConfig.DefaultAssistWindowSeconds,
-                PvpCombatConfig.DefaultAssistMinShare,
-                PvpCombatConfig.DefaultAssistFraction));
+                PvpCombatConfig.DefaultNpcHungerFraction - 0.1f,
+                PvpCombatConfig.DefaultNpcHungerFraction));
         }
 
         [Test]
@@ -126,9 +117,6 @@ namespace DragonflyHunter.Tests.EditMode
                 0.5f, 0.5f, 0.2f, 1f, 0.4f, 0.2f, 0.5f, 0.1f));
             Assert.Throws<ArgumentException>(() => new PreyCounterplayTuning(
                 0f, 0f, 0f, 1f, 0f, 0.2f, 0.5f, 0f));
-
-            Assert.Throws<ArgumentException>(() => new LifeScoreConfig(
-                12f, 15, 2, 5, 4, 1, 4, 40f, 6, 50f, 3, 3, 8));
         }
 
         private static int CountStages(SpeciesCombatTuning tuning, SpeciesDefinition definition)
