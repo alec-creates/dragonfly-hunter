@@ -105,8 +105,8 @@ namespace DragonflyHunter.Networking
         }
 
         /// <summary>
-        /// Sends one moth to a held territory that is short of them. The next plan finds one moth too many and takes away the
-        /// one farthest from every player, so the marsh's total stays as planned.
+        /// Sends one moth to a held territory that is short of them. In a full marsh the next plan finds one moth too many and
+        /// takes away the one farthest from every player, so none is sent while that one is close enough to be seen going.
         /// </summary>
         private void StockTerritory()
         {
@@ -114,7 +114,13 @@ namespace DragonflyHunter.Networking
             nextStockCheck = Time.time + StockCheckSeconds;
             NpcPopulationDirective[] plan = director != null ? director.LastPlan : null;
             int target = plan != null ? plan[(int)SpeciesId.Moth].TargetTotal : 0;
-            if (!stock.WantsMoth(Time.time, CountInTerritory(live[(int)SpeciesId.Moth]), target)) return;
+            List<NpcBug> moths = live[(int)SpeciesId.Moth];
+            if (!stock.WantsMoth(Time.time, CountInTerritory(moths), target)) return;
+            if (CountNpcs(SpeciesId.Moth) >= target)
+            {
+                Farthest(moths, out float distanceSqr);
+                if (distanceSqr < SpawnSight.ClearDistance * SpawnSight.ClearDistance) return;
+            }
             if (TryGetHabitat(SpeciesId.Moth, out Habitat habitat) && TrySpawn(habitat, toTerritory: true)) stock.MothSent(Time.time);
         }
 
@@ -293,8 +299,18 @@ namespace DragonflyHunter.Networking
         /// <summary>The plan wants fewer: take away the one farthest from every player, where nobody sees it go.</summary>
         private void RemoveFarthest(List<NpcBug> list)
         {
+            NpcBug farthest = Farthest(list, out _);
+            if (farthest == null) return;
+            list.Remove(farthest);
+            farthest.Removed -= onRemoved; // culled, not killed: no respawn cooldown
+            farthest.Remove();
+        }
+
+        /// <summary>The one farthest from every player, or null, and its squared distance to the nearest of them (-1 for null).</summary>
+        private static NpcBug Farthest(List<NpcBug> list, out float best)
+        {
             NpcBug farthest = null;
-            float best = -1f;
+            best = -1f;
             for (int i = 0; i < list.Count; i++)
             {
                 NpcBug bug = list[i];
@@ -312,10 +328,7 @@ namespace DragonflyHunter.Networking
                     farthest = bug;
                 }
             }
-            if (farthest == null) return;
-            list.Remove(farthest);
-            farthest.Removed -= onRemoved; // culled, not killed: no respawn cooldown
-            farthest.Remove();
+            return farthest;
         }
 
         private void OnRemoved(NpcBug bug)
