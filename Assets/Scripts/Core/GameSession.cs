@@ -373,7 +373,7 @@ namespace DragonflyHunter.Core
 
         private System.Random quirkRandom;
 
-        /// <summary>This life's rolled <see cref="Core.HatchQuirk"/>, or null outside the live marsh. Read through <see cref="Traits"/>.</summary>
+        /// <summary>This life's rolled <see cref="Core.HatchQuirk"/>, or null outside the live marsh and while quirks are off. Read through <see cref="Traits"/>.</summary>
         public HatchQuirk HatchQuirk { get; private set; }
 
         /// <summary>Counts rolls, so the HUD badge flashes once for each new hatch.</summary>
@@ -383,7 +383,7 @@ namespace DragonflyHunter.Core
         {
             quirkRandom ??= new System.Random(UnityEngine.Random.Range(int.MinValue, int.MaxValue));
             HatchQuirk = HatchQuirk.Roll(quirkRandom);
-            HatchQuirkRolls++;
+            if (HatchQuirk != null) HatchQuirkRolls++;
         }
 
         /// <summary>True once, after a sandbox molt loaded the marsh: the live marsh then starts with the adult.</summary>
@@ -399,7 +399,7 @@ namespace DragonflyHunter.Core
         /// <summary>The local player's growth and hunting highlights in the life being played. Not saved: a quit life starts over.</summary>
         public LifeProgress Life { get; } = new LifeProgress();
 
-        /// <summary>A new juvenile hatched in the live marsh: it starts as a Nymph, with its own rolled quirk.</summary>
+        /// <summary>A new juvenile hatched in the live marsh: it starts as a Nymph, with its own quirk when those are on.</summary>
         public void BeginHatchedLife()
         {
             Life.Reset();

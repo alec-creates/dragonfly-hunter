@@ -9,6 +9,18 @@ namespace DragonflyHunter.Tests.EditMode
     {
         private const float SceneGrowthToMolt = 100f;
 
+        private bool quirksShipped;
+
+        [SetUp]
+        public void TurnQuirksOn()
+        {
+            quirksShipped = HatchQuirk.Enabled;
+            HatchQuirk.Enabled = true;
+        }
+
+        [TearDown]
+        public void RestoreQuirks() => HatchQuirk.Enabled = quirksShipped;
+
         // ---------- Juvenile pacing ----------
 
         [TestCase(SpeciesId.Dragonfly)]
@@ -145,6 +157,33 @@ namespace DragonflyHunter.Tests.EditMode
             Assert.IsNull(HatchQuirk.At(-1));
             Assert.IsNull(HatchQuirk.At(HatchQuirk.All.Length), "an unknown index from the wire is no quirk");
             Assert.AreEqual(-1, HatchQuirk.IndexOf(null));
+        }
+
+        [Test]
+        public void QuirksShipTurnedOff()
+        {
+            Assert.IsFalse(quirksShipped);
+        }
+
+        [Test]
+        public void WithQuirksOffNoHatchRollsOne()
+        {
+            HatchQuirk.Enabled = false;
+            var random = new System.Random(1234);
+            for (int i = 0; i < 40; i++)
+            {
+                HatchQuirk rolled = HatchQuirk.Roll(random);
+                Assert.IsNull(rolled);
+                Assert.AreEqual(-1, HatchQuirk.IndexOf(rolled), "the spawn request then names no quirk");
+                Assert.AreEqual(0f, HatchQuirk.StatBonus(rolled, Stat.FlySpeed, PartCondition.None));
+            }
+        }
+
+        [Test]
+        public void WithQuirksOffTheHostIgnoresOneNamedOnTheWire()
+        {
+            HatchQuirk.Enabled = false;
+            for (int i = 0; i < HatchQuirk.All.Length; i++) Assert.IsNull(HatchQuirk.At(i), HatchQuirk.All[i].Name);
         }
 
         [Test]

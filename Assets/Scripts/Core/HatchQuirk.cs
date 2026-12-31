@@ -3,7 +3,7 @@ using System;
 namespace DragonflyHunter.Core
 {
     /// <summary>
-    /// A small genetic quirk rolled at every hatch in the live marsh: one of <see cref="All"/>, each a tight trade-off
+    /// A small genetic quirk rolled at every hatch in the live marsh while <see cref="Enabled"/> is on: one of <see cref="All"/>, each a tight trade-off
     /// (a 10 to 15 percent swing) or a modest utility perk, so no life is a copy of the last and none is broken. It lasts
     /// that one life: <see cref="GameSession.HatchQuirk"/> holds it, <see cref="Traits.Get"/> folds its stat modifiers in,
     /// and <see cref="Traits.VitalityScale"/> / <see cref="Traits.SenseScale"/> carry the two effects that are not stats.
@@ -12,6 +12,12 @@ namespace DragonflyHunter.Core
     /// </summary>
     public sealed class HatchQuirk
     {
+        /// <summary>
+        /// Off, the shipped setting: no hatch rolls a quirk, and one named on the wire reads as none, so there is no badge
+        /// and no effect on any stat. The host's setting decides for the bugs it spawns.
+        /// </summary>
+        public static bool Enabled { get; set; }
+
         public string Id { get; }
         public string Name { get; }
         /// <summary>One short line for the HUD badge, such as "+12% speed  -10% vitality".</summary>
@@ -51,15 +57,15 @@ namespace DragonflyHunter.Core
         /// <summary>Every quirk a hatch can roll, equally likely. The order is the network index: append, never reorder.</summary>
         public static readonly HatchQuirk[] All = { HyperMetabolic, ChitinDense, KeenScent, AmbushBorn, Voracious };
 
-        /// <summary>One quirk from <paramref name="random"/>: the same seed always rolls the same quirk.</summary>
+        /// <summary>One quirk from <paramref name="random"/>, or null while quirks are off. The same seed always rolls the same quirk.</summary>
         public static HatchQuirk Roll(Random random)
         {
             if (random == null) throw new ArgumentNullException(nameof(random));
-            return All[random.Next(All.Length)];
+            return Enabled ? All[random.Next(All.Length)] : null;
         }
 
-        /// <summary>The quirk at <paramref name="index"/> in <see cref="All"/>, or null for anything else (no quirk, or a bad index from the wire).</summary>
-        public static HatchQuirk At(int index) => index >= 0 && index < All.Length ? All[index] : null;
+        /// <summary>The quirk at <paramref name="index"/> in <see cref="All"/>, or null for anything else (no quirk, a bad index from the wire, or quirks off).</summary>
+        public static HatchQuirk At(int index) => Enabled && index >= 0 && index < All.Length ? All[index] : null;
 
         /// <summary><paramref name="quirk"/>'s place in <see cref="All"/>, or -1 for none.</summary>
         public static int IndexOf(HatchQuirk quirk) => quirk == null ? -1 : Array.IndexOf(All, quirk);
