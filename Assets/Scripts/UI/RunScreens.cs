@@ -83,8 +83,8 @@ namespace DragonflyHunter.UI
         /// <summary>
         /// The card for the life that just ended, one line per fact, with the button (or R) that continues. A death is the
         /// end of the lineage, so its card is an epitaph and its button starts from nothing; eggs laid hatch the next
-        /// generation. A line the life has no answer for (a recap saved before these were tracked) is left out. What
-        /// happens next is <see cref="GameSession.ContinueFromRecap"/>'s call.
+        /// generation. What outlives the life comes last: the bloodline, and the morph this life unlocked. A line the life
+        /// has no answer for (a recap saved before these were tracked) is left out. What happens next is <see cref="GameSession.ContinueFromRecap"/>'s call.
         /// </summary>
         private void DrawRecap(GameSession session)
         {
@@ -94,8 +94,10 @@ namespace DragonflyHunter.UI
             bool died = recap.LineageEnded;
             bool hasCause = died && !string.IsNullOrEmpty(recap.Cause);
             bool hasLife = !string.IsNullOrEmpty(recap.Species);
+            BloodlineProgress bloodline = session.Bloodline;
+            MorphDefinition morph = recap.BloodlineEarned ? bloodline.LastUnlocked : null;
             float row = UiTheme.S(34f);
-            int rows = 2 + (hasLife ? 4 : 0) + (recap.TerritoryHeld ? 1 : 0) + (hasCause ? 1 : 0);
+            int rows = 3 + (hasLife ? 4 : 0) + (recap.TerritoryHeld ? 1 : 0) + (hasCause ? 1 : 0) + (morph != null ? 1 : 0);
 
             float pad = UiTheme.S(40f);
             float buttonHeight = UiTheme.S(50f);
@@ -121,7 +123,7 @@ namespace DragonflyHunter.UI
             if (hasLife)
             {
                 RecapRow(x, ref y, w, row, "Species", recap.Species, UiTheme.Text);
-                RecapRow(x, ref y, w, row, "Peak growth stage", recap.PeakStage, UiTheme.Text);
+                RecapRow(x, ref y, w, row, "Stage reached", recap.PeakStage, UiTheme.Text);
                 RecapRow(x, ref y, w, row, "Intercept kills", recap.InterceptKills.ToString(), UiTheme.Text);
                 RecapRow(x, ref y, w, row, "Longest kill streak", recap.LongestStreak.ToString(), UiTheme.Text);
             }
@@ -129,6 +131,9 @@ namespace DragonflyHunter.UI
             RecapRow(x, ref y, w, row, "Hunts", recap.Hunts.ToString(), UiTheme.Text);
             RecapRow(x, ref y, w, row, "Time survived", Clock(recap.SecondsAlive), UiTheme.Text);
             if (hasCause) RecapRow(x, ref y, w, row, "Cause of death", recap.Cause, UiTheme.Danger);
+            string count = bloodline.BloodlineCount.ToString();
+            RecapRow(x, ref y, w, row, "Bloodline", recap.BloodlineEarned ? count + "  (+1)" : count, recap.BloodlineEarned ? UiTheme.Accent : UiTheme.Text);
+            if (morph != null) RecapRow(x, ref y, w, row, "New morph unlocked", morph.Name, UiTheme.Accent);
 
             bool proceed = RecapButton(new Rect(x, card.yMax - pad - buttonHeight, w, buttonHeight), died ? "Hatch New Life" : "Continue");
             GUI.color = old;

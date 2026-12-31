@@ -49,11 +49,16 @@ namespace DragonflyHunter.Tests.EditMode
         public void ANewLifeWipesEverything()
         {
             LifeProgress life = HuntingLife();
+            life.MarkBloodlineEarned();
             life.Reset();
             Assert.AreEqual(GrowthStage.Nymph, life.Growth.Stage);
             Assert.AreEqual(0, life.Highlights.InterceptKills);
             Assert.AreEqual(0, life.Highlights.Streak);
             Assert.AreEqual(0, life.Highlights.LongestStreak);
+            var next = new LifeRecap();
+            life.WriteTo(next, SpeciesId.Dragonfly);
+            Assert.AreEqual("Nymph", next.PeakStage);
+            Assert.IsFalse(next.BloodlineEarned);
         }
 
         [Test]
@@ -63,6 +68,7 @@ namespace DragonflyHunter.Tests.EditMode
             LifeProgress life = HuntingLife();
             life.Territory.Tick(ApexTerritory.ClaimSeconds, GrowthStage.ApexElder, true, false);
             life.Territory.Tick(ApexTerritory.DefenseGoalSeconds, GrowthStage.ApexElder, true, false);
+            life.MarkBloodlineEarned();
             life.WriteTo(recap, SpeciesId.PrayingMantis);
             LifeRecap loaded = JsonUtility.FromJson<LifeRecap>(JsonUtility.ToJson(recap));
             Assert.AreEqual(SpeciesCatalog.Get(SpeciesId.PrayingMantis).Name, loaded.Species);
@@ -70,6 +76,7 @@ namespace DragonflyHunter.Tests.EditMode
             Assert.AreEqual(1, loaded.InterceptKills);
             Assert.AreEqual(5, loaded.LongestStreak);
             Assert.IsTrue(loaded.TerritoryHeld);
+            Assert.IsTrue(loaded.BloodlineEarned);
             Assert.AreEqual("Caught by a bird", loaded.Cause);
         }
 
@@ -83,12 +90,14 @@ namespace DragonflyHunter.Tests.EditMode
             Assert.AreEqual(0, old.InterceptKills);
             Assert.AreEqual(0, old.LongestStreak);
             Assert.IsFalse(old.TerritoryHeld);
+            Assert.IsFalse(old.BloodlineEarned);
         }
 
         private static LifeProgress HuntingLife()
         {
             var life = new LifeProgress();
             life.BecomeAdult();
+            life.Tick(GrowthLifecycle.PrimePoints / GrowthLifecycle.SurvivalPointsPerSecond);
             life.RecordCatch(true);
             for (int i = 0; i < 4; i++) life.RecordKill();
             return life;
