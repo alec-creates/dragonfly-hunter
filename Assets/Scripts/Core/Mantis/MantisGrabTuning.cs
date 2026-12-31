@@ -16,8 +16,10 @@ namespace DragonflyHunter.Core
             mashMinIntervalSeconds: 0.1f, dashEscapeProgress: 1f, regrabImmunitySeconds: 1.5f);
 
         /// <summary>
-        /// The shortest wind-up an ambush may have: about a person's reaction time, so the victim can always read the
-        /// rear-up and dash. A latch on a perched dragonfly kills outright, which makes this its only way out.
+        /// The shortest wind-up an ambush may have: about a quick person's reaction time, measured on the host. Online the
+        /// victim sees the rear-up late and its dash arrives late, so a round trip of latency comes out of this and the
+        /// margin can vanish; the lurking alarm while perched is the earlier warning. A latch on a perched dragonfly kills
+        /// outright, so an ambush should never be shorter.
         /// </summary>
         public const float MinTelegraphSeconds = 0.25f;
 
