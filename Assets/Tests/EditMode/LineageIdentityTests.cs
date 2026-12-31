@@ -12,7 +12,7 @@ namespace DragonflyHunter.Tests.EditMode
             LineageData lineage = new LineageData
             {
                 Generation = 4,
-                EvolutionPoints = 12,
+                MutationRerolls = 12,
                 Species = (int)SpeciesId.Dragonfly,
                 SpeciesChosen = true,
             };
@@ -22,7 +22,7 @@ namespace DragonflyHunter.Tests.EditMode
             Assert.IsTrue(LineageIdentity.Ensure(lineage, new Sequence(8)));
             Assert.AreEqual(8, lineage.LineageId);
             Assert.AreEqual(4, lineage.Generation);
-            Assert.AreEqual(12, lineage.EvolutionPoints);
+            Assert.AreEqual(12, lineage.MutationRerolls);
             Assert.AreEqual("reed-ambush", lineage.Mutations[0]);
 
             Assert.IsFalse(LineageIdentity.Ensure(lineage, new Sequence(3)));
@@ -39,7 +39,7 @@ namespace DragonflyHunter.Tests.EditMode
         [Test]
         public void StartNewReplacesTheIdAndLeavesTheRestOfTheLineage()
         {
-            LineageData lineage = new LineageData { EvolutionPoints = 6, SpeciesChosen = true };
+            LineageData lineage = new LineageData { Generation = 6, SpeciesChosen = true };
             lineage.LineageId = 8;
             lineage.Mutations.Add("kept");
 
@@ -47,7 +47,7 @@ namespace DragonflyHunter.Tests.EditMode
 
             Assert.AreEqual(9, next);
             Assert.AreEqual(9, lineage.LineageId);
-            Assert.AreEqual(6, lineage.EvolutionPoints);
+            Assert.AreEqual(6, lineage.Generation);
             Assert.IsTrue(lineage.SpeciesChosen);
             Assert.AreEqual("kept", lineage.Mutations[0]);
             Assert.IsFalse(LineageIdentity.Ensure(lineage, new Sequence(1)));
@@ -58,14 +58,14 @@ namespace DragonflyHunter.Tests.EditMode
         {
             Sequence source = new Sequence(2, 3);
             LineageData first = new LineageData();
-            LineageData second = new LineageData { EvolutionPoints = 4 };
+            LineageData second = new LineageData { Generation = 4 };
 
             LineageIdentity.StartNew(first, source);
             LineageIdentity.StartNew(second, source);
 
             Assert.AreEqual(2, first.LineageId);
             Assert.AreEqual(3, second.LineageId);
-            Assert.AreEqual(4, second.EvolutionPoints);
+            Assert.AreEqual(4, second.Generation);
         }
 
         [Test]
