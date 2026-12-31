@@ -21,6 +21,12 @@ namespace DragonflyHunter.Core
         // The share of flies taken to be waiting to regrow; the rest are in the air, so there is always something to find.
         private const float WaitingShare = 0.5f;
 
+        /// <summary>
+        /// Whether a fly area follows the player count: common flies in a generated marsh, which always has hotspots
+        /// somewhere, even when none is in this area. Rare prey stays as rare as the scene sets it.
+        /// </summary>
+        public static bool Scales(int hotspotsInMarsh, bool isRare) => hotspotsInMarsh > 0 && !isRare;
+
         /// <summary>Common flies one area keeps for <paramref name="dragonflies"/> living player dragonflies (0 counts as 1).</summary>
         public static int FliesPerArea(int dragonflies) =>
             Mathf.Min(MaxFliesPerArea, BaseFliesPerArea + ExtraPerDragonfly * (Counted(dragonflies) - 1));
