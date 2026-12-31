@@ -7,7 +7,8 @@ namespace DragonflyHunter.Adult
     /// Third-person chase camera that sits behind and slightly above where the dragonfly is aiming.
     /// Widens the field of view while darting or intercepting so speed reads on screen, and a few degrees while a flyer
     /// dives or a walker sprints or pounces (<see cref="IChaseBurst"/>, <see cref="ChaseFovKick"/>). A target with its own
-    /// rig (<see cref="IChaseRig"/>, the walking mantis) gets a closer, lower, slower camera that pulls in against anything solid and stays above the ground.
+    /// rig (<see cref="IChaseRig"/>, the walking mantis) gets a closer, lower, slower camera that pulls in against
+    /// anything solid and stays above the ground.
     /// Distance, height, look-ahead and the resting view grow with the followed bug (<see cref="CreatureSize"/>),
     /// so a full-grown adult never crowds the lens.
     /// </summary>
@@ -235,7 +236,8 @@ namespace DragonflyHunter.Adult
                          * Quaternion.Euler(0f, 0f, followed.Bank * bankFollow);
             }
 
-            restingFov += CreatureFraming.FovOffset(scale);
+            float sizeFov = CreatureFraming.FovOffset(scale);
+            restingFov += sizeFov;
 
             appliedOffset = FeelOffset();
             transform.position += appliedOffset;
@@ -244,12 +246,13 @@ namespace DragonflyHunter.Adult
 
             DragonflyController flyer = followed as DragonflyController;
             float targetFov = followed.IsDarting || (flyer != null && flyer.IsIntercepting)
-                ? dartFov
+                ? dartFov + sizeFov
                 : flyer != null && flyer.IsFocusing
                     ? restingFov - focusFovTighten
                     : followed is IChaseBurst burst
                         ? Mathf.Max(ChaseFovKick.Target(restingFov, burst.IsSprinting, burst.IsPouncing, sprintFovKick, pounceFovKick), restingFov + diveKick)
                         : restingFov + diveKick;
+            targetFov = Mathf.Min(targetFov, ChaseFovKick.MaxFieldOfView);
             unshakenFov = Mathf.Lerp(unshakenFov, targetFov, fovLerpSpeed * Time.deltaTime);
             appliedFovKick = fovKick;
             cam.fieldOfView = unshakenFov + appliedFovKick;

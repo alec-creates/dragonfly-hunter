@@ -3,9 +3,9 @@ using UnityEngine;
 namespace DragonflyHunter.Core
 {
     /// <summary>
-    /// The adult chase camera's speed kick: the field of view opens a few degrees while the bug sprints, and a little more
-    /// for a pounce or a steep dive, so a burst of speed reads on screen. The camera eases toward this target, so it opens and closes
-    /// smoothly. Plain maths.
+    /// The adult chase camera's speed kick: the field of view opens a few degrees while the bug sprints, and a little
+    /// more for a pounce or a steep dive, so a burst of speed reads on screen. The camera eases toward this target, so it
+    /// opens and closes smoothly. Plain maths.
     /// </summary>
     public static class ChaseFovKick
     {
@@ -26,6 +26,12 @@ namespace DragonflyHunter.Core
 
         /// <summary>Most degrees any kick may add.</summary>
         public const float MaxDegrees = 15f;
+
+        /// <summary>
+        /// Widest view the camera may ease toward. Above the widest player setting (110) with a dart's 18 degrees and a
+        /// grown bug's few, so it never trims a kick, only a bad value.
+        /// </summary>
+        public const float MaxFieldOfView = 135f;
 
         /// <summary>Seconds a pounce keeps its kick after take-off, before the view eases back.</summary>
         public const float PounceHoldSeconds = 0.45f;
