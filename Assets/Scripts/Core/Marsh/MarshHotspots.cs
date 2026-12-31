@@ -24,13 +24,6 @@ namespace DragonflyHunter.Core
         public const float SpawnShare = 0.75f;
 
         /// <summary>
-        /// Common flies the apex territory is kept at. A few hotspots share each area's flies, so its turn alone could leave it
-        /// with one; the rest are moved in from far off, never added.
-        /// </summary>
-        public const int TerritoryFlies = 3;
-        /// <summary>Moths that live in the apex territory, for a mantis there: new moths go to it first until it has them.</summary>
-        public const int TerritoryMoths = 2;
-        /// <summary>
         /// Prey sent to the apex territory may appear this far from its middle and flies in: wider than the circle, so there is
         /// a spot out of sight behind a player who stands in it.
         /// </summary>

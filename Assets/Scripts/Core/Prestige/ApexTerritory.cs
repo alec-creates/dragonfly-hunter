@@ -19,7 +19,7 @@ namespace DragonflyHunter.Core
         public const float ClaimSeconds = 8f;
         public const float DefenseGoalSeconds = 60f;
         /// <summary>
-        /// Time for one hunt outside. The circle is kept stocked (<see cref="MarshHotspots.TerritoryFlies"/>), but a full stomach
+        /// Time for one hunt outside. A held circle is kept stocked (<see cref="TerritoryStock"/>), but a full stomach
         /// lasts a dragonfly under 40 seconds, and a chase after prey that leaves should not cost the crown.
         /// </summary>
         public const float AwaySeconds = 10f;

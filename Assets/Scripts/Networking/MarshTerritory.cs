@@ -78,7 +78,11 @@ namespace DragonflyHunter.Networking
             Search();
             MarshLayout layout = spawner != null && GameSession.Exists && !GameSession.Instance.InArena ? spawner.Layout : null;
             if (layout != planned) Plan(layout);
-            if (layout == null) return;
+            if (layout == null)
+            {
+                if (spawner != null && spawner.Stock != null) spawner.Stock.IsHeld = false;
+                return;
+            }
 
             Transform body = LocalAdult();
             LifeProgress life = LifeGrowth.LocalAdultLife;
@@ -99,6 +103,8 @@ namespace DragonflyHunter.Networking
 
             if (playing) Play(life, layout, body.position, yields);
             else GameSession.Instance.Life.Territory.Release();
+            // Read only where the world is decided; there every player's crown is known (PlayerCombat.WearsApexCrown).
+            spawner.Stock.IsHeld = RivalCrowned || GameSession.Instance.Life.Territory.IsCrowned;
             TickEggs(playing, life, body);
             if (owned != null) owned.SetApexCrown(GameSession.Instance.Life.Territory.IsCrowned);
             ring.Show(Hold, RivalCrowned);

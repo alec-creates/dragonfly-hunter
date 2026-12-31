@@ -87,6 +87,8 @@ namespace DragonflyHunter.Networking
 
         /// <summary>The marsh being played, or null outside a live marsh scene.</summary>
         public MarshLayout Layout { get; private set; }
+        /// <summary>What the apex territory may draw from this marsh's prey. <see cref="MarshTerritory"/> says when it is held.</summary>
+        public TerritoryStock Stock { get; private set; }
         /// <summary>The tip of every drawn reed blade, to perch on: reeds have no colliders.</summary>
         public IReadOnlyList<Vector3> ReedTops => reedTops;
         public int Seed => Layout != null ? Layout.Seed : chosenSeed;
@@ -273,11 +275,12 @@ namespace DragonflyHunter.Networking
             PlaceHostPlant();
 
             live.AdjustAdultStart = safeAdultStart;
+            Stock = new TerritoryStock(Layout.PlayableBounds);
             MarshNpcSpawner npcs = FindInScene<MarshNpcSpawner>();
-            if (npcs != null) npcs.UseSpawnZones(Layout);
+            if (npcs != null) npcs.UseSpawnZones(Layout, Stock);
             MarshHotspots.Collect(Layout, hotspots);
             FlySpawner[] flySpawners = FindObjectsByType<FlySpawner>(FindObjectsInactive.Exclude);
-            for (int i = 0; i < flySpawners.Length; i++) flySpawners[i].UseHotspots(hotspots, ApexTerritory.CenterOf(Layout.PlayableBounds));
+            for (int i = 0; i < flySpawners.Length; i++) flySpawners[i].UseHotspots(hotspots, Stock);
             RestartLarva();
             hazardsPlanted = false;
             foodScanned = false;

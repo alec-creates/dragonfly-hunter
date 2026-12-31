@@ -17,9 +17,8 @@ namespace DragonflyHunter.Networking
     /// <see cref="NpcAiDriver"/> hands the <see cref="NpcAiBrain"/>, so each NPC patrols and holds territory in its zone.
     /// Most of them (<see cref="MarshHotspots.SpawnShare"/>) appear round the marsh's hotspots instead (pond banks, the big
     /// logs and rocks) and patrol there, so an adult flying between landmarks keeps running into prey and threats. A mantis
-    /// waits beside a perch (a log, a rock or a reed bed) instead, so landing is a risk. New moths go to the apex
-    /// territory first while it is short of them (<see cref="MarshHotspots.TerritoryMoths"/>), so a mantis that holds it can
-    /// feed there. An NPC never appears where a player would see it (<see cref="SpawnSight"/>): with no hidden spot the next plan tries again.
+    /// waits beside a perch (a log, a rock or a reed bed) instead, so landing is a risk. While a bug wears the crown,
+    /// a moth is sent to the apex territory now and then (<see cref="TerritoryStock"/>), so a mantis that holds it can feed there. An NPC never appears where a player would see it (<see cref="SpawnSight"/>): with no hidden spot the next plan tries again.
     /// </summary>
     public class MarshNpcSpawner : MonoBehaviour, INpcSpawner
     {
@@ -54,16 +53,19 @@ namespace DragonflyHunter.Networking
         private readonly int[] nextPlace = new int[SpeciesCatalog.Count];
         private WorldRole role;
         private int spawned;
-        // How many of the ten tries for a spot may go to the apex territory: the rest keep a moth from waiting on it.
-        private const int TerritoryTries = 5;
+        private TerritoryStock stock;
+        private float nextStockCheck;
+        private const float StockCheckSeconds = 0.5f;
 
         /// <summary>
         /// NPCs now appear in <paramref name="generated"/>'s spawn zones (null goes back to the habitat boxes). Any NPCs
-        /// already out are cleared, and the next plan refills the marsh.
+        /// already out are cleared, and the next plan refills the marsh. <paramref name="territoryStock"/> says when the apex
+        /// territory gets a moth out of turn.
         /// </summary>
-        public void UseSpawnZones(MarshLayout generated)
+        public void UseSpawnZones(MarshLayout generated, TerritoryStock territoryStock)
         {
             layout = generated;
+            stock = territoryStock;
             MarshHotspots.Collect(layout, hotspots);
             MarshHotspots.CollectPerches(layout, perches);
             for (int i = 0; i < nextPlace.Length; i++) nextPlace[i] = UnityEngine.Random.Range(0, 1000);
@@ -93,9 +95,27 @@ namespace DragonflyHunter.Networking
         private void Update()
         {
             WorldRole current = NetSession.Role;
-            if (current == role) return;
+            if (current == role)
+            {
+                StockTerritory();
+                return;
+            }
             role = current;
             Clear();
+        }
+
+        /// <summary>
+        /// Sends one moth to a held territory that is short of them. The next plan finds one moth too many and takes away the
+        /// one farthest from every player, so the marsh's total stays as planned.
+        /// </summary>
+        private void StockTerritory()
+        {
+            if (stock == null || !stock.IsHeld || !NetSession.HasWorldAuthority || Time.time < nextStockCheck) return;
+            nextStockCheck = Time.time + StockCheckSeconds;
+            NpcPopulationDirective[] plan = director != null ? director.LastPlan : null;
+            int target = plan != null ? plan[(int)SpeciesId.Moth].TargetTotal : 0;
+            if (!stock.WantsMoth(Time.time, CountInTerritory(live[(int)SpeciesId.Moth]), target)) return;
+            if (TryGetHabitat(SpeciesId.Moth, out Habitat habitat) && TrySpawn(habitat, toTerritory: true)) stock.MothSent(Time.time);
         }
 
         public int CountNpcs(SpeciesId species)
@@ -155,7 +175,7 @@ namespace DragonflyHunter.Networking
         }
 
         /// <summary>False when every spot tried is in some player's view.</summary>
-        private bool TrySpawn(in Habitat habitat)
+        private bool TrySpawn(in Habitat habitat, bool toTerritory = false)
         {
             Vector3 centre = habitat.zone.transform.position;
             Vector3 half = habitat.areaHalfSize;
@@ -166,7 +186,7 @@ namespace DragonflyHunter.Networking
             bool hidden = false;
             if (layout != null && layout.NpcSpawnZones.Count > 0)
             {
-                hidden = PlaceInZone(habitat, out centre, out half, out position);
+                hidden = PlaceInZone(habitat, toTerritory, out centre, out half, out position);
             }
             else
             {
@@ -190,7 +210,7 @@ namespace DragonflyHunter.Networking
         }
 
         /// <summary>A start in one of the generated spawn zones and its home. False when no spot tried is hidden from players (and dry and clear, for a walker).</summary>
-        private bool PlaceInZone(in Habitat habitat, out Vector3 centre, out Vector3 half, out Vector3 position)
+        private bool PlaceInZone(in Habitat habitat, bool toTerritory, out Vector3 centre, out Vector3 half, out Vector3 position)
         {
             IReadOnlyList<MarshSpawnZone> zones = layout.NpcSpawnZones;
             // NPCs keep their habitat's height above the ground, wherever they appear.
@@ -200,16 +220,14 @@ namespace DragonflyHunter.Networking
             Vector2 point = zone.Center;
             bool ambusher = habitat.species == SpeciesId.PrayingMantis;
             bool nearLandmark = MarshHotspots.GoesToHotspot(UnityEngine.Random.value, ambusher ? perches.Count : hotspots.Count);
-            bool stocksTerritory = habitat.species == SpeciesId.Moth && CountInTerritory(live[(int)SpeciesId.Moth]) < MarshHotspots.TerritoryMoths;
             bool hidden = false;
             for (int attempt = 0; attempt < 10 && !hidden; attempt++)
             {
-                if (stocksTerritory && attempt < TerritoryTries)
+                if (toTerritory)
                 {
                     // It may appear outside the circle, behind a player who stands in it, but its home is the middle.
-                    Vector2 territory = ApexTerritory.CenterOf(layout.PlayableBounds);
-                    zone = new MarshSpawnZone(territory, 0f);
-                    point = MarshHotspots.ArrivalPoint(territory, UnityEngine.Random.value, UnityEngine.Random.value);
+                    zone = new MarshSpawnZone(stock.Middle, 0f);
+                    point = MarshHotspots.ArrivalPoint(stock.Middle, UnityEngine.Random.value, UnityEngine.Random.value);
                 }
                 else if (nearLandmark && ambusher)
                 {
@@ -252,12 +270,11 @@ namespace DragonflyHunter.Networking
 
         private int CountInTerritory(List<NpcBug> list)
         {
-            Vector2 territory = ApexTerritory.CenterOf(layout.PlayableBounds);
             int count = 0;
             for (int i = 0; i < list.Count; i++)
             {
                 NpcAiBrain brain = list[i] != null ? list[i].Driver.Brain : null;
-                if (brain != null && MarshHotspots.LivesInTerritory(new Vector2(brain.Home.X, brain.Home.Z), territory)) count++;
+                if (brain != null && MarshHotspots.LivesInTerritory(new Vector2(brain.Home.X, brain.Home.Z), stock.Middle)) count++;
             }
             return count;
         }
