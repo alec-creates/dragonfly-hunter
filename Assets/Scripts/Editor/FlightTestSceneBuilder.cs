@@ -34,7 +34,6 @@ namespace DragonflyHunter.EditorTools
             Material wing = MakeMaterial("DragonflyWing", new Color(0.85f, 0.92f, 0.95f));
             Material flyMat = MakeMaterial("Fly", new Color(0.10f, 0.10f, 0.10f));
             Material leadMat = MakeMaterial("LeadMarker", new Color(1f, 0.85f, 0.2f), unlit: true);
-            Material burstMat = MakeMaterial("CatchBurst", new Color(1f, 0.95f, 0.6f), unlit: true);
 
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
@@ -52,7 +51,7 @@ namespace DragonflyHunter.EditorTools
             GameObject marker = Visual(PrimitiveType.Sphere, null, leadMat, "LeadMarker");
             marker.transform.localScale = Vector3.one * 0.35f;
 
-            DragonflyController dragonfly = BuildDragonfly(dragonflyBody, dragonflyEyes, wing, marker.transform, burstMat);
+            DragonflyController dragonfly = BuildDragonfly(dragonflyBody, dragonflyEyes, wing, marker.transform);
 
             Camera cam = BuildChaseCamera(dragonfly);
             AttachThreatFeedback(systems, cam, null, cam.GetComponent<ChaseCamera>());
@@ -126,7 +125,7 @@ namespace DragonflyHunter.EditorTools
         }
 
         internal static DragonflyController BuildDragonfly(Material bodyMat, Material eyeMat, Material wingMat,
-                                                          Transform leadMarker, Material burstMat)
+                                                          Transform leadMarker)
         {
             var root = new GameObject("Dragonfly");
             root.transform.position = new Vector3(0f, 3f, -20f);
@@ -145,8 +144,7 @@ namespace DragonflyHunter.EditorTools
             var assist = root.AddComponent<InterceptAssist>();
             SetRef(assist, "leadMarker", leadMarker);
 
-            var catcher = root.AddComponent<DragonflyCatcher>();
-            SetRef(catcher, "burstMaterial", burstMat);
+            root.AddComponent<DragonflyCatcher>();
             root.AddComponent<AudioSource>().playOnAwake = false;
 
             return controller;

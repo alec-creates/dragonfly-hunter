@@ -41,11 +41,10 @@ namespace DragonflyHunter.Adult
         [Tooltip("Share of the aim assist left while focusing.")]
         [SerializeField, Range(0f, 1f)] private float focusAssistScale = 0.5f;
 
-        private const float FocusMarkerScale = 0.6f;
-        private const float PipScale = 0.35f;
         private static readonly Color Gold = new Color(1f, 0.85f, 0.2f);
         private static readonly Color ReadyColor = new Color(1.6f, 1.36f, 0.32f, 1f);
-        private static readonly Color TiredColor = new Color(0.5f, 0.42f, 0.1f, 1f);
+        private static readonly Color OutOfReachColor = new Color(0.45f, 0.6f, 0.7f, 1f);
+        private static readonly Color NoStaminaColor = new Color(1.1f, 0.22f, 0.16f, 1f);
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
 
         private DragonflyController dragonfly;
@@ -55,7 +54,7 @@ namespace DragonflyHunter.Adult
         private float refreshTimer;
         private Vector3 markerPosition;
         private float focusSpeed;
-        private bool focusReady = true;
+        private InterceptVerdict verdict;
         private MaterialPropertyBlock block;
         private Renderer markerRenderer;
         private Vector3 markerScale;
@@ -67,14 +66,14 @@ namespace DragonflyHunter.Adult
         public Vector3 InterceptPoint { get; private set; }
         public bool IsFocused { get; private set; }
 
-        /// <summary>Whether the focused strike can be afforded and reaches the point. The marker dims when it cannot.</summary>
-        public bool FocusReady
+        /// <summary>Whether the focused strike would fly if released now. The marker shows it.</summary>
+        public InterceptVerdict Verdict
         {
-            get => focusReady;
+            get => verdict;
             set
             {
-                if (focusReady == value) return;
-                focusReady = value;
+                if (verdict == value) return;
+                verdict = value;
                 if (markerStyled) TintMarker();
             }
         }
@@ -117,14 +116,18 @@ namespace DragonflyHunter.Adult
             if (leadMarker != null) leadMarker.gameObject.SetActive(false);
         }
 
-        /// <summary>Where a focused strike should go, solved from where both bugs are now. False with nothing to strike.</summary>
+        /// <summary>
+        /// Where a focused strike should go, solved from where both bugs are now. False with nothing to strike, or with
+        /// prey too fast to ever be met.
+        /// </summary>
         public bool TryGetFocusPoint(out Vector3 point)
         {
             point = default;
             if (!IsFocused || !StillValid(CurrentTarget)) return false;
-            point = InterceptSolver.Solve(transform.position, focusSpeed,
-                                          CurrentTarget.transform.position, CurrentTarget.Velocity).Point;
-            return true;
+            InterceptSolution solution = InterceptSolver.Solve(transform.position, focusSpeed,
+                                                               CurrentTarget.transform.position, CurrentTarget.Velocity);
+            point = solution.Point;
+            return solution.Exists;
         }
 
         private void Update()
@@ -175,6 +178,8 @@ namespace DragonflyHunter.Adult
             // Smooth the marker: the raw intercept point jumps whenever a fly changes direction.
             markerPosition = Vector3.Lerp(markerPosition, InterceptPoint, 1f - Mathf.Exp(-markerFollowSpeed * Time.deltaTime));
             leadMarker.position = markerPosition;
+            float size = InterceptLock.MarkerSize(verdict, (markerPosition - transform.position).magnitude, Time.unscaledTime);
+            leadMarker.localScale = Vector3.one * size;
         }
 
         // Most scenes give a marker; a body without one gets a small glowing pip the first time it focuses.
@@ -187,7 +192,6 @@ namespace DragonflyHunter.Adult
             Collider solid = runtimePip.GetComponent<Collider>();
             solid.enabled = false; // Destroy waits for the end of the frame.
             Destroy(solid);
-            runtimePip.transform.localScale = Vector3.one * PipScale;
             runtimePipMaterial = new Material(shader);
             runtimePipMaterial.SetColor(BaseColorId, Gold);
             Renderer pip = runtimePip.GetComponent<Renderer>();
@@ -203,7 +207,6 @@ namespace DragonflyHunter.Adult
             if (leadMarker == null || markerStyled) return;
             markerStyled = true;
             markerScale = leadMarker.localScale;
-            leadMarker.localScale = markerScale * FocusMarkerScale;
             markerRenderer = leadMarker.GetComponentInChildren<Renderer>(true);
             TintMarker();
         }
@@ -211,8 +214,18 @@ namespace DragonflyHunter.Adult
         private void TintMarker()
         {
             if (markerRenderer == null) return;
-            block.SetColor(BaseColorId, focusReady ? ReadyColor : TiredColor);
+            block.SetColor(BaseColorId, ColorOf(verdict));
             markerRenderer.SetPropertyBlock(block);
+        }
+
+        private static Color ColorOf(InterceptVerdict verdict)
+        {
+            switch (verdict)
+            {
+                case InterceptVerdict.Ready: return ReadyColor;
+                case InterceptVerdict.NoStamina: return NoStaminaColor;
+                default: return OutOfReachColor;
+            }
         }
 
         private void RestoreMarker()

@@ -5,9 +5,9 @@ using UnityEngine;
 namespace DragonflyHunter.UI
 {
     /// <summary>
-    /// Placeholder HUD for the adult phase: crosshair, EP, catches, dart meter, a "+EP" pop-up,
-    /// and, when the scene has them, the hunger bar, a marker for the better pond, the egg-laying
-    /// prompt and a warning when a bird dives. IMGUI so it needs no Canvas setup.
+    /// Placeholder HUD for the adult phase: crosshair, catches and growth, and, when the scene has them, the hunger
+    /// bar, a marker for the better pond, the egg-laying prompt and a warning when a bird dives. Stamina and perching are
+    /// <see cref="StaminaHUD"/>'s. IMGUI so it needs no Canvas setup.
     /// </summary>
     public class FlightHUD : MonoBehaviour
     {
@@ -15,7 +15,6 @@ namespace DragonflyHunter.UI
         private DragonflyCatcher catcher;
         private InterceptAssist assist;
         private DragonflyHunger hunger;
-        private DragonflyStamina stamina;
         private CompoundEyeFocus focus;
         private GoalPond goal;
         private BirdPredator[] birds = new BirdPredator[0];
@@ -23,10 +22,7 @@ namespace DragonflyHunter.UI
 
         private GUIStyle label;
         private GUIStyle centre;
-        private GUIStyle popup;
         private GUIStyle warning;
-        private string popupText;
-        private float popupTime;
         private float birdRefreshTimer;
 
         private void Start()
@@ -39,14 +35,11 @@ namespace DragonflyHunter.UI
         /// <summary>Shows this dragonfly's numbers. Called again when a network player takes over.</summary>
         public void Bind(DragonflyController target)
         {
-            if (catcher != null) catcher.CaughtFly -= OnCaught;
             dragonfly = target;
             catcher = target != null ? target.GetComponent<DragonflyCatcher>() : null;
             assist = target != null ? target.GetComponent<InterceptAssist>() : null;
             hunger = target != null ? target.GetComponent<DragonflyHunger>() : null;
-            stamina = target != null ? DragonflyStamina.Ensure(target.gameObject) : null;
             focus = target != null ? CompoundEyeFocus.Ensure(target.gameObject) : null;
-            if (catcher != null) catcher.CaughtFly += OnCaught;
         }
 
         private void Update()
@@ -58,23 +51,11 @@ namespace DragonflyHunter.UI
             birdRefreshTimer = 0.5f;
         }
 
-        private void OnDestroy()
-        {
-            if (catcher != null) catcher.CaughtFly -= OnCaught;
-        }
-
-        private void OnCaught(int ep)
-        {
-            popupText = $"+{ep} EP";
-            popupTime = Time.unscaledTime;
-        }
-
         private void OnGUI()
         {
             UiTheme.Begin();
             label ??= new GUIStyle(GUI.skin.label) { fontSize = 20 };
             centre ??= new GUIStyle(GUI.skin.label) { fontSize = 24, alignment = TextAnchor.MiddleCenter };
-            popup ??= new GUIStyle(GUI.skin.label) { fontSize = 32, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
             warning ??= new GUIStyle(GUI.skin.label) { fontSize = 30, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
 
             Color old = GUI.color;
@@ -99,7 +80,7 @@ namespace DragonflyHunter.UI
                 y += 28;
                 if (laying && goal.WellFed)
                 {
-                    GUI.Label(new Rect(20, y, 920, 30), ClutchLine(), label);
+                    GUI.Label(new Rect(20, y, 920, 30), WellFedLine(), label);
                     y += 28;
                 }
             }
@@ -111,22 +92,13 @@ namespace DragonflyHunter.UI
                 GUI.Label(new Rect(248, y - 5, 120, 26), "Food");
                 y += 24;
             }
-            DrawStamina(ref y);
             DrawGrowth(ref y);
             if (focus != null && focus.JustRefused)
                 GUI.Label(new Rect(0, Screen.height * 0.5f + UiTheme.S(68f), Screen.width, 34), "Too tired to intercept", centre);
 
             DrawGoal();
             DrawBirdWarning();
-            DrawClutchHeat();
-
-            float since = Time.unscaledTime - popupTime;
-            if (!string.IsNullOrEmpty(popupText) && since < 0.8f)
-            {
-                GUI.color = new Color(1f, 0.9f, 0.3f, 1f - since / 0.8f);
-                GUI.Label(new Rect(0, Screen.height / 2f - 80 - since * 40f, Screen.width, 40), popupText, popup);
-                GUI.color = old;
-            }
+            DrawBirdsStirred();
 
             DrawQuickTestBadge(label);
 
@@ -148,9 +120,7 @@ namespace DragonflyHunter.UI
 
             if (goal.PlayerInside && !goal.EggsLaid)
             {
-                int extra = ClutchBonus.ExtraFlies(goal.FliesEaten, goal.FliesNeeded);
-                string clutch = extra > 0 ? $"   ·   clutch +{ClutchBonus.BonusEp(extra)} EP" : "   ·   or keep hunting";
-                GUI.Label(new Rect(0, Screen.height * 0.68f, Screen.width, 34), "Hold E (or Y) to lay your eggs" + clutch, centre);
+                GUI.Label(new Rect(0, Screen.height * 0.68f, Screen.width, 34), "Hold E (or Y) to lay your eggs", centre);
                 DrawBar(new Rect(Screen.width / 2f - 150, Screen.height * 0.68f + 38, 300, 14), goal.Progress, new Color(0.4f, 0.9f, 0.9f));
                 return;
             }
@@ -188,11 +158,11 @@ namespace DragonflyHunter.UI
             }
         }
 
-        private string ClutchLine()
+        private string WellFedLine()
         {
             int extra = ClutchBonus.ExtraFlies(catcher.CatchCount, goal.FliesNeeded);
-            if (extra <= 0) return "Quota met. Lay your eggs, or keep hunting for a clutch bonus";
-            return $"Clutch +{ClutchBonus.BonusEp(extra)} EP · {BirdMood(extra)}";
+            if (extra <= 0) return "Well fed: lay your eggs at the better pond";
+            return $"Well fed · {BirdMood(extra)}";
         }
 
         private static string BirdMood(int extra)
@@ -209,20 +179,6 @@ namespace DragonflyHunter.UI
             y += 24;
         }
 
-        private void DrawStamina(ref float y)
-        {
-            if (stamina == null) return;
-            Color bar = stamina.CanAffordIntercept ? new Color(0.25f, 0.75f, 0.8f) : new Color(0.95f, 0.35f, 0.3f);
-            DrawBar(new Rect(20, y, 220, 10), stamina.Level, bar);
-            GUI.Label(new Rect(248, y - 8, 120, 26), "Stamina");
-            y += 20;
-            if (dragonfly != null && dragonfly.IsPerched)
-            {
-                GUI.Label(new Rect(20, y, 400, 26), "Perched", label);
-                y += 24;
-            }
-        }
-
         private void DrawGrowth(ref float y)
         {
             LifeProgress life = LifeGrowth.LocalAdultLife;
@@ -232,7 +188,7 @@ namespace DragonflyHunter.UI
             y += 20;
         }
 
-        private void DrawClutchHeat()
+        private void DrawBirdsStirred()
         {
             if (goal == null || catcher == null || !goal.WellFed) return;
             if (AnyBirdDiving()) return;
@@ -242,7 +198,7 @@ namespace DragonflyHunter.UI
 
             Color old = GUI.color;
             GUI.color = new Color(1f, 0.45f, 0.2f);
-            GUI.Label(new Rect(0, Screen.height * 0.22f, Screen.width, 36), "CLUTCH HEAT", warning);
+            GUI.Label(new Rect(0, Screen.height * 0.22f, Screen.width, 36), "THE BIRDS ARE STIRRED UP", warning);
             GUI.color = old;
         }
 
