@@ -12,6 +12,8 @@ namespace DragonflyHunter.UI
     public class RunScreens : MonoBehaviour
     {
         private const float RareCatchToastSeconds = 2.3f;
+        /// <summary>Continue is dead this long after the recap opens, so a key mashed in flight cannot skip it.</summary>
+        private const float RecapGuardSeconds = 0.6f;
 
         private GUIStyle title;
         private GUIStyle toastStyle;
@@ -63,7 +65,12 @@ namespace DragonflyHunter.UI
 
         // ---------- Recap ----------
 
-        /// <summary>Fades the recap card in from when it appears and polls its keys while it is up.</summary>
+        private bool RecapReady => recapShownAt >= 0f && Time.unscaledTime - recapShownAt >= RecapGuardSeconds;
+
+        /// <summary>
+        /// Fades the recap card in from when it appears. Its keys are read only once the guard has passed, and every one of
+        /// them counts on the frame it goes down, so a key still held from the flight does nothing until pressed again.
+        /// </summary>
         private void TrackRecapScreen()
         {
             bool up = GameSession.Exists && GameSession.Instance.Screens.Current == MenuScreen.Recap && !GameSession.Instance.IsTransitioning;
@@ -77,7 +84,9 @@ namespace DragonflyHunter.UI
                 recapShownAt = Time.unscaledTime;
                 recapNav.Reset();
             }
+            if (!RecapReady) return;
             recapNav.Poll();
+            if (CommonInput.RestartPressed) GameSession.Instance.ContinueFromRecap();
         }
 
         /// <summary>
@@ -153,7 +162,7 @@ namespace DragonflyHunter.UI
         private bool RecapButton(Rect continueRect, string text)
         {
             recapNav.BeginPass();
-            bool proceed = UiWidgets.Button(recapNav, continueRect, text, true, true);
+            bool proceed = UiWidgets.Button(recapNav, continueRect, text, RecapReady, true);
             recapNav.EndPass();
             UiWidgets.KeyCaps(continueRect.xMax - UiTheme.S(48f), continueRect.y + (continueRect.height - UiTheme.S(28f)) * 0.5f, new[] { "R" }, UiTheme.S(28f));
             return proceed;
