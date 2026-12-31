@@ -30,6 +30,7 @@ namespace DragonflyHunter.Nymph
         private void Awake()
         {
             body = GetComponent<Rigidbody>();
+            RigAnimator.Ensure<CrawlWave>(gameObject, transform);
         }
 
         private void Start()

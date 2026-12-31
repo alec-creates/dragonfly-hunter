@@ -35,6 +35,8 @@ namespace DragonflyHunter.Nymph
         public Vector3 Velocity { get; private set; }
         public float ScurryReadiness => 1f - Mathf.Clamp01(scurryCooldownLeft / scurryCooldown);
 
+        private void Awake() => RigAnimator.Ensure<CrawlWave>(gameObject, transform);
+
         public void BeginLife(Vector3 position, Quaternion rotation)
         {
             areaCentre = new Vector3(position.x, 0f, position.z);

@@ -88,6 +88,7 @@ namespace DragonflyHunter.Nymph
             foreRight = model.Find("ForelegR");
             if (foreLeft != null) foreLeftRest = foreLeft.localRotation;
             if (foreRight != null) foreRightRest = foreRight.localRotation;
+            RigAnimator.Ensure<MantisNymphWalk>(gameObject, model);
         }
 
         public void BeginLife(Vector3 position, Quaternion rotation)

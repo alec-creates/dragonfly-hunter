@@ -26,6 +26,7 @@ namespace DragonflyHunter.Core
         private readonly List<Piece> pieces = new List<Piece>();
 
         public Transform Root => root;
+        public int Count => pieces.Count;
         /// <summary>Moves the whole body.</summary>
         public Vector3 BodyOffset { get; set; }
         /// <summary>Turns the whole body about the model's origin.</summary>
@@ -97,6 +98,13 @@ namespace DragonflyHunter.Core
             Piece piece = pieces[index];
             piece.KeepsRotation = true;
             pieces[index] = piece;
+        }
+
+        /// <summary>As above, for every piece whose name starts with <paramref name="prefix"/>.</summary>
+        public void KeepRotation(string prefix)
+        {
+            for (int i = 0; i < pieces.Count; i++)
+                if (pieces[i].Transform != null && pieces[i].Transform.name.StartsWith(prefix, System.StringComparison.Ordinal)) KeepRotation(i);
         }
 
         /// <summary>Starts a frame with every piece at rest.</summary>

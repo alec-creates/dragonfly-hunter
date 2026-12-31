@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using DragonflyHunter.Core;
 using UnityEngine;
 
 namespace DragonflyHunter.Networking
@@ -8,12 +9,14 @@ namespace DragonflyHunter.Networking
     {
         /// <summary>
         /// Copies the meshes of <paramref name="source"/> (a local juvenile body, on or off) under <paramref name="parent"/>,
-        /// posed as they sit on the source's root, and adds the new renderers to <paramref name="into"/>. Only meshes and
+        /// posed as they rest on the source's root, and adds the new renderers to <paramref name="into"/>. Only meshes and
         /// their materials come along: no colliders or gameplay. Returns the copy's root, or null with no source.
         /// </summary>
         public static Transform CopyMeshes(GameObject source, Transform parent, List<Renderer> into)
         {
             if (source == null) return null;
+            // Copied mid-stride, the copy would take that pose for its rest.
+            if (source.TryGetComponent(out RigAnimator animator)) animator.Rest();
             var root = new GameObject(source.name + " (look)").transform;
             root.SetParent(parent, false);
             Matrix4x4 toSource = source.transform.worldToLocalMatrix;

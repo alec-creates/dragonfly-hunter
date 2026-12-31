@@ -37,6 +37,7 @@ namespace DragonflyHunter.Adult
         private void Awake()
         {
             fly = GetComponent<FlyPrey>();
+            RigAnimator.Ensure<MothFlutter>(gameObject, transform);
             angle = Random.Range(0f, 360f);
             phase = Random.Range(0f, Mathf.PI * 2f);
         }

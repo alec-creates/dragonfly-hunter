@@ -15,7 +15,8 @@ namespace DragonflyHunter.Networking
     /// through its own combat body. Prey a player may eat (a moth, for a dragonfly) also carries a <see cref="FlyPrey"/>
     /// with custom movement, so the dragonfly's catch basket eats it like any fly. Hazard plants hold and slow it through
     /// <see cref="Hazards"/> (set by <see cref="MarshHazards"/>). Others see it through <see cref="MarshSight"/>, with the
-    /// stillness its driver tracks.
+    /// stillness its driver tracks. One that is killed drops a <see cref="BugCorpse"/> on every machine, except a moth a
+    /// dragonfly or a bird carries off.
     /// </summary>
     public class NpcBug : NetworkBehaviour, IMarshBug, ICombatBug, IDustable, ISightFactors
     {
@@ -42,6 +43,11 @@ namespace DragonflyHunter.Networking
         private bool dead;
         private readonly BugVitals vitals = new BugVitals();
         private readonly DustExposure dusted = new DustExposure();
+        // On a client, where nothing says how fast the bug was going when it is taken away.
+        private readonly BodyMotion watched = new BodyMotion();
+        private Transform model;
+        // How close to a vanished moth its catcher must be, with what the network lags behind.
+        private const float CarriedOffRange = 4f;
 
         /// <summary>Holds and slows from hazard plants, decided and ticked where the world is decided.</summary>
         public HazardStatus Hazards { get; } = new HazardStatus();
@@ -97,6 +103,7 @@ namespace DragonflyHunter.Networking
         private void Awake()
         {
             asPrey = GetComponent<FlyPrey>();
+            model = transform.Find("Model");
             // Prefabs built before the driver existed get one here; it only runs where the world is decided.
             driver = GetComponent<NpcAiDriver>();
             if (driver == null) driver = gameObject.AddComponent<NpcAiDriver>();
@@ -107,6 +114,7 @@ namespace DragonflyHunter.Networking
         private void Start()
         {
             SpeciesLook.Ensure(gameObject).Dress(species);
+            if (species == SpeciesId.Moth) RigAnimator.Ensure<MothFlutter>(gameObject, transform);
             if (species == SpeciesId.Dragonfly) DragonflyAnimator.Ensure(gameObject);
             // Offline there is no network spawn; the deciding machine lists the bug here instead.
             if (!IsSpawned && NetSession.HasWorldAuthority) Register();
@@ -117,7 +125,39 @@ namespace DragonflyHunter.Networking
             if (IsServer) Register();
         }
 
-        public override void OnNetworkDespawn() => Unregister();
+        public override void OnNetworkDespawn()
+        {
+            Unregister();
+            // The host knows how it went and drops its own (OnStruck). A client only sees the bug go. The ecosystem
+            // culls the one farthest from every player, nearly always past where a corpse shows, so one close by was killed.
+            if (!IsServer && !WasCarriedOff()) BugCorpse.Drop(model, watched.Velocity);
+        }
+
+        private void LateUpdate()
+        {
+            if (IsRemoteCopy) watched.Sample(transform.position, transform.eulerAngles.y, Time.deltaTime);
+        }
+
+        /// <summary>Client: a moth that vanished right by a dragonfly or a bird went with it. Searches the scene, so only once a death.</summary>
+        private bool WasCarriedOff()
+        {
+            if (species != SpeciesId.Moth) return false;
+            if (AnyClose(FindObjectsByType<DragonflyController>()) || AnyClose(FindObjectsByType<BirdPredator>())) return true;
+            NpcBug[] npcs = FindObjectsByType<NpcBug>();
+            for (int i = 0; i < npcs.Length; i++)
+                if (npcs[i].species == SpeciesId.Dragonfly && IsClose(npcs[i])) return true;
+            return false;
+        }
+
+        private bool AnyClose(Component[] others)
+        {
+            for (int i = 0; i < others.Length; i++)
+                if (IsClose(others[i])) return true;
+            return false;
+        }
+
+        private bool IsClose(Component other) =>
+            (other.transform.position - transform.position).sqrMagnitude <= CarriedOffRange * CarriedOffRange;
 
         public override void OnDestroy()
         {
@@ -144,7 +184,7 @@ namespace DragonflyHunter.Networking
             }
         }
 
-        /// <summary>Removes this NPC: caught by a predator, or culled by the ecosystem plan.</summary>
+        /// <summary>Removes this NPC without a trace: carried off by a bird, or culled by the ecosystem plan.</summary>
         public void Remove()
         {
             if (dead) return;
@@ -167,6 +207,8 @@ namespace DragonflyHunter.Networking
         {
             if (result.Eaten)
             {
+                bool carriedOff = species == SpeciesId.Moth && attacker != null && attacker.Vitals.State.Species == SpeciesId.Dragonfly;
+                if (!dead && !carriedOff) BugCorpse.Drop(model, Velocity);
                 Remove();
                 return;
             }

@@ -22,6 +22,7 @@ namespace DragonflyHunter.Adult
         private void Awake()
         {
             fly = GetComponent<FlyPrey>();
+            RigAnimator.Ensure<FlyBuzz>(gameObject, transform);
             flight = new SnapFlight(speed, zigSpeed, new SeededNpcRandom(Random.Range(int.MinValue, int.MaxValue)));
         }
 

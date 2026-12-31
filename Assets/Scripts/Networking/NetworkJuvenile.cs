@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using DragonflyHunter.Core;
+using DragonflyHunter.Nymph;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -64,11 +65,16 @@ namespace DragonflyHunter.Networking
             if (source != null)
             {
                 for (int i = 0; i < own.Length; i++) own[i].forceRenderingOff = true;
-                JuvenileLook.CopyMeshes(source, transform, shown);
+                Transform look = JuvenileLook.CopyMeshes(source, transform, shown);
+                // The owner never sees its own copy.
+                if (IsOwner) return;
+                if (Species == SpeciesId.Moth) RigAnimator.Ensure<CrawlWave>(gameObject, look);
+                else RigAnimator.Ensure<SwimWag>(gameObject, look);
             }
             else
             {
                 shown.AddRange(own);
+                if (!IsOwner) RigAnimator.Ensure<MantisNymphWalk>(gameObject, transform.Find(MantisPlaceholderShape.ModelName));
             }
         }
 
