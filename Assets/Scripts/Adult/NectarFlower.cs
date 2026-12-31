@@ -36,7 +36,6 @@ namespace DragonflyHunter.Adult
             petals = petalsObject;
             rareBloom = rare;
         }
-        public bool IsRare => rareBloom;
 
         private void Update()
         {

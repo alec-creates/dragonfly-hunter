@@ -3,9 +3,9 @@ using UnityEngine;
 namespace DragonflyHunter.UI
 {
     /// <summary>
-    /// The controls list, shared by the main menu and the pause menu. Keyboard keys are drawn as key caps with the
-    /// gamepad button beside them. The rows mirror FlightInput, NymphInput, CommonInput and ProximityVoice; update
-    /// both when a binding changes.
+    /// The controls list, grouped by who uses them and shared by the main menu and the pause menu. Keyboard keys are drawn as key caps with the
+    /// gamepad button beside them. The rows mirror FlightInput, NymphInput, CommonInput, ProximityVoice and
+    /// the marsh menu's mute key; update both when a binding changes.
     /// </summary>
     public sealed class ControlsView
     {
@@ -23,31 +23,69 @@ namespace DragonflyHunter.UI
             }
         }
 
-        private static readonly Binding[] Bindings =
+        private readonly struct Group
         {
-            new Binding("Move", new[] { "W", "A", "S", "D" }, "Left stick"),
-            new Binding("Look · orbit camera", new[] { "Mouse" }, "Right stick"),
-            new Binding("Orbit camera (juvenile)", new[] { "Mouse", "Right drag" }, "Right stick"),
-            new Binding("Bite", new[] { "Click", "F" }, "X / Square"),
-            new Binding("Strike (nymph)", new[] { "Space", "Click" }, "A / Cross"),
-            new Binding("Dash (tap) · Flee (hold)", new[] { "Shift" }, "A / Cross · RT"),
-            new Binding("Focus (hold) / Intercept (release)", new[] { "Right click" }, "B / Circle"),
-            new Binding("Flutter (moth)", new[] { "Right click" }, "B / Circle"),
-            new Binding("Dust Burst (moth)", new[] { "Q" }, "LT"),
-            new Binding("Pounce · hold to glide (mantis)", new[] { "Space" }, "A / Cross"),
-            new Binding("Sprint (mantis)", new[] { "Shift" }, "L3"),
-            new Binding("Stalk · keeps cover (mantis)", new[] { "Ctrl", "C" }, "LB"),
-            new Binding("Grab (mantis)", new[] { "Right click", "Q" }, "LT"),
-            new Binding("Molt · Lay eggs (hold)", new[] { "E" }, "Y / Triangle"),
-            new Binding("Respawn · New life", new[] { "R" }, "Start"),
-            new Binding("Push-to-talk", new[] { "V" }, "View"),
-            new Binding("Mute other players", new[] { "M" }, ""),
-            new Binding("Menu", new[] { "Esc" }, "Start"),
+            public readonly string Name;
+            public readonly Binding[] Bindings;
+
+            public Group(string name, params Binding[] bindings)
+            {
+                Name = name;
+                Bindings = bindings;
+            }
+        }
+
+        private static readonly Group[] Groups =
+        {
+            new Group("ALWAYS",
+                new Binding("Move", new[] { "W", "A", "S", "D" }, "Left stick"),
+                new Binding("Look", new[] { "Mouse" }, "Right stick"),
+                new Binding("Talk (hold, online marsh)", new[] { "V" }, "View"),
+                new Binding("Mute others (online marsh)", new[] { "M" }, ""),
+                new Binding("New life (after one ends)", new[] { "R" }, "Start"),
+                new Binding("Menu", new[] { "Esc" }, "Start")),
+            new Group("NYMPH",
+                new Binding("Strike", new[] { "Space", "Click" }, "A / Cross"),
+                new Binding("Dash", new[] { "Shift" }, "B / Circle"),
+                new Binding("Turn the camera", new[] { "Mouse", "Right drag" }, "Right stick"),
+                new Binding("Molt", new[] { "E" }, "Y / Triangle")),
+            new Group("DRAGONFLY",
+                new Binding("Climb", new[] { "Space" }, "RB"),
+                new Binding("Drop", new[] { "Ctrl", "C" }, "LB"),
+                new Binding("Focus · release to intercept", new[] { "Right click" }, "B / Circle"),
+                new Binding("Dash · hold to flee", new[] { "Shift" }, "A / Cross · RT"),
+                new Binding("Bite", new[] { "Click", "F" }, "X / Square"),
+                new Binding("Lay eggs (hold)", new[] { "E" }, "Y / Triangle"),
+                new Binding("Break free of a grab", new[] { "Shift" }, "A / Cross · RT")),
+            new Group("MANTIS",
+                new Binding("Pounce", new[] { "Space" }, "A / Cross"),
+                new Binding("Grab", new[] { "Right click", "Q" }, "LT"),
+                new Binding("Stalk (hold)", new[] { "Ctrl", "C" }, "LB"),
+                new Binding("Sprint (hold)", new[] { "Shift" }, "L3"),
+                new Binding("Bite (from hiding)", new[] { "Click", "F" }, "X / Square")),
+            new Group("ARENA",
+                new Binding("Flutter (moth)", new[] { "Right click" }, "B / Circle"),
+                new Binding("Dust Burst (moth)", new[] { "Q" }, "LT"),
+                new Binding("Glide (mantis, gliding wings)", new[] { "Space" }, "A / Cross"),
+                new Binding("Scoreboard (hold)", new[] { "Tab" }, "")),
         };
 
-        private const float RowHeight = 47f;
+        // Sized so every row fits between the title and Back in the menus' panel, which stops 80 short of the screen's height.
+        private const float RowHeight = 27f;
+        private const float CapHeight = 23f;
+        private const float GroupGap = 10f;
 
-        public static float PanelHeight => UiTheme.S(60f + 40f + 58f + Bindings.Length * RowHeight + 40f + 46f + 40f);
+        /// <summary>Summed from rounded parts, as <see cref="Draw"/> steps, so rounding never squeezes the last row.</summary>
+        public static float PanelHeight
+        {
+            get
+            {
+                float height = UiTheme.S(40f) * 2f + UiTheme.S(58f) + UiTheme.S(12f) + UiTheme.S(28f) + UiTheme.S(46f);
+                for (int i = 0; i < Groups.Length; i++)
+                    height += Groups[i].Bindings.Length * UiTheme.S(RowHeight) + (i > 0 ? UiTheme.S(GroupGap) : 0f);
+                return height;
+            }
+        }
 
         /// <summary>Draws the list inside <paramref name="panel"/>. Returns true when Back is pressed.</summary>
         public bool Draw(UiNav nav, Rect panel)
@@ -63,17 +101,24 @@ namespace DragonflyHunter.UI
             y += UiTheme.S(12f);
 
             float rowHeight = UiTheme.S(RowHeight);
-            float capHeight = UiTheme.S(30f);
-            float actionWidth = width * 0.46f;
-            float padWidth = width * 0.24f;
-            for (int i = 0; i < Bindings.Length; i++)
+            float capHeight = UiTheme.S(CapHeight);
+            float groupWidth = width * 0.15f;
+            float actionWidth = width * 0.33f;
+            float padWidth = width * 0.2f;
+            for (int g = 0; g < Groups.Length; g++)
             {
-                Binding binding = Bindings[i];
-                var row = new Rect(x, y, width, rowHeight);
-                UiTheme.Label(new Rect(row.x, row.y, actionWidth, rowHeight), binding.Action, RowLeft, UiTheme.Text);
-                UiWidgets.KeyCaps(row.x + actionWidth, row.y + (rowHeight - capHeight) * 0.5f, binding.Keys, capHeight);
-                UiTheme.Label(new Rect(row.xMax - padWidth, row.y, padWidth, rowHeight), binding.Pad, RowRight, UiTheme.Muted);
-                y += rowHeight;
+                if (g > 0) y += UiTheme.S(GroupGap);
+                UiTheme.Label(new Rect(x, y, groupWidth, rowHeight), Groups[g].Name, RowGroup, UiTheme.Faint);
+                Binding[] bindings = Groups[g].Bindings;
+                for (int i = 0; i < bindings.Length; i++)
+                {
+                    Binding binding = bindings[i];
+                    float actionX = x + groupWidth;
+                    UiTheme.Label(new Rect(actionX, y, actionWidth, rowHeight), binding.Action, RowLeft, UiTheme.Text);
+                    UiWidgets.KeyCaps(actionX + actionWidth, y + (rowHeight - capHeight) * 0.5f, binding.Keys, capHeight);
+                    UiTheme.Label(new Rect(x + width - padWidth, y, padWidth, rowHeight), binding.Pad, RowRight, UiTheme.Muted);
+                    y += rowHeight;
+                }
             }
 
             float buttonHeight = UiTheme.S(46f);
@@ -82,9 +127,19 @@ namespace DragonflyHunter.UI
             return UiWidgets.Button(nav, new Rect(x + width - UiTheme.S(160f), footerY, UiTheme.S(160f), buttonHeight), "Back", primary: true);
         }
 
+        private static GUIStyle rowGroup;
         private static GUIStyle rowLeft;
         private static GUIStyle rowRight;
         private static GUIStyle rowSource;
+
+        private static GUIStyle RowGroup
+        {
+            get
+            {
+                Refresh();
+                return rowGroup;
+            }
+        }
 
         private static GUIStyle RowLeft
         {
@@ -108,7 +163,8 @@ namespace DragonflyHunter.UI
         {
             if (rowSource == UiTheme.Body && rowLeft != null) return;
             rowSource = UiTheme.Body;
-            rowLeft = new GUIStyle(UiTheme.Body) { alignment = TextAnchor.MiddleLeft, wordWrap = false };
+            rowGroup = new GUIStyle(UiTheme.Eyebrow) { alignment = TextAnchor.MiddleLeft };
+            rowLeft = new GUIStyle(UiTheme.Muted16) { alignment = TextAnchor.MiddleLeft, wordWrap = false };
             rowRight = new GUIStyle(UiTheme.Muted16) { alignment = TextAnchor.MiddleRight, wordWrap = false };
         }
     }

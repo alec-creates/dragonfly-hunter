@@ -4,10 +4,10 @@ using UnityEngine;
 namespace DragonflyHunter.UI
 {
     /// <summary>
-    /// The marsh run's clock, small at the top of the screen: the phase ("Dawn", "Midday", "Dusk — Extract Soon",
+    /// The marsh run's clock, small at the top of the screen: the phase ("Dawn", "Midday", "Dusk — Nightfall Soon",
     /// "NIGHT — LETHAL"), the countdown to Dusk or Night, and a thin bar of the whole run with Dusk and Night marked. When
     /// Dusk or Night begins a short banner fades in and out below it. Reads the scene's <see cref="MarshDayCycle"/>, so
-    /// online it shows the host's shared clock. Draws nothing outside a one-way run (extraction runs off, the Arena, menus) or
+    /// online it shows the host's shared clock. Draws nothing outside a one-way run (timed runs off, the Arena, menus) or
     /// while gameplay is paused. Created once at start-up and kept across scenes.
     /// </summary>
     public sealed class RunClockHUD : MonoBehaviour
@@ -16,7 +16,7 @@ namespace DragonflyHunter.UI
         private const float BannerFade = 0.5f;
         private const float FindEverySeconds = 1f;
 
-        private static readonly string[] Titles = { "Dawn", "Midday", "Dusk — Extract Soon", "NIGHT — LETHAL" };
+        private static readonly string[] Titles = { "Dawn", "Midday", "Dusk — Nightfall Soon", "NIGHT — LETHAL" };
 
         private MarshDayCycle cycle;
         private float nextFind;
@@ -127,7 +127,7 @@ namespace DragonflyHunter.UI
             float y = Screen.height * 0.2f;
             UiTheme.Label(new Rect(0f, y, Screen.width, UiTheme.S(40f)), night ? "NIGHT FALLS" : "DUSK", bannerTitleStyle, tone);
             UiTheme.Label(new Rect(0f, y + UiTheme.S(42f), Screen.width, UiTheme.S(24f)),
-                night ? "The birds will not stop. Get out." : "The birds grow bold. Extract before nightfall.", bannerLineStyle, line);
+                night ? "The birds will not stop. Find cover." : "The birds grow bold. Find cover before nightfall.", bannerLineStyle, line);
         }
 
         private static Color Tone(RunPhase phase)
