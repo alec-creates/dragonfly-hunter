@@ -22,7 +22,7 @@ Dragonfly Hunter is now a focused insect survival game built around the dragonfl
 | After the main pass | 1144 of 1144 | same |
 | After the backlog and final review | 1171 of 1171 | same |
 | After Alec's six answers | 1178 of 1178 | same |
-| After removing evolution points | @@ALL@@ | same |
+| After removing evolution points | 1176 of 1176 | same |
 
 From 31 December the pass uses lean testing, as Alec asked: only the tests for changed code while working, the `Smoke` category (38 tests, a few seconds) before each merge, and the full suite once at the end. The rule is in `AGENTS.md` section 9.
 
