@@ -7,8 +7,8 @@ namespace DragonflyHunter.UI
     /// The marsh run's clock, small at the top of the screen: the phase ("Dawn", "Midday", "Dusk — Extract Soon",
     /// "NIGHT — LETHAL"), the countdown to Dusk or Night, and a thin bar of the whole run with Dusk and Night marked. When
     /// Dusk or Night begins a short banner fades in and out below it. Reads the scene's <see cref="MarshDayCycle"/>, so
-    /// online it shows the host's shared clock. Draws nothing outside a one-way run (the Arena, menus) or while gameplay is
-    /// paused. Created once at start-up and kept across scenes.
+    /// online it shows the host's shared clock. Draws nothing outside a one-way run (extraction runs off, the Arena, menus) or
+    /// while gameplay is paused. Created once at start-up and kept across scenes.
     /// </summary>
     public sealed class RunClockHUD : MonoBehaviour
     {
@@ -52,7 +52,11 @@ namespace DragonflyHunter.UI
                 cycle = FindAnyObjectByType<MarshDayCycle>();
                 if (cycle == null) return;
             }
-            if (!cycle.IsRunClock) return;
+            if (!cycle.IsRunClock)
+            {
+                seenPhase = false;
+                return;
+            }
 
             RunPhase phase = cycle.Phase;
             // The first phase seen (joining mid-run, or a fresh marsh) gets no banner: only a change of phase does.

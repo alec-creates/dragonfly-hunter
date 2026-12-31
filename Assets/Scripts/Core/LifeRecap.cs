@@ -38,5 +38,7 @@ namespace DragonflyHunter.Core
         public int LongestStreak;
         /// <summary>True when this life held the marsh's apex territory to its defense goal.</summary>
         public bool TerritoryHeld;
+        /// <summary>True when this life added to the bloodline. What it unlocked is <see cref="BloodlineProgress.LastUnlocked"/>.</summary>
+        public bool BloodlineEarned;
     }
 }

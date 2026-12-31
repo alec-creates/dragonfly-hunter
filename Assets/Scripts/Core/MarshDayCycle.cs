@@ -6,9 +6,10 @@ namespace DragonflyHunter.Core
     /// <summary>
     /// The marsh's time of day: moves and tints the one key light (sun by day, a cool moon at night), and blends the
     /// ambient light, fog and sky with it. Glows, fireflies, light shafts and ambient audio read <see cref="Dusk"/> to fade
-    /// in and out. In a marsh run (a scene with a <see cref="LiveMarsh"/>) the clock is one way: Dawn, Midday, Dusk, then
-    /// Night, which holds and closes in with thicker fog and darker light (<see cref="MarshRunClock"/>). Elsewhere (the
-    /// Arena) it is the old slow loop. Online, the networking layer feeds the host's clock in so every player shares the
+    /// in and out. The day is a slow loop (<see cref="MarshDayLoop"/>), and in the marsh (a scene with a
+    /// <see cref="LiveMarsh"/>) birds hunt a little harder in the dark half of it. With
+    /// <see cref="MarshRunClock.ExtractionRunEnabled"/> on, the marsh's clock is one way instead: Dawn, Midday, Dusk, then
+    /// Night, which holds and closes in with thicker fog and darker light (<see cref="MarshRunClock"/>). Online, the networking layer feeds the host's clock in so every player shares the
     /// same time of day.
     /// </summary>
     public class MarshDayCycle : MonoBehaviour
@@ -35,11 +36,11 @@ namespace DragonflyHunter.Core
         /// <summary>Which clock drives the light.</summary>
         public enum ClockMode : byte
         {
-            /// <summary>One-way run in a scene with a <see cref="LiveMarsh"/>, the loop anywhere else.</summary>
+            /// <summary>Marsh rules in a scene with a <see cref="LiveMarsh"/>, the plain loop anywhere else.</summary>
             Auto,
             /// <summary>Day, sunset, dusk and back, forever.</summary>
             Loop,
-            /// <summary>Dawn, Midday, Dusk, Night, and Night holds.</summary>
+            /// <summary>Marsh rules in any scene: Dawn, Midday, Dusk, Night, and Night holds, while extraction runs are on.</summary>
             OneWayRun,
         }
 
@@ -52,7 +53,7 @@ namespace DragonflyHunter.Core
         [SerializeField, Min(10f)] private float cycleSeconds = 540f;
         [Tooltip("Loop only: where in the loop a fresh marsh starts: 0 is midday, 0.5 is deepest dusk.")]
         [SerializeField, Range(0f, 1f)] private float startPhase = 0.05f;
-        [Tooltip("Auto runs the one-way extraction clock in the live marsh and the loop anywhere else.")]
+        [Tooltip("Auto plays by the marsh's rules in the live marsh (the one-way clock only while extraction runs are on) and is the plain loop anywhere else.")]
         [SerializeField] private ClockMode clockMode = ClockMode.Auto;
         [Tooltip("One-way run only: seconds from Dawn to full Night. Every phase scales with it (15 minutes = Dusk at 10, Night at 14).")]
         [SerializeField, Min(MarshRunClock.MinRunSeconds)] private float runSeconds = MarshRunClock.DefaultRunSeconds;
@@ -70,7 +71,7 @@ namespace DragonflyHunter.Core
         private double sharedClock;
         private int sharedClockFrame = -10;
         private MarshRunClock runClock;
-        private bool isRunClock;
+        private bool isMarsh;
         private float gloom;
 
         /// <summary>0 in full day, 0.5 at sunset, 1 at deepest dusk.</summary>
@@ -88,8 +89,8 @@ namespace DragonflyHunter.Core
         /// <summary>0 to 1: how much of the moon shows (only as dusk deepens).</summary>
         public float MoonVisibility { get; private set; }
 
-        /// <summary>True while the one-way run clock drives the light (the live marsh); false for the loop.</summary>
-        public bool IsRunClock => isRunClock;
+        /// <summary>True while the one-way run clock drives the light (the live marsh with extraction runs on); false for the loop.</summary>
+        public bool IsRunClock => isMarsh && MarshRunClock.ExtractionRunEnabled;
 
         /// <summary>The run's phase timings. Read <see cref="IsRunClock"/> first: a looping cycle still has one, unused.</summary>
         public MarshRunClock RunClock => runClock ??= new MarshRunClock(runSeconds);
@@ -98,22 +99,26 @@ namespace DragonflyHunter.Core
         public double RunElapsed { get; private set; }
 
         /// <summary>Where the run is: Dawn, Midday, Dusk or Night. Always Midday on a looping cycle.</summary>
-        public RunPhase Phase => isRunClock ? RunClock.PhaseAt(RunElapsed) : RunPhase.Midday;
+        public RunPhase Phase => IsRunClock ? RunClock.PhaseAt(RunElapsed) : RunPhase.Midday;
 
         /// <summary>0 at Dawn to 1 at the end of the run.</summary>
-        public float RunProgress => isRunClock ? RunClock.Progress(RunElapsed) : 0f;
+        public float RunProgress => IsRunClock ? RunClock.Progress(RunElapsed) : 0f;
 
         /// <summary>Seconds left until Dusk (0 once it has begun, or on a looping cycle).</summary>
-        public float SecondsUntilDusk => isRunClock ? RunClock.SecondsUntilDusk(RunElapsed) : 0f;
+        public float SecondsUntilDusk => IsRunClock ? RunClock.SecondsUntilDusk(RunElapsed) : 0f;
 
         /// <summary>Seconds left until Night (0 once it has fallen, or on a looping cycle).</summary>
-        public float SecondsUntilNight => isRunClock ? RunClock.SecondsUntilNight(RunElapsed) : 0f;
+        public float SecondsUntilNight => IsRunClock ? RunClock.SecondsUntilNight(RunElapsed) : 0f;
 
         /// <summary>0 before Night, 1 once Night is at its worst (the end of the run).</summary>
-        public float NightIntensity => isRunClock ? RunClock.NightIntensity(RunElapsed) : 0f;
+        public float NightIntensity => IsRunClock ? RunClock.NightIntensity(RunElapsed) : 0f;
 
-        /// <summary>How hard birds hunt right now (<see cref="NightThreatRules.Level"/>); 0 on a looping cycle.</summary>
-        public float ThreatLevel => isRunClock ? NightThreatRules.Level(RunClock, RunElapsed) : 0f;
+        /// <summary>
+        /// How hard birds hunt right now: by the light in the marsh (<see cref="NightThreatRules.LevelInLight"/>), by the run's
+        /// clock in an extraction run (<see cref="NightThreatRules.Level"/>), and 0 outside the marsh.
+        /// </summary>
+        public float ThreatLevel => IsRunClock ? NightThreatRules.Level(RunClock, RunElapsed)
+            : isMarsh ? NightThreatRules.LevelInLight(Dusk) : 0f;
 
         /// <summary>
         /// Play-mode testing: seconds the run length is set to; changing it rescales every phase straight away, so a short
@@ -216,7 +221,7 @@ namespace DragonflyHunter.Core
 
         private void Awake()
         {
-            isRunClock = clockMode == ClockMode.OneWayRun
+            isMarsh = clockMode == ClockMode.OneWayRun
                 || (clockMode == ClockMode.Auto && FindAnyObjectByType<LiveMarsh>(FindObjectsInactive.Include) != null);
             runClock = new MarshRunClock(runSeconds);
             if (usePalette) UsePalette(MarshPalette.Load());
@@ -244,20 +249,18 @@ namespace DragonflyHunter.Core
         {
             double clock = Time.frameCount - sharedClockFrame <= 1 ? sharedClock : Time.timeSinceLevelLoad;
             gloom = 0f;
-            if (isRunClock) RunElapsed = System.Math.Max(0.0, clock + RunClockOffset);
-            if (isRunClock && PhaseOverride < 0f)
+            bool oneWay = IsRunClock;
+            if (oneWay) RunElapsed = System.Math.Max(0.0, clock + RunClockOffset);
+            if (oneWay && PhaseOverride < 0f)
             {
                 Dusk = RunClock.LookAt(RunElapsed);
                 gloom = RunClock.Gloom(RunElapsed);
             }
             else
             {
-                float phase = PhaseOverride >= 0f
+                Dusk = MarshDayLoop.LookAt(PhaseOverride >= 0f
                     ? Mathf.Repeat(PhaseOverride, 1f)
-                    : Mathf.Repeat((float)(clock / cycleSeconds) + startPhase, 1f);
-                // Cosine loop flattened at both ends, so full day and full dusk each hold for a while.
-                float raw = 0.5f - 0.5f * Mathf.Cos(phase * Mathf.PI * 2f);
-                Dusk = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.12f, 0.88f, raw));
+                    : MarshDayLoop.PhaseAt(clock, cycleSeconds, startPhase));
             }
             // As Dusk turns to Night in a run, the light drains and the fog closes in beyond the plain night look.
             float lightLeft = 1f - nightDarken * gloom;

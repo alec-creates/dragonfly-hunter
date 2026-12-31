@@ -22,6 +22,8 @@ namespace DragonflyHunter.Core
             if (loaded.UnlockedMorphs != null)
                 foreach (string id in loaded.UnlockedMorphs)
                     if (MorphCatalog.Get(id) != null && !data.UnlockedMorphs.Contains(id)) data.UnlockedMorphs.Add(id);
+            if (!string.IsNullOrEmpty(loaded.LastUnlocked) && data.UnlockedMorphs.Contains(loaded.LastUnlocked))
+                data.LastUnlocked = loaded.LastUnlocked;
             if (loaded.WornMorphs != null)
                 foreach (string id in loaded.WornMorphs)
                 {
@@ -36,6 +38,12 @@ namespace DragonflyHunter.Core
         public BloodlineData Data => data;
 
         public int BloodlineCount => data.BloodlineCount;
+
+        /// <summary>
+        /// The morph the latest completed life unlocked, or null when it had none left to unlock. Saved, so a recap reopened
+        /// after quitting still names it.
+        /// </summary>
+        public MorphDefinition LastUnlocked => MorphCatalog.Get(data.LastUnlocked);
 
         /// <summary>Instincts open with the first morph of any species.</summary>
         public bool InstinctsUnlocked => data.UnlockedMorphs.Count > 0;
@@ -65,6 +73,7 @@ namespace DragonflyHunter.Core
             data.BloodlineCount++;
             unlocked = NextMorph(species);
             if (unlocked != null) data.UnlockedMorphs.Add(unlocked.Id);
+            data.LastUnlocked = unlocked != null ? unlocked.Id : MorphCatalog.DefaultId;
             return true;
         }
 

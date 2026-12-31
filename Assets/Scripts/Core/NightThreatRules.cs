@@ -3,11 +3,12 @@ using UnityEngine;
 namespace DragonflyHunter.Core
 {
     /// <summary>
-    /// How hard the marsh's birds hunt at each point of a run (<see cref="MarshRunClock"/>). Dawn and Midday are the
-    /// normal marsh. Dusk jumps the pressure up at once and keeps climbing, so players who head for the exit then are
+    /// How hard the marsh's birds hunt. Normally the light decides (<see cref="LevelInLight"/>): a mild rise from sunset into
+    /// night that is gone again by sunrise. In an extraction run the run's clock decides (<see cref="Level"/>): Dawn and
+    /// Midday are the normal marsh. Dusk jumps the pressure up at once and keeps climbing, so players who head for the exit then are
     /// rewarded; Night is relentless and only gets worse, so staying out greedy is usually fatal. Every curve reads one
-    /// threat level from 0 (day) to 1 (deep Night), and each returns exactly the day value at 0, so a marsh with no run
-    /// clock (the Arena, a looping day) plays as before.
+    /// threat level from 0 (day) to 1 (deep Night), and each returns exactly the day value at 0, so daylight and
+    /// the Arena play as before.
     /// </summary>
     public static class NightThreatRules
     {
@@ -19,6 +20,19 @@ namespace DragonflyHunter.Core
 
         /// <summary>Threat level the moment Night falls.</summary>
         public const float NightStartLevel = 0.7f;
+
+        /// <summary>
+        /// The most a night of the looping day reaches: as hard as late Dusk in a run. A bird makes one more dive and visits
+        /// sooner, but no extra birds come and its dives can still be dodged.
+        /// </summary>
+        public const float LoopNightLevel = DuskEndLevel;
+
+        /// <summary>Lighting look (<see cref="MarshDayCycle.Dusk"/>) at sunset and sunrise: birds are calm in anything lighter.</summary>
+        private const float SunsetLook = 0.5f;
+
+        /// <summary>The threat level of the looping day in a light of <paramref name="dusk01"/> (0 full day, 1 deepest night).</summary>
+        public static float LevelInLight(float dusk01) =>
+            LoopNightLevel * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(SunsetLook, 1f, Clamp(dusk01)));
 
         /// <summary>The threat level at <paramref name="elapsed"/> seconds into a run on <paramref name="clock"/>.</summary>
         public static float Level(MarshRunClock clock, double elapsed)
