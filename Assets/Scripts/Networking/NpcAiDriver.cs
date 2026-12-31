@@ -477,7 +477,15 @@ namespace DragonflyHunter.Networking
 
         private void Move(Vector3 velocity, float dt)
         {
-            Vector3 position = transform.position + velocity * dt;
+            Vector3 here = transform.position;
+            Vector3 position = here + velocity * dt;
+            // Turning along the shore, or a knock, can still carry a walker over the edge: it stops there instead.
+            if (!bug.Flies && layout != null && MarshLayoutQueries.InWater(layout, new Vector2(position.x, position.z))
+                && !MarshLayoutQueries.InWater(layout, new Vector2(here.x, here.z)))
+            {
+                velocity = Vector3.zero;
+                position = here;
+            }
             // A knock can outrun the easing; the glass still holds.
             position.x = Mathf.Clamp(position.x, bounds.xMin, bounds.xMax);
             position.z = Mathf.Clamp(position.z, bounds.yMin, bounds.yMax);

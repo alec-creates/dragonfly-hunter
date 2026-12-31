@@ -47,17 +47,21 @@ namespace DragonflyHunter.Core
             float speed = velocity.magnitude;
             if (speed < 1e-4f || MarshLayoutQueries.InWater(layout, position)) return velocity;
             Vector2 ahead = velocity / speed * (ShoreMargin + speed * ShoreLagSeconds);
-            if (!MarshLayoutQueries.InWater(layout, position + ahead)) return velocity;
+            if (IsDry(layout, position, ahead)) return velocity;
             for (int turn = 1; turn <= ShoreTurns; turn++)
             {
                 for (int side = -1; side <= 1; side += 2)
                 {
                     float angle = side * turn * 30f * Mathf.Deg2Rad;
-                    if (!MarshLayoutQueries.InWater(layout, position + Turned(ahead, angle))) return Turned(velocity, angle);
+                    if (IsDry(layout, position, Turned(ahead, angle))) return Turned(velocity, angle);
                 }
             }
             return Vector2.zero;
         }
+
+        // Looks just in front as well as at the far end, which can lie past a corner of the pond.
+        private static bool IsDry(MarshLayout layout, Vector2 position, Vector2 ahead) =>
+            !MarshLayoutQueries.InWater(layout, position + ahead) && !MarshLayoutQueries.InWater(layout, position + ahead * 0.2f);
 
         private static Vector2 Turned(Vector2 v, float radians)
         {
