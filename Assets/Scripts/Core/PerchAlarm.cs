@@ -4,7 +4,7 @@ namespace DragonflyHunter.Core
 {
     /// <summary>
     /// How uneasy a perched player should feel, 0 to 1, from what is near it, and which way to look. It never gives a
-    /// distance, and a mantis lying in wait only gives away a rough direction (<see cref="Bearing"/>), so resting stays a
+    /// distance, and a mantis only ever gives away a rough direction (<see cref="Bearing"/>), so resting stays a
     /// gamble. Used by a local cue only; it changes nothing in the world.
     /// </summary>
     public static class PerchAlarm
@@ -17,7 +17,9 @@ namespace DragonflyHunter.Core
         public const float PlayerRange = 14f;
         /// <summary>Another player this close can bite before the wings are up.</summary>
         public const float PlayerCloseRange = 5f;
-        /// <summary>How coarse a hidden threat's direction is, in degrees.</summary>
+        /// <summary>Metres a player has to back off past a line before the alarm eases, so hovering on it does not tick.</summary>
+        public const float PlayerSlack = 1.5f;
+        /// <summary>How coarse a mantis's direction is, in degrees.</summary>
         public const float RoughBearingStep = 45f;
 
         public const float Circling = 0.35f;
@@ -42,10 +44,11 @@ namespace DragonflyHunter.Core
         }
 
         /// <summary>For another player whose bug bites. A player's mantis is rated by <see cref="Mantis"/>.</summary>
-        public static float Player(float distance)
+        /// <param name="previous">What this returned last time, 0 to start with.</param>
+        public static float Player(float distance, float previous)
         {
-            if (!(distance <= PlayerRange)) return 0f;
-            return distance <= PlayerCloseRange ? Close : Nearby;
+            if (distance <= PlayerCloseRange + (previous >= Close ? PlayerSlack : 0f)) return Close;
+            return distance <= PlayerRange + (previous > 0f ? PlayerSlack : 0f) ? Nearby : 0f;
         }
 
         /// <summary>

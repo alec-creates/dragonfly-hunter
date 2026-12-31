@@ -9,9 +9,11 @@ namespace DragonflyHunter.UI
     /// The uneasy feeling while resting: when the local dragonfly is perched and a bird circles near, a hidden or striking
     /// mantis is close, or another player that bites comes near, the sides of the screen pulse in that threat's colour,
     /// faster the worse it is, with a quiet tick when it starts and when it gets worse. A named arrow around the aim point
-    /// says which way each kind is: straight up is ahead. How far, it never says. Reads only what this machine already
-    /// knows (the birds' shared phase, the mantises' shared grab and camouflage, the spawned players), rated by
-    /// <see cref="PerchAlarm"/>. Created at start-up and kept across scene loads, like the other prompts.
+    /// says which way each kind is: straight up is ahead. How far, it never says. In the Arena, where every rival is a
+    /// player looking for an edge, it stays a plain amber pulse for birds and mantises that names and points at nothing.
+    /// Reads only what this machine already knows (the birds' shared phase, the mantises' shared grab and camouflage, the
+    /// spawned players), rated by <see cref="PerchAlarm"/>. Created at start-up and kept across scene loads, like the
+    /// other prompts.
     /// </summary>
     public class PerchAlarmHUD : MonoBehaviour
     {
@@ -40,6 +42,7 @@ namespace DragonflyHunter.UI
         private MantisGrabber[] mantises = new MantisGrabber[0];
         private NpcBug[] npcs = new NpcBug[0];
         private LocalCombat combat;
+        private IMarshBug self;
         private readonly float[] levels = new float[Kinds];
         private readonly float[] bearings = new float[Kinds];
         private int worst;
@@ -69,10 +72,12 @@ namespace DragonflyHunter.UI
         {
             Search();
             float now = 0f;
+            float lastPlayer = levels[(int)PerchThreat.Player];
             for (int i = 0; i < Kinds; i++) levels[i] = 0f;
             if (dragonfly != null && dragonfly.IsFlownHere && dragonfly.IsPerched && !GameSession.GameplayPaused)
             {
                 RateThreats(dragonfly.transform.position);
+                if (!InArena) RatePlayers(dragonfly.transform.position, lastPlayer);
                 for (int i = 0; i < Kinds; i++)
                 {
                     if (levels[i] <= now) continue;
@@ -97,10 +102,14 @@ namespace DragonflyHunter.UI
                 DragonflyController[] found = FindObjectsByType<DragonflyController>(FindObjectsInactive.Exclude);
                 for (int i = 0; i < found.Length; i++)
                     if (found[i].IsFlownHere) dragonfly = found[i];
+                self = dragonfly != null ? dragonfly.GetComponent<IMarshBug>() : null;
             }
             if (dragonfly == null || !dragonfly.IsPerched) return;
             birds = FindObjectsByType<BirdPredator>();
             mantises = FindObjectsByType<MantisGrabber>(FindObjectsInactive.Exclude);
+            // A relative's grab cannot take us: leave it out until the next look.
+            for (int i = 0; i < mantises.Length; i++)
+                if (mantises[i].TryGetComponent(out IMarshBug bug) && IsFamily(bug)) mantises[i] = null;
             npcs = FindObjectsByType<NpcBug>(FindObjectsInactive.Exclude);
             if (combat == null) combat = FindAnyObjectByType<LocalCombat>();
         }
@@ -124,7 +133,7 @@ namespace DragonflyHunter.UI
                 if (mantis == null || !mantis.IsSpawned) continue;
                 bool windingUp = mantis.Phase == MantisGrabPhase.WindUp || mantis.Phase == MantisGrabPhase.Resolving;
                 Vector3 to = mantis.transform.position - here;
-                Offer(PerchThreat.Mantis, PerchAlarm.Mantis(to.magnitude, mantis.Camouflage, windingUp), to, !windingUp);
+                Offer(PerchThreat.Mantis, PerchAlarm.Mantis(to.magnitude, mantis.Camouflage, windingUp), to, true);
             }
             for (int i = 0; i < npcs.Length; i++)
             {
@@ -135,17 +144,36 @@ namespace DragonflyHunter.UI
                 Vector3 to = npc.transform.position - here;
                 Offer(PerchThreat.Mantis, PerchAlarm.Mantis(to.magnitude, hidden, false), to, true);
             }
+        }
+
+        // Only the nearest one that could hurt this dragonfly: the alarm remembers one level, not one for each player.
+        private void RatePlayers(Vector3 here, float previous)
+        {
             if (combat == null) return;
+            Vector3 nearest = Vector3.zero;
+            float distance = float.PositiveInfinity;
             for (int i = 0; i < combat.Players.Count; i++)
             {
                 PlayerCombat player = combat.Players[i];
                 if (player == null || player.IsOwner || !player.InPlay) continue;
-                SpeciesId species = player.Bug.Species;
-                if (species == SpeciesId.PrayingMantis || !MarshStrikes.AdultBites(species)) continue;
+                if (player.Bug.Species == SpeciesId.PrayingMantis || !CanBiteUs(player.Bug)) continue;
                 Vector3 to = player.transform.position - here;
-                Offer(PerchThreat.Player, PerchAlarm.Player(to.magnitude), to, false);
+                if (to.magnitude >= distance) continue;
+                distance = to.magnitude;
+                nearest = to;
             }
+            Offer(PerchThreat.Player, PerchAlarm.Player(distance, previous), nearest, false);
         }
+
+        // The parts of PvpStrikeRules that hold for a whole life: family never hurts family, and the species has to bite ours.
+        private bool CanBiteUs(IMarshBug other) =>
+            !IsFamily(other) && MarshStrikes.AdultBites(other.Species)
+            && PvpStrikeRules.IsLegalMatchup(other.Species, SpeciesId.Dragonfly, MarshStrikes.Combat);
+
+        private bool IsFamily(IMarshBug other) =>
+            self != null && other.LineageId != 0 && other.LineageId == self.LineageId;
+
+        private static bool InArena => GameSession.Exists && GameSession.Instance.InArena;
 
         // The worst of each kind is the one shown.
         private void Offer(PerchThreat kind, float danger, Vector3 to, bool rough)
@@ -164,13 +192,14 @@ namespace DragonflyHunter.UI
             Color old = GUI.color;
             int depth = GUI.depth;
             GUI.depth = 30;
-            Color tint = Tints[worst];
+            bool arena = InArena;
+            Color tint = arena ? UiTheme.Accent : Tints[worst];
             GUI.color = new Color(tint.r, tint.g, tint.b, MaxAlpha * level * Mathf.Lerp(0.35f, 1f, wave));
             float width = Screen.width * EdgeWidth;
             GUI.DrawTexture(new Rect(0f, 0f, width, Screen.height), gradient);
             // A negative width draws the same fade mirrored on the right.
             GUI.DrawTextureWithTexCoords(new Rect(Screen.width - width, 0f, width, Screen.height), gradient, new Rect(1f, 0f, -1f, 1f));
-            for (int i = 0; i < Kinds; i++)
+            for (int i = 0; i < Kinds && !arena; i++)
                 if (levels[i] > 0f) DrawArrow(i, Mathf.Lerp(0.6f, 1f, levels[i] * wave));
             GUI.color = old;
             GUI.depth = depth;

@@ -58,6 +58,8 @@ namespace DragonflyHunter.UI
         {
             if (dragonfly == null || Event.current.type != EventType.Repaint || GameSession.GameplayPaused) return;
             if (RunState.Instance != null && RunState.Instance.IsDead) return;
+            // The advice is about hunting in the marsh; an Arena fight has its own HUD.
+            if (GameSession.Exists && GameSession.Instance.InArena) return;
 
             bool refused = focus.JustRefused;
             bool missed = catcher != null && catcher.JustWhiffed;
