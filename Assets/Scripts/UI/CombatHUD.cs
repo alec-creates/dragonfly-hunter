@@ -76,8 +76,13 @@ namespace DragonflyHunter.UI
             }
         }
 
-        private static bool IsHidden(PlayerCombat player) =>
-            player.Bug is NetworkMantis mantis && mantis.Grabber != null && mantis.Grabber.Camouflage >= PerchAlarm.HiddenCamouflage;
+        /// <summary>A mantis lying in wait, or creeping with any cover left.</summary>
+        private static bool IsHidden(PlayerCombat player)
+        {
+            if (!(player.Bug is NetworkMantis mantis) || mantis.Grabber == null) return false;
+            float camouflage = mantis.Grabber.Camouflage;
+            return camouflage >= PerchAlarm.HiddenCamouflage || (mantis.IsLow && camouflage > 0f);
+        }
 
         private static void Bar(Rect rect, float fill, Color color)
         {
