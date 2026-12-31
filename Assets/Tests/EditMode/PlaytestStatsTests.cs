@@ -19,7 +19,7 @@ namespace DragonflyHunter.Tests.EditMode
                     + "{\"kind\":\"kill\",\"victimSpecies\":\"Moth\"}\n"
                     + "{\"kind\":\"kill\",\"victimSpecies\":\"Moth\"}\n"
                     + "{\"kind\":\"kill\",\"victimSpecies\":\"Dragonfly\"}\n"
-                    + "{\"kind\":\"life_end\",\"secondsAlive\":10,\"cause\":\"Eaten\"}\n"
+                    + "{\"kind\":\"life_end\",\"secondsAlive\":10,\"cause\":\"Eaten\",\"recapTotal\":4}\n"
                     + "{\"kind\":\"life_end\",\"secondsAlive\":30,\"cause\":\"Starved\"}\n"
                     + "not json\n"
                     + "{\"kind\":\"life_end\",\"secondsAlive\":20,\"cause\":\"Eaten\"}\n"
@@ -28,7 +28,7 @@ namespace DragonflyHunter.Tests.EditMode
                     + "{\"kind\":\"fps\",\"averageFps\":70,\"fpsSamples\":30}\n");
                 File.WriteAllText(Path.Combine(fx.Sessions, "b.jsonl"),
                     "{\"kind\":\"session_start\"}\n"
-                    + "{\"kind\":\"kill\",\"victimSpecies\":\"NotABug\"}\n"
+                    + "{\"kind\":\"kill\",\"victimSpecies\":\"NotABug\",\"ecoPoints\":4}\n"
                     + "{\"kind\":\"kill\",\"victimSpecies\":\"Dragonfly\"}\n");
 
                 PlaytestStats stats = PlaytestStats.Summarize(fx.Sessions);
