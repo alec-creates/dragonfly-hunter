@@ -37,6 +37,12 @@ namespace DragonflyHunter.Adult
 
         public event Action<FlyPrey> Caught;
 
+        /// <summary>
+        /// Any fly left the marsh, on every machine, and where: caught, eaten by a plant, or taken away. Looks only, so
+        /// another player's puppet can be seen to snatch the fly that vanished in its legs.
+        /// </summary>
+        public static event Action<Vector3> Vanished;
+
         private static readonly List<FlyPrey> active = new List<FlyPrey>();
 
         /// <summary>Every fly switched on in the loaded scenes, on every machine. Hazard plants check them on the host.</summary>
@@ -44,7 +50,11 @@ namespace DragonflyHunter.Adult
 
         // Domain reload is off in this project: start each play session with an empty list.
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetStatics() => active.Clear();
+        private static void ResetStatics()
+        {
+            active.Clear();
+            Vanished = null;
+        }
 
         public Vector3 Velocity { get; private set; }
         public bool UsesCustomMovement => useCustomMovement;
@@ -100,6 +110,7 @@ namespace DragonflyHunter.Adult
         private void OnDisable()
         {
             active.Remove(this);
+            Vanished?.Invoke(transform.position);
             if (growStarted >= 0f)
             {
                 growStarted = -1f;

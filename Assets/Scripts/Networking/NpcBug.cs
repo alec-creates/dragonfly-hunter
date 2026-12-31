@@ -107,6 +107,7 @@ namespace DragonflyHunter.Networking
         private void Start()
         {
             SpeciesLook.Ensure(gameObject).Dress(species);
+            if (species == SpeciesId.Dragonfly) DragonflyAnimator.Ensure(gameObject);
             // Offline there is no network spawn; the deciding machine lists the bug here instead.
             if (!IsSpawned && NetSession.HasWorldAuthority) Register();
         }
