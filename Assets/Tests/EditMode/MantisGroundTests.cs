@@ -80,6 +80,77 @@ namespace DragonflyHunter.Tests.EditMode
             Assert.AreEqual(-0.2f, MantisGround.FloorUnder(Site, null, ~0, ArenaFloor, buffer), 1e-3f);
         }
 
+        // The shipped capsule: 1.3 m long, 0.25 m thick, its middle 0.05 m behind the feet.
+        private static readonly MantisFootprint Footprint = new MantisFootprint(0.25f, 0.25f, 0.35f, -0.45f);
+
+        // A wide slab whose top passes through Site, rising toward +z.
+        private void Ramp(float degrees)
+        {
+            GameObject ramp = Slab(0f, Site);
+            ramp.transform.rotation = Quaternion.Euler(-degrees, 0f, 0f);
+            ramp.transform.position = Site - ramp.transform.up * 0.5f;
+            Physics.SyncTransforms();
+        }
+
+        private float Rest(Vector3 feet, float yaw) => MantisGround.RestHeight(feet, yaw, Footprint,
+            MantisGround.FloorUnder(feet, null, ~0, -50f, buffer), null, ~0, buffer);
+
+        private static bool BodyTouches(float feetY, float yaw)
+        {
+            Vector3 middle = new Vector3(Site.x, feetY + Footprint.AxisHeight, Site.z);
+            Vector3 forward = Quaternion.Euler(0f, yaw, 0f) * Vector3.forward;
+            return Physics.CheckCapsule(middle + forward * Footprint.Front, middle + forward * Footprint.Back, Footprint.Radius);
+        }
+
+        [Test]
+        public void ABodyRestingOnASlopeIsGroundedWhicheverWayItFaces(
+            [Values(20f, 30f)] float degrees, [Values(0f, 180f, 90f)] float yaw)
+        {
+            Ramp(degrees);
+            float tan = Mathf.Tan(degrees * Mathf.Deg2Rad);
+            float lean = yaw == 0f ? 0.35f * tan : yaw == 180f ? 0.45f * tan : 0f;
+            float expected = lean + 0.25f * (1f / Mathf.Cos(degrees * Mathf.Deg2Rad) - 1f);
+
+            // Where the physics holds the body, found by the body itself rather than the rule.
+            Assert.IsFalse(BodyTouches(expected + 0.01f, yaw));
+            Assert.IsTrue(BodyTouches(expected - 0.01f, yaw));
+
+            Vector3 feet = Site + Vector3.up * expected;
+            float rest = Rest(feet, yaw);
+            Assert.AreEqual(expected, rest, 5e-3f);
+            Assert.IsTrue(MantisGround.Grounded(feet.y, rest, 0.15f));
+            Assert.IsFalse(MantisGround.Grounded(feet.y + 0.3f, Rest(feet + Vector3.up * 0.3f, yaw), 0.15f), "Lifted off it, it falls.");
+        }
+
+        [Test]
+        public void ABodyPastALedgeFallsButOneStillHeldByItsEndDoesNot()
+        {
+            Slab(-3f, Site);
+            Slab(0f, Site, 2f);
+            Vector3 past = Site + Vector3.forward * 1.5f;
+            Assert.IsFalse(MantisGround.Grounded(past.y, Rest(past, 0f), 0.15f), "Nothing under any of it but the ground 3 m down.");
+
+            Vector3 held = Site + Vector3.forward * 1.3f;
+            Assert.AreEqual(0f, Rest(held, 0f), 1e-3f);
+            Assert.IsTrue(MantisGround.Grounded(held.y, Rest(held, 0f), 0.15f), "Its back end still lies on the ledge.");
+        }
+
+        [Test]
+        public void TheFootprintComesFromTheCapsule()
+        {
+            var go = new GameObject("TestMantis");
+            made.Add(go);
+            var capsule = go.AddComponent<CapsuleCollider>();
+            capsule.direction = 2;
+            capsule.radius = 0.25f;
+            capsule.height = 1.3f;
+            capsule.center = new Vector3(0f, 0.25f, -0.05f);
+            MantisFootprint footprint = MantisFootprint.Of(capsule);
+            Assert.AreEqual(Footprint.Front, footprint.Front, 1e-5f);
+            Assert.AreEqual(Footprint.Back, footprint.Back, 1e-5f);
+            Assert.AreEqual(0f, footprint.Clearance(1f), 1e-5f, "On the flat the feet are on the ground.");
+        }
+
         [Test]
         public void ASlightSinkStillFindsTheGround()
         {

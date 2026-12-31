@@ -15,12 +15,19 @@ namespace DragonflyHunter.Core
         /// Seconds a standing mantis is still pressed down, to settle after a landing or a walk. After that it holds its spot:
         /// its body is frictionless, so pressing on would slide it down any slope.
         /// </summary>
-        public const float SettleSeconds = 0.1f;
+        public const float SettleSeconds = 0.2f;
+        /// <summary>
+        /// Downward speed, in m/s, while settling. Closes the ground probe's reach within <see cref="SettleSeconds"/>, and
+        /// slides the body at most half this fast over the ground on any slope.
+        /// </summary>
+        public const float SettleSpeed = 1f;
         /// <summary>
         /// Moving this much faster over the ground than it asked to, in m/s, means something shoved the mantis. Above what
         /// <see cref="GroundStick"/> alone adds going down a slope.
         /// </summary>
         public const float ShoveMargin = 1.5f;
+        /// <summary>The same for a mantis that asked to stand still, where only <see cref="SettleSpeed"/> can move it.</summary>
+        public const float RestShoveMargin = 0.7f;
         /// <summary>How far ahead of the mantis's centre, in metres, a held bug hangs (before the forelegs' reach).</summary>
         public const float HoldDistance = 0.9f;
         /// <summary>How high above the mantis's centre a held bug hangs.</summary>
@@ -31,13 +38,15 @@ namespace DragonflyHunter.Core
         /// <summary>
         /// The world velocity for this tick. Horizontal speed follows the stick in the intent's facing, capped by the
         /// locomotion state (walk, sprint, stalk, pounce or glide speed). A pounce always bursts at full speed: along the
-        /// stick however gently it is pushed, or straight ahead along the facing with the stick idle. Vertical speed is the locomotion's while airborne, or a small ground stick while walking (none once settled in place).
+        /// stick however gently it is pushed, or straight ahead along the facing with the stick idle. Vertical speed is the locomotion's while airborne, or a small ground
+        /// stick while walking (gentler while settling in place, then none).
         /// <paramref name="rooted"/> (a wind-up or a hold) stops walking but not falling.
         /// </summary>
         public static Vector3 Velocity(MantisLocomotion locomotion, in MantisIntent intent, bool rooted)
         {
             float vertical = locomotion.IsAirborne ? locomotion.VerticalVelocity
-                : locomotion.RestSeconds > SettleSeconds ? 0f : -GroundStick;
+                : locomotion.State == MantisMoveState.Walking ? -GroundStick
+                : locomotion.RestSeconds > SettleSeconds ? 0f : -SettleSpeed;
             if (rooted && !locomotion.IsAirborne) return new Vector3(0f, vertical, 0f);
 
             float radians = intent.Yaw * Mathf.Deg2Rad;
@@ -63,7 +72,7 @@ namespace DragonflyHunter.Core
         {
             if (airborne) return actual.magnitude;
             float ground = Mathf.Sqrt(actual.x * actual.x + actual.z * actual.z);
-            return ground > commanded + ShoveMargin ? ground : commanded;
+            return ground > commanded + (commanded > 0f ? ShoveMargin : RestShoveMargin) ? ground : commanded;
         }
 
         /// <summary>Turns <paramref name="current"/> toward <paramref name="target"/> by at most <paramref name="maxStep"/> degrees.</summary>

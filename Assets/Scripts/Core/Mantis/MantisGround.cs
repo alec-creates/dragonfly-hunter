@@ -18,7 +18,10 @@ namespace DragonflyHunter.Core
         /// <summary>The floor's height: the ground hit when there is one, otherwise <paramref name="fallback"/>.</summary>
         public static float Floor(bool hasGround, float groundY, float fallback) => hasGround ? groundY : fallback;
 
-        /// <summary>True when the feet are on the floor or within <paramref name="probe"/> metres above it.</summary>
+        /// <summary>
+        /// True when the feet are at <paramref name="floor"/> or within <paramref name="probe"/> metres above it. For a whole
+        /// body that is its <see cref="RestHeight"/>, or it would count as falling on every steep bank.
+        /// </summary>
         public static bool Grounded(float feetY, float floor, float probe) => feetY <= floor + Mathf.Max(0f, probe);
 
         /// <summary>
@@ -28,21 +31,43 @@ namespace DragonflyHunter.Core
         /// </summary>
         public static float FloorUnder(Vector3 feet, Transform self, int layers, float fallback, RaycastHit[] buffer)
         {
+            bool found = TryHit(feet, self, layers, buffer, out RaycastHit ground);
+            return Floor(found, found ? ground.point.y : 0f, fallback);
+        }
+
+        /// <summary>
+        /// The height the feet have when the body rests on the ground here, facing <paramref name="yaw"/>: the
+        /// <paramref name="floor"/> under the feet, or higher where a slope, a log or a ledge carries one end of the body.
+        /// </summary>
+        public static float RestHeight(Vector3 feet, float yaw, in MantisFootprint footprint, float floor, Transform self, int layers,
+            RaycastHit[] buffer)
+        {
+            Vector3 forward = Quaternion.Euler(0f, yaw, 0f) * Vector3.forward;
+            float rest = floor;
+            if (TryHit(feet + forward * footprint.Front, self, layers, buffer, out RaycastHit front))
+                rest = Mathf.Max(rest, front.point.y + footprint.Clearance(front.normal.y));
+            if (TryHit(feet + forward * footprint.Back, self, layers, buffer, out RaycastHit back))
+                rest = Mathf.Max(rest, back.point.y + footprint.Clearance(back.normal.y));
+            return rest;
+        }
+
+        private static bool TryHit(Vector3 feet, Transform self, int layers, RaycastHit[] buffer, out RaycastHit best)
+        {
             int count = Physics.RaycastNonAlloc(feet + Vector3.up * ProbeLift, Vector3.down, buffer, ProbeLift + SearchDepth,
                 layers, QueryTriggerInteraction.Ignore);
             bool found = false;
-            float best = 0f;
+            best = default;
             for (int i = 0; i < count; i++)
             {
                 RaycastHit hit = buffer[i];
                 if (hit.collider == null || (self != null && hit.transform.IsChildOf(self))) continue;
-                if (!found || hit.point.y > best)
+                if (!found || hit.point.y > best.point.y)
                 {
-                    best = hit.point.y;
+                    best = hit;
                     found = true;
                 }
             }
-            return Floor(found, best, fallback);
+            return found;
         }
     }
 }

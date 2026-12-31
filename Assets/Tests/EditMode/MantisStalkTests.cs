@@ -104,6 +104,37 @@ namespace DragonflyHunter.Tests.EditMode
         }
 
         [Test]
+        public void TappingTheStickDoesNotKeepCoverToppedUp()
+        {
+            foreach (float speed in new[] { Tuning.Move.StalkSpeed, Tuning.Move.WalkSpeed })
+            {
+                MantisCamouflage tapping = Hidden();
+                float last = tapping.Level;
+                for (int tap = 0; tap < 4; tap++)
+                {
+                    for (int i = 0; i < 5; i++) tapping.Tick(Step, speed, false, false);
+                    Assert.Less(tapping.Level, last, "Each tap costs cover at " + speed);
+                    last = tapping.Level;
+                    for (int i = 0; i < 10; i++) tapping.Tick(Step, 0f, false, false);
+                    Assert.AreEqual(last, tapping.Level, 1e-6f, "0.2 s of rest wins none back.");
+                }
+            }
+        }
+
+        [Test]
+        public void CoverBuildsAgainAfterAQuarterSecondOfRest()
+        {
+            MantisCamouflage camo = Hidden();
+            camo.Tick(0.5f, Tuning.Move.WalkSpeed, false, false);
+            Assert.AreEqual(0.5f, camo.Level, 1e-4f);
+            camo.Tick(0.2f, 0f, false, false);
+            Assert.AreEqual(0.5f, camo.Level, 1e-4f);
+            camo.Tick(0.25f, 0f, false, false);
+            Assert.AreEqual(0.6f, camo.Level, 1e-4f, "The last 0.2 s of the 0.45 count.");
+            Assert.IsTrue(camo.IsStill);
+        }
+
+        [Test]
         public void AnUnreadableSpeedIsNotAStalk()
         {
             Assert.IsFalse(Tuning.Camouflage.IsStalking(float.NaN));
@@ -130,6 +161,9 @@ namespace DragonflyHunter.Tests.EditMode
         public void AShoveOrAFlightIsJudgedByTheRealSpeed()
         {
             Assert.AreEqual(5f, MantisBodyMotion.CoverSpeed(false, 0f, new Vector3(3f, -9f, 4f)), 1e-4f, "Shoved: over the ground only.");
+            Assert.AreEqual(0.8f, MantisBodyMotion.CoverSpeed(false, 0f, new Vector3(0.8f, 0f, 0f)), 1e-4f, "A nudge counts while standing.");
+            Assert.AreEqual(0f, MantisBodyMotion.CoverSpeed(false, 0f, new Vector3(MantisBodyMotion.SettleSpeed * 0.5f, 0f, 0f)),
+                "Settling on the worst slope (45 degrees) does not.");
             Assert.AreEqual(13f, MantisBodyMotion.CoverSpeed(true, 0f, new Vector3(3f, 12f, 4f)), 1e-4f, "In the air: all of it.");
         }
 
@@ -139,7 +173,7 @@ namespace DragonflyHunter.Tests.EditMode
             var idle = new MantisIntent(Vector2.zero, 0f, false, false);
             var body = new MantisLocomotion(Tuning.Move, DefaultMantis);
             body.Tick(Step, 0f, false, false, true);
-            Assert.AreEqual(-MantisBodyMotion.GroundStick, MantisBodyMotion.Velocity(body, idle, false).y, 1e-5f, "It settles first.");
+            Assert.AreEqual(-MantisBodyMotion.SettleSpeed, MantisBodyMotion.Velocity(body, idle, false).y, 1e-5f, "It settles first.");
             for (int i = 0; i < 10; i++) body.Tick(Step, 0f, false, false, true);
             Assert.AreEqual(Vector3.zero, MantisBodyMotion.Velocity(body, idle, false));
             Assert.AreEqual(Vector3.zero, MantisBodyMotion.Velocity(body, idle, true), "Rooted by a grab too.");
@@ -149,6 +183,37 @@ namespace DragonflyHunter.Tests.EditMode
             for (int i = 0; i < 10; i++) body.Tick(Step, 0f, false, false, true);
             body.Tick(Step, 0f, false, false, false);
             Assert.AreEqual(0f, body.RestSeconds, "In the air it is not at rest, so it settles again on landing.");
+        }
+
+        [Test]
+        public void AStandingMantisSettlesAgainWhenTheGapUnderItGrows()
+        {
+            var body = new MantisLocomotion(Tuning.Move, DefaultMantis);
+            void Stand(float gap, int ticks)
+            {
+                for (int i = 0; i < ticks; i++)
+                {
+                    body.NoteFloorGap(gap);
+                    body.Tick(Step, 0f, false, false, true);
+                }
+            }
+
+            Stand(0.01f, 15);
+            Assert.Greater(body.RestSeconds, MantisBodyMotion.SettleSeconds, "A small constant gap is rough ground.");
+            Stand(0.08f, 1);
+            Assert.Less(body.RestSeconds, MantisBodyMotion.SettleSeconds, "It turned across the slope.");
+            Stand(0.08f, 15);
+            Assert.Greater(body.RestSeconds, MantisBodyMotion.SettleSeconds, "It never presses forever.");
+            Stand(0f, 1);
+            Stand(0.05f, 1);
+            Assert.Less(body.RestSeconds, MantisBodyMotion.SettleSeconds, "Measured from the closest it has been since.");
+        }
+
+        [Test]
+        public void SettlingClosesTheGroundProbesReach()
+        {
+            const float ShippedProbe = 0.15f;
+            Assert.GreaterOrEqual(MantisBodyMotion.SettleSpeed * MantisBodyMotion.SettleSeconds, ShippedProbe);
         }
 
         [Test]

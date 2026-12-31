@@ -12,12 +12,16 @@ namespace DragonflyHunter.Core
     /// </summary>
     public sealed class MantisLocomotion
     {
+        /// <summary>A gap under the body that grows by this many metres is a hover, not a wobble.</summary>
+        private const float GapSlack = 0.02f;
+
         private readonly MantisMoveTuning tuning;
         private float glideSpeed;
         private float turnRate;
         private float hopCooldown;
         private bool hopped;
         private float groundSpeed;
+        private float settledGap;
 
         public MantisLocomotion(MantisMoveTuning tuning, PartBuild build)
         {
@@ -61,6 +65,19 @@ namespace DragonflyHunter.Core
             IsSprinting = false;
             IsStalking = false;
             RestSeconds = 0f;
+            settledGap = 0f;
+        }
+
+        /// <summary>
+        /// Tells a standing body how far above its rest height it is, before each <see cref="Tick(float, float, bool, bool, bool)"/>.
+        /// When the gap grows (it turned across a slope, or what it stood on went away) it settles again instead of hovering.
+        /// Judged against the smallest gap since, because rough ground never measures exactly 0.
+        /// </summary>
+        public void NoteFloorGap(float gap)
+        {
+            if (gap > settledGap + GapSlack) RestSeconds = 0f;
+            else if (gap >= settledGap) return;
+            settledGap = gap;
         }
 
         /// <param name="moveMagnitude">0 to 1, how hard the player pushes the stick.</param>

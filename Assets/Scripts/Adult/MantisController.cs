@@ -60,6 +60,7 @@ namespace DragonflyHunter.Adult
         private float lungeYaw;
         private float lungeLeft;
         private PhysicsMaterial slick;
+        private MantisFootprint footprint;
         private float commandedSpeed;
         private float pounceKickUntil = -1f;
 
@@ -121,7 +122,11 @@ namespace DragonflyHunter.Adult
                 staticFriction = 0f,
                 frictionCombine = PhysicsMaterialCombine.Minimum,
             };
-            if (TryGetComponent(out CapsuleCollider capsule)) capsule.sharedMaterial = slick;
+            if (TryGetComponent(out CapsuleCollider capsule))
+            {
+                capsule.sharedMaterial = slick;
+                footprint = MantisFootprint.Of(capsule);
+            }
             facing = lookYaw = transform.eulerAngles.y;
             lastPosition = transform.position;
             LifeGrowth.Ensure(gameObject);
@@ -261,10 +266,12 @@ namespace DragonflyHunter.Adult
             hopQueued = false;
 
             float floor = MantisGround.FloorUnder(body.position, transform, groundLayers, floorHeight, floorHits);
+            float rest = MantisGround.RestHeight(body.position, facing, footprint, floor, transform, groundLayers, floorHits);
             MantisLocomotion move = Locomotion;
+            move.NoteFloorGap(body.position.y - rest);
             bool wasPouncing = move.IsPouncing;
             move.Tick(dt, Rooted ? 0f : now.MoveMagnitude, now.HopPressed, now.GlideHeld,
-                MantisGround.Grounded(body.position.y, floor, groundProbe), now.SprintHeld && !Rooted, now.StalkHeld);
+                MantisGround.Grounded(body.position.y, rest, groundProbe), now.SprintHeld && !Rooted, now.StalkHeld);
             if (move.IsPouncing && !wasPouncing) ShowPounce();
             Vector3 velocity = MantisBodyMotion.Velocity(move, now, Rooted);
             if (lungeLeft > 0f)
