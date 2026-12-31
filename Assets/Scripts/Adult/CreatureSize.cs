@@ -21,6 +21,12 @@ namespace DragonflyHunter.Adult
         private float retryAt;
         private float growthRetryAt;
 
+        /// <summary>
+        /// A passing scale on the bug's root (the molt's pop) that is not its real size: measuring divides it out, or a body
+        /// measured mid-pop would keep the camera too close until the next measurement. 1 when nothing is scaling it.
+        /// </summary>
+        public float PassingScale { get; set; } = 1f;
+
         /// <summary>The species model's body length, in metres, before any growth; 0 while it cannot be measured.</summary>
         public float SpeciesLength
         {
@@ -29,7 +35,7 @@ namespace DragonflyHunter.Adult
                 if (speciesLength <= 0f && Time.unscaledTime >= retryAt)
                 {
                     growthRetryAt = 0f; // A length divided by a stale growth would stay wrong.
-                    speciesLength = CreatureMeasure.BodyLength(transform, Buffer) / GrowthScale;
+                    speciesLength = CreatureMeasure.BodyLength(transform, Buffer) / (GrowthScale * PassingScale);
                     retryAt = Time.unscaledTime + RetrySeconds;
                 }
                 return speciesLength;

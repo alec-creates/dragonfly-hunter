@@ -1,3 +1,4 @@
+using DragonflyHunter.Core;
 using UnityEngine;
 using UnityEngine.Audio;
 
@@ -73,16 +74,25 @@ namespace DragonflyHunter.Networking
         [Range(0f, 1f)] [SerializeField] private float hurtVolume = 0.45f;
         [SerializeField] private AudioClip hurtClip;
 
-        [Header("Fly catch (catcher's machine only)")]
+        [Header("Catch (catcher's machine only)")]
         [Tooltip("Scale for a catch's flecks and hitmarker, on top of Intensity. Catches stay softer than bites. 0 turns them off.")]
         [Range(0f, 2f)] [SerializeField] private float catchIntensity = 0.6f;
-        [SerializeField] private int catchFlecks = 5;
+        [SerializeField] private int catchFlecks = 10;
         [SerializeField] private Color catchFleckColor = new Color(0.95f, 0.9f, 0.7f, 0.85f);
         [Range(0f, 1f)] [SerializeField] private float catchVolume = 0.35f;
         [Range(0f, 0.5f)] [SerializeField] private float catchPitchJitter = 0.15f;
         [Tooltip("Size of the catch hitmarker against a bite's. 0 shows none.")]
         [SerializeField] private float catchHitmarkerScale = 0.7f;
         [SerializeField] private AudioClip catchClip;
+        [Tooltip("Pause on catching live prey, in seconds (kept between 0.04 and 0.06; 0 turns it off).")]
+        [SerializeField] private float catchHitStop = HitStopRules.CatchSeconds;
+        [Tooltip("Volume of the chitin crunch under the catch's pop. Leaves and nectar have none.")]
+        [Range(0f, 1f)] [SerializeField] private float catchCrunchVolume = 0.35f;
+        [Tooltip("Pause on a catch made by an intercept dash, in seconds.")]
+        [SerializeField] private float interceptHitStop = HitStopRules.InterceptCatchSeconds;
+        [Tooltip("Extra camera kick on an intercept catch, in metres.")]
+        [SerializeField] private float interceptShake = 0.1f;
+        [Range(0f, 1f)] [SerializeField] private float interceptCrunchVolume = 0.5f;
 
         [Header("Hitmarker (attacker's screen)")]
         [Tooltip("Length, in pixels at 1080p, of each of the four ticks around the screen centre. 0 turns the hitmarker off.")]
@@ -148,6 +158,11 @@ namespace DragonflyHunter.Networking
         public float CatchPitchJitter => catchPitchJitter;
         public float CatchHitmarkerScale => catchHitmarkerScale;
         public AudioClip CatchClip => catchClip;
+        public float CatchHitStop => catchHitStop;
+        public float CatchCrunchVolume => catchCrunchVolume;
+        public float InterceptHitStop => interceptHitStop;
+        public float InterceptShake => interceptShake;
+        public float InterceptCrunchVolume => interceptCrunchVolume;
 
         public float HitmarkerSize => hitmarkerSize;
         public float HitmarkerGap => hitmarkerGap;

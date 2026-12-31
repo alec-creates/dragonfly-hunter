@@ -19,6 +19,12 @@ namespace DragonflyHunter.Core
         /// <summary>Scale = (size ratio) ^ Exponent: under 1, so speed still reads on a big bug.</summary>
         public const float Exponent = 0.85f;
 
+        /// <summary>Degrees the resting view opens per whole step of <see cref="Scale"/> above 1 (and closes below it).</summary>
+        public const float FovDegreesPerScale = 20f;
+
+        /// <summary>Most degrees size alone may open or close the view.</summary>
+        public const float MaxFovOffset = 4f;
+
         /// <summary>
         /// The camera scale for a creature <paramref name="length"/> long whose camera was tuned for one
         /// <paramref name="reference"/> long. 1 when either is missing (zero, negative or not finite).
@@ -36,6 +42,13 @@ namespace DragonflyHunter.Core
         /// </summary>
         public static float RigLength(float speciesLength, float length, float fallback) =>
             Valid(speciesLength) ? speciesLength * Scale(length, speciesLength) : fallback;
+
+        /// <summary>
+        /// Degrees to add to the resting field of view at camera <paramref name="scale"/>: 0 for the species model, a little
+        /// wider for a grown bug, so size reads as more than distance.
+        /// </summary>
+        public static float FovOffset(float scale) =>
+            Valid(scale) ? Mathf.Clamp((scale - 1f) * FovDegreesPerScale, -MaxFovOffset, MaxFovOffset) : 0f;
 
         private static bool Valid(float value) => value > 0.01f && !float.IsInfinity(value);
     }

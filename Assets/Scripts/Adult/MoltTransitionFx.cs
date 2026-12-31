@@ -31,7 +31,7 @@ namespace DragonflyHunter.Adult
         private bool hooked;
 
         private Transform popTarget;
-        private GameObject popBug;
+        private CreatureSize popSize;
         private Vector3 popRestScale;
         private float popAge = -1f;
         private bool popPending;
@@ -142,7 +142,7 @@ namespace DragonflyHunter.Adult
                 if (followed != null && followed.transform.gameObject.activeInHierarchy)
                 {
                     popPending = false;
-                    popBug = followed.transform.gameObject;
+                    popSize = CreatureSize.Ensure(followed.transform.gameObject);
                     popTarget = followed.transform;
                     popRestScale = popTarget.localScale;
                     popAge = 0f;
@@ -153,12 +153,14 @@ namespace DragonflyHunter.Adult
             if (popAge >= MoltTransition.PopSeconds)
             {
                 popTarget.localScale = popRestScale;
-                CreatureSize.Invalidate(popBug);
+                popSize.PassingScale = 1f;
                 popTarget = null;
                 popAge = -1f;
                 return;
             }
-            popTarget.localScale = popRestScale * MoltTransition.PopScale(popAge);
+            float pop = MoltTransition.PopScale(popAge);
+            popTarget.localScale = popRestScale * pop;
+            popSize.PassingScale = pop;
         }
 
         private void SpawnShards(Vector3 at)
