@@ -75,6 +75,11 @@ namespace DragonflyHunter.Networking
         private Rigidbody body;
         private Collider[] colliders;
         private bool markerDetached;
+        private const float UnfurlSeconds = 0.9f;
+        private PlayerCombat combat;
+        private Transform model;
+        private bool hasEmerged;
+        private bool goingDown;
 
         public Transform Body => transform;
         public SpeciesId Species => sharedSpecies.Value;
@@ -122,6 +127,8 @@ namespace DragonflyHunter.Networking
         {
             controller = GetComponent<DragonflyController>();
             body = GetComponent<Rigidbody>();
+            combat = GetComponent<PlayerCombat>();
+            model = transform.Find("Model");
             colliders = GetComponentsInChildren<Collider>(true);
             WingBuzz.Ensure(gameObject);
         }
@@ -206,6 +213,7 @@ namespace DragonflyHunter.Networking
             if (!IsSpawned) return;
             if (!IsOwner)
             {
+                if (goingDown) GoDown();
                 WaitForLook();
                 return;
             }
@@ -271,9 +279,36 @@ namespace DragonflyHunter.Networking
                 sharedVelocity.Value = velocity;
         }
 
-        private void OnRemoteStateChanged(PlayState previous, PlayState current) => ShowPuppet();
+        private void OnRemoteStateChanged(PlayState previous, PlayState current)
+        {
+            // Its last vitality can arrive in the same message, after this: Update looks, still before the frame is drawn.
+            goingDown = current == PlayState.Down;
+            if (!goingDown) ShowPuppet();
+        }
 
-        private void ShowPuppet() => SetVisible(sharedState.Value != PlayState.Down && !stageWait.IsWaiting);
+        /// <summary>
+        /// Puppet: hides the body, leaving a corpse if it was eaten. Down also covers laying eggs and the fades between
+        /// lives, and only the host's vitality tells a death apart. Starving or a bird leaves that untouched, so those
+        /// deaths just vanish.
+        /// </summary>
+        private void GoDown()
+        {
+            goingDown = false;
+            bool eaten = combat != null && combat.MaxVitality > 0f && combat.Vitality <= 0f;
+            if (eaten && model != null && !stageWait.IsWaiting) BugCorpse.Drop(model, Velocity);
+            ShowPuppet();
+        }
+
+        private void ShowPuppet()
+        {
+            bool visible = sharedState.Value != PlayState.Down && !stageWait.IsWaiting;
+            SetVisible(visible);
+            if (!visible || hasEmerged) return;
+            // Fresh out of its molt: the wings open once, the first time anyone sees it.
+            hasEmerged = true;
+            WingFlap wings = WingFlap.Ensure(model);
+            if (wings != null) wings.Unfurl(UnfurlSeconds);
+        }
 
         private void SetVisible(bool visible)
         {
