@@ -25,7 +25,7 @@ namespace DragonflyHunter.Adult
             WingPose beat = WingPose.Flying;
             beat.FrequencyScale = WingBeat.FrequencyScale(Motion.Speed, Motion.Climb);
             beat.AmplitudeScale = WingBeat.AmplitudeScale(Motion.Speed, Motion.Climb);
-            wings.Drive(beat, Quaternion.identity, deltaTime);
+            wings.Drive(beat, Quaternion.identity);
             Rig.BodyOffset = Vector3.down * (wings.Stroke * beat.AmplitudeScale * BobMetres);
         }
     }

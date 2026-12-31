@@ -99,6 +99,7 @@ namespace DragonflyHunter.Adult
             if (body == null || body == dressedBody) return;
             dressedBody = body;
             SpeciesLook.Ensure(body).Dress(liveMarsh.CurrentSpecies);
+            if (liveMarsh.CurrentSpecies == SpeciesId.Moth) RigAnimator.Ensure<MothFlutter>(body, body.transform.Find("Model"));
         }
     }
 }

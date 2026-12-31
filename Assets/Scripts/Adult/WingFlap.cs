@@ -9,6 +9,7 @@ namespace DragonflyHunter.Adult
     /// real dragonflies fly. An animator can take it over (<see cref="Drive"/>) to change the beat with the flight and to
     /// hold the wings swept, raised or folded. It also unfurls them after a molt (<see cref="Unfurl"/>).
     /// </summary>
+    [DefaultExecutionOrder(60)] // after every animator, so the wings sit on the body as it is posed this frame
     public class WingFlap : MonoBehaviour
     {
         [SerializeField] private Transform[] foreWings;
@@ -21,7 +22,8 @@ namespace DragonflyHunter.Adult
         private const float FurledSweep = 70f;
 
         private float beat;
-        private bool driven;
+        private WingPose pose = WingPose.Flying;
+        private Quaternion bodyRotation = Quaternion.identity;
         private float[] foreSides;
         private float[] hindSides;
         private bool unfurling;
@@ -43,12 +45,13 @@ namespace DragonflyHunter.Adult
         }
 
         /// <summary>
-        /// Takes over from the built-in beat for good. Call once a frame, after the body is posed.
+        /// Holds the wings like this from now on, on a body turned by <paramref name="body"/>. The beat itself runs every
+        /// frame whatever happens here: an animator may skip frames for a far bug, and a beat that does would seem to stop.
         /// </summary>
-        public void Drive(in WingPose pose, Quaternion bodyRotation, float deltaTime)
+        public void Drive(in WingPose wanted, Quaternion body)
         {
-            driven = true;
-            Step(pose, bodyRotation, deltaTime);
+            pose = wanted;
+            bodyRotation = body;
         }
 
         /// <summary>The wings come out crumpled against the body and stretch to full size over <paramref name="seconds"/>.</summary>
@@ -68,12 +71,7 @@ namespace DragonflyHunter.Adult
             Stretch(1f);
         }
 
-        private void Update()
-        {
-            if (!driven) Step(WingPose.Flying, Quaternion.identity, Time.deltaTime);
-        }
-
-        private void Step(in WingPose pose, Quaternion bodyRotation, float deltaTime)
+        private void LateUpdate()
         {
             float furled = 0f;
             if (unfurling)
@@ -86,7 +84,7 @@ namespace DragonflyHunter.Adult
                 unfurling = age < unfurlSeconds;
             }
 
-            beat = Mathf.Repeat(beat + deltaTime * flapsPerSecond * pose.FrequencyScale, 1f);
+            beat = Mathf.Repeat(beat + Time.deltaTime * flapsPerSecond * pose.FrequencyScale, 1f);
             float radians = beat * Mathf.PI * 2f;
             float stroke = amplitudeDegrees * pose.AmplitudeScale * (1f - furled);
             float sweep = Mathf.Lerp(pose.Sweep, FurledSweep, furled);

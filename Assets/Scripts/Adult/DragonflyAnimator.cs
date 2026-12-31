@@ -128,10 +128,12 @@ namespace DragonflyHunter.Adult
         {
             DragonflyCatcher.AnyCaught -= OnPreyCaught;
             FlyPrey.Vanished -= OnPreyVanished;
-            if (rig == null) return;
             ResetForNewLife();
-            rig.Rest();
+            Rest();
         }
+
+        /// <summary>Puts every piece back as it was built until the next frame, for whoever measures or adds to the model.</summary>
+        public void Rest() => rig?.Rest();
 
         private void OnPreyCaught(Transform catcher, Vector3 where)
         {
@@ -173,11 +175,12 @@ namespace DragonflyHunter.Adult
 
         private void LateUpdate()
         {
+            // Every frame, even when the pose is skipped: a gap in the samples would read as a dash.
+            motion.Sample(transform.position, transform.eulerAngles.y, Time.deltaTime);
             if (!lod.Tick(transform.position, Time.deltaTime, out float step)) return;
             if (rig.Refresh()) FindPieces();
 
             clock += step;
-            motion.Sample(transform.position, transform.eulerAngles.y, step);
             verbs.Step(IsFlownHere && controller.IsFocusing, IsDashing(), IsPerched, IsDead, motion.Speed, step);
             FollowAim(step);
             FollowTail(step);
@@ -189,7 +192,7 @@ namespace DragonflyHunter.Adult
             PoseAbdomen();
             PoseLegs();
             rig.Commit();
-            flap.Drive(PoseWings(twitch), rig.BodyRotation, step);
+            flap.Drive(PoseWings(twitch), rig.BodyRotation);
         }
 
         private bool IsDashing()
@@ -295,7 +298,7 @@ namespace DragonflyHunter.Adult
             float turn = aimYaw * (1f - BodyAimShare) + lead + 9f * twitch * twitchSide;
             rig.Turn(head, Neck, Quaternion.Euler(nod, turn, level));
             // Forward onto the prey, and no further than the neck reaches.
-            Vector3 jab = new Vector3(0f, -0.008f, 0.02f) * verbs.Grab;
+            Vector3 jab = new Vector3(0f, -0.008f, 0.02f) * (verbs.Grab * (1f - verbs.Dash));
             for (int i = 0; i < head.Count; i++) rig.Move(head[i], jab);
             rig.Move(mouth, new Vector3(0f, 0.008f * bite, 0f));
         }

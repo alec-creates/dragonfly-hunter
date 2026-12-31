@@ -54,6 +54,8 @@ namespace DragonflyHunter.Adult
             model = transform.Find("Model");
             if (model == null) return;
             IsDressed = true;
+            // The sockets are placed from the head and thorax, which must not be caught mid-pose.
+            if (TryGetComponent(out DragonflyAnimator animator)) animator.Rest();
             FindBody();
             MarshPalette palette = MarshPalette.Load();
             switch (species)

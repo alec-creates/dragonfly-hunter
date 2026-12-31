@@ -43,6 +43,8 @@ namespace DragonflyHunter.Adult
             // It tips the way it darts.
             Rig.BodyRotation = Quaternion.Euler(offset.z * WobbleDegrees, 0f, -offset.x * WobbleDegrees);
 
+            // Further off the pose is stepped, slower than the beat: it would show as a slow rocking.
+            if (!IsNear) return;
             flutter = Mathf.Repeat(flutter + deltaTime * FlutterPerSecond, 1f);
             Rig.Turn(flatWings, Rig.RestPosition(flatWings), Quaternion.Euler(0f, 0f, Mathf.Sin(flutter * Mathf.PI * 2f) * FlutterDegrees));
         }

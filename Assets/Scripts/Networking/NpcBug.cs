@@ -46,8 +46,8 @@ namespace DragonflyHunter.Networking
         // On a client, where nothing says how fast the bug was going when it is taken away.
         private readonly BodyMotion watched = new BodyMotion();
         private Transform model;
-        // How close to a vanished moth its catcher must be, with what the network lags behind.
-        private const float CarriedOffRange = 4f;
+        // How close to a vanished moth its catcher must be, with what the network lags behind: a dash covers 3.5 metres in that time.
+        private const float CarriedOffRange = 8f;
 
         /// <summary>Holds and slows from hazard plants, decided and ticked where the world is decided.</summary>
         public HazardStatus Hazards { get; } = new HazardStatus();
