@@ -19,6 +19,8 @@ namespace DragonflyHunter.Core
         private readonly float speed;
         private readonly float meetSeconds;
         private readonly float settleSeconds;
+        // Kept, not re-added on each check: Mono compares a fresh sum at higher precision, and the dash would never end.
+        private readonly float totalSeconds;
         private float elapsed;
 
         /// <param name="meetDistance">Metres to the predicted meeting point.</param>
@@ -29,11 +31,12 @@ namespace DragonflyHunter.Core
             this.speed = Mathf.Max(0.01f, speed);
             meetSeconds = Mathf.Max(0f, meetDistance) / this.speed;
             settleSeconds = 2f * Mathf.Max(0f, settleDistance) / (this.speed * (HoldSpeed + EndSpeed));
+            totalSeconds = meetSeconds + settleSeconds;
             elapsed = 0f;
         }
 
         public float Speed => speed;
-        public bool IsActive => elapsed < meetSeconds + settleSeconds;
+        public bool IsActive => elapsed < totalSeconds;
 
         /// <summary>
         /// Metres to fly in the next <paramref name="deltaTime"/> seconds. The step that finishes the dash carries on at
@@ -43,13 +46,13 @@ namespace DragonflyHunter.Core
         {
             if (!IsActive || !(deltaTime > 0f)) return 0f;
             float from = DistanceAt(elapsed);
-            float left = meetSeconds + settleSeconds - elapsed;
+            float left = totalSeconds - elapsed;
             if (deltaTime < left)
             {
                 elapsed += deltaTime;
                 return DistanceAt(elapsed) - from;
             }
-            elapsed = meetSeconds + settleSeconds;
+            elapsed = totalSeconds;
             return DistanceAt(elapsed) - from + (deltaTime - left) * EndSpeed * speed;
         }
 
