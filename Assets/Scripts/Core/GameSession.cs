@@ -47,7 +47,6 @@ namespace DragonflyHunter.Core
         public static bool Exists => instance != null;
 
         private SaveData save;
-        private AccountProgressionService account;
         private PartBuild localBuild;
         private LiveMarsh liveMarsh;
         private bool arriveAsAdult;
@@ -59,11 +58,8 @@ namespace DragonflyHunter.Core
         /// <summary>The life that just ended, shown on the recap card until the player continues.</summary>
         public LifeRecap PendingRecap => save.Recap;
 
-        /// <summary>The permanent ecosystem account and its Eco-Points, which gate nothing now. Saved with <see cref="SaveAccount"/>.</summary>
-        public AccountProgressionService Account => account ??= new AccountProgressionService(save.Account);
-
-        /// <summary>Writes the save after an account or lineage change, such as picking a species.</summary>
-        public void SaveAccount() => Persist();
+        /// <summary>Writes the save after a lineage change, such as picking a species.</summary>
+        public void SaveProgress() => Persist();
 
         // ---------- The local bug's parts ----------
 
@@ -95,7 +91,7 @@ namespace DragonflyHunter.Core
         /// <summary>
         /// True while this machine plays an Arena match. The Arena is its own world: the bug wears the match's build (not its
         /// species' defaults), counts as an adult, ignores the marsh lineage's evolution and pending evolution screen,
-        /// and nothing it does is saved or scored. Set by the Arena scene for as long as it is loaded.
+        /// and nothing it does is saved. Set by the Arena scene for as long as it is loaded.
         /// </summary>
         public bool InArena { get; private set; }
 
@@ -123,33 +119,15 @@ namespace DragonflyHunter.Core
             arenaBuild = null;
         }
 
-        /// <summary>The scored recap of the most recent life that ended (death or clutch), for the run screens.</summary>
-        public LifeScoreBreakdown LastLifeScore { get; private set; }
-        /// <summary>The record behind <see cref="LastLifeScore"/>, or null before any life has been scored.</summary>
+        /// <summary>The most recent life that ended (death or clutch), or null once the next one starts.</summary>
         public LifeRecord LastLifeRecord { get; private set; }
 
-        /// <summary>
-        /// Adds Eco-Points to the permanent account now, such as a kill reward the moment the bite lands, and saves.
-        /// </summary>
-        public void BankEcoPoints(int points)
-        {
-            if (points <= 0) return;
-            long next = (long)save.Account.EcoPoints + points;
-            save.Account.EcoPoints = next > int.MaxValue ? int.MaxValue : (int)next;
-            Persist();
-        }
-
-        /// <summary>
-        /// A life ended and was scored by <see cref="LifeScoreRules"/>: keep it for the recap and bank only
-        /// <see cref="LifeScoreBreakdown.BankAtDeath"/> (its kill lines were banked when the bites landed).
-        /// </summary>
-        public void RecordLifeScore(LifeRecord record, in LifeScoreBreakdown score)
+        /// <summary>A life ended: keep its record for the recap, and save.</summary>
+        public void RecordLife(LifeRecord record)
         {
             LastLifeRecord = record;
-            LastLifeScore = score;
-            if (recapAwaitsScore) FillRecap(record, score);
-            if (score.BankAtDeath > 0) BankEcoPoints(score.BankAtDeath);
-            else Persist();
+            if (recapAwaitsRecord) FillRecap(record);
+            Persist();
         }
 
         public LineageData Lineage => save.Lineage;
@@ -192,7 +170,7 @@ namespace DragonflyHunter.Core
         private bool inAdultScene;
         private bool sceneHooked;
         private bool firstSceneSeen;
-        private bool recapAwaitsScore;
+        private bool recapAwaitsRecord;
         private bool speciesPickOwed;
 
         private float fade;
@@ -461,7 +439,7 @@ namespace DragonflyHunter.Core
 
         /// <summary>
         /// Eggs laid, with the species' own account of the life (a moth's milestones and clutch, from its
-        /// <see cref="MothLifeTracker"/>), which the account banks instead of the plain "goal met" record.
+        /// <see cref="MothLifeTracker"/>). Every completed life counts the same, whatever that account says.
         /// </summary>
         public void CompleteGeneration(in LifeCompletion completion, int clutchBonusEp = 0)
         {
@@ -473,8 +451,6 @@ namespace DragonflyHunter.Core
             Lineage.AwaitingEvolution = true;
             Lineage.PartsBoughtThisGeneration = "";
             if (Generation > save.BestGeneration) save.BestGeneration = Generation;
-            // Laying eggs completes this life's goal, credited to the lineage's species. Abdomen parts add eggs to the clutch.
-            Account.RecordLifeCompleted(PartsEvolutionRules.WithExtraEggs(completion, LocalBuild));
             Persist();
         }
 
@@ -521,18 +497,17 @@ namespace DragonflyHunter.Core
         {
             save.Recap = new LifeRecap { Pending = true, LineageEnded = lineageEnded, Generation = Generation, Cause = cause ?? "" };
             Life.WriteTo(save.Recap, Lineage.SpeciesId);
-            recapAwaitsScore = LastLifeRecord == null;
-            if (!recapAwaitsScore) FillRecap(LastLifeRecord, LastLifeScore);
+            recapAwaitsRecord = LastLifeRecord == null;
+            if (!recapAwaitsRecord) FillRecap(LastLifeRecord);
             Screens.ShowRecap();
         }
 
-        // The life is scored a moment after it ends, from LocalCombat, so the recap is filled by whichever comes second.
-        // A recap loaded from the save is already complete and is never overwritten by a later, unrelated score.
-        private void FillRecap(LifeRecord record, in LifeScoreBreakdown score)
+        // The life's record arrives a moment after it ends, from LocalCombat, so the recap is filled by whichever comes second.
+        // A recap loaded from the save is already complete and is never overwritten by a later, unrelated record.
+        private void FillRecap(LifeRecord record)
         {
-            recapAwaitsScore = false;
+            recapAwaitsRecord = false;
             LifeRecap recap = save.Recap;
-            recap.EcoPoints = score.RecapTotal;
             recap.SecondsAlive = Mathf.FloorToInt(record.SecondsAlive);
             recap.Hunts = record.NpcPreyEaten + record.PlayerPreyEaten + record.PvpKills;
         }
@@ -595,7 +570,6 @@ namespace DragonflyHunter.Core
         public bool ResetAllProgress()
         {
             save = new SaveData();
-            account = null;
             localBuild = null;
             LastLifeRecord = null;
             Life.Reset();

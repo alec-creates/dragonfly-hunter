@@ -10,10 +10,10 @@ namespace DragonflyHunter.Networking
     /// This machine's player in combat and the record of their current life. Bites are decided where the world is
     /// decided (see <see cref="MarshStrikes"/>); this hears the outcome for the local player, by RPC from the host
     /// or directly offline, and turns it into what the player feels: HUD lines and feedback, the kill reward
-    /// (Eco-Points banked now, hunger refilled), and death when eaten.
+    /// (hunger refilled), and death when eaten.
     /// It keeps one <see cref="LifeStatsAccumulator"/> for the whole life, juvenile included (juveniles are local
-    /// to each player), and when the life ends, by death or by laying eggs, scores it with
-    /// <see cref="LifeScoreRules"/> for the recap and banks <see cref="LifeScoreBreakdown.BankAtDeath"/>.
+    /// to each player), and when the life ends, by death or by laying eggs, hands its
+    /// <see cref="LifeRecord"/> to the recap and the playtest log.
     /// </summary>
     public class LocalCombat : MonoBehaviour
     {
@@ -140,9 +140,8 @@ namespace DragonflyHunter.Networking
             life.TryFinish(cause, eaten, killerSpecies, eaten && killerWasPlayer, eaten ? killerLineage : 0, out LifeRecord record);
             eatenPending = false;
             if (record == null || !GameSession.Exists) return;
-            LifeScoreBreakdown score = LifeScoreRules.Score(record, MarshStrikes.Score);
             PlaytestProbe.EndLife(record);
-            GameSession.Instance.RecordLifeScore(record, score);
+            GameSession.Instance.RecordLife(record);
         }
 
         // ---------- From the local player's combat body ----------
@@ -175,9 +174,8 @@ namespace DragonflyHunter.Networking
             if (!result.Landed || !result.Eaten) return;
             if (run != null) run.RaiseFeedback(ThreatBeat.BugKill);
             if (GameSession.Exists && !GameSession.Instance.InArena) GameSession.Instance.Life.RecordKill();
-            if (result.Reward.Granted && GameSession.Exists) GameSession.Instance.BankEcoPoints(result.Reward.EcoPoints);
             // Only the biter's machine logs the kill, so two machines never count it twice.
-            PlaytestProbe.RecordKill(lifeId, victim.Species, victim.IsPlayer, result.Reward.Granted ? result.Reward.EcoPoints : 0);
+            PlaytestProbe.RecordKill(lifeId, victim.Species, victim.IsPlayer);
             if (result.Reward.Granted && hunger != null) hunger.Feed(result.Reward.HungerFraction);
         }
 

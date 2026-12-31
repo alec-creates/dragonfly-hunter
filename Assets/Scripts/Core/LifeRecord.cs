@@ -7,7 +7,6 @@ namespace DragonflyHunter.Core
     /// a missing property would silently drop off the death screen and the save.
     /// <see cref="HasKiller"/> gates <see cref="KillerSpecies"/>. A starved life leaves the species at the default
     /// value, which is Dragonfly, so the screen must not read it unless <see cref="HasKiller"/> is set.
-    /// Kill and assist Eco-Points on this record were already awarded when the bite landed.
     /// </summary>
     [Serializable]
     public sealed class LifeRecord
@@ -26,10 +25,6 @@ namespace DragonflyHunter.Core
         public float DamageDealt;
         public float DamageTaken;
         public int EggsLaid;
-        public int NpcKillEcoPoints;
-        public int PlayerKillEcoPoints;
-        public int PvpKillEcoPoints;
-        public int AssistEcoPoints;
         public bool IsComplete;
         public DeathCause Cause;
         public bool HasKiller;

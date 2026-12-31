@@ -26,7 +26,6 @@ namespace DragonflyHunter.Core
             var reward = new KillReward(
                 true,
                 player ? config.PlayerHungerFraction : config.NpcHungerFraction,
-                player ? config.PlayerKillEcoPoints : config.NpcKillEcoPoints,
                 player);
             return new BugStrikeResult(StrikeOutcome.Eaten, damage, 0f, 0f, true, true, reward);
         }

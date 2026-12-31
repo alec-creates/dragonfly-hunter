@@ -16,7 +16,7 @@ namespace DragonflyHunter.Core
         PlayerBugs = 4,
     }
 
-    /// <summary>How a species makes a living. Also selects the permanent Eco-Point payout for a finished life.</summary>
+    /// <summary>How a species makes a living. Species Select shows it.</summary>
     public enum SpeciesRole
     {
         AerialPredator = 0,
@@ -64,7 +64,7 @@ namespace DragonflyHunter.Core
         public bool PlayerSelectable;
         /// <summary>Hatch stage first, reproductive stage last.</summary>
         public LifeStageId[] LifeStages;
-        /// <summary>Ids Phase 3 can mark. <see cref="AccountProgressionService.RecordLifeCompleted"/> pays for how many were met.</summary>
+        /// <summary>Things a life of this species can achieve, by id. A <see cref="LifeCompletion"/> counts how many were met.</summary>
         public string[] SurvivalMilestones;
         /// <summary>Player bugs eaten even when rank would not allow it. Exclusions win if an id is in both lists.</summary>
         public SpeciesId[] AdditionalPrey = Array.Empty<SpeciesId>();

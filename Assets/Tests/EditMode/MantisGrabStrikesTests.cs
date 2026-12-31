@@ -36,7 +36,6 @@ namespace DragonflyHunter.Tests.EditMode
             Assert.AreEqual(0f, result.DefenderVitality);
             Assert.IsTrue(result.Reward.Granted);
             Assert.IsTrue(result.Reward.VictimWasPlayer);
-            Assert.AreEqual(Config.PlayerKillEcoPoints, result.Reward.EcoPoints);
             Assert.AreEqual(Config.PlayerHungerFraction, result.Reward.HungerFraction, 1e-6f);
             Assert.IsFalse(moth.ApplyDefender(result).IsAlive);
         }
@@ -48,7 +47,7 @@ namespace DragonflyHunter.Tests.EditMode
             BugStrikeResult result = MantisGrabStrikes.Damage(npc, npc.Vitality, Config);
             Assert.IsTrue(result.Eaten);
             Assert.IsFalse(result.Reward.VictimWasPlayer);
-            Assert.AreEqual(Config.NpcKillEcoPoints, result.Reward.EcoPoints);
+            Assert.AreEqual(Config.NpcHungerFraction, result.Reward.HungerFraction, 1e-6f);
         }
 
         [TestCase(0f)]

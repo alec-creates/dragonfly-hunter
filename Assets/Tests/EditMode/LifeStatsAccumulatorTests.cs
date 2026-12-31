@@ -5,74 +5,8 @@ using NUnit.Framework;
 
 namespace DragonflyHunter.Tests.EditMode
 {
-    public class LifeScoreTests
+    public class LifeStatsAccumulatorTests
     {
-        [Test]
-        public void AFinishedLifeBanksOnlyThePartThatWasNotAlreadyPaid()
-        {
-            LifeRecord life = new LifeRecord();
-            life.Species = SpeciesId.Dragonfly;
-            life.HasStage = true;
-            life.HighestStage = LifeStageId.Adult;
-            life.HighestInstar = 2;
-            life.SecondsAlive = 36f;
-            life.NpcKillEcoPoints = 8;
-            life.PlayerKillEcoPoints = 14;
-            life.PvpKillEcoPoints = 14;
-            life.DamageDealt = 80f;
-            life.DamageTaken = 50f;
-            life.EggsLaid = 4;
-            life.IsComplete = true;
-
-            LifeScoreBreakdown score = LifeScoreRules.Score(life, LifeScoreConfig.CreateDefault());
-
-            Assert.AreEqual(3, score.TimePoints);
-            Assert.AreEqual(LifeScoreConfig.DefaultAdultPoints, score.StagePoints);
-            Assert.AreEqual(2, score.InstarPoints);
-            Assert.AreEqual(2, score.DamageDealtPoints);
-            Assert.AreEqual(1, score.DamageTakenPoints);
-            Assert.AreEqual(12, score.EggPoints);
-            Assert.AreEqual(32, score.BankAtDeath);
-            Assert.AreEqual(36, score.AlreadyBanked);
-            Assert.AreEqual(68, score.RecapTotal);
-            Assert.AreEqual(
-                score.TimePoints + score.StagePoints + score.InstarPoints
-                + score.DamageDealtPoints + score.DamageTakenPoints + score.EggPoints,
-                score.BankAtDeath);
-        }
-
-        [Test]
-        public void CapsAndMissingStagesDoNotInventPoints()
-        {
-            LifeScoreConfig config = LifeScoreConfig.CreateDefault();
-            LifeRecord life = new LifeRecord();
-            life.Species = SpeciesId.Dragonfly;
-            life.HasStage = true;
-            life.HighestStage = LifeStageId.Larva;
-            life.HighestInstar = 100;
-            life.SecondsAlive = 100000f;
-            life.DamageDealt = 10000f;
-            life.DamageTaken = 10000f;
-            life.EggsLaid = 100;
-            life.NpcKillEcoPoints = -4;
-
-            LifeScoreBreakdown score = LifeScoreRules.Score(life, config);
-            Assert.AreEqual(config.MaxTimePoints, score.TimePoints);
-            Assert.AreEqual(0, score.StagePoints);
-            Assert.AreEqual(0, score.InstarPoints);
-            Assert.AreEqual(config.MaxDamageDealtPoints, score.DamageDealtPoints);
-            Assert.AreEqual(config.MaxDamageTakenPoints, score.DamageTakenPoints);
-            Assert.AreEqual(config.MaxCountedEggs * config.PointsPerEgg, score.EggPoints);
-            Assert.AreEqual(0, score.NpcKillPoints);
-
-            life.HasStage = false;
-            life.HighestStage = LifeStageId.Adult;
-            life.SecondsAlive = -5f;
-            Assert.AreEqual(0, LifeScoreRules.Score(life, config).StagePoints);
-            Assert.AreEqual(0, LifeScoreRules.Score(life, config).TimePoints);
-            Assert.Throws<ArgumentNullException>(() => LifeScoreRules.Score(null, config));
-        }
-
         [Test]
         public void TheAccumulatorKeepsTheFurthestStageAndSplitsPrey()
         {
@@ -87,14 +21,13 @@ namespace DragonflyHunter.Tests.EditMode
             life.Tick(float.NaN);
             life.AddEggs(4);
             life.AddEggs(-2);
-            life.AddAssistEcoPoints(3);
 
             BugCombatant killer = PvpFixtures.Dragonfly(1, lineage: 4);
             ObserveKill(life, ref killer, PvpFixtures.Dragonfly(10, false));
             ObserveKill(life, ref killer, PvpFixtures.Moth(11, true));
             ObserveKill(life, ref killer, PvpFixtures.Dragonfly(12, true));
             life.ObserveOutgoing(
-                new BugStrikeResult(StrikeOutcome.Eaten, 20f, 0f, 0.7f, true, true, new KillReward(true, 0.5f, 14, true)),
+                new BugStrikeResult(StrikeOutcome.Eaten, 20f, 0f, 0.7f, true, true, new KillReward(true, 0.5f, true)),
                 PvpFixtures.Dragonfly(1));
 
             BugStrikeResult incoming = PvpFixtures.Strike(PvpFixtures.Mantis(20, true), PvpFixtures.Dragonfly(1, lineage: 9));
@@ -115,22 +48,11 @@ namespace DragonflyHunter.Tests.EditMode
             Assert.AreEqual(1, record.NpcPreyEaten);
             Assert.AreEqual(1, record.PlayerPreyEaten);
             Assert.AreEqual(1, record.PvpKills);
-            Assert.AreEqual(PvpCombatConfig.DefaultNpcKillEcoPoints, record.NpcKillEcoPoints);
-            Assert.AreEqual(PvpCombatConfig.DefaultPlayerKillEcoPoints, record.PlayerKillEcoPoints);
-            Assert.AreEqual(PvpCombatConfig.DefaultPlayerKillEcoPoints, record.PvpKillEcoPoints);
-            Assert.AreEqual(3, record.AssistEcoPoints);
             Assert.Greater(record.DamageDealt, 0f);
             Assert.Greater(record.DamageTaken, 0f);
 
             life.AddEggs(10);
             Assert.AreEqual(4, life.ToRecord().EggsLaid);
-
-            LifeScoreBreakdown score = LifeScoreRules.Score(record, PvpFixtures.Scores);
-            Assert.AreEqual(
-                record.NpcKillEcoPoints + record.PlayerKillEcoPoints + record.PvpKillEcoPoints + record.AssistEcoPoints,
-                score.AlreadyBanked);
-            Assert.Greater(score.BankAtDeath, 0);
-            Assert.AreEqual(score.AlreadyBanked + score.BankAtDeath, score.RecapTotal);
 
             LifeStatsAccumulator starved = new LifeStatsAccumulator();
             starved.Begin(2, 0, SpeciesId.Moth, LifeStageId.Adult, 0, true);

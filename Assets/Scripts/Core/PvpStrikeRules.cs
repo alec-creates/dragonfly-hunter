@@ -89,8 +89,7 @@ namespace DragonflyHunter.Core
             {
                 bool player = defender.IsPlayer;
                 float hunger = player ? config.PlayerHungerFraction : config.NpcHungerFraction;
-                int eco = player ? config.PlayerKillEcoPoints : config.NpcKillEcoPoints;
-                KillReward reward = new KillReward(true, hunger, eco, player);
+                KillReward reward = new KillReward(true, hunger, player);
                 return Swing(StrikeOutcome.Eaten, damage, 0f, cooldown, true, reward);
             }
 

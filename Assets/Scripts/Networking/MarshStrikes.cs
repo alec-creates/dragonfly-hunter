@@ -8,7 +8,7 @@ namespace DragonflyHunter.Networking
     /// <summary>
     /// Resolves one bite between two bugs where the world is decided (offline, or on the host), with the Core
     /// <see cref="PvpStrikeRules"/> and a roll drawn here, never by a client. Players and NPCs use the same call.
-    /// The configs are the marsh's single, read-only tuning: the rule defaults from Core, with each adult's bite and
+    /// The config is the marsh's single, read-only tuning: the rule defaults from Core, with each adult's bite and
     /// vitality from its <see cref="SpeciesCombatProfile"/> (the moth bites back at what hunts it, weakly and up close),
     /// and the mantis rows from <see cref="MantisArenaRules"/>: the mantis's tuned adult bite, and the dragonfly and moth
     /// allowed to bite back at the mantis that hunts them. A mantis's grab lands through <see cref="GrabDamage"/>.
@@ -19,7 +19,6 @@ namespace DragonflyHunter.Networking
 
         /// <summary>Built on first use each play session, so a profile tuned between sessions takes effect.</summary>
         public static PvpCombatConfig Combat => combat ??= BuildCombat();
-        public static readonly LifeScoreConfig Score = LifeScoreConfig.CreateDefault();
 
         // Domain reload is off in this project, so statics outlive a play session.
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
