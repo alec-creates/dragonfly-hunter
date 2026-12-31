@@ -22,7 +22,10 @@ namespace DragonflyHunter.Adult
 
         private float beat;
         private bool driven;
-        private float unfurlAge = -1f;
+        private float[] foreSides;
+        private float[] hindSides;
+        private bool unfurling;
+        private float unfurlStarted;
         private float unfurlSeconds;
 
         /// <summary>The wings of <paramref name="model"/>, adding still ones for a model whose prefab never flapped.</summary>
@@ -49,13 +52,16 @@ namespace DragonflyHunter.Adult
         public void Unfurl(float seconds)
         {
             unfurlSeconds = Mathf.Max(0.01f, seconds);
-            unfurlAge = 0f;
+            unfurlStarted = Time.time;
+            unfurling = true;
         }
+
+        private void Awake() => FindSides();
 
         private void OnDisable()
         {
-            if (unfurlAge < 0f) return;
-            unfurlAge = -1f;
+            if (!unfurling) return;
+            unfurling = false;
             Stretch(1f);
         }
 
@@ -67,32 +73,33 @@ namespace DragonflyHunter.Adult
         private void Step(in WingPose pose, Quaternion bodyRotation, float deltaTime)
         {
             float furled = 0f;
-            if (unfurlAge >= 0f)
+            if (unfurling)
             {
-                unfurlAge += deltaTime;
-                float open = Mathf.SmoothStep(0f, 1f, unfurlAge / unfurlSeconds);
+                // By the clock, not by steps: an animator skips a far bug, which must not come near still crumpled.
+                float age = Time.time - unfurlStarted;
+                float open = Mathf.SmoothStep(0f, 1f, age / unfurlSeconds);
                 furled = 1f - open;
                 Stretch(Mathf.Lerp(FurledLength, 1f, open));
-                if (unfurlAge >= unfurlSeconds) unfurlAge = -1f;
+                unfurling = age < unfurlSeconds;
             }
 
             beat = Mathf.Repeat(beat + deltaTime * flapsPerSecond * pose.FrequencyScale, 1f);
             float radians = beat * Mathf.PI * 2f;
             float stroke = amplitudeDegrees * pose.AmplitudeScale * (1f - furled);
             float sweep = Mathf.Lerp(pose.Sweep, FurledSweep, furled);
-            Apply(foreWings, bodyRotation, pose.Raise + Mathf.Sin(radians) * stroke, sweep);
-            Apply(hindWings, bodyRotation, pose.Raise + Mathf.Sin(radians + Mathf.PI * 0.5f) * stroke, sweep);
+            Apply(foreWings, foreSides, bodyRotation, pose.Raise + Mathf.Sin(radians) * stroke, sweep);
+            Apply(hindWings, hindSides, bodyRotation, pose.Raise + Mathf.Sin(radians + Mathf.PI * 0.5f) * stroke, sweep);
         }
 
-        private static void Apply(Transform[] wings, Quaternion bodyRotation, float raise, float sweep)
+        private static void Apply(Transform[] wings, float[] sides, Quaternion bodyRotation, float raise, float sweep)
         {
             if (wings == null) return;
             for (int i = 0; i < wings.Length; i++)
             {
                 Transform wing = wings[i];
                 if (wing == null) continue;
-                // Left wings have negative local X; mirror so both sides flap up and sweep back together.
-                float side = wing.localPosition.x >= 0f ? 1f : -1f;
+                // Mirrored, so both sides flap up and sweep back together.
+                float side = sides[i];
                 wing.localRotation = bodyRotation * Quaternion.Euler(0f, 0f, side * raise) * Quaternion.Euler(0f, side * sweep, 0f);
             }
         }
@@ -122,6 +129,22 @@ namespace DragonflyHunter.Adult
             }
             foreWings = fore.ToArray();
             hindWings = hind.ToArray();
+            FindSides();
+        }
+
+        // Read once at rest: a banked body carries a pivot across its own middle, and the wing would flip over.
+        private void FindSides()
+        {
+            foreSides = SidesOf(foreWings);
+            hindSides = SidesOf(hindWings);
+        }
+
+        private static float[] SidesOf(Transform[] wings)
+        {
+            if (wings == null) return null;
+            var sides = new float[wings.Length];
+            for (int i = 0; i < wings.Length; i++) sides[i] = wings[i] != null && wings[i].localPosition.x < 0f ? -1f : 1f;
+            return sides;
         }
     }
 }
