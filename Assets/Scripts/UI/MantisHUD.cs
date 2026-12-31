@@ -10,7 +10,8 @@ namespace DragonflyHunter.UI
     /// grab as a ring marked Q that fills through the wind-up, glows while holding and refills through the cooldown; a hop
     /// pip beside it; and a thin camouflage meter below with one line saying whether the mantis is hidden and from how far off
     /// it is noticed. While it holds a bug that can mash free in time, the meter
-    /// shows that bug's struggle instead. A bird hunting the mantis flashes a warning at the top. The rest is
+    /// shows that bug's struggle instead. A bird hunting the mantis flashes a warning at the top. While it may lay its egg
+    /// case, the reed for it is marked, and the hold is shown there (<see cref="MarshTerritory"/>). The rest is
     /// what the host replicated on <see cref="MantisGrabber"/>, so it shows the host's truth. Created at start-up and kept
     /// across scene loads, like the ability HUD, so no scene needs wiring.
     /// </summary>
@@ -23,6 +24,8 @@ namespace DragonflyHunter.UI
 
         private MantisGrabber grabber;
         private BirdPredator[] birds = new BirdPredator[0];
+        private MarshTerritory territory;
+        private Camera cam;
         private float nextSearch;
         private GUIStyle keyStyle;
         private GUIStyle noteStyle;
@@ -30,6 +33,8 @@ namespace DragonflyHunter.UI
         private string hiddenStatus;
         private int hiddenPercent = -1;
         private string hiddenLine = "";
+        private int reedMetres = -1;
+        private string reedLine = "";
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Bootstrap()
@@ -45,6 +50,8 @@ namespace DragonflyHunter.UI
             if (!found) grabber = null;
             if (Time.unscaledTime < nextSearch) return;
             nextSearch = Time.unscaledTime + 0.5f;
+            if (territory == null) territory = FindAnyObjectByType<MarshTerritory>();
+            if (cam == null) cam = Camera.main;
             if (found)
             {
                 // Birds come and go.
@@ -74,6 +81,39 @@ namespace DragonflyHunter.UI
             DrawCamouflage(y + ring + UiTheme.S(10f));
             DrawGrowth(y + ring + UiTheme.S(40f));
             DrawBirdWarning();
+            DrawEggReed();
+        }
+
+        /// <summary>The way to the reed while an egg case can be laid, and the prompt and hold once the mantis is at it.</summary>
+        private void DrawEggReed()
+        {
+            if (territory == null || !territory.CanLayEggs) return;
+            if (territory.IsAtReed)
+            {
+                float y = Screen.height * 0.68f;
+                UiTheme.Label(new Rect(0f, y, Screen.width, UiTheme.S(22f)), "Hold E (or Y) to lay your egg case. It completes this life.",
+                    noteStyle, UiTheme.Text);
+                float width = UiTheme.S(240f);
+                float height = Mathf.Max(3f, UiTheme.S(6f));
+                var bar = new Rect((Screen.width - width) * 0.5f, y + UiTheme.S(26f), width, height);
+                UiTheme.Fill(bar, Empty, height * 0.5f);
+                float progress = territory.EggProgress;
+                if (progress > 0f) UiTheme.Fill(new Rect(bar.x, bar.y, width * progress, height), UiTheme.Accent, height * 0.5f);
+                return;
+            }
+            if (cam == null) return;
+            Vector3 at = cam.WorldToScreenPoint(territory.ReedTip);
+            if (at.z <= 0f) return;
+            int metres = Mathf.RoundToInt(Vector3.Distance(territory.ReedTip, grabber.transform.position));
+            if (metres != reedMetres)
+            {
+                reedMetres = metres;
+                reedLine = $"Egg reed, {metres} m";
+            }
+            float half = UiTheme.S(80f);
+            float x = Mathf.Clamp(at.x, half, Screen.width - half);
+            float top = Mathf.Clamp(Screen.height - at.y, UiTheme.S(70f), Screen.height - UiTheme.S(70f));
+            UiTheme.Label(new Rect(x - half, top - UiTheme.S(20f), half * 2f, UiTheme.S(20f)), reedLine, noteStyle, UiTheme.Accent);
         }
 
         private const float HidingInTime = 0.4f;
