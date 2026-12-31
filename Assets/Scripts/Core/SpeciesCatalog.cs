@@ -249,16 +249,6 @@ namespace DragonflyHunter.Core
             return definition.SurvivalMilestones.Length;
         }
 
-        public static bool HasMilestone(SpeciesId species, string milestoneId)
-        {
-            if (string.IsNullOrEmpty(milestoneId)) return false;
-            SpeciesDefinition definition = Get(species);
-            if (definition == null || definition.SurvivalMilestones == null) return false;
-            for (int i = 0; i < definition.SurvivalMilestones.Length; i++)
-                if (definition.SurvivalMilestones[i] == milestoneId) return true;
-            return false;
-        }
-
         public static bool HasLifeStage(SpeciesId species, LifeStageId stage)
         {
             SpeciesDefinition definition = Get(species);

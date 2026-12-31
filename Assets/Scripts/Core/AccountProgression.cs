@@ -453,14 +453,12 @@ namespace DragonflyHunter.Core
         /// <summary><see cref="SpeciesId"/> values bought with Eco-Points. Starters are not required in this list.</summary>
         public List<int> UnlockedSpecies = new List<int>();
         public List<string> UnlockedNodeIds = new List<string>();
-        /// <summary>Parts evolution XP per species (save version 3). Older saves load this empty: every species at level 1.</summary>
-        public List<SpeciesEvolutionRecord> SpeciesEvolution = new List<SpeciesEvolutionRecord>();
-        /// <summary>Permanent <see cref="CatalogPart"/> ids (save version 3). Own-species defaults are usable without being listed.</summary>
-        public List<string> UnlockedPartIds = new List<string>();
         /// <summary>
-        /// Species milestone ids (<see cref="SpeciesDefinition.SurvivalMilestones"/>) already met once on this account, so
-        /// each pays <see cref="PartsEvolutionRules.MilestoneXpBonus"/> only the first time. Older saves load this empty.
+        /// This and the next two are from saves made while finished lives unlocked parts (save version 3). Nothing reads them
+        /// now; they stay so those files load, and are written back, whole.
         /// </summary>
+        public List<SpeciesEvolutionRecord> SpeciesEvolution = new List<SpeciesEvolutionRecord>();
+        public List<string> UnlockedPartIds = new List<string>();
         public List<string> ReachedMilestoneIds = new List<string>();
 
         /// <summary>JsonUtility leaves missing lists null. Call this after any load before reading them.</summary>

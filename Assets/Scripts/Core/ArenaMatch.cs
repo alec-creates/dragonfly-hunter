@@ -12,7 +12,7 @@ namespace DragonflyHunter.Core
     /// settles it from the health the host reports with <see cref="ReportHealth"/>. After the round results card
     /// (<see cref="ArenaPhase.RoundOver"/>) comes a pick phase: each player is offered a few random special (non-default)
     /// parts and picks one, which replaces whatever is in that slot. Players who lost the round get the catch-up count.
-    /// Any part can be offered whatever the player has unlocked, and the complexity budget and foreign-part cap do not
+    /// Any part can be offered, and the complexity budget and foreign-part cap do not
     /// apply here; each part keeps its trade-offs. Health resets every round and builds carry through the match.
     /// The first player to <see cref="ArenaSettings.RoundsToWin"/> round wins takes the match. <see cref="Rematch"/>
     /// goes back to the lobby with builds back on the defaults.
@@ -21,7 +21,7 @@ namespace DragonflyHunter.Core
     /// That is <see cref="ArenaBuildMode.Draft"/>. Matches start in <see cref="ArenaSettings.BuildMode"/>, which defaults to
     /// <see cref="ArenaBuildMode.Presets"/> (each player picks a fixed build with <see cref="TryChoosePreset"/>); the host
     /// can switch between the Draft, Presets and <see cref="ArenaBuildMode.Normalized"/>
-    /// (each player builds freely with <see cref="TrySetLoadout"/>, under the marsh's complexity budget and foreign-part
+    /// (each player builds freely with <see cref="TrySetLoadout"/>, under the complexity budget and foreign-part
     /// cap) while in the lobby. Those modes skip the pick phase: the round results card leads straight to the next round,
     /// and the chosen build carries through the match and into a rematch.
     /// </para>
@@ -213,7 +213,7 @@ namespace DragonflyHunter.Core
         }
 
         /// <summary>
-        /// Normalized mode: the player's own build, in the lobby. Every part is available, but the marsh rules apply (one
+        /// Normalized mode: the player's own build, in the lobby. Every part is available, but the budget rules apply (one
         /// part per slot, fit, the complexity budget and the foreign-part cap); a part that breaks them goes back to the
         /// default and is listed on <paramref name="result"/>. Null result when the call was refused.
         /// </summary>
@@ -231,15 +231,11 @@ namespace DragonflyHunter.Core
         }
 
         /// <summary>
-        /// A build under the marsh rules with every part unlocked: what Normalized mode and the presets use. Any machine
+        /// A build under the budget rules, from every part: what Normalized mode and the presets use. Any machine
         /// can call it, so a client's build screen shows the same result the host will apply.
         /// </summary>
-        public static PartBuildResult NormalizedBuild(SpeciesId species, IReadOnlyList<string> partIds)
-        {
-            var everything = new AccountProgressionData();
-            for (int i = 0; i < PartCatalog.All.Length; i++) everything.UnlockedPartIds.Add(PartCatalog.All[i].Id);
-            return new PartsEvolutionService(everything).Resolve(species, partIds);
-        }
+        public static PartBuildResult NormalizedBuild(SpeciesId species, IReadOnlyList<string> partIds) =>
+            PartsEvolutionService.Resolve(species, partIds);
 
         /// <summary>Builds can change: the lobby, or a finished match waiting for its rematch.</summary>
         private bool InLobby => Phase == ArenaPhase.Waiting || Phase == ArenaPhase.Ended;
@@ -480,7 +476,7 @@ namespace DragonflyHunter.Core
 
         /// <summary>
         /// An arena build from replicated ids, for a machine that is not the host: one part per slot, every part must exist
-        /// and fit the body, and any slot left empty (or asked twice) wears the species default. Unlocks, the complexity
+        /// and fit the body, and any slot left empty (or asked twice) wears the species default. The complexity
         /// budget and the foreign-part cap do not apply in the arena.
         /// </summary>
         public static PartBuild BuildFromIds(SpeciesId species, IReadOnlyList<string> partIds)

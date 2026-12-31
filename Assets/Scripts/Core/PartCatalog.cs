@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace DragonflyHunter.Core
 {
     /// <summary>
-    /// Every evolvable part, from the "Parts by species" tables in docs/design/parts-evolution.md. Kept in code like
+    /// Every part, from the "Parts by species" tables in docs/design/parts-evolution.md. Kept in code like
     /// <see cref="EvolutionCatalog"/> so balancing stays in one file. Where the doc gives a qualitative effect
     /// ("quick turns", "small energy reserve") the number here is a starting guess, marked "Tuning guess".
     /// The static constructor enforces the rules <see cref="PartsEvolutionService"/> relies on, so a bad row fails on
@@ -81,7 +81,7 @@ namespace DragonflyHunter.Core
             new CatalogPart
             {
                 Id = "df_speedy_wings", Name = "Speedy Wings", LookId = "dragonfly_wings_speedy", Look = "Narrow, swept-back wings with a pointed tip",
-                Slot = PartSlot.Wings, SourceSpecies = SpeciesId.Dragonfly, UnlockLevel = 2, Complexity = 2, Fits = AnyBug,
+                Slot = PartSlot.Wings, SourceSpecies = SpeciesId.Dragonfly, Complexity = 2, Fits = AnyBug,
                 AbilitySummary = "+18% FlySpeed",
                 Modifiers = new[] { M(Stat.FlySpeed, 0.18f) },
                 TradeOffSummary = "+20% HungerDrain, wider turns (less control)",
@@ -91,7 +91,7 @@ namespace DragonflyHunter.Core
             new CatalogPart
             {
                 Id = "df_hawk_eyes", Name = "Hawk Eyes", LookId = "dragonfly_eyes_hawk", Look = "Sharper, angled, hawkish eyes with a brow ridge",
-                Slot = PartSlot.Eyes, SourceSpecies = SpeciesId.Dragonfly, UnlockLevel = 2, Complexity = 1, Fits = AnyBug,
+                Slot = PartSlot.Eyes, SourceSpecies = SpeciesId.Dragonfly, Complexity = 1, Fits = AnyBug,
                 AbilitySummary = "Indicators point to nearby rarer prey",
                 Abilities = PartAbility.RarePreyIndicator,
                 TradeOffSummary = "-5% AimAssist on common prey, +5% Visibility",
@@ -101,7 +101,7 @@ namespace DragonflyHunter.Core
             new CatalogPart
             {
                 Id = "df_razor_wings", Name = "Razor Wings", LookId = "dragonfly_wings_razor", Look = "Edged, metallic wings with a silver leading edge",
-                Slot = PartSlot.Wings, SourceSpecies = SpeciesId.Dragonfly, UnlockLevel = 3, Complexity = 3, Fits = AnyBug,
+                Slot = PartSlot.Wings, SourceSpecies = SpeciesId.Dragonfly, Complexity = 3, Fits = AnyBug,
                 AbilitySummary = "Dashing through a bug deals damage",
                 Abilities = PartAbility.DashDamage,
                 TradeOffSummary = "-8% FlySpeed from weight, +10% Noise",
@@ -110,7 +110,7 @@ namespace DragonflyHunter.Core
             new CatalogPart
             {
                 Id = "df_snapping_jaws", Name = "Snapping Jaws", LookId = "dragonfly_mouth_snapping", Look = "Wide, toothed jaws",
-                Slot = PartSlot.Mouth, SourceSpecies = SpeciesId.Dragonfly, UnlockLevel = 3, Complexity = 2, Fits = AnyBug,
+                Slot = PartSlot.Mouth, SourceSpecies = SpeciesId.Dragonfly, Complexity = 2, Fits = AnyBug,
                 AbilitySummary = "+15% bite damage on the first bite after a dart",
                 SituationalModifiers = new[] { S(PartCondition.AfterDart, Stat.BiteDamage, 0.15f) },
                 TradeOffSummary = "+5% weight",
@@ -119,7 +119,7 @@ namespace DragonflyHunter.Core
             new CatalogPart
             {
                 Id = "df_gripping_legs", Name = "Gripping Legs", LookId = "dragonfly_forelegs_gripping", Look = "Hooked, bristled legs",
-                Slot = PartSlot.Forelegs, SourceSpecies = SpeciesId.Dragonfly, UnlockLevel = 4, Complexity = 2, Fits = AnyBug,
+                Slot = PartSlot.Forelegs, SourceSpecies = SpeciesId.Dragonfly, Complexity = 2, Fits = AnyBug,
                 AbilitySummary = "Catch holds 0.5 s longer before prey escapes",
                 Abilities = PartAbility.CatchHold, AbilitySeconds = 0.5f,
                 TradeOffSummary = "-5% turn speed",
@@ -128,7 +128,7 @@ namespace DragonflyHunter.Core
             new CatalogPart
             {
                 Id = "df_fuel_abdomen", Name = "Fuel Abdomen", LookId = "dragonfly_abdomen_fuel", Look = "Thicker abdomen with amber bands",
-                Slot = PartSlot.Abdomen, SourceSpecies = SpeciesId.Dragonfly, UnlockLevel = 4, Complexity = 1, Fits = AnyBug,
+                Slot = PartSlot.Abdomen, SourceSpecies = SpeciesId.Dragonfly, Complexity = 1, Fits = AnyBug,
                 AbilitySummary = "-12% HungerDrain",
                 Modifiers = new[] { M(Stat.HungerDrain, -0.12f) },
                 TradeOffSummary = "-5% turn speed",
@@ -137,7 +137,7 @@ namespace DragonflyHunter.Core
             new CatalogPart
             {
                 Id = "df_iridescent_veins", Name = "Iridescent Veins", LookId = "dragonfly_coloration_iridescent_veins", Look = "Violet veins along the wing edges",
-                Slot = PartSlot.Coloration, SourceSpecies = SpeciesId.Dragonfly, UnlockLevel = 4, Complexity = 1, Fits = AnyBug,
+                Slot = PartSlot.Coloration, SourceSpecies = SpeciesId.Dragonfly, Complexity = 1, Fits = AnyBug,
                 AbilitySummary = "Birds hesitate 0.3 s before diving at a shimmer",
                 Abilities = PartAbility.BirdHesitation, AbilitySeconds = 0.3f,
                 TradeOffSummary = "+10% Visibility to players in sunlight",
@@ -206,7 +206,7 @@ namespace DragonflyHunter.Core
             new CatalogPart
             {
                 Id = "mo_night_vision_eyes", Name = "Night Vision Eyes", LookId = "moth_eyes_night_vision", Look = "Eyes turn glowing green",
-                Slot = PartSlot.Eyes, SourceSpecies = SpeciesId.Moth, UnlockLevel = 2, Complexity = 2, Fits = AnyBug,
+                Slot = PartSlot.Eyes, SourceSpecies = SpeciesId.Moth, Complexity = 2, Fits = AnyBug,
                 AbilitySummary = "See better in dark areas: lifts darkness and fog at dusk and at night",
                 Abilities = PartAbility.NightVision,
                 TradeOffSummary = "-8% TargetRange in daylight",
@@ -215,7 +215,7 @@ namespace DragonflyHunter.Core
             new CatalogPart
             {
                 Id = "mo_silent_wings", Name = "Silent Wings", LookId = "moth_wings_silent", Look = "Fringed wing edges like feathers",
-                Slot = PartSlot.Wings, SourceSpecies = SpeciesId.Moth, UnlockLevel = 2, Complexity = 2, Fits = AnyBug,
+                Slot = PartSlot.Wings, SourceSpecies = SpeciesId.Moth, Complexity = 2, Fits = AnyBug,
                 AbilitySummary = "-40% Noise",
                 Modifiers = new[] { M(Stat.Noise, -0.40f) },
                 TradeOffSummary = "-10% FlySpeed, slower dart recharge",
@@ -225,7 +225,7 @@ namespace DragonflyHunter.Core
             new CatalogPart
             {
                 Id = "mo_scale_dust_legs", Name = "Scale Dust Legs", LookId = "moth_forelegs_scale_dust", Look = "Legs dusted with pale scales",
-                Slot = PartSlot.Forelegs, SourceSpecies = SpeciesId.Moth, UnlockLevel = 3, Complexity = 2, Fits = AnyBug,
+                Slot = PartSlot.Forelegs, SourceSpecies = SpeciesId.Moth, Complexity = 2, Fits = AnyBug,
                 AbilitySummary = "When hit, drop dust that slows the attacker's lock for 2 s (20 s cooldown)",
                 Abilities = PartAbility.ScaleDust, AbilitySeconds = 2f,
                 TradeOffSummary = "+10% weight",
@@ -234,7 +234,7 @@ namespace DragonflyHunter.Core
             new CatalogPart
             {
                 Id = "mo_long_proboscis", Name = "Long Proboscis", LookId = "moth_mouth_long_proboscis", Look = "Long uncoiled proboscis",
-                Slot = PartSlot.Mouth, SourceSpecies = SpeciesId.Moth, UnlockLevel = 3, Complexity = 1, Fits = AnyBug,
+                Slot = PartSlot.Mouth, SourceSpecies = SpeciesId.Moth, Complexity = 1, Fits = AnyBug,
                 AbilitySummary = "Feed from blooms while hovering out of reach",
                 Abilities = PartAbility.NectarFeeding | PartAbility.HoverFeeding,
                 TradeOffSummary = "No bite at all",
@@ -243,7 +243,7 @@ namespace DragonflyHunter.Core
             new CatalogPart
             {
                 Id = "mo_pollen_abdomen", Name = "Pollen Abdomen", LookId = "moth_abdomen_pollen", Look = "Abdomen flecked with yellow pollen",
-                Slot = PartSlot.Abdomen, SourceSpecies = SpeciesId.Moth, UnlockLevel = 4, Complexity = 1, Fits = AnyBug,
+                Slot = PartSlot.Abdomen, SourceSpecies = SpeciesId.Moth, Complexity = 1, Fits = AnyBug,
                 AbilitySummary = "+1 egg per clutch",
                 ExtraEggs = 1,
                 TradeOffSummary = "+5% Visibility",
@@ -252,7 +252,7 @@ namespace DragonflyHunter.Core
             new CatalogPart
             {
                 Id = "mo_bark_camo", Name = "Bark Camo", LookId = "moth_coloration_bark_camo", Look = "Grey bark pattern with cracks",
-                Slot = PartSlot.Coloration, SourceSpecies = SpeciesId.Moth, UnlockLevel = 4, Complexity = 1, Fits = AnyBug,
+                Slot = PartSlot.Coloration, SourceSpecies = SpeciesId.Moth, Complexity = 1, Fits = AnyBug,
                 AbilitySummary = "-20% Visibility while perched or slow",
                 // Slow is also set while perched, so one row covers "perched or slow" without stacking.
                 SituationalModifiers = new[] { S(PartCondition.Slow, Stat.Visibility, -0.20f) },
@@ -262,7 +262,7 @@ namespace DragonflyHunter.Core
             new CatalogPart
             {
                 Id = "mo_luna_eyespots", Name = "Luna Eyespots", LookId = "moth_coloration_luna_eyespots", Look = "Pale eyespots on the wings",
-                Slot = PartSlot.Coloration, SourceSpecies = SpeciesId.Moth, UnlockLevel = 5, Complexity = 2, Fits = AnyBug,
+                Slot = PartSlot.Coloration, SourceSpecies = SpeciesId.Moth, Complexity = 2, Fits = AnyBug,
                 AbilitySummary = "Birds hesitate 0.5 s before diving",
                 Abilities = PartAbility.BirdHesitation, AbilitySeconds = 0.5f,
                 TradeOffSummary = "+10% Visibility to players",
@@ -330,7 +330,7 @@ namespace DragonflyHunter.Core
             new CatalogPart
             {
                 Id = "ma_swivel_head", Name = "Swivel Head", LookId = "mantis_eyes_swivel_head", Look = "Tall head on a visible thin neck",
-                Slot = PartSlot.Eyes, SourceSpecies = SpeciesId.PrayingMantis, UnlockLevel = 2, Complexity = 1, Fits = AnyBug,
+                Slot = PartSlot.Eyes, SourceSpecies = SpeciesId.PrayingMantis, Complexity = 1, Fits = AnyBug,
                 AbilitySummary = "+25% side and rear awareness, +10% TargetRange",
                 Modifiers = new[] { M(Stat.SideAwareness, 0.25f), M(Stat.TargetRange, 0.10f) },
                 TradeOffSummary = "+5% Noise from head movement",
@@ -339,7 +339,7 @@ namespace DragonflyHunter.Core
             new CatalogPart
             {
                 Id = "ma_gliding_wings", Name = "Gliding Wings", LookId = "mantis_wings_gliding", Look = "Long, broad wings held open",
-                Slot = PartSlot.Wings, SourceSpecies = SpeciesId.PrayingMantis, UnlockLevel = 3, Complexity = 1, Fits = AnyBug,
+                Slot = PartSlot.Wings, SourceSpecies = SpeciesId.PrayingMantis, Complexity = 1, Fits = AnyBug,
                 AbilitySummary = "Glide from height without flapping, -10% HungerDrain",
                 Modifiers = new[] { M(Stat.HungerDrain, -0.10f) }, Abilities = PartAbility.Glide,
                 TradeOffSummary = "-8% FlySpeed, poor hover",
@@ -348,7 +348,7 @@ namespace DragonflyHunter.Core
             new CatalogPart
             {
                 Id = "ma_raptorial_forelegs", Name = "Raptorial Forelegs", LookId = "mantis_forelegs_raptorial", Look = "Long, spiked forelegs with hooked tips",
-                Slot = PartSlot.Forelegs, SourceSpecies = SpeciesId.PrayingMantis, UnlockLevel = 3, Complexity = 3, IsHeavy = true, Fits = AnyBug,
+                Slot = PartSlot.Forelegs, SourceSpecies = SpeciesId.PrayingMantis, Complexity = 3, IsHeavy = true, Fits = AnyBug,
                 AbilitySummary = "Grab: hold a smaller or equal bug for 1 s, +16% strike reach",
                 Modifiers = new[] { M(Stat.StrikeReach, 0.16f) }, Abilities = PartAbility.Grab, AbilitySeconds = 1f,
                 TradeOffSummary = "-10% FlySpeed, grab breaks if you take a hit",
@@ -357,7 +357,7 @@ namespace DragonflyHunter.Core
             new CatalogPart
             {
                 Id = "ma_crushing_mandibles", Name = "Crushing Mandibles", LookId = "mantis_mouth_crushing", Look = "Heavy, blocky mandibles",
-                Slot = PartSlot.Mouth, SourceSpecies = SpeciesId.PrayingMantis, UnlockLevel = 4, Complexity = 2, IsHeavy = true, Fits = AnyBug,
+                Slot = PartSlot.Mouth, SourceSpecies = SpeciesId.PrayingMantis, Complexity = 2, IsHeavy = true, Fits = AnyBug,
                 AbilitySummary = "+20% bite damage",
                 Modifiers = new[] { M(Stat.BiteDamage, 0.20f) },
                 TradeOffSummary = "+8% weight",
@@ -366,7 +366,7 @@ namespace DragonflyHunter.Core
             new CatalogPart
             {
                 Id = "ma_reed_abdomen", Name = "Reed Abdomen", LookId = "mantis_abdomen_reed", Look = "Armored abdomen with ridged plates",
-                Slot = PartSlot.Abdomen, SourceSpecies = SpeciesId.PrayingMantis, UnlockLevel = 4, Complexity = 2, IsHeavy = true, Fits = AnyBug,
+                Slot = PartSlot.Abdomen, SourceSpecies = SpeciesId.PrayingMantis, Complexity = 2, IsHeavy = true, Fits = AnyBug,
                 AbilitySummary = "Survive the first predator hit each stage",
                 Abilities = PartAbility.PredatorShield,
                 TradeOffSummary = "+10% weight",
@@ -375,7 +375,7 @@ namespace DragonflyHunter.Core
             new CatalogPart
             {
                 Id = "ma_lichen_shell", Name = "Lichen Shell", LookId = "mantis_coloration_lichen_shell", Look = "Pale green lichen blotches",
-                Slot = PartSlot.Coloration, SourceSpecies = SpeciesId.PrayingMantis, UnlockLevel = 4, Complexity = 1, Fits = AnyBug,
+                Slot = PartSlot.Coloration, SourceSpecies = SpeciesId.PrayingMantis, Complexity = 1, Fits = AnyBug,
                 AbilitySummary = "-20% Visibility while still",
                 SituationalModifiers = new[] { S(PartCondition.Still, Stat.Visibility, -0.20f) },
                 TradeOffSummary = "No benefit while moving",
@@ -469,16 +469,14 @@ namespace DragonflyHunter.Core
                 throw new InvalidOperationException("Part '" + part.Id + "' needs a trade-off.");
             if (part.AbilitySeconds < 0f)
                 throw new InvalidOperationException("Part '" + part.Id + "' has a negative ability duration.");
-            if (part.UnlockLevel < 1 || part.UnlockLevel > PartsEvolutionRules.MaxLevel)
-                throw new InvalidOperationException("Part '" + part.Id + "' has an unreachable unlock level.");
             if (part.IsDefault)
             {
-                if (part.Complexity != 0 || part.UnlockLevel != 1 || part.IsHeavy)
-                    throw new InvalidOperationException("Default part '" + part.Id + "' must be free, light and unlock at level 1.");
+                if (part.Complexity != 0 || part.IsHeavy)
+                    throw new InvalidOperationException("Default part '" + part.Id + "' must be free and light.");
             }
             else if (part.Complexity < 1 || part.Complexity > 3)
             {
-                throw new InvalidOperationException("Unlockable part '" + part.Id + "' must cost 1 to 3 complexity.");
+                throw new InvalidOperationException("Special part '" + part.Id + "' must cost 1 to 3 complexity.");
             }
         }
     }

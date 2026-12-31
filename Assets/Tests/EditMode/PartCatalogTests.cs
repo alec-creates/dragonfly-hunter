@@ -29,7 +29,6 @@ namespace DragonflyHunter.Tests.EditMode
                     Assert.AreEqual(species, part.SourceSpecies);
                     Assert.AreEqual(slot, part.Slot);
                     Assert.AreEqual(0, part.ComplexityOn(species));
-                    Assert.AreEqual(1, part.UnlockLevel);
                 }
             }
         }
@@ -47,7 +46,6 @@ namespace DragonflyHunter.Tests.EditMode
                 Assert.IsNotEmpty(part.AbilitySummary, part.Id);
                 Assert.IsTrue(part.HasTradeOff, part.Id);
                 Assert.IsNotEmpty(part.TradeOffSummary, part.Id);
-                Assert.That(part.UnlockLevel, Is.InRange(1, PartsEvolutionRules.MaxLevel), part.Id);
                 if (!part.IsDefault) Assert.That(part.Complexity, Is.InRange(1, 3), part.Id);
             }
         }
@@ -60,34 +58,33 @@ namespace DragonflyHunter.Tests.EditMode
                     Assert.IsTrue(part.FitsSpecies(species), part.Id + " on " + species);
         }
 
-        [TestCase("df_speedy_wings", PartSlot.Wings, 2, 2)]
-        [TestCase("df_hawk_eyes", PartSlot.Eyes, 2, 1)]
-        [TestCase("df_razor_wings", PartSlot.Wings, 3, 3)]
-        [TestCase("df_snapping_jaws", PartSlot.Mouth, 3, 2)]
-        [TestCase("df_gripping_legs", PartSlot.Forelegs, 4, 2)]
-        [TestCase("df_fuel_abdomen", PartSlot.Abdomen, 4, 1)]
-        [TestCase("df_iridescent_veins", PartSlot.Coloration, 4, 1)]
-        [TestCase("mo_night_vision_eyes", PartSlot.Eyes, 2, 2)]
-        [TestCase("mo_silent_wings", PartSlot.Wings, 2, 2)]
-        [TestCase("mo_scale_dust_legs", PartSlot.Forelegs, 3, 2)]
-        [TestCase("mo_long_proboscis", PartSlot.Mouth, 3, 1)]
-        [TestCase("mo_pollen_abdomen", PartSlot.Abdomen, 4, 1)]
-        [TestCase("mo_bark_camo", PartSlot.Coloration, 4, 1)]
-        [TestCase("mo_luna_eyespots", PartSlot.Coloration, 5, 2)]
-        [TestCase("ma_swivel_head", PartSlot.Eyes, 2, 1)]
-        [TestCase("ma_gliding_wings", PartSlot.Wings, 3, 1)]
-        [TestCase("ma_raptorial_forelegs", PartSlot.Forelegs, 3, 3)]
-        [TestCase("ma_crushing_mandibles", PartSlot.Mouth, 4, 2)]
-        [TestCase("ma_reed_abdomen", PartSlot.Abdomen, 4, 2)]
-        [TestCase("ma_lichen_shell", PartSlot.Coloration, 4, 1)]
-        public void UnlockableParts_MatchTheDesignTables(string id, PartSlot slot, int level, int complexity)
+        [TestCase("df_speedy_wings", PartSlot.Wings, 2)]
+        [TestCase("df_hawk_eyes", PartSlot.Eyes, 1)]
+        [TestCase("df_razor_wings", PartSlot.Wings, 3)]
+        [TestCase("df_snapping_jaws", PartSlot.Mouth, 2)]
+        [TestCase("df_gripping_legs", PartSlot.Forelegs, 2)]
+        [TestCase("df_fuel_abdomen", PartSlot.Abdomen, 1)]
+        [TestCase("df_iridescent_veins", PartSlot.Coloration, 1)]
+        [TestCase("mo_night_vision_eyes", PartSlot.Eyes, 2)]
+        [TestCase("mo_silent_wings", PartSlot.Wings, 2)]
+        [TestCase("mo_scale_dust_legs", PartSlot.Forelegs, 2)]
+        [TestCase("mo_long_proboscis", PartSlot.Mouth, 1)]
+        [TestCase("mo_pollen_abdomen", PartSlot.Abdomen, 1)]
+        [TestCase("mo_bark_camo", PartSlot.Coloration, 1)]
+        [TestCase("mo_luna_eyespots", PartSlot.Coloration, 2)]
+        [TestCase("ma_swivel_head", PartSlot.Eyes, 1)]
+        [TestCase("ma_gliding_wings", PartSlot.Wings, 1)]
+        [TestCase("ma_raptorial_forelegs", PartSlot.Forelegs, 3)]
+        [TestCase("ma_crushing_mandibles", PartSlot.Mouth, 2)]
+        [TestCase("ma_reed_abdomen", PartSlot.Abdomen, 2)]
+        [TestCase("ma_lichen_shell", PartSlot.Coloration, 1)]
+        public void SpecialParts_MatchTheDesignTables(string id, PartSlot slot, int complexity)
         {
             CatalogPart part = PartCatalog.Get(id);
 
             Assert.IsNotNull(part, id);
             Assert.IsFalse(part.IsDefault);
             Assert.AreEqual(slot, part.Slot);
-            Assert.AreEqual(level, part.UnlockLevel);
             Assert.AreEqual(complexity, part.Complexity);
         }
 
@@ -146,21 +143,6 @@ namespace DragonflyHunter.Tests.EditMode
             CollectionAssert.Contains(parts, PartCatalog.Get("df_blue_sheen"));
             CollectionAssert.Contains(parts, PartCatalog.Get("mo_luna_eyespots"));
             foreach (CatalogPart part in parts) Assert.AreEqual(PartSlot.Coloration, part.Slot);
-        }
-
-        [Test]
-        public void LevelCurve_IsTheDesignCurve()
-        {
-            Assert.AreEqual(0, PartsEvolutionRules.XpToReach(1));
-            Assert.AreEqual(60, PartsEvolutionRules.XpToReach(2));
-            Assert.AreEqual(160, PartsEvolutionRules.XpToReach(3));
-            Assert.AreEqual(320, PartsEvolutionRules.XpToReach(4));
-            Assert.AreEqual(540, PartsEvolutionRules.XpToReach(5));
-            Assert.AreEqual(1, PartsEvolutionRules.LevelForXp(-5));
-            Assert.AreEqual(1, PartsEvolutionRules.LevelForXp(59));
-            Assert.AreEqual(2, PartsEvolutionRules.LevelForXp(60));
-            Assert.AreEqual(4, PartsEvolutionRules.LevelForXp(539));
-            Assert.AreEqual(5, PartsEvolutionRules.LevelForXp(int.MaxValue));
         }
     }
 }

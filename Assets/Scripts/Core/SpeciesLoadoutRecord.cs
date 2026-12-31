@@ -4,8 +4,8 @@ using System.Collections.Generic;
 namespace DragonflyHunter.Core
 {
     /// <summary>
-    /// The parts a lineage last equipped on one species. Ids are re-checked on load, so a removed or retuned part
-    /// falls back to the species default instead of breaking the save.
+    /// The parts a lineage last equipped on one species, from before every bug had its species' defaults. Kept only so those
+    /// saves load whole.
     /// </summary>
     [Serializable]
     public class SpeciesLoadoutRecord

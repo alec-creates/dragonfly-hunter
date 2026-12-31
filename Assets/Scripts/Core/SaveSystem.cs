@@ -56,8 +56,8 @@ namespace DragonflyHunter.Core
         /// </summary>
         public int LineageId;
         /// <summary>
-        /// Last chosen parts build per species (save version 3), one part id per slot. Older saves load this empty, which
-        /// means default parts; ids that no longer resolve fall back to the slot's default.
+        /// Last chosen parts per species, from saves made while players picked parts (save version 3). Nothing reads it now; it
+        /// stays so those files load whole.
         /// </summary>
         public List<SpeciesLoadoutRecord> PartLoadouts = new List<SpeciesLoadoutRecord>();
 
@@ -114,7 +114,7 @@ namespace DragonflyHunter.Core
         public const int CurrentVersion = 3;
 
         /// <summary>
-        /// Oldest version whose lineage still loads. Version 3 only added parts evolution to the account, which
+        /// Oldest version whose lineage still loads. Version 3 only added part records to the account, which
         /// <see cref="AccountProgressionData.Normalize"/> fills with defaults, so a version 2 lineage carries on.
         /// </summary>
         public const int OldestKeptLineageVersion = 2;
@@ -197,7 +197,7 @@ namespace DragonflyHunter.Core
             if (found < CurrentVersion)
             {
                 data.Version = CurrentVersion;
-                return new SaveLoadResult(data, SaveLoadStatus.Upgraded, found, "Kept the lineage; parts evolution starts at level 1 with default parts.");
+                return new SaveLoadResult(data, SaveLoadStatus.Upgraded, found, "Kept the lineage.");
             }
             return new SaveLoadResult(data, SaveLoadStatus.Loaded, found, "");
         }

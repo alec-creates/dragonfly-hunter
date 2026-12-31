@@ -18,7 +18,7 @@ namespace DragonflyHunter.Core
         public int SecondsAlive;
         public int Hunts;
         public string Cause = "";
-        /// <summary>One line of parts evolution, such as "Moth Lv 2: Night Vision Eyes unlocked". Empty on old saves.</summary>
+        /// <summary>From saves made while finished lives unlocked parts. Nothing writes or shows it now; it stays so those files load whole.</summary>
         public string Progress = "";
         /// <summary>
         /// This and the next three are from saves made while a run could end by extracting. Nothing writes or shows them

@@ -5,8 +5,8 @@ namespace DragonflyHunter.Core
 {
     /// <summary>
     /// The arena's fixed builds per species, for <see cref="ArenaBuildMode.Presets"/>: Speed, Stealth and Brawler, as the
-    /// design doc names them. Every preset is a legal marsh build (within the complexity budget and the foreign-part cap),
-    /// which the EditMode tests check, so a preset is never stronger than something a player could earn. The part
+    /// design doc names them. Every preset is a legal build (within the complexity budget and the foreign-part cap),
+    /// which the EditMode tests check, so a preset is never stronger than a free build. The part
     /// choices are a first pass for playtesting.
     /// </summary>
     public static class ArenaPresets
@@ -52,7 +52,7 @@ namespace DragonflyHunter.Core
         }
 
         /// <summary>
-        /// The preset's build, resolved with the marsh rules as if every part were unlocked. A preset that does not fit
+        /// The preset's build, resolved with the budget rules. A preset that does not fit
         /// the rules shows up as issues on the result (the tests keep every preset free of them).
         /// </summary>
         public static PartBuildResult Resolve(SpeciesId species, ArenaPreset preset) =>

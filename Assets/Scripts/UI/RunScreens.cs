@@ -94,14 +94,13 @@ namespace DragonflyHunter.UI
             bool died = recap.LineageEnded;
             bool hasCause = died && !string.IsNullOrEmpty(recap.Cause);
             bool hasLife = !string.IsNullOrEmpty(recap.Species);
-            bool hasProgress = !string.IsNullOrEmpty(recap.Progress);
             float row = UiTheme.S(34f);
             int rows = 2 + (hasLife ? 4 : 0) + (recap.TerritoryHeld ? 1 : 0) + (hasCause ? 1 : 0);
 
             float pad = UiTheme.S(40f);
             float buttonHeight = UiTheme.S(50f);
             float width = Mathf.Min(UiTheme.S(520f), Screen.width - UiTheme.S(80f));
-            float height = pad * 2f + UiTheme.S(22f + 44f + 28f) + rows * row + (hasProgress ? UiTheme.S(30f) : 0f) + UiTheme.S(24f) + buttonHeight;
+            float height = pad * 2f + UiTheme.S(22f + 44f + 28f) + rows * row + UiTheme.S(24f) + buttonHeight;
             var card = new Rect((Screen.width - width) * 0.5f, (Screen.height - height) * 0.5f, width, height);
 
             Color old = GUI.color;
@@ -130,7 +129,6 @@ namespace DragonflyHunter.UI
             RecapRow(x, ref y, w, row, "Hunts", recap.Hunts.ToString(), UiTheme.Text);
             RecapRow(x, ref y, w, row, "Time survived", Clock(recap.SecondsAlive), UiTheme.Text);
             if (hasCause) RecapRow(x, ref y, w, row, "Cause of death", recap.Cause, UiTheme.Danger);
-            if (hasProgress) DrawProgressLine(recap, x, y, w);
 
             bool proceed = RecapButton(new Rect(x, card.yMax - pad - buttonHeight, w, buttonHeight), died ? "Hatch New Life" : "Continue");
             GUI.color = old;
@@ -142,12 +140,6 @@ namespace DragonflyHunter.UI
             UiTheme.Label(new Rect(x, y, width, height), name, UiTheme.Body, UiTheme.Muted);
             UiTheme.Label(new Rect(x, y, width, height), value, UiTheme.BodyRight, color);
             y += height;
-        }
-
-        private static void DrawProgressLine(LifeRecap recap, float x, float y, float width)
-        {
-            bool unlocked = recap.Progress.EndsWith(" unlocked");
-            UiTheme.Label(new Rect(x, y, width, UiTheme.S(24f)), recap.Progress, UiTheme.Muted16, unlocked ? UiTheme.Accent : UiTheme.Muted);
         }
 
         private static string Clock(int seconds) => $"{seconds / 60}:{seconds % 60:00}";

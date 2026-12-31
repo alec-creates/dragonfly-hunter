@@ -2,7 +2,7 @@ using System;
 
 namespace DragonflyHunter.Core
 {
-    /// <summary>Saved parts-evolution XP for one species. Missing records mean 0 XP, level 1.</summary>
+    /// <summary>Parts XP one species earned in an older version. Kept only so those saves load whole.</summary>
     [Serializable]
     public class SpeciesEvolutionRecord
     {

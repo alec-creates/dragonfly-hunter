@@ -2,7 +2,7 @@ namespace DragonflyHunter.Core
 {
     /// <summary>
     /// How players get their parts in an arena match, chosen by the host in the lobby (the "Arena option" table in
-    /// docs/design/parts-evolution.md). Every mode ignores the account's unlocks, so nobody's progression is on the line.
+    /// docs/design/parts-evolution.md).
     /// </summary>
     public enum ArenaBuildMode
     {
@@ -11,7 +11,7 @@ namespace DragonflyHunter.Core
         /// <summary>Pick one of a few fixed builds per species (<see cref="ArenaPresets"/>) in the lobby. No draft.</summary>
         Presets = 1,
         /// <summary>
-        /// Build freely in the lobby from every part, under the marsh rules (complexity budget, foreign-part cap). No draft.
+        /// Build freely in the lobby from every part, under the budget rules (complexity budget, foreign-part cap). No draft.
         /// </summary>
         Normalized = 2,
     }

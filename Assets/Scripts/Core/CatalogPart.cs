@@ -8,7 +8,7 @@ namespace DragonflyHunter.Core
     /// </summary>
     public class CatalogPart
     {
-        /// <summary>Save key. Never rename an id that has shipped; saves keep it in unlock and loadout lists.</summary>
+        /// <summary>Never rename an id that has shipped: builds are replicated by it.</summary>
         public string Id;
         public string Name;
         /// <summary>Art id: the colours the part shows on the Arena's pick cards.</summary>
@@ -16,12 +16,10 @@ namespace DragonflyHunter.Core
         /// <summary>What the part looks like, from the design doc, for the slot screen.</summary>
         public string Look;
         public PartSlot Slot;
-        /// <summary>The species that evolves this part. On any other species it counts as a foreign part.</summary>
+        /// <summary>The species this part belongs to. On any other species it counts as a foreign part.</summary>
         public SpeciesId SourceSpecies;
         /// <summary>True for the part a species wears in this slot when nothing else is chosen.</summary>
         public bool IsDefault;
-        /// <summary><see cref="SourceSpecies"/> evolution level that adds this part to the account. Defaults are level 1.</summary>
-        public int UnlockLevel = 1;
         /// <summary>Cost toward <see cref="PartsEvolutionRules.ComplexityBudget"/> on its own species. Defaults cost 0.</summary>
         public int Complexity;
         /// <summary>Heavy parts cost <see cref="PartsEvolutionRules.HeavyPartExtraComplexity"/> more on a smaller body.</summary>

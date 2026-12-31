@@ -9,7 +9,7 @@ namespace DragonflyHunter.UI
     /// The first scene: a softly blurred, darkened view of the marsh with a left-aligned menu. Play runs Quick Play and
     /// Browse Marshes opens the marsh browser; both load the marsh and hand the request to its online panel
     /// (<see cref="MarshLaunch"/>), which runs it once sign-in finishes. Either way the run opens on Species Select and
-    /// its loadout page (<see cref="GameSession.PlayFromMenu"/>), with the last pick focused.
+    /// its hatch page (<see cref="GameSession.PlayFromMenu"/>), with the last pick focused.
     /// Settings and Controls open in place.
     /// Which page is up is <see cref="ScreenFlow"/>'s call (owned by <see cref="GameSession"/>), not this component's.
     /// The build label sits in the bottom-right corner.
