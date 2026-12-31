@@ -140,7 +140,7 @@ namespace DragonflyHunter.Tests.EditMode
         [Test]
         public void EscapeBalanceAcrossMashDashAndDust()
         {
-            // Mash: possible inside a 1 s raptorial hold at 8 presses a second, not inside the default 0.5 s hold.
+            // Mash: possible inside a 1 s raptorial hold at 8 presses a second, and inside the default 0.5 s hold, which takes half as many.
             MantisGrab raptorial = Holding(Build(SpeciesId.PrayingMantis, Raptorial));
             for (int i = 0; i < 8 && raptorial.IsHolding; i++)
             {
@@ -155,7 +155,7 @@ namespace DragonflyHunter.Tests.EditMode
                 grasping.RegisterMash();
                 grasping.Tick(0.125f);
             }
-            Assert.AreEqual(MantisGrabRelease.Expired, grasping.LastRelease);
+            Assert.AreEqual(MantisGrabRelease.MashEscape, grasping.LastRelease);
 
             MantisGrab dashed = Holding(DefaultMantis);
             dashed.RegisterDash();

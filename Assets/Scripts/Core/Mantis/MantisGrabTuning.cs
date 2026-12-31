@@ -15,6 +15,12 @@ namespace DragonflyHunter.Core
             slowMissRecoveryScale: 2f, releaseRecoverySeconds: 0.75f, mashProgressPerPress: 0.125f,
             mashMinIntervalSeconds: 0.1f, dashEscapeProgress: 1f, regrabImmunitySeconds: 1.5f);
 
+        /// <summary>
+        /// The shortest wind-up an ambush may have: about a person's reaction time, so the victim can always read the
+        /// rear-up and dash. A latch on a perched dragonfly kills outright, which makes this its only way out.
+        /// </summary>
+        public const float MinTelegraphSeconds = 0.25f;
+
         /// <summary>Metres, before the forelegs' reach scale.</summary>
         public readonly float GrabRange;
         /// <summary>A target may be this much larger than the attacker (0.1 is 10%) and still be grabbed.</summary>
@@ -22,6 +28,9 @@ namespace DragonflyHunter.Core
         public readonly float WindUpSeconds;
         /// <summary>Wind-up multiplier when the mantis started fully camouflaged: the ambush payoff.</summary>
         public readonly float AmbushWindUpScale;
+        /// <summary>The ambush wind-up in seconds: scaled, but never under <see cref="MinTelegraphSeconds"/> (or a shorter plain wind-up).</summary>
+        public float AmbushWindUpSeconds =>
+            System.Math.Max(WindUpSeconds * AmbushWindUpScale, System.Math.Min(WindUpSeconds, MinTelegraphSeconds));
         /// <summary>Share of the stage bite damage dealt the moment the grab connects.</summary>
         public readonly float LatchDamageFraction;
         /// <summary>Share of the stage bite damage dealt for each second of hold.</summary>
@@ -31,7 +40,10 @@ namespace DragonflyHunter.Core
         public readonly float SlowMissRecoveryScale;
         /// <summary>Cooldown after any release.</summary>
         public readonly float ReleaseRecoverySeconds;
-        /// <summary>Escape progress (0 to 1) a counted mash press adds. 0.125 means eight clean presses.</summary>
+        /// <summary>
+        /// Escape progress (0 to 1) a counted mash press adds against a 1 s hold: 0.125 means eight clean presses. A shorter
+        /// hold needs proportionally fewer (<see cref="MashProgressFor"/>).
+        /// </summary>
         public readonly float MashProgressPerPress;
         /// <summary>Presses closer together than this are not counted, so a macro or packet spam cannot escape instantly.</summary>
         public readonly float MashMinIntervalSeconds;
@@ -62,5 +74,12 @@ namespace DragonflyHunter.Core
             DashEscapeProgress = MantisMath.AtLeast(dashEscapeProgress, 0f);
             RegrabImmunitySeconds = MantisMath.AtLeast(regrabImmunitySeconds, 0f);
         }
+
+        /// <summary>
+        /// Escape progress per counted press against a hold of <paramref name="holdSeconds"/>. Shorter holds take fewer
+        /// presses, so the "mash to break free" prompt is true for every pair of forelegs; longer ones never take more.
+        /// </summary>
+        public float MashProgressFor(float holdSeconds) =>
+            holdSeconds > 0f && holdSeconds < 1f ? MashProgressPerPress / holdSeconds : MashProgressPerPress;
     }
 }

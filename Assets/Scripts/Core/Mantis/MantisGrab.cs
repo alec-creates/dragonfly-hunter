@@ -24,6 +24,8 @@ namespace DragonflyHunter.Core
     public sealed class MantisGrab
     {
         private const int NoVictim = -1;
+        // Presses that add up to a whole escape can sum a hair short of 1 as floats.
+        private const float Escaped = 1f - 1e-4f;
         private static readonly MantisGrabTick Idle = new MantisGrabTick(0f, NoVictim, false, false, MantisGrabRelease.None);
 
         private readonly MantisGrabTuning tuning;
@@ -93,7 +95,7 @@ namespace DragonflyHunter.Core
         {
             if (!CanStart) return false;
             Phase = MantisGrabPhase.WindUp;
-            timer = ambushReady ? tuning.WindUpSeconds * tuning.AmbushWindUpScale : tuning.WindUpSeconds;
+            timer = ambushReady ? tuning.AmbushWindUpSeconds : tuning.WindUpSeconds;
             return true;
         }
 
@@ -191,8 +193,8 @@ namespace DragonflyHunter.Core
         {
             if (!IsHolding || mashLockout > 0f) return false;
             mashLockout = tuning.MashMinIntervalSeconds;
-            EscapeProgress += tuning.MashProgressPerPress;
-            if (EscapeProgress >= 1f) Release(MantisGrabRelease.MashEscape);
+            EscapeProgress += tuning.MashProgressFor(holdSeconds);
+            if (EscapeProgress >= Escaped) Release(MantisGrabRelease.MashEscape);
             return true;
         }
 

@@ -36,11 +36,30 @@ namespace DragonflyHunter.Tests.EditMode
         }
 
         [Test]
-        public void MashingCannotEscapeTheDefaultHalfSecondHoldWithoutADash()
+        public void AShorterHoldTakesFewerPressesButStillNeedsQuickOnes()
         {
             MantisGrab grab = Holding(DefaultMantis);
-            MashAtHumanRate(grab);
-            Assert.AreEqual(MantisGrabRelease.Expired, grab.LastRelease);
+            Assert.AreEqual(4, MashAtHumanRate(grab), "Half the hold, half the presses.");
+            Assert.AreEqual(MantisGrabRelease.MashEscape, grab.LastRelease);
+
+            MantisGrab slow = Holding(DefaultMantis);
+            for (int i = 0; i < 10 && slow.IsHolding; i++)
+            {
+                slow.RegisterMash();
+                slow.Tick(0.2f);
+            }
+            Assert.AreEqual(MantisGrabRelease.Expired, slow.LastRelease, "Five presses a second is too slow.");
+        }
+
+        [Test]
+        public void MashProgressScalesWithTheHoldAndNeverDropsBelowTheTuning()
+        {
+            float press = Tuning.Grab.MashProgressPerPress;
+            Assert.AreEqual(press * 2f, Tuning.Grab.MashProgressFor(0.5f), 1e-5f);
+            Assert.AreEqual(press, Tuning.Grab.MashProgressFor(1f), 1e-5f);
+            Assert.AreEqual(press, Tuning.Grab.MashProgressFor(3f), 1e-5f);
+            Assert.AreEqual(press, Tuning.Grab.MashProgressFor(0f), 1e-5f);
+            Assert.AreEqual(press, Tuning.Grab.MashProgressFor(float.NaN), 1e-5f);
         }
 
         [Test]
