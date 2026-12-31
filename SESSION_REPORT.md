@@ -21,7 +21,7 @@ Dragonfly Hunter is now a focused insect survival game built around the dragonfl
 | After the cut | 1000 of 1000 | same |
 | After the main pass | 1144 of 1144 | same |
 
-From 31 December the pass uses lean testing, as Alec asked: only the tests for changed code while working, the `Smoke` category (37 tests, a few seconds) before each merge, and the full suite once at the end. The rule is in `AGENTS.md` section 9.
+From 31 December the pass uses lean testing, as Alec asked: only the tests for changed code while working, the `Smoke` category (38 tests, a few seconds) before each merge, and the full suite once at the end. The rule is in `AGENTS.md` section 9.
 
 Every pass was reviewed separately before it landed, and review findings were fixed first.
 
@@ -51,9 +51,20 @@ Every pass was reviewed separately before it landed, and review findings were fi
 
 **Scenes and prefabs.** No scene changed. `NpcDragonfly`, `NpcMantis` and `NpcMoth` each lost one component whose script was cut (`NpcPartLooks`).
 
-**Wild mantises.** They now rear up for 0.35 s before they strike, and a dash slips it. They leave a dragonfly alone for 0.6 s after it lands, and they keep their cover while creeping.
+**Wild mantises.** They now rear up for 0.35 s before they strike, and a dash slips it. They leave a dragonfly alone for 0.6 s after it lands, and they keep their cover while creeping. They now creep close enough to strike a resting bug; before, they stopped 1 m too far away and never struck.
 
-**Online.** Other players now see your real size and morph, also when they join late. `NetworkBuild.ProtocolRevision` is new and now 3. It keeps older builds out of a marsh they would misread. When two players reach the same fly together, only the first one the host hears from is fed; the other sees "Missed".
+**Online.** Other players now see your real size and morph, also when they join late. `NetworkBuild.ProtocolRevision` is new and now 4. It keeps older builds out of a marsh they would misread. When two players reach the same fly together, only the first one the host hears from is fed; the other sees "Missed". The host also checks that the catcher is alive and near the fly. A mantis cannot grab a bug that another mantis holds.
+
+**Found by the final review of the whole branch.** These were problems between the parts, and all are fixed:
+- A dragonfly was told to lay eggs after 3 flies, which ended the life with no reward. Eggs now need an Apex Elder.
+- Nothing could kill a mantis offline. Birds now hunt a player's mantis in the open. It is safe when it keeps still or hides.
+- Birds could not reach lily pads. They can now.
+- Every catch after the third flashed red and made birds angrier for the rest of the life. Both are gone.
+- An offline mantis could not pause, and its time of day jumped at each molt.
+- The Controls page ran over its Back button and missed keys. It is now grouped by species.
+- Leave Marsh asks before it throws away a life.
+
+**Saves.** A save file that is locked, broken or from a newer version is never overwritten without a copy. The main menu says so when a session cannot be saved.
 
 **Dead code.** The part shop, mutation offers, account power tree, species unlock costs and life perks are gone. Old saves still load. A save that owned a power-tree upgrade banks slightly fewer Eco-Points, which buy nothing.
 
@@ -63,8 +74,9 @@ Every pass was reviewed separately before it landed, and review findings were fi
 | --- | --- |
 | `MarshRunClock.ExtractionRunEnabled` (timed run) | off |
 | `HatchQuirk.Enabled` (random stat quirk) | off |
+| `BirdMantisRules.Enabled` (birds hunt player mantises) | on |
 
-Both reset to off at each Play.
+All reset to these at each Play.
 
 ## Test files
 
@@ -90,15 +102,17 @@ Both reset to off at each Play.
 | NpcAiFixtures | Helper gained an attacker speed |
 | SpeciesSelect | Unlock checks removed with the unlock system |
 | MantisHudText, SnapFlight | New arguments; same rules |
-| 24 classes | 37 tests tagged `Smoke`; nothing else changed |
+| BirdPreyChoice | Birds do hunt mantises now, so that check is gone |
+| NpcAiTransition | Case added: a wild mantis reaches resting prey |
+| 24 classes | 37 existing tests tagged `Smoke`; nothing else changed |
 
-**Added:** CatchSweep, DodgeReflex, EncounterDensity, GrowthPacing, HitFeel, InterceptDash, InterceptLock, LifeEndRules, MantisStalk, MarshDayLoop, NetworkBuild, NpcMantisStrike, NpcRoam, PerchAlarmDirection, PreyRefill, PreySupply, PreyTier, RareCatchBonus, SharedLook, SharedStageWait, SnapFlight, SpeciesSelect, StaminaReadout.
+**Added:** BirdDiveRules, BirdMantisRules, CatchSweep, DodgeReflex, EggLayingRules, EncounterDensity, GrowthPacing, HitFeel, InterceptDash, InterceptLock, LifeEndRules, MantisStalk, MarshDayLoop, NetworkBuild, NpcMantisStrike, NpcRoam, PerchAlarmDirection, PreyRefill, PreySupply, PreyTier, RareCatchBonus, SaveSystemFile, SharedLook, SharedStageWait, SnapFlight, SpeciesSelect, StaminaReadout.
 
 ## Open questions for Alec
 
-1. **Mantis endings.** A mantis can finish a life only by holding the territory. Should it also lay eggs?
+1. **Mantis endings.** Holding the territory adds to a mantis's bloodline, but its life goes on until it dies. Should it lay eggs too, or be able to end the life there?
 2. **Mashing out of a grab.** The default 0.5 s hold cannot be mashed out of. I kept that. The alternative scales the presses with the hold, so 4 quick presses would escape it. Which do you want?
-3. **Territory.** Are 60 s of defense and 10 s trips right?
+3. **Territory.** Are 60 s of defense and 10 s trips right? The circle usually holds no flies, so a dragonfly has to leave about twice to eat.
 4. **Eco-Points.** Should they return for something, or be removed from saves later?
 5. **Arena.** It still offers the moth, and its bugs no longer show the parts they picked (stats are unchanged). Keep it that way?
 6. **Pacing.** The growth times assume an average dragonfly makes 6 catches a minute, 2 of them strikes, and one kill every 2 minutes. An average mantis makes one kill a minute. Do real players match that?
@@ -126,8 +140,8 @@ Both reset to off at each Play.
 - Holding the center circle as a dragonfly: is there enough food in reach of a 10 s trip?
 - Does the recap's 0.6 s guard feel slow?
 - A host and a client on two machines.
-
-Step-by-step lists for single player and for host and client are in [playtest-checklist.md](docs/playtest/playtest-checklist.md).
+- Is a bird hunting a mantis fair, at night above all? By day you have about a second to freeze; at night, half of that.
+- Are perches now too dangerous?
 
 ## Known gaps
 
@@ -135,8 +149,61 @@ Step-by-step lists for single player and for host and client are in [playtest-ch
 - On a connection slower than about half a second, another player can still appear small and green for a moment.
 - A mantis stands about 0.1 m above some small logs.
 - Bloodline shimmer and scars show only to the player who has them.
-- The host trusts a client that says it is close to a fly. A cheater could use that.
+- A mantis that starts a grab just as a bird calls cannot let go, and can only pounce away afterwards.
 
 ## Next
 
-The backlog is in progress. This section and the totals above are updated as items land.
+The backlog is done. Next is a playtest with the two lists below, then your answers to the open questions.
+
+## Play-mode checklist: single player
+
+Open `MarshRun`, press Play, and stay offline. About 20 minutes.
+
+**Dragonfly**
+- [ ] Hatch with a morph. The nymph and the adult both wear it.
+- [ ] Molt within about a minute, then catch an easy fly with a strike. The launch, the catch and the sound feel like one hit.
+- [ ] Miss on purpose. You can tell why: too early, too far, or no stamina.
+- [ ] Empty the stamina bar, then rest on a perch. It fills fast, and the edge arrows point at real danger.
+- [ ] Land near a wild mantis and stay. It rears up, then takes you, and the recap says "Snatched off your perch by a praying mantis".
+- [ ] Do it again and dash when it rears up. You get away.
+- [ ] Land right in front of a mantis that is already rearing up. You are bitten, not killed outright by the snatch.
+- [ ] Reach Prime and Apex Elder. You are visibly bigger each time.
+- [ ] Rest on a lily pad and on a log until a bird comes. You have time to leave, and the bird does not enter the ground or water.
+- [ ] Before Apex Elder, nothing on screen asks you to lay eggs. As an Apex Elder, lay them. The recap opens once, and the next life starts clean.
+- [ ] In another life, claim and defend the territory. Your bloodline grows, and you play on.
+
+**Mantis**
+- [ ] Stalk in the reeds. Cover holds while you stalk, and drops when you walk.
+- [ ] Pounce and grab a moth, then a dragonfly on a perch.
+- [ ] Stand and stalk on a steep pond bank. You do not slide or hop.
+- [ ] Walk in the open until a bird calls. Freeze or reach reeds and it loses you. Keep walking and it takes you.
+- [ ] Press Esc. The marsh stops. Go on playing through a molt: the time of day and the weather do not jump.
+
+**Ends of a life**
+- [ ] Die, press R, and hatch. Nothing from the last life is left on screen.
+- [ ] Abandon a life from the pause menu. The recap opens once.
+- [ ] Press Leave Marsh while alive. It asks first.
+- [ ] Quit at the recap, start again, and press Continue. The next generation hatches.
+
+## Play-mode checklist: host and client
+
+Use two built players on two PCs, or **Window > Multiplayer > Multiplayer Play Mode**. Host in one, join in the other. Swap roles and repeat the first four.
+
+- [ ] The client molts while wearing a morph. The host never sees a small or default-coloured body first.
+- [ ] The client grows a stage. The host sees it get bigger.
+- [ ] A client who is an Apex Elder disconnects and rejoins the same life. It appears at full size at once.
+- [ ] Join late, with a grown player already in the marsh. Its size and colours are right from the start.
+- [ ] A mantis player winds up near a dragonfly player. The dragonfly sees and hears it, and a dash slips it, in both directions.
+- [ ] Two mantis players grab the same dragonfly. The second one misses.
+- [ ] A mantis player on the client is hunted by a bird. It gets the warning in time to hide.
+- [ ] A mantis player grabs the other player. The GRABBED card offers mashing only when mashing can work.
+- [ ] An orchid mantis and a green mantis in the same fern look equally dim.
+- [ ] As the client, catch flies slowly, then with strikes. Food and growth rise once per fly, with no delay you notice. **Do this one first.**
+- [ ] Both players go for the same fly, several times. Only one is fed, and the other sees "Missed".
+- [ ] Kill, die and respawn on both machines. No frozen bodies, no leftover text.
+- [ ] Each player kills a bug. The killer gets one gold flash; the victim gets none of it.
+- [ ] Both see the same time of day and the same weather.
+- [ ] Two Apex Elders contest the territory. Only one holds the crown, and both screens agree.
+- [ ] Play one Arena round. Every bug is visible from the first frame.
+- [ ] Open the pause menu while online. The marsh keeps running.
+- [ ] The host leaves. The client is told, and can play on alone.

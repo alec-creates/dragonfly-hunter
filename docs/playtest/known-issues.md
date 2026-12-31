@@ -14,7 +14,7 @@ If your own connection drops and the host is still there, **Rejoin last marsh** 
 
 Moths are prey, not a playable species. Older builds had it the other way round.
 
-A mantis finishes a life by defending the territory in the middle of the marsh. It cannot lay eggs yet; only a dragonfly can.
+A mantis finishes a life by defending the territory in the middle of the marsh. It cannot lay eggs yet; only a dragonfly can, and only as an Apex Elder.
 
 Wild mantises often wait beside perches and in the reeds. One that has charged an ambush can kill a dragonfly outright. Look before you land.
 
@@ -34,13 +34,13 @@ They are still counted in your save, but nothing costs them and the marsh does n
 
 ## Fights start after you emerge
 
-Your nymph stage is on your machine. Other players cannot see them, bite them, or be bitten by them. You show up in the shared marsh as an adult, after you molt.
+Other players can see your juvenile, but they cannot bite it or be bitten by it. You join the shared marsh as an adult, after you molt.
 
 The adult bite is left click or F.
 
 ## A few smaller ones you will see
 
-- **Birds chase dragonflies.** They leave moths alone.
+- **Birds hunt dragonflies, wild moths and mantises in the open.** A mantis that keeps still or hides is safe.
 - **The time of day jumps** when you start or leave an online marsh, because the host's clock takes over.
 - **Pouncing backward.** A mantis holding S while it pounces goes backward.
 - **The version is not on screen.** It is `label` and `playerVersion` in `dragonfly-hunter_Data\StreamingAssets\build-info.json`. Two different numbers never meet. A development build (`-dev`) never meets a release build.

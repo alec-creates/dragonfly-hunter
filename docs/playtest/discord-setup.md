@@ -31,7 +31,7 @@ Current build: <playerVersion> (<label from build-info.json>)
 Old builds cannot see this marsh. If join fails with a version message, download again.
 
 The host is the session. When they leave, the marsh ends for everyone.
-You grow up in private. Friends see you once you are an adult.
+Friends can see you grow up, but nobody can hurt you or be hurt by you until you molt.
 ```
 
 Replace the version line on every upload.
@@ -46,7 +46,7 @@ In game, wait until the top-right panel says you are signed in.
 Host private, send the join code here, or use Quick Play for a public marsh.
 Hold V to talk once you are in. Headphones if you are in the same room.
 
-You only show up for other people after you molt.
+Fights between players start after you molt.
 Dragonfly: hold right click to focus, let go to strike. Hold Shift to flee.
 Mantis: Ctrl to stalk, Space to pounce, right click to grab.
 ```

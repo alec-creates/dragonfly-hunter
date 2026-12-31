@@ -59,8 +59,9 @@ The same list is in the game under **Controls**.
 
 ### Known issues
 
-- Other players only see you once you are an adult.
+- Fights between players start once both are adults.
 - A mantis cannot lay eggs yet. It finishes a life by holding the territory.
+- Wild creatures do not notice you until you molt, except the fish in the pond.
 - Placeholder art everywhere. Saves stay on your PC.
 
 ### Requirements

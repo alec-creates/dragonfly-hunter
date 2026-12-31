@@ -30,7 +30,7 @@ The repo holds `Assets/` and Git config only. Unity makes `ProjectSettings/` and
 
 A whole life happens in one live scene, `MarshRun`. Nothing loads between stages, so an online marsh carries on through molts, deaths and hatches. Open `MarshRun` and press Play.
 
-1. **Hatch.** Pick Dragonfly or Praying Mantis, then a colour morph and one Instinct, and press Hatch. Morphs are unlocked by your bloodline and are only for looks.
+1. **Hatch.** Pick Dragonfly or Praying Mantis, then a colour morph, and press Hatch. Morphs are unlocked by your bloodline and are only for looks. Your first morph also opens one Instinct, a small bonus for dragonflies.
 2. **Juvenile (about 40 seconds).** A dragonfly nymph hunts in the sunken pond and hides from the fish; a mantis nymph hunts in the reeds. Fill the growth bar, then molt with **E** (or **Y**).
 3. **Adult.** You grow by living, eating and winning fights: Young Adult, Prime, then Apex Elder. Each stage is visibly bigger.
 4. **Apex Elder.** Claim the territory in the middle of the marsh and defend it for a minute, or, as a dragonfly, lay eggs at the better pond. Either one adds to your bloodline.
@@ -46,7 +46,7 @@ Food is always running out. Easy flies hold a straight line; moths and the horse
 
 ### Praying Mantis
 
-You hunt from the ground and win by not being seen. Keep still, or stalk with **Ctrl** / **C** (**LB**), to build camouflage; reeds help. Pounce with **Space**, grab with right click or **Q**. A dragonfly grabbed off its perch from an ambush dies at once. Your wind-up can be seen and heard, and a quick dash slips it.
+You hunt from the ground and win by not being seen. Keep still, or stalk with **Ctrl** / **C** (**LB**), to build camouflage; reeds help. Pounce with **Space**, grab with right click or **Q**. A dragonfly grabbed off its perch from an ambush dies at once. Your wind-up can be seen and heard, and a quick dash slips it. Birds hunt a mantis in the open: freeze or reach cover when one calls.
 
 ### Other bugs
 
@@ -61,7 +61,9 @@ The marsh is stocked with NPC dragonflies, moths, mantises and birds, run by the
 | `MarshRunClock.ExtractionRunEnabled` | off | The timed 15-minute marsh run with a one-way nightfall |
 | `HatchQuirk.Enabled` | off | A random stat quirk on each hatch |
 
-Both are static properties set from code, and both reset to off at each Play. Eco-Points are still counted and saved, but they buy nothing and the marsh does not show them. Old saves still load.
+`BirdMantisRules.Enabled` is on. Turn it off to stop birds hunting player mantises.
+
+All three are static properties set from code, and they reset at each Play. Eco-Points are still counted and saved, but they buy nothing and the marsh does not show them. Old saves still load.
 
 ## Quick Test Mode
 
@@ -81,7 +83,7 @@ For fast playtesting, tick **Dragonfly Hunter > Quick Test Mode** in the editor.
 | Molt (grown, in reeds) | E | Y / Triangle |
 | Restart after death | R | Start |
 
-The nymph uses tank controls by default. To switch back to screen-direction controls, select the Nymph and set **Control Scheme** to Camera Relative.
+The nymph moves relative to the camera in both scenes. For tank controls, select the Nymph and change **Control Scheme**.
 
 Catch tadpoles to grow. Hide in the reeds when the fish comes. Fill the growth bar to reach the molt prompt.
 
@@ -117,7 +119,7 @@ Up to 12 players share one marsh over Unity Gaming Services. The host is a playe
 
 No keys live in the repo: the cloud link is in `ProjectSettings/ProjectSettings.asset`, and the services read it at runtime.
 
-**Playing:** open **MarshRun** and use the marsh panel at the top right. **Quick Play** joins an open marsh or hosts one. **Browse** lists public marshes, **Host public / private** starts one (private ones show a join code), and **Join code** joins a friend's. You only meet players on the same game version (`Application.version`) and the same `NetworkBuild.ProtocolRevision`. Raise the revision whenever a network message, RPC, NetworkVariable or networked prefab changes. Every player's life starts as a nymph in their own copy of the pond (other players can't see it yet); once it molts, the adult joins the shared marsh above and everyone sees it.
+**Playing:** open **MarshRun** and use the marsh panel at the top right. **Quick Play** joins an open marsh or hosts one. **Browse** lists public marshes, **Host public / private** starts one (private ones show a join code), and **Join code** joins a friend's. You only meet players on the same game version (`Application.version`) and the same `NetworkBuild.ProtocolRevision`. Raise the revision whenever a network message, RPC, NetworkVariable or networked prefab changes. Each player raises their own juvenile; others can see it but not touch it. After the molt, the adult joins the shared marsh.
 
 **Voice:** each marsh has a 3D voice channel. Voices are full volume within 6 m and gone by 40 m. Hold **V** (gamepad View) to talk, or tick **Open mic**. **Mute other players** silences everyone.
 
@@ -138,7 +140,7 @@ No keys live in the repo: the cloud link is in `ProjectSettings/ProjectSettings.
 
 ## Threat and game feel
 
-Predator pressure, starvation, and hits share `RunState`: `ThreatIntensity` (0 to 1) and the `Feedback` event (`ThreatBeat`: lock, dive, shield, husk burst, jaw strike, catches, reed ambush, clutch heat). `ThreatFeedback` on RunSystems turns that into a red edge, camera rumble, and short punches. Hunting past the egg quota raises the bird's threat floor, so the edge creeps in before the next dive. It drives a URP Volume when one is present (vignette, color, chromatic aberration, and hunger desaturation) and always draws a screen-edge overlay from a texture it builds once, so greybox scenes read before that volume is tuned.
+Predator pressure, starvation, and hits share `RunState`: `ThreatIntensity` (0 to 1) and the `Feedback` event (`ThreatBeat`: lock, dive, shield, husk burst, jaw strike, catches, reed ambush, kill). `ThreatFeedback` on RunSystems turns that into a red edge, camera rumble, and short punches. It drives a URP Volume when one is present (vignette, color, chromatic aberration, and hunger desaturation) and always draws a screen-edge overlay from a texture it builds once, so greybox scenes read before that volume is tuned.
 
 Playing a scene that already has a fish, bird, or hunger bar shows the effect without a rebuild: the presenter adds itself on load. Rebuild so the presenter and the global volume sit in the hierarchy, where you can tune them:
 

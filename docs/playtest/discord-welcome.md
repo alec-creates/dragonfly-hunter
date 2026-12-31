@@ -29,7 +29,7 @@ Mantis: Ctrl stalk · Space pounce · right click grab
 GOOD TO KNOW
 • Play a dragonfly or a praying mantis. Moths are food.
 • Resting on a perch refills stamina. It is also where mantises wait.
-• Other players see you only after you emerge as an adult.
+• Other players can see you grow up, but fights start after you molt.
 • Death ends that life. Hatch again and keep your bloodline.
 
 Found a bug? Post it in #bug-reports with a screenshot and your Player.log.

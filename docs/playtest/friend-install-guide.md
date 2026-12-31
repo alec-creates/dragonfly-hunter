@@ -49,11 +49,11 @@ The same panel is the whole multiplayer menu.
 
 A full marsh says so. A bad code says the code is not valid, or that the marsh is gone. A version mismatch says which version the marsh is on and which one you have. Update, then try again.
 
-Up to 12 players. Your life as a juvenile is private. Friends cannot see you, and you cannot see them, until you emerge as an adult. If someone "isn't in the game," they may still be growing up.
+Up to 12 players. Friends can see you grow up, but you cannot hurt each other until you molt.
 
 ## Pick a bug and play
 
-Pick a species, then a colour and one Instinct, and press **Hatch**. New colours unlock as your bloodline grows, and they are only for looks.
+Pick a species, then a colour, and press **Hatch**. New colours unlock as your bloodline grows, and they are only for looks. Your first new colour also opens an Instinct, a small bonus for dragonflies.
 
 - **Dragonfly.** Grow up in the pond, hide from the fish, and molt in the reeds. Then hunt in the air: hold right click to focus on prey, wait for the gold marker, and let go to strike. Strikes cost stamina. Rest on a perch to get it back, but watch the edge of the screen for danger.
 - **Praying mantis.** Grow up in the reeds, then hunt from the ground. Keep still or stalk with Ctrl to hide, pounce with Space, and grab with right click. Take dragonflies off their perches.
@@ -63,7 +63,7 @@ Growing up takes about 40 seconds. After that you grow by eating, hunting and st
 - Dash with a tap of Shift, and flee by holding it. A quick dash also slips a mantis that is about to grab.
 - Bite with left click, F, or X / Square.
 - For a few seconds after you emerge, nobody can bite, including you.
-- Birds chase dragonflies, and more so at dusk and at night.
+- Birds hunt dragonflies, and mantises in the open, more so at dusk and at night. A mantis is safe when it keeps still or hides.
 - Death ends the life. The recap shows how far you got, then **R** (or Start) hatches the next one.
 
 The full controls are in the game under **Controls**, on the main menu and the pause menu.

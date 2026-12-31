@@ -29,56 +29,11 @@ Multiplayer Play Mode on one computer shares a microphone and a speaker. It does
 
 - [ ] Host on one, join with Quick Play or a join code on the other. Both adults move.
 - [ ] One dragonfly bites the other. Vitality drops on both screens. A fresh emerge shows hatch protection and blocks bites both ways.
-- [ ] Work through [Host and client](#host-and-client) below.
+- [ ] Work through the host-and-client list at the end of [SESSION_REPORT.md](../../SESSION_REPORT.md).
 - [ ] Each PC: **Settings > Privacy & security > Microphone**, Microphone access on, and desktop apps allowed. Hold V and hear the other player. Headphones if the PCs are in one room. Voices are full within 6 metres and gone by 40.
 - [ ] Allow the exe on Private networks if Windows asks. Do not set up port forwarding.
 - [ ] Host closes the marsh. The other PC says "The host closed the marsh." and is back in single-player.
 - [ ] You did this on the folder you are about to push, and you saw the other player and heard them.
-
-## Single player in the Editor
-
-Open `MarshRun`, press Play, and stay offline. About 20 minutes.
-
-**Dragonfly**
-- [ ] Hatch with a morph. The nymph and the adult both wear it.
-- [ ] Molt within about a minute, then catch an easy fly with a strike. The launch, the catch and the sound feel like one hit.
-- [ ] Miss on purpose. You can tell why: too early, too far, or no stamina.
-- [ ] Empty the stamina bar, then rest on a perch. It fills fast, and the edge arrows point at real danger.
-- [ ] Land near a wild mantis and stay. It rears up, then takes you, and you see "Snatched off your perch!".
-- [ ] Do it again and dash when it rears up. You get away.
-- [ ] Land right in front of a mantis that is already rearing up. You are bitten, not killed outright by the snatch.
-- [ ] Reach Prime and Apex Elder. You are visibly bigger each time.
-- [ ] Claim and defend the territory. The recap opens once, and the next life starts clean.
-
-**Mantis**
-- [ ] Stalk in the reeds. Cover holds while you stalk, and drops when you walk.
-- [ ] Pounce and grab a moth, then a dragonfly on a perch.
-- [ ] Stand and stalk on a steep pond bank. You do not slide or hop.
-
-**Ends of a life**
-- [ ] Die, press R, and hatch. Nothing from the last life is left on screen.
-- [ ] Abandon a life from the pause menu. The recap opens once.
-- [ ] Quit at the recap, start again, and press Continue. The next generation hatches.
-
-## Host and client
-
-Use two built players on two PCs, or **Window > Multiplayer > Multiplayer Play Mode**. Host in one, join in the other. Swap roles and repeat the first four.
-
-- [ ] The client molts while wearing a morph. The host never sees a small or default-coloured body first.
-- [ ] The client grows a stage. The host sees it get bigger.
-- [ ] A client who is an Apex Elder disconnects and rejoins the same life. It appears at full size at once.
-- [ ] Join late, with a grown player already in the marsh. Its size and colours are right from the start.
-- [ ] A mantis player winds up near a dragonfly player. The dragonfly sees and hears it, and a dash slips it, in both directions.
-- [ ] A mantis player grabs the other player. The GRABBED card offers mashing only when mashing can work.
-- [ ] An orchid mantis and a green mantis in the same fern look equally dim.
-- [ ] As the client, catch flies slowly, then with strikes. Food and growth rise once per fly, with no delay you notice. **Do this one first.**
-- [ ] Both players go for the same fly, several times. Only one is fed, and the other sees "Missed".
-- [ ] Kill, die and respawn on both machines. No frozen bodies, no leftover text.
-- [ ] Each player kills a bug. The killer gets one gold flash; the victim gets none of it.
-- [ ] Both see the same time of day and the same weather.
-- [ ] Two Apex Elders contest the territory. Only one holds the crown, and both screens agree.
-- [ ] Play one Arena round. Every bug is visible from the first frame.
-- [ ] The host leaves. The client is told, and can play on alone.
 
 ## Session day
 
@@ -98,7 +53,7 @@ Watch for these. They are the failures this build actually produces.
 
 - Sign-in stuck on failed. Services, internet, or a firewall. **Retry sign-in** after the firewall allow.
 - "This marsh runs game version X and you have Y." They have the zip from last time, or a `-dev` build.
-- Someone is "missing" because they are still a nymph. They appear when they emerge.
+- Someone who cannot bite or be bitten. They are still a juvenile.
 - A dragonfly killed in one hit on its perch. That is a mantis ambush, not a bug. Ask whether they saw or heard it coming.
 - A strike that missed. Ask whether they knew why.
 - Voice failed, or they cannot hear you because they are more than 40 metres apart, or Windows blocked the mic.
