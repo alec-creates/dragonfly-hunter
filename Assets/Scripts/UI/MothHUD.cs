@@ -45,7 +45,6 @@ namespace DragonflyHunter.UI
 
             int generation = GameSession.Exists ? GameSession.Instance.Generation : 1;
             GUI.Label(new Rect(20, 16, 400, 30), $"Moth  ·  Generation {generation}", label);
-            GUI.Label(new Rect(20, 44, 400, 30), $"Evolution points: {run.EvolutionPoints}", label);
 
             MothLifeTracker tracker = life.Tracker;
             if (IsLarva) DrawLarva(run);

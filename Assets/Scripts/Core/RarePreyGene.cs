@@ -27,15 +27,15 @@ namespace DragonflyHunter.Core
         /// </summary>
         public int NotifyCaught()
         {
-            if (consumed) return 0;
-            consumed = true;
-
+            bool firstCatch = !consumed;
             RunState run = RunState.Instance;
-            if (run == null || run.IsDead) return 0;
-            run.AddEvolutionPoints(BonusEp);
+            bool alive = run != null && !run.IsDead;
+            int bonus = RareCatchBonus.Claim(ref consumed, alive, BonusEp);
+            if (!firstCatch || !alive) return 0;
+            run.AddEvolutionPoints(bonus);
             run.RaiseFeedback(ThreatBeat.RareCatch);
             if (GameSession.Exists) GameSession.Instance.RaiseRareCaught(SpeciesName);
-            return BonusEp;
+            return bonus;
         }
     }
 }

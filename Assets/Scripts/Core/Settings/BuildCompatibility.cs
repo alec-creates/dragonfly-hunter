@@ -3,8 +3,8 @@ using System;
 namespace DragonflyHunter.Core
 {
     /// <summary>
-    /// Whether two builds can share a marsh, and whether they are the same build.
-    /// <see cref="SharesRelease"/> matches the session filter, which compares the version string.
+    /// Whether two builds are the same release, and whether they are the same build, for bug reports.
+    /// Joining a marsh is decided by <see cref="NetworkBuild"/>, which also compares the network protocol.
     /// <see cref="IsSameBuild"/> also requires both commits and treats a short hash as the same commit
     /// when it is a hexadecimal prefix of at least seven characters.
     /// </summary>
@@ -32,7 +32,7 @@ namespace DragonflyHunter.Core
 
         public bool IsSameBuild => Kind == Result.SameBuild;
 
-        /// <summary>Same edition and version. The commits may differ or be absent. This is the marsh join check.</summary>
+        /// <summary>Same edition and version. The commits may differ or be absent.</summary>
         public bool SharesRelease =>
             Kind == Result.SameBuild
             || Kind == Result.VersionMatchedCommitMissing
