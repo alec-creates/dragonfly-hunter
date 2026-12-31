@@ -23,6 +23,12 @@ namespace DragonflyHunter.Core
     /// </summary>
     public sealed class MantisGrab
     {
+        /// <summary>
+        /// Seconds into a hold before pressing the grab again lets go. A press sooner than this was made at the wind-up,
+        /// before its player could have reacted to the hold.
+        /// </summary>
+        public const float LetGoGuardSeconds = 0.15f;
+
         private const int NoVictim = -1;
         private static readonly MantisGrabTick Idle = new MantisGrabTick(0f, NoVictim, false, false, MantisGrabRelease.None);
 
@@ -38,6 +44,7 @@ namespace DragonflyHunter.Core
         private float damagePerSecond;
         private float victimBudget;
         private float mashLockout;
+        private bool grabRepeated;
         private float immunityRemaining;
         private int immuneVictimId = NoVictim;
 
@@ -93,7 +100,12 @@ namespace DragonflyHunter.Core
         /// </summary>
         public bool TryBegin(bool ambushReady)
         {
-            if (!CanStart) return false;
+            if (!CanStart)
+            {
+                if (IsBusy) grabRepeated = true;
+                return false;
+            }
+            grabRepeated = false;
             Phase = MantisGrabPhase.WindUp;
             timer = ambushReady ? tuning.AmbushWindUpSeconds : tuning.WindUpSeconds;
             return true;
@@ -210,6 +222,29 @@ namespace DragonflyHunter.Core
             return true;
         }
 
+        /// <summary>
+        /// The mantis chose to let go. Ends like a hold that ran out, except that a victim already breaking free gets the
+        /// re-grab immunity of an escape. False when nothing is held.
+        /// </summary>
+        public bool LetGo()
+        {
+            if (!IsHolding) return false;
+            Release(MantisGrabRelease.Expired);
+            return true;
+        }
+
+        /// <summary>
+        /// The grab was pressed again by a player who saw the hold: lets go. Refused within <see cref="LetGoGuardSeconds"/>
+        /// of the hold's start, and for the rest of a hold once a press came too early (in the wind-up or that guard): that
+        /// is someone hammering the button to catch the prey, who must not drop it by the next press.
+        /// </summary>
+        public bool LetGoByGrabPress()
+        {
+            if (!IsHolding) return false;
+            if (holdSeconds - holdRemaining < LetGoGuardSeconds) grabRepeated = true;
+            return !grabRepeated && LetGo();
+        }
+
         /// <summary>A Dust Burst reached the mantis. Breaks the hold at once. False when nothing is held.</summary>
         public bool BreakByDust()
         {
@@ -293,7 +328,8 @@ namespace DragonflyHunter.Core
             LastRelease = reason;
             LastVictimId = VictimId;
             if (reason == MantisGrabRelease.MashEscape || reason == MantisGrabRelease.DashEscape
-                || reason == MantisGrabRelease.DustBurst)
+                || reason == MantisGrabRelease.DustBurst
+                || (reason == MantisGrabRelease.Expired && holdRemaining > 0f && EscapeProgress > 0f))
             {
                 immuneVictimId = VictimId;
                 immunityRemaining = tuning.RegrabImmunitySeconds;

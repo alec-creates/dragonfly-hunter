@@ -1,3 +1,4 @@
+using System;
 using DragonflyHunter.Core;
 using UnityEngine;
 
@@ -75,6 +76,13 @@ namespace DragonflyHunter.Adult
 
         /// <summary>Set by the grab: no walking during a wind-up or a hold.</summary>
         public bool Rooted { get; set; }
+
+        /// <summary>
+        /// Host: asked when a pounce that can leap (<see cref="MantisLocomotion.CanPounce"/>) is pressed while
+        /// <see cref="Rooted"/>. The grab lets go of what it holds and answers true, so the same press pounces away; false
+        /// (a wind-up) leaves the mantis rooted. A pounce still cooling down is never asked about: it keeps the hold.
+        /// </summary>
+        public Func<bool> LetGoToPounce { get; set; }
 
         public MantisLocomotion Locomotion => locomotion ??= new MantisLocomotion(tuning.Move, Build);
         public PartBuild Build => build ??= PartsEvolutionService.DefaultBuild(SpeciesId.PrayingMantis);
@@ -177,7 +185,9 @@ namespace DragonflyHunter.Adult
         public void Drive(in MantisIntent next)
         {
             intent = next;
-            if (next.HopPressed) hopQueued = true;
+            if (!next.HopPressed) return;
+            hopQueued = true;
+            if (Rooted && Locomotion.CanPounce && LetGoToPounce != null && LetGoToPounce()) Rooted = false;
         }
 
         /// <summary>A new life or round: stand at the pose, facing its direction, with the hop ready.</summary>

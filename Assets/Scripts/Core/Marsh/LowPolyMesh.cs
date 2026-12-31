@@ -103,6 +103,15 @@ namespace DragonflyHunter.Core
             return Facet(mesh);
         }
 
+        /// <summary>The narrowest a log's bark gets, as a share of its widest.</summary>
+        private const float LogNarrowest = 0.82f;
+
+        /// <summary>
+        /// The mean radius of a <see cref="Log"/>, for its collider: one round the widest corners stands clear of the bark
+        /// nearly everywhere, and whatever rests on it floats.
+        /// </summary>
+        public const float LogMeanRadius = 0.5f * (LogNarrowest + 1f) * 0.5f;
+
         /// <summary>
         /// A rough log that fits Unity's unit cylinder (radius 0.5, y from -1 to 1): <paramref name="sides"/> uneven
         /// facets round, <paramref name="rings"/> bands along it, each cut end capped with a sunken heartwood ring.
@@ -120,7 +129,7 @@ namespace DragonflyHunter.Core
                 for (int s = 0; s < sides; s++)
                 {
                     float a = twist + Mathf.PI * 2f * (s + (Hash(seed, r * 31 + s, 12) - 0.5f) * 0.35f) / sides;
-                    float radius = 0.5f * Mathf.Lerp(0.82f, 1f, Hash(seed, r * 31 + s, 13));
+                    float radius = 0.5f * Mathf.Lerp(LogNarrowest, 1f, Hash(seed, r * 31 + s, 13));
                     vertices.Add(new Vector3(Mathf.Cos(a) * radius, y, Mathf.Sin(a) * radius));
                 }
             }

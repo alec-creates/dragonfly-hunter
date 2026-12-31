@@ -36,6 +36,8 @@ namespace DragonflyHunter.Core
         public float VerticalVelocity { get; private set; }
         public float AirTime { get; private set; }
         public float HopCooldownRemaining => hopCooldown;
+        /// <summary>A pounce pressed now would leap: on the ground, with the cooldown over.</summary>
+        public bool CanPounce => hopCooldown <= 0f && !IsAirborne;
         public bool CanGlide { get; private set; }
         public float TurnRateDegrees => turnRate;
         public bool IsAirborne => State == MantisMoveState.Hopping || State == MantisMoveState.Falling || State == MantisMoveState.Gliding;

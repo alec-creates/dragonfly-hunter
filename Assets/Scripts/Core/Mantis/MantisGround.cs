@@ -14,6 +14,8 @@ namespace DragonflyHunter.Core
         public const float ProbeLift = 0.2f;
         /// <summary>How far below the feet the floor is looked for, in metres.</summary>
         public const float SearchDepth = 30f;
+        /// <summary>A rest height this close to the floor, in metres, is flat ground: nothing to look closer at.</summary>
+        private const float FlatSlack = 0.001f;
 
         /// <summary>The floor's height: the ground hit when there is one, otherwise <paramref name="fallback"/>.</summary>
         public static float Floor(bool hasGround, float groundY, float fallback) => hasGround ? groundY : fallback;
@@ -51,7 +53,37 @@ namespace DragonflyHunter.Core
             // The abdomen is long enough to lie across something thin that the feet and the back end both miss.
             if (TryHit(feet + forward * (footprint.Back * 0.5f), self, layers, buffer, out RaycastHit middle))
                 rest = Mathf.Max(rest, middle.point.y + footprint.MiddleClearance(middle.normal, new Vector3(forward.z, 0f, -forward.x)));
+            // The clearances take the ground for a flat slope. A log curves away under the body, which then rests lower than
+            // they say: the thinner the log, the further out, and a mantis standing "at rest" hung above it.
+            if (rest - floor > FlatSlack && TryContact(feet, forward, footprint, floor, self, layers, buffer, out float contact))
+                rest = Mathf.Min(rest, contact);
             return rest;
+        }
+
+        /// <summary>
+        /// The height the feet have when the body, let down from just above, first touches something. False when that cannot
+        /// be told: it already overlaps something up there, or there is more under it than the buffer holds.
+        /// </summary>
+        private static bool TryContact(Vector3 feet, Vector3 forward, in MantisFootprint footprint, float floor, Transform self,
+            int layers, RaycastHit[] buffer, out float contact)
+        {
+            contact = floor;
+            float start = feet.y + ProbeLift;
+            float nearest = start - floor;
+            if (nearest <= 0f) return false;
+            Vector3 axis = feet + Vector3.up * (ProbeLift + footprint.AxisHeight);
+            int count = Physics.CapsuleCastNonAlloc(axis + forward * footprint.Front, axis + forward * footprint.Back, footprint.Radius,
+                Vector3.down, buffer, nearest, layers, QueryTriggerInteraction.Ignore);
+            if (count >= buffer.Length) return false;
+            for (int i = 0; i < count; i++)
+            {
+                RaycastHit hit = buffer[i];
+                if (hit.collider == null || (self != null && hit.transform.IsChildOf(self))) continue;
+                if (hit.distance <= 0f) return false;
+                if (hit.distance < nearest) nearest = hit.distance;
+            }
+            contact = start - nearest;
+            return true;
         }
 
         private static bool TryHit(Vector3 feet, Transform self, int layers, RaycastHit[] buffer, out RaycastHit best)

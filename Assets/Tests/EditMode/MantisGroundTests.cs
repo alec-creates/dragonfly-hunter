@@ -145,6 +145,26 @@ namespace DragonflyHunter.Tests.EditMode
             Assert.IsTrue(MantisGround.Grounded(0f, Rest(Site, 0f), 0.15f));
         }
 
+        // Regression: a small log was taken for a flat slope, so its rest height came out too high and the mantis stood
+        // about 0.1 m above the log.
+        [Test]
+        public void ABodyWithAnEndOnASmallLogRestsWhereItTouchesTheLog()
+        {
+            const float logRadius = 0.175f;
+            Slab(-0.12f, Site);
+            var log = new GameObject("TestLog");
+            made.Add(log);
+            log.transform.SetPositionAndRotation(Site + Vector3.forward * (Footprint.Front + 0.15f), Quaternion.Euler(0f, 0f, 90f));
+            var capsule = log.AddComponent<CapsuleCollider>();
+            capsule.radius = logRadius;
+            capsule.height = 3f;
+            Physics.SyncTransforms();
+
+            float rest = Rest(Site + Vector3.up * 0.2f, 0f);
+            Assert.IsFalse(BodyTouches(rest + 0.01f, 0f));
+            Assert.IsTrue(BodyTouches(rest - 0.01f, 0f), "At its rest height the body is on the log, not above it.");
+        }
+
         [Test]
         public void TheFootprintComesFromTheCapsule()
         {

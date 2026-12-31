@@ -536,7 +536,11 @@ namespace DragonflyHunter.Networking
                     log.transform.SetPositionAndRotation(new Vector3(o.Position.x, ground + MarshLayoutQueries.LogLift(o), o.Position.y),
                         Quaternion.Euler(0f, o.Yaw, 90f));
                     log.transform.localScale = new Vector3(thick, o.Size * 0.5f, thick);
-                    log.AddComponent<CapsuleCollider>();
+                    var capsule = log.AddComponent<CapsuleCollider>();
+                    capsule.center = Vector3.zero;
+                    capsule.direction = 1;
+                    capsule.radius = LowPolyMesh.LogMeanRadius;
+                    capsule.height = 2f;
                 }
                 else
                 {

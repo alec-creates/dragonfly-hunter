@@ -12,7 +12,7 @@ namespace DragonflyHunter.Networking
     /// <see cref="MarshStrikes.GrabDamage"/>, so a grab kill pays and announces like any bite and the Arena's referee
     /// still decides who may be hurt. A held player is pinned by its own machine (<see cref="PlayerCombat"/> follows
     /// <see cref="HoldPoint"/>), an NPC by the host. The victim escapes by mashing or a confirmed dash (sent through its
-    /// <see cref="PlayerCombat"/>), and any Dust Burst cloud reaching the mantis breaks the hold (<see cref="DustField"/>).
+    /// <see cref="PlayerCombat"/>), the mantis lets go early by pressing the grab again or by a pounce that is ready, and any Dust Burst cloud reaching the mantis breaks the hold (<see cref="DustField"/>).
     /// The camouflage fills while the host sees the body still, fades slowly at a stalk, drops on any pounce, grab, bite or hit, and makes the mantis's
     /// bite legal (<see cref="FoodChain.RequiresAmbush"/>) once full. Phase, ring progress, camouflage and the hop
     /// cooldown, and how far a held bug is toward breaking free, are replicated for the HUD.
@@ -110,6 +110,7 @@ namespace DragonflyHunter.Networking
             local = FindAnyObjectByType<LocalCombat>();
             pounceWatch = default;
             if (!IsServer) return;
+            controller.LetGoToPounce = LetGoToPounce;
             if (grab == null) SetBuild(mantis.Build);
             LiveMarsh marsh = FindAnyObjectByType<LiveMarsh>();
             reeds = marsh != null ? marsh.FindHabitat(SpeciesId.PrayingMantis, LifeStageId.Adult) : null;
@@ -123,6 +124,7 @@ namespace DragonflyHunter.Networking
         public override void OnNetworkDespawn()
         {
             if (IsServer && victim != null) Free(MantisGrabRelease.Cancelled);
+            controller.LetGoToPounce = null;
             controller.Rooted = false;
         }
 
@@ -131,22 +133,39 @@ namespace DragonflyHunter.Networking
             if (!IsSpawned) return;
             if (IsServer) ServerTick(Time.deltaTime);
             else if (pounceWatch.Observe(HopReadiness)) controller.ShowPounce();
-            if (IsOwner && mantis.IsHuntable && CanGrab && FlightInput.GrabPressed) GrabRpc();
+            if (IsOwner && mantis.IsHuntable && CanGrab && FlightInput.GrabPressed) GrabRpc(Phase == MantisGrabPhase.Holding);
         }
 
         // ---------- Host ----------
 
+        /// <summary>
+        /// The owner pressed grab. <paramref name="letGo"/>: its screen already showed the hold, so it means to let go. Only
+        /// the owner knows that; on a slow link a press meant to catch the prey can arrive during the hold.
+        /// </summary>
         [Rpc(SendTo.Server)]
-        private void GrabRpc(RpcParams rpcParams = default)
+        private void GrabRpc(bool letGo, RpcParams rpcParams = default)
         {
             if (rpcParams.Receive.SenderClientId != OwnerClientId || grab == null) return;
             if (!mantis.IsHuntable || !combat.Vitals.IsAlive) return;
+            if (letGo)
+            {
+                if (victim != null && grab.LetGoByGrabPress()) Free(grab.LastRelease);
+                return;
+            }
             // Read the ambush before the strike breaks cover: a hidden mantis strikes faster.
             if (!grab.TryBegin(camouflage.IsFullyCamouflaged)) return;
             camouflage.BreakCover();
             // Prey already in reach: snap the body toward it through the wind-up, so the strike closes on it.
             ICombatBug prey = FindTarget(out float distance);
             if (prey != null) controller.Lunge(prey.Bug.Body.position, distance, tuning.Grab.GrabRange * reachScale);
+        }
+
+        /// <summary>The player pounced while holding: free the prey at once, so the pounce does not drag it along.</summary>
+        private bool LetGoToPounce()
+        {
+            if (victim == null || !grab.LetGo()) return false;
+            Free(grab.LastRelease);
+            return true;
         }
 
         private void ServerTick(float dt)

@@ -174,6 +174,49 @@ namespace DragonflyHunter.Tests.EditMode
             Assert.IsTrue(grab.Resolve(PvpFixtures.Mantis(4), PvpFixtures.Dragonfly(1), 1.5f, PvpFixtures.Config).Connected);
         }
 
+        // Regression: a mantis holding prey when a bird called was stuck until the hold ran out.
+        [Test]
+        public void TheMantisCanLetGoOfAHoldButNotByHammeringTheGrab()
+        {
+            MantisGrab grab = GrabWith(DefaultMantis);
+            Assert.IsTrue(grab.TryBegin(false));
+            Assert.IsFalse(grab.LetGo(), "Nothing is held during the wind-up.");
+            Assert.AreEqual(MantisGrabPhase.WindUp, grab.Phase);
+
+            foreach (bool byGrabPress in new[] { false, true })
+            {
+                grab = Holding(DefaultMantis);
+                grab.Tick(MantisGrab.LetGoGuardSeconds + 0.01f);
+                Assert.IsTrue(byGrabPress ? grab.LetGoByGrabPress() : grab.LetGo());
+                Assert.IsFalse(grab.IsBusy, "Free to move at once.");
+                Assert.AreEqual(MantisGrabRelease.Expired, grab.LastRelease);
+                Assert.AreEqual(-1, grab.VictimId);
+                Assert.AreEqual(0f, grab.Tick(0.05f).Damage);
+            }
+
+            grab = GrabWith(DefaultMantis);
+            Assert.IsTrue(grab.TryBegin(false));
+            Assert.IsFalse(grab.TryBegin(false), "A second press in the wind-up.");
+            while (grab.Phase == MantisGrabPhase.WindUp) grab.Tick(0.05f);
+            Assert.IsTrue(grab.Resolve(PvpFixtures.Mantis(4), PvpFixtures.Dragonfly(1), 1.5f, PvpFixtures.Config).Connected);
+            grab.Tick(MantisGrab.LetGoGuardSeconds + 0.01f);
+            Assert.IsFalse(grab.LetGoByGrabPress());
+            Assert.IsTrue(grab.IsHolding, "Hammering the grab never drops the prey.");
+            Assert.IsTrue(grab.LetGo(), "A pounce still does.");
+
+            // Presses 0.40 s apart: the second lands 0.05 s into the hold, with none in the wind-up.
+            grab = Holding(DefaultMantis);
+            grab.Tick(0.05f);
+            Assert.IsFalse(grab.LetGoByGrabPress(), "Pressed at the wind-up, not at the hold.");
+            grab.Tick(MantisGrab.LetGoGuardSeconds);
+            Assert.IsFalse(grab.LetGoByGrabPress(), "Still hammering.");
+            Assert.IsTrue(grab.IsHolding);
+
+            grab.RegisterMash();
+            Assert.IsTrue(grab.LetGo());
+            Assert.IsTrue(grab.IsRegrabImmune(1), "It was already breaking free.");
+        }
+
         [Test]
         public void CancelEndsTheHold()
         {

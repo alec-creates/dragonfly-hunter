@@ -4,7 +4,7 @@ namespace DragonflyHunter.Core
     public enum MantisGrabRelease
     {
         None,
-        /// <summary>The hold ran its full time.</summary>
+        /// <summary>The mantis let go: the hold ran its full time, or its player chose to end it sooner.</summary>
         Expired,
         MashEscape,
         DashEscape,
