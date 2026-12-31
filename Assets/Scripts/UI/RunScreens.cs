@@ -128,7 +128,7 @@ namespace DragonflyHunter.UI
                 RecapRow(x, ref y, w, row, "Longest kill streak", recap.LongestStreak.ToString(), UiTheme.Text);
             }
             if (recap.TerritoryHeld) RecapRow(x, ref y, w, row, "Apex territory", "Defended", UiTheme.Accent);
-            RecapRow(x, ref y, w, row, "Hunts", recap.Hunts.ToString(), UiTheme.Text);
+            RecapRow(x, ref y, w, row, "Bug kills", recap.Hunts.ToString(), UiTheme.Text);
             RecapRow(x, ref y, w, row, "Time survived", Clock(recap.SecondsAlive), UiTheme.Text);
             if (hasCause) RecapRow(x, ref y, w, row, "Cause of death", recap.Cause, UiTheme.Danger);
             string count = bloodline.BloodlineCount.ToString();
