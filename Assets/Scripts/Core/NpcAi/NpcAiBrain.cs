@@ -23,6 +23,11 @@ namespace DragonflyHunter.Core
     /// the tick's <c>rivalRoll</c> lands under hunger times <see cref="NpcRivalRules.HungerWeight"/>. The roll is an input,
     /// never drawn here, so the RNG rule above still holds; NaN declines every borderline rival.
     /// </para>
+    /// <para>
+    /// Prey tiers (<see cref="PreyTiers"/>): an erratic bug swings its patrol and flee course on the <see cref="JukeRhythm"/>;
+    /// an evasive one answers a dash by a rival or threat with a <see cref="DodgeReflex"/> sidestep, which overrides the
+    /// tick's decision without changing state, so it goes straight back to what it was doing.
+    /// </para>
     /// An ambusher stalks: prey inside the hunt radius but outside <see cref="NpcAiTuning.AmbushRadius"/> is crept toward at
     /// hunt urgency, and inside the ambush radius the bug holds still until its lunge is ready.
     /// </summary>
@@ -38,10 +43,13 @@ namespace DragonflyHunter.Core
         private readonly INpcRandom random;
         private readonly NpcPlanePoint[] patrolPoints;
         private readonly NpcRivalRules rivals;
+        private readonly bool jukes;
+        private readonly DodgeReflex dodge;
 
         private NpcPlanePoint home;
         private int patrolIndex;
         private float timeInState;
+        private float jukeClock;
         private float idleDuration;
         private NpcDirection lastFleeDirection;
         private bool hasTarget;
@@ -69,6 +77,10 @@ namespace DragonflyHunter.Core
                 var rules = new NpcRivalRules(species, combatConfig);
                 rivals = rules.AllowsCannibalism ? rules : null;
             }
+
+            PreyTier tier = PreyTiers.For(tuning.Kind);
+            jukes = tier == PreyTier.Erratic;
+            dodge = tier == PreyTier.Evasive ? new DodgeReflex() : null;
 
             this.home = home;
             patrolPoints = tuning.PatrolPointCount == 0 ? Array.Empty<NpcPlanePoint>() : new NpcPlanePoint[tuning.PatrolPointCount];
@@ -118,10 +130,14 @@ namespace DragonflyHunter.Core
                 throw new InvalidOperationException("Brain tuned for " + tuning.Kind + " was ticked with a " + self.Kind + ".");
             if (!self.IsAlive || !self.Position.IsFinite) return Hold();
 
-            timeInState += SanitizeDelta(deltaTime);
+            float elapsed = SanitizeDelta(deltaTime);
+            timeInState += elapsed;
+            if (jukes) jukeClock += elapsed;
+            dodge?.Tick(elapsed);
             HuntLimits limits = ComputeLimits(self.Hunger);
             Sense sense = Scan(self, contacts, limits, rivalRoll);
 
+            if (TryDodge(self, sense)) return new NpcAiDecision(NpcAiState.Flee, false, 0, NpcAiTargetReason.None, dodge.Direction, 1f, false);
             if (TryFlee(self, sense, out NpcAiDecision decision)) return decision;
 
             if (State == NpcAiState.Return)
@@ -166,6 +182,8 @@ namespace DragonflyHunter.Core
             public Candidate Prey;
             public Candidate Intruder;
             public Candidate Sticky;
+            /// <summary>A rival or threat dashing at an evasive bug.</summary>
+            public Candidate Rush;
         }
 
         private readonly struct HuntLimits
@@ -228,7 +246,11 @@ namespace DragonflyHunter.Core
                 bool sticky = hasTarget && contact.Id == targetId;
                 if (sticky) sense.Sticky.Offer(contact.Id, sqr, sqr, contact.Position, targetIsRival);
 
-                if (NpcFoodWeb.IsThreat(self.Kind, contact.Kind))
+                bool isThreat = NpcFoodWeb.IsThreat(self.Kind, contact.Kind);
+                if (dodge != null && (isThreat || contact.Kind == self.Kind) && DodgeReflex.IsRush(contact.ClosingSpeed, perceived))
+                    sense.Rush.Offer(contact.Id, perceived, sqr, contact.Position);
+
+                if (isThreat)
                 {
                     float lift = 1f + PredationRules.ClosingLift * Closing01(contact.ClosingSpeed);
                     sense.Threat.Offer(contact.Id, perceived / (lift * lift), sqr, contact.Position);
@@ -276,6 +298,15 @@ namespace DragonflyHunter.Core
         }
 
         // ---- transitions ---------------------------------------------------------------------------------------
+
+        /// <summary>True while a dodge is under way, or when a dash at this bug starts one.</summary>
+        private bool TryDodge(in NpcAiSelf self, in Sense sense)
+        {
+            if (dodge == null) return false;
+            if (dodge.IsDodging) return true;
+            if (!sense.Rush.Found || !self.Position.DirectionTo(sense.Rush.Position, out NpcDirection toAttacker)) return false;
+            return dodge.TryStart(toAttacker, DirectionOrZero(self.Position, home));
+        }
 
         private bool TryFlee(in NpcAiSelf self, in Sense sense, out NpcAiDecision decision)
         {
@@ -408,7 +439,7 @@ namespace DragonflyHunter.Core
                 return Decide(NpcAiState.Idle, NpcDirection.Zero, 0f, false);
             }
 
-            return Decide(NpcAiState.Patrol, DirectionOrZero(self.Position, point), tuning.PatrolUrgency, false);
+            return Decide(NpcAiState.Patrol, Juked(DirectionOrZero(self.Position, point)), tuning.PatrolUrgency, false);
         }
 
         // ---- state entry ---------------------------------------------------------------------------------------
@@ -508,7 +539,7 @@ namespace DragonflyHunter.Core
                 targetIsRival = false;
             }
 
-            return Decide(NpcAiState.Flee, lastFleeDirection, urgency, false);
+            return Decide(NpcAiState.Flee, Juked(lastFleeDirection), urgency, false);
         }
 
         private NpcAiDecision HuntDecision(in NpcAiSelf self, in Candidate target, in HuntLimits limits)
@@ -536,6 +567,8 @@ namespace DragonflyHunter.Core
         }
 
         // ---- helpers -------------------------------------------------------------------------------------------
+
+        private NpcDirection Juked(NpcDirection course) => jukes ? JukeRhythm.Turn(course, jukeClock) : course;
 
         private bool IsOutsideTerritory(in NpcAiSelf self)
         {
@@ -569,7 +602,10 @@ namespace DragonflyHunter.Core
             int count = patrolPoints.Length;
             if (count == 0) return;
 
-            float phase = NpcAiMath.Clamp01(random.NextUnitFloat()) * TwoPi;
+            float roll = NpcAiMath.Clamp01(random.NextUnitFloat());
+            // The patrol roll also starts the juke beat, so bugs that spawn together do not swing together.
+            jukeClock = roll * 2f * JukeRhythm.HoldSeconds;
+            float phase = roll * TwoPi;
             float radius = tuning.TerritoryRadius * tuning.PatrolRadiusFraction;
             for (int i = 0; i < count; i++)
             {
