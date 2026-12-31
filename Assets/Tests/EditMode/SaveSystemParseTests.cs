@@ -41,7 +41,7 @@ namespace DragonflyHunter.Tests.EditMode
             Assert.IsNotEmpty(result.Detail);
         }
 
-        [Test]
+        [Test, Category("Smoke")]
         public void AnOldSave_KeepsTheAccountAndStartsANewLineage()
         {
             SaveLoadResult result = SaveSystem.Parse(OldSave);
@@ -124,7 +124,7 @@ namespace DragonflyHunter.Tests.EditMode
             Assert.IsEmpty(data.Account.UnlockedPartIds);
         }
 
-        [Test]
+        [Test, Category("Smoke")]
         public void ASaveFromThePartsEra_StillLoads_AndKeepsItsRecordsThroughARoundTrip()
         {
             const string json =
@@ -163,7 +163,7 @@ namespace DragonflyHunter.Tests.EditMode
             Assert.IsNotNull(result.Data.Account.UnlockedPartIds);
         }
 
-        [Test]
+        [Test, Category("Smoke")]
         public void ANewerSave_IsUnsupported_AndStartsFresh()
         {
             var written = new SaveData { Version = 99, GeneticMemory = 500 };

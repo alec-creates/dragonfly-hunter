@@ -24,7 +24,7 @@ namespace DragonflyHunter.Tests.EditMode
         public void AStrikeChecksBackToWhereTheBasketWas(float moved) =>
             Assert.AreEqual(0f, Vector3.Distance(new Vector3(0f, 3f, 0.7f), From(moved)), 1e-4f);
 
-        [Test]
+        [Test, Category("Smoke")]
         public void PreyBehindTheLaunchPointIsNotSweptUp()
         {
             const float flyRadius = 0.3f;

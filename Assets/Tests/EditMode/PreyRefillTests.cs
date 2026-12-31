@@ -9,7 +9,7 @@ namespace DragonflyHunter.Tests.EditMode
     {
         private static readonly Rect Marsh = new Rect(-34f, -104f, 68f, 208f);
 
-        [Test]
+        [Test, Category("Smoke")]
         public void NothingAppearsInAPlayersViewUpClose()
         {
             Vector3 viewer = Vector3.zero;

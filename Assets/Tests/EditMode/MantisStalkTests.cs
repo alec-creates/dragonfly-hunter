@@ -91,7 +91,7 @@ namespace DragonflyHunter.Tests.EditMode
             Assert.Less(stalking.Visibility, walking.Visibility);
         }
 
-        [Test]
+        [Test, Category("Smoke")]
         public void AStalkNeverBuildsCoverAndAnAttackStillBreaksIt()
         {
             var seen = new MantisCamouflage(Tuning.Camouflage, DefaultMantis);
@@ -302,7 +302,7 @@ namespace DragonflyHunter.Tests.EditMode
             Assert.AreEqual(0.1f, quick.AmbushWindUpSeconds, 1e-5f, "An ambush is never slower than the plain strike.");
         }
 
-        [Test]
+        [Test, Category("Smoke")]
         public void ADashDuringTheTellSlipsAnAmbush()
         {
             MantisGrab grab = GrabWith(DefaultMantis);

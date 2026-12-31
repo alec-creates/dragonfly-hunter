@@ -22,7 +22,7 @@ namespace DragonflyHunter.Tests.EditMode
             return territory;
         }
 
-        [Test]
+        [Test, Category("Smoke")]
         public void Claim_NeedsTheFullTimeInside()
         {
             var territory = new ApexTerritory();
@@ -104,7 +104,7 @@ namespace DragonflyHunter.Tests.EditMode
             Assert.IsTrue(territory.IsDefended, "what was defended stays on the life's record");
         }
 
-        [Test]
+        [Test, Category("Smoke")]
         public void OnlyOneCrown_AtATime()
         {
             // Two machines, each judging its own player, as online.
@@ -132,7 +132,7 @@ namespace DragonflyHunter.Tests.EditMode
             Assert.IsTrue(ApexTerritory.Yields(false, 3, 5), "an uncrowned player always gives way");
         }
 
-        [Test]
+        [Test, Category("Smoke")]
         public void NewLife_ForgetsTheTerritory_AndTheRecapKeepsIt()
         {
             var life = new LifeProgress();

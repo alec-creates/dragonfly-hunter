@@ -32,7 +32,7 @@ namespace DragonflyHunter.Tests.EditMode
             Assert.AreEqual(0f, moth.Vitality);
         }
 
-        [Test]
+        [Test, Category("Smoke")]
         public void MothCannotBiteAndMantisStillNeedsAnAmbush()
         {
             BugCombatant dragon = PvpFixtures.Dragonfly(1);
@@ -56,7 +56,7 @@ namespace DragonflyHunter.Tests.EditMode
             Assert.Greater(ambush.DefenderVitality, 0f);
         }
 
-        [Test]
+        [Test, Category("Smoke")]
         public void RangeAndCooldownGateTheSwing()
         {
             BugCombatant dragon = PvpFixtures.Dragonfly(1);

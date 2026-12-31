@@ -5,7 +5,7 @@ namespace DragonflyHunter.Tests.EditMode
 {
     public class InterceptLockTests
     {
-        [Test]
+        [Test, Category("Smoke")]
         public void ReadyMeansReachStaminaAndAFreeBody()
         {
             Assert.AreEqual(InterceptVerdict.Ready, InterceptLock.Judge(true, true, true));
