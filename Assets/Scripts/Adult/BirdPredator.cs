@@ -57,27 +57,12 @@ namespace DragonflyHunter.Adult
         [SerializeField] private float lockThreat = 0.34f;
         [Tooltip("Threat at the start of a dive. It ramps from here to 1 at catch range.")]
         [SerializeField] private float diveThreatFloor = 0.72f;
-        [Tooltip("Threat filled by hunting past the egg quota, even before the bird has sight. Reaches this at four extra flies.")]
-        [SerializeField] private float clutchThreatAtFourFlies = 0.3f;
-
-        [Header("Clutch pressure")]
-        [Tooltip("How much each fly past the egg quota shortens the rest between dives, as a fraction of restSeconds.")]
-        [SerializeField] private float restReductionPerExtraFly = 0.12f;
-        [SerializeField] private float maxRestReduction = 0.6f;
-        [Tooltip("Extra detection range per fly past the quota, as a fraction of detectRange.")]
-        [SerializeField] private float detectBonusPerExtraFly = 0.08f;
-        [SerializeField] private float maxDetectBonus = 0.5f;
-        [Tooltip("Extra dive speed per fly past the quota, as a fraction of diveSpeed.")]
-        [SerializeField] private float diveSpeedBonusPerExtraFly = 0.05f;
-        [SerializeField] private float maxDiveSpeedBonus = 0.25f;
 
         private DragonflyController prey;
         private IMarshBug preyBug;
         // A moth target (NPC or player). Only one of prey and moth is set.
         private IMarshBug moth;
         private NetworkDragonfly preyNetwork;
-        private GoalPond goal;
-        private DragonflyCatcher clutchCatcher;
         private BirdSpawner spawner;
         private BirdPacing pacing;
         private Vector3 centre;
@@ -170,7 +155,6 @@ namespace DragonflyHunter.Adult
 
         private void Start()
         {
-            goal = FindAnyObjectByType<GoalPond>();
             if (visitStarted) return;
             if (!NetSession.IsActive) SetPrey(FindAnyObjectByType<DragonflyController>(FindObjectsInactive.Include));
             centre = new Vector3(transform.position.x, 0f, transform.position.z);
@@ -217,7 +201,6 @@ namespace DragonflyHunter.Adult
             moth = null;
             preyBug = prey != null ? prey.GetComponent<IMarshBug>() : null;
             preyNetwork = prey != null ? prey.GetComponent<NetworkDragonfly>() : null;
-            clutchCatcher = prey != null ? prey.GetComponent<DragonflyCatcher>() : null;
             hadSight = false;
         }
 
@@ -349,9 +332,8 @@ namespace DragonflyHunter.Adult
             angle += circleSpeed / circleRadius * dt;
             MoveTowards(CirclePoint(), circleSpeed * 1.5f, dt);
 
-            // Extra flies past the egg quota shorten this circle immediately, not only on the next one.
             // A husk stun pauses the countdown so the bird cannot commit the instant the stun ends.
-            if (!PredatorsStunned) timer -= dt * RestUrgency;
+            if (!PredatorsStunned) timer -= dt;
             if (timer > 0f) return;
 
             if (CanSeePrey())
@@ -473,8 +455,6 @@ namespace DragonflyHunter.Adult
 
         private void PublishThreat()
         {
-            float clutch = ClutchThreat;
-
             if (state == Phase.Diving && HasTarget && !PreyOffLimits())
             {
                 hadSight = false;
@@ -482,7 +462,7 @@ namespace DragonflyHunter.Adult
                 float span = range - catchRadius;
                 float dist = (TargetBody.position - transform.position).magnitude;
                 float closeness = span > 0.01f ? 1f - Mathf.Clamp01((dist - catchRadius) / span) : 1f;
-                threat = Mathf.Clamp01(Mathf.Max(Mathf.Lerp(diveThreatFloor, 1f, closeness), clutch));
+                threat = Mathf.Clamp01(Mathf.Lerp(diveThreatFloor, 1f, closeness));
                 return;
             }
 
@@ -492,7 +472,7 @@ namespace DragonflyHunter.Adult
                 float warned = state == Phase.Warning && warningLength > 0f
                     ? Mathf.Lerp(lockThreat, diveThreatFloor, 1f - Mathf.Clamp01(timer / warningLength))
                     : lockThreat;
-                threat = Mathf.Clamp01(Mathf.Max(warned, clutch));
+                threat = Mathf.Clamp01(warned);
                 if (!hadSight)
                 {
                     hadSight = true;
@@ -502,11 +482,8 @@ namespace DragonflyHunter.Adult
             }
 
             hadSight = false;
-            // Past the egg quota the marsh stays uneasy even while the bird is still circling out of sight.
-            threat = clutch;
+            threat = 0f;
         }
-
-        private float ClutchThreat => Mathf.Clamp01(ExtraFlies / 4f) * clutchThreatAtFourFlies;
 
         private bool CanSeePrey()
         {
@@ -582,29 +559,9 @@ namespace DragonflyHunter.Adult
             }
         }
 
-        private int ExtraFlies
-        {
-            get
-            {
-                if (goal == null || clutchCatcher == null) return 0;
-                return ClutchBonus.ExtraFlies(clutchCatcher.CatchCount, goal.FliesNeeded);
-            }
-        }
+        private float DetectScale => NightThreatRules.DetectRangeScale(ThreatLevel);
 
-        private float RestUrgency
-        {
-            get
-            {
-                float reduction = Mathf.Min(maxRestReduction, ExtraFlies * restReductionPerExtraFly);
-                return 1f / Mathf.Max(0.25f, 1f - reduction);
-            }
-        }
-
-        private float DetectScale =>
-            (1f + Mathf.Min(maxDetectBonus, ExtraFlies * detectBonusPerExtraFly)) * NightThreatRules.DetectRangeScale(ThreatLevel);
-
-        private float ScaledDiveSpeed =>
-            diveSpeed * (1f + Mathf.Min(maxDiveSpeedBonus, ExtraFlies * diveSpeedBonusPerExtraFly)) * NightThreatRules.DiveSpeedScale(ThreatLevel);
+        private float ScaledDiveSpeed => diveSpeed * NightThreatRules.DiveSpeedScale(ThreatLevel);
 
         /// <summary>How hard the time of day makes birds hunt, through the spawner's day cycle. A hand-placed bird hunts as by day.</summary>
         private float ThreatLevel => spawner != null ? spawner.ThreatLevel : 0f;

@@ -83,7 +83,7 @@ namespace DragonflyHunter.UI
                 y += 28;
                 if (laying && goal.WellFed)
                 {
-                    GUI.Label(new Rect(20, y, 920, 30), WellFedLine(), label);
+                    GUI.Label(new Rect(20, y, 920, 30), "Well fed: lay your eggs at the better pond", label);
                     y += 28;
                 }
             }
@@ -160,20 +160,6 @@ namespace DragonflyHunter.UI
                 GUI.color = old;
                 return;
             }
-        }
-
-        private string WellFedLine()
-        {
-            int extra = ClutchBonus.ExtraFlies(catcher.CatchCount, goal.FliesNeeded);
-            if (extra <= 0) return "Well fed: lay your eggs at the better pond";
-            return $"Well fed · {BirdMood(extra)}";
-        }
-
-        private static string BirdMood(int extra)
-        {
-            if (extra >= 4) return "birds furious";
-            if (extra >= 2) return "birds hunting harder";
-            return "birds growing restless";
         }
 
         private void DrawThermalGlide(ref float y)
