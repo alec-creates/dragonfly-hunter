@@ -120,6 +120,9 @@ namespace DragonflyHunter.Core
         // The file the last load could neither read nor back up. Nothing is written over it until a later load succeeds.
         private static string protectedPath;
 
+        /// <summary>True when the last load had to leave its file alone, so this session is not saved.</summary>
+        public static bool IsSavingOff => protectedPath != null;
+
         /// <summary>
         /// Reads the save. A file that cannot be used is copied aside as <c>lineage.corrupt-*.json</c> before the clean
         /// save replaces it, so a bad load never destroys the player's data. A file that could not be read or copied aside
@@ -131,16 +134,10 @@ namespace DragonflyHunter.Core
         public static SaveLoadResult LoadWithReport(string path, Func<string, bool> copyAside)
         {
             protectedPath = null;
-            SaveLoadResult result;
-            try
-            {
-                result = Parse(File.Exists(path) ? File.ReadAllText(path) : null);
-            }
-            catch (Exception e)
-            {
-                // Parse never throws, so this is the disk: the save itself may be fine.
-                result = Reject(SaveLoadStatus.Unreadable, 0, e.Message);
-            }
+            // A failed read is the disk's doing: the save itself may be fine.
+            SaveLoadResult result = new FileSettingsStore(path).Read(out string json) == SettingsRead.Failed
+                ? Reject(SaveLoadStatus.Unreadable, 0, "The save file could not be read.")
+                : Parse(json?.TrimStart('\uFEFF'));
 
             bool unusable = result.Status == SaveLoadStatus.Corrupt || result.Status == SaveLoadStatus.Unsupported;
             if (result.Status == SaveLoadStatus.Unreadable || (unusable && !copyAside(path)))
@@ -211,27 +208,31 @@ namespace DragonflyHunter.Core
             return new SaveLoadResult(data, SaveLoadStatus.Loaded, found, "");
         }
 
-        public static void Save(SaveData data) => Save(data, FilePath);
+        /// <summary>False when nothing was written.</summary>
+        public static bool Save(SaveData data) => Save(data, FilePath);
 
-        /// <summary>Writes the save, unless the last load had to leave the file at <paramref name="path"/> alone.</summary>
-        public static void Save(SaveData data, string path)
+        /// <summary>Writes the save, unless the last load had to leave the file at <paramref name="path"/> alone. False when nothing was written.</summary>
+        public static bool Save(SaveData data, string path)
         {
-            if (data == null) return;
+            if (data == null) return false;
             data.Version = CurrentVersion;
             // A new lineage object starts at 0. Minting here means a death still gets an id if the caller
             // forgot StartNew, and a real id is never replaced.
             if (data.Lineage != null)
                 LineageIdentity.Ensure(data.Lineage);
-            if (path == protectedPath) return;
+            if (path == protectedPath) return false;
             // Written through a temp file, so a crash mid-write cannot leave half a save.
-            if (!new FileSettingsStore(path).TrySave(JsonUtility.ToJson(data, true)))
-                Debug.LogWarning("Dragonfly Hunter: couldn't write save.");
+            if (new FileSettingsStore(path).TrySave(JsonUtility.ToJson(data, true))) return true;
+            Debug.LogWarning("Dragonfly Hunter: couldn't write save.");
+            return false;
         }
 
         /// <summary>Removes the save. Backups of bad files are kept.</summary>
         public static void Delete()
         {
-            if (File.Exists(FilePath)) File.Delete(FilePath);
+            // The temp file first: a leftover one would be read as the save once that is gone.
+            File.Delete(FilePath + ".tmp");
+            File.Delete(FilePath);
         }
 
         private static SaveData CreateFresh()

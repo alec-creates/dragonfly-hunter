@@ -34,6 +34,7 @@ namespace DragonflyHunter.UI
         private bool leavingToArena;
         private bool quitting;
         private string buildLabel = "";
+        private string savingOffNotice;
         private Texture2D shade;
 
         public bool IsLeaving => leavingAt >= 0f;
@@ -54,6 +55,7 @@ namespace DragonflyHunter.UI
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
             buildLabel = BuildLabel.Read().DisplayLabel;
+            savingOffNotice = GameSession.Instance.SavingOffNotice;
             shade = MakeShade();
             OnScreenChanged(Flow.Current);
         }
@@ -190,7 +192,10 @@ namespace DragonflyHunter.UI
             GUI.Label(new Rect(x, y, UiTheme.S(600f), UiTheme.S(20f)), "FIRST EDITION", UiTheme.Eyebrow);
             y += UiTheme.S(24f);
             GUI.Label(new Rect(x - UiTheme.S(3f), y, UiTheme.S(900f), UiTheme.S(76f)), "Dragonfly Hunter", UiTheme.Title);
-            y += UiTheme.S(76f + 56f);
+            y += UiTheme.S(76f);
+            if (savingOffNotice != null)
+                UiTheme.Label(new Rect(x, y, Mathf.Min(UiTheme.S(900f), Screen.width - x * 2f), UiTheme.S(52f)), savingOffNotice, UiTheme.Body, UiTheme.Accent);
+            y += UiTheme.S(56f);
 
             var item = new Rect(x - UiTheme.S(22f), y, width, itemHeight);
             if (UiWidgets.MenuItem(nav, item, "Play")) Play();

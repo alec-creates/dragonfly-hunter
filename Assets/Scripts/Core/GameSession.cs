@@ -334,6 +334,21 @@ namespace DragonflyHunter.Core
         /// <summary>The instinct in play. None in the Arena, where everyone fights on equal terms.</summary>
         public InstinctId ActiveInstinct => InArena ? InstinctId.None : Bloodline.ActiveInstinct;
 
+        /// <summary>One line for the player when this session's lineage or bloodline is not being saved, or null when both are.</summary>
+        public string SavingOffNotice
+        {
+            get
+            {
+                if (SaveSystem.IsSavingOff)
+                    return "Your save could not be opened, so this session won't be saved. Restart the game to try again.";
+                _ = Bloodline; // Opens the store on first use.
+                if (!bloodlineStore.IsSavingOff) return null;
+                return bloodlineStore.IsNewer
+                    ? "Your bloodline is from a newer version, so changes won't be saved."
+                    : "Your bloodline could not be opened, so changes to it won't be saved. Restart the game to try again.";
+            }
+        }
+
         public void SaveBloodline()
         {
             BloodlineProgress current = Bloodline; // Opens the store on first use.
@@ -576,18 +591,19 @@ namespace DragonflyHunter.Core
 
         private void Persist() => SaveSystem.Save(save);
 
-        /// <summary>Wipes the whole lineage save, including genetic memory and discovered genes. The bloodline has its own file and stays. Used by the editor menu.</summary>
-        public void ResetAllProgress()
+        /// <summary>Wipes the whole lineage save, including genetic memory and discovered genes. The bloodline has its own file and stays. Used by the editor menu. False when the save file could not be changed.</summary>
+        public bool ResetAllProgress()
         {
             save = new SaveData();
             account = null;
             localBuild = null;
             LastLifeRecord = null;
             Life.Reset();
-            Persist();
+            bool written = SaveSystem.Save(save);
             // The cleared save has no recap to show, and its new lineage needs a species.
             Screens.ContinueRecap();
             if (NeedsSpecies) Screens.ShowSpeciesSelect();
+            return written;
         }
 
         private void Update() => TickMolt();
