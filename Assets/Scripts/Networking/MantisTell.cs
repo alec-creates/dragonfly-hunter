@@ -34,6 +34,9 @@ namespace DragonflyHunter.Networking
         private bool pouncing;
         private bool started;
 
+        /// <summary>Lets the animator move the forelegs a little while no tell plays.</summary>
+        public MantisIdleBlend Idle { get; } = new MantisIdleBlend();
+
         public static MantisTell Ensure(GameObject body) =>
             body.TryGetComponent(out MantisTell tell) ? tell : body.AddComponent<MantisTell>();
 
@@ -70,6 +73,7 @@ namespace DragonflyHunter.Networking
             if (!started) Begin(grabber.Phase);
             float dt = Time.deltaTime;
             Follow(grabber.Phase, dt);
+            Idle.Tick(phase, sinceStrike, dt);
 
             bool leaping = mantis.Controller.IsPouncing;
             if (leaping && !pouncing) Play(MantisSounds.Leap, LeapVolume);
@@ -124,7 +128,7 @@ namespace DragonflyHunter.Networking
             if (model == null) return;
             model.localPosition = restPosition + Vector3.up * pose.Drop;
             model.localRotation = Quaternion.Euler(pose.BodyPitch, 0f, 0f) * restRotation;
-            Quaternion swing = Quaternion.Euler(pose.ForelegPitch, 0f, 0f);
+            Quaternion swing = Idle.Rotation * Quaternion.Euler(pose.ForelegPitch, 0f, 0f);
             if (forelegL != null) forelegL.localRotation = swing * restForelegL;
             if (forelegR != null) forelegR.localRotation = swing * restForelegR;
         }

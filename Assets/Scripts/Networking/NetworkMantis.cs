@@ -18,6 +18,8 @@ namespace DragonflyHunter.Networking
     [RequireComponent(typeof(MantisController))]
     public class NetworkMantis : NetworkBehaviour, IMarshBug, ISightFactors
     {
+        private const float UnfurlSeconds = 0.9f;
+
         [Tooltip("Stick change before the owner sends a new one to the host.")]
         [SerializeField] private float moveSendThreshold = 0.05f;
         [Tooltip("Degrees of turn before the owner sends a new facing to the host.")]
@@ -51,6 +53,9 @@ namespace DragonflyHunter.Networking
 
         private MantisController controller;
         private MantisGrabber grabber;
+        private PlayerCombat combat;
+        private MantisAnimator animator;
+        private bool wasShown;
 
         public Transform Body => transform;
         public SpeciesId Species => SpeciesId.PrayingMantis;
@@ -90,6 +95,7 @@ namespace DragonflyHunter.Networking
         {
             controller = GetComponent<MantisController>();
             grabber = GetComponent<MantisGrabber>();
+            combat = GetComponent<PlayerCombat>();
         }
 
         public override void OnNetworkSpawn()
@@ -97,7 +103,7 @@ namespace DragonflyHunter.Networking
             if (IsServer) MarshBugs.Register(this);
             controller.Configure(IsServer, IsOwner);
             SpeciesLook.Ensure(gameObject).Dress(SpeciesId.PrayingMantis);
-            MantisTell.Ensure(gameObject);
+            animator = MantisAnimator.Ensure(gameObject, MantisTell.Ensure(gameObject).Idle);
             controller.SetBuild(Build);
             if (grabber != null) grabber.SetBuild(Build);
             if (IsOwner)
@@ -131,9 +137,23 @@ namespace DragonflyHunter.Networking
             sharedMorph.OnValueChanged -= OnSharedLookChanged;
         }
 
-        private void OnHuntableChanged(bool previous, bool current) => ShowPuppet();
+        private void OnHuntableChanged(bool previous, bool current)
+        {
+            // Out of play also means laying eggs, a menu or a molt: only a body without vitality leaves a corpse.
+            bool died = combat != null && combat.MaxVitality > 0f && combat.Vitality <= 0f;
+            if (previous && !current && died && !stageWait.IsWaiting) BugCorpse.Drop(transform.Find("Model"), Velocity);
+            ShowPuppet();
+        }
 
-        private void ShowPuppet() => SetVisible(sharedHuntable.Value && !stageWait.IsWaiting);
+        private void ShowPuppet()
+        {
+            bool visible = sharedHuntable.Value && !stageWait.IsWaiting;
+            SetVisible(visible);
+            if (!visible || wasShown) return;
+            // Its first sight of the marsh, not every return from a menu.
+            wasShown = true;
+            if (animator != null) animator.Unfurl(UnfurlSeconds);
+        }
 
         private void SetVisible(bool visible)
         {
