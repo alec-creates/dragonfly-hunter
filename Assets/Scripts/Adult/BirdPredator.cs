@@ -22,9 +22,10 @@ namespace DragonflyHunter.Adult
     /// plain sight and clearly closer than any dragonfly. How far the bird spots its target is scaled by
     /// <see cref="MarshSight"/> (rain, cover, parts, stillness), and a target that slips into a hiding plant (a moth in a
     /// Broad Fern) is lost even mid-dive. A caught NPC moth is eaten; a caught player dies as before.
-    /// A spawned bird hunts harder as a marsh run gets late (<see cref="BirdSpawner.ThreatLevel"/>,
-    /// <see cref="NightThreatRules"/>): from Dusk it spots prey from further, circles less, warns for less time, dives
-    /// faster, tracks darts more sharply and dives more often per visit; at Night a dodge rarely saves you.
+    /// A spawned bird hunts harder in the dark (<see cref="BirdSpawner.ThreatLevel"/>, <see cref="NightThreatRules"/>):
+    /// after sunset it spots prey from further, circles less, warns for less time, dives faster, tracks darts more sharply
+    /// and dives more often per visit, and it is calm again by sunrise. Only the Night of an extraction run goes further,
+    /// until a dodge rarely saves you.
     /// </summary>
     public class BirdPredator : NetworkBehaviour
     {

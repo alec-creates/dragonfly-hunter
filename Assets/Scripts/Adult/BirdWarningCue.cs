@@ -6,9 +6,9 @@ namespace DragonflyHunter.Adult
     /// <summary>
     /// The tell before a dive, on every machine: when the bird commits, its call rings out and a soft shadow appears
     /// on the ground below it, growing darker and tighter as it drops. Reads the shared phase, so clients see the same
-    /// warning the host decided on. Late in a marsh run the cue grows with the danger (<see cref="NightThreatRules"/>): from
-    /// Dusk the shadow is wider, darker and redder and the call drops in pitch, and at Night it is at its starkest. Every
-    /// machine reads the same shared run clock, so clients see the same escalation.
+    /// warning the host decided on. The cue grows with the danger (<see cref="NightThreatRules"/>): after sunset the shadow is
+    /// wider, darker and redder and the call drops in pitch, until sunrise. Every machine reads the same shared day clock,
+    /// so clients see the same change.
     /// </summary>
     public class BirdWarningCue : MonoBehaviour
     {
@@ -27,9 +27,9 @@ namespace DragonflyHunter.Adult
         [SerializeField, Range(0f, 1f)] private float maxShadowAlpha = 0.6f;
         [Tooltip("Seconds for the shadow to fade in or out.")]
         [SerializeField] private float fadeSeconds = 0.35f;
-        [Tooltip("Shadow colour at full Night intensity; it blends toward this as the run's threat climbs.")]
+        [Tooltip("Shadow colour at full threat; it blends toward this as the night's threat climbs.")]
         [SerializeField] private Color nightShadowColor = new Color(0.35f, 0.02f, 0.02f, 1f);
-        [Tooltip("Call pitch at full Night intensity: lower sounds bigger and closer.")]
+        [Tooltip("Call pitch at full threat: lower sounds bigger and closer.")]
         [SerializeField, Range(0.5f, 1f)] private float nightCallPitch = 0.82f;
 
         private MaterialPropertyBlock block;
