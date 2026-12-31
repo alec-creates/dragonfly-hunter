@@ -47,6 +47,10 @@ namespace DragonflyHunter.Networking
         public WeatherState Current => clock != null ? clock.Current : default;
         public WeatherEffectTuning EffectTuning => effectTuning;
         public int Seed => clock != null ? clock.Seed : 0;
+        /// <summary>
+        /// Seconds the marsh has run: carried over when a session starts or ends, and the host's on every client. The time of
+        /// day reads it too (<see cref="DayCycleNetClock"/>).
+        /// </summary>
         public double RunSeconds => runSeconds;
         /// <summary>Rain strength 0 to 1 in the open.</summary>
         public float Rain => clock != null ? clock.Current.Rain : 0f;
@@ -129,12 +133,12 @@ namespace DragonflyHunter.Networking
                 SayHello(registeredWith);
             }
 
+            runSeconds = runClock.Advance(runSeconds, ClockNow(), Time.deltaTime);
             if (clock == null)
             {
                 ApplyLooks(default(WeatherState), Time.deltaTime);
                 return;
             }
-            runSeconds = runClock.RunSeconds(ClockNow());
             clock.Tick(runSeconds);
             ApplyLooks(clock.Current, Time.deltaTime);
         }
@@ -187,11 +191,7 @@ namespace DragonflyHunter.Networking
                 nextHello = 0f;
                 return;
             }
-            if (clock == null)
-            {
-                UseClock(WeatherClock.FromSettings(NewSeed(), settings));
-                runSeconds = 0d;
-            }
+            if (clock == null) UseClock(WeatherClock.FromSettings(NewSeed(), settings));
             runClock.Rebase(ClockNow(), runSeconds);
             if (newRole == WorldRole.Authority) SendSync(null);
         }
