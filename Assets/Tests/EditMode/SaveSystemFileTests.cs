@@ -56,7 +56,7 @@ namespace DragonflyHunter.Tests.EditMode
         [TestCase(1, 1)]
         [TestCase(2, 5)]
         [TestCase(3, 5)]
-        public void ASaveFullOfEcoPoints_LoadsKeepsItsProgress_AndSavesAgainWithoutThem(int version, int generation)
+        public void ASaveFullOfRetiredPoints_LoadsKeepsItsProgress_AndSavesAgainWithoutThem(int version, int generation)
         {
             File.WriteAllText(path,
                 "{\"Version\":" + version + ",\"Lineage\":{\"Generation\":5,\"EvolutionPoints\":9,\"PartTiers\":[1,0,2,0],\"Species\":2,"
@@ -69,7 +69,10 @@ namespace DragonflyHunter.Tests.EditMode
             SaveLoadResult first = SaveSystem.LoadWithReport(path, SaveFileBackup.TryCopyAside);
             Assert.AreEqual(version == SaveSystem.CurrentVersion ? SaveLoadStatus.Loaded : SaveLoadStatus.Upgraded, first.Status);
             Assert.IsTrue(SaveSystem.Save(first.Data, path));
-            StringAssert.DoesNotContain("EcoPoints", File.ReadAllText(path));
+            string saved = File.ReadAllText(path);
+            StringAssert.DoesNotContain("EcoPoints", saved);
+            StringAssert.DoesNotContain("EvolutionPoints", saved);
+            StringAssert.DoesNotContain("GeneticMemory", saved);
 
             SaveLoadResult again = SaveSystem.LoadWithReport(path, SaveFileBackup.TryCopyAside);
             Assert.AreEqual(SaveLoadStatus.Loaded, again.Status);
