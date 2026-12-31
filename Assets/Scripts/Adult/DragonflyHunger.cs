@@ -65,6 +65,7 @@ namespace DragonflyHunter.Adult
             if (Food <= 0f)
             {
                 Food = 0f;
+                if (catcher.MealOnTheWay) return;
                 run.Kill("Starved", shieldable: false);
             }
         }

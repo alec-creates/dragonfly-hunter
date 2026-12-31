@@ -252,6 +252,7 @@ namespace DragonflyHunter.Adult
             {
                 claimant = catcher;
                 claimedOnIntercept = onIntercept;
+                catcher.OpenClaim();
                 return;
             }
             Pay(catcher, onIntercept);
@@ -261,8 +262,8 @@ namespace DragonflyHunter.Adult
         {
             if (RunState.Instance != null)
             {
-                // The catcher can die while the host's answer is on its way: the life is over and its recap is written.
-                if (RunState.Instance.IsDead) return;
+                // The life can end while the host's answer is on its way, by death or by laying eggs: its recap is written.
+                if (RunState.Instance.IsDead || (GameSession.Exists && GameSession.Instance.GenerationComplete)) return;
                 RunState.Instance.AddCatch(EvolutionPoints, 0f);
             }
             if (rareGene != null) rareGene.NotifyCaught();
@@ -281,18 +282,24 @@ namespace DragonflyHunter.Adult
             NetSession.Remove(gameObject);
         }
 
-        [Rpc(SendTo.SpecifiedInParams)]
+        [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)]
         private void CatchConfirmedRpc(RpcParams rpcParams)
         {
             DragonflyCatcher catcher = claimant;
             claimant = null;
-            if (catcher != null) Pay(catcher, claimedOnIntercept);
+            if (catcher == null) return;
+            catcher.CloseClaim();
+            Pay(catcher, claimedOnIntercept);
         }
 
         public override void OnNetworkDespawn()
         {
             // Gone without an answer: somebody else had it first.
-            if (claimant != null) claimant.LoseCatch();
+            if (claimant != null)
+            {
+                claimant.CloseClaim();
+                claimant.LoseCatch();
+            }
             claimant = null;
         }
     }

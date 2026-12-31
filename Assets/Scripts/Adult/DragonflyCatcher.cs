@@ -109,6 +109,22 @@ namespace DragonflyHunter.Adult
             CaughtFly?.Invoke(caught);
         }
 
+        // A lost connection must not keep anyone from starving, so a claim only counts this long.
+        private const float ClaimHoldSeconds = 1f;
+        private int openClaims;
+        private float claimedAt;
+
+        /// <summary>A client's fly is waiting for the host's answer. An empty stomach does not kill until it comes.</summary>
+        public bool MealOnTheWay => openClaims > 0 && Time.unscaledTime - claimedAt < ClaimHoldSeconds;
+
+        public void OpenClaim()
+        {
+            openClaims++;
+            claimedAt = Time.unscaledTime;
+        }
+
+        public void CloseClaim() => openClaims--;
+
         /// <summary>The host gave the fly this dragonfly closed on to somebody else, so nothing was eaten.</summary>
         public void LoseCatch() => whiffedAt = Time.unscaledTime;
 
