@@ -1,4 +1,5 @@
-// Unity 6000.6 warns that this symbol is on its way out, but still defines it in every development build.
+// Unity 6000.6 deprecates DEVELOPMENT_BUILD but still defines it in development builds. It is due to go in 6000.8: use
+// UNITY_ENABLE_CHECKS (with a Checked managed code variant) from then on.
 #pragma warning disable UAC0009
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
 using System;
@@ -21,7 +22,8 @@ namespace DragonflyHunter.Networking
     /// <list type="bullet">
     /// <item>Catches: prey the nymph ate, and flies and moths the dragonfly really got (on a client, once the host agrees).</item>
     /// <item>Strikes: intercept dashes launched, and how many of them caught something. A strike that sweeps up two flies
-    /// caught once. Only the dragonfly has them.</item>
+    /// caught once. Only the dragonfly has them. On a client, a host answer that arrives after the next launch counts for
+    /// that next strike, so read a laggy client's hit rate loosely.</item>
     /// <item>Kills: bugs that died to this player's bite or grab, the same ones that pay growth.</item>
     /// </list>
     /// It listens for these itself because the life's own counters keep points and streaks, not totals over time.
