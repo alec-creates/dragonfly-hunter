@@ -55,6 +55,7 @@ namespace DragonflyHunter.Networking
         private MantisAmbushTracker mantis;
         private NpcMantisStrike strike;
         private ICombatBug strikeTarget;
+        private float strikeReach;
         private StillnessTracker stillness;
         private float stillnessReduction;
         private SeededNpcRandom rivalRandom;
@@ -105,7 +106,10 @@ namespace DragonflyHunter.Networking
                 mantis = new MantisAmbushTracker();
                 stillness = mantis.Stillness;
                 stillnessReduction = MantisCamouflageTuning.Default.VisibilityReduction;
-                strike = new NpcMantisStrike(MantisSettings.Load().Tuning.Grab, bug.Build);
+                MantisTuning tuned = MantisSettings.Load().Tuning;
+                strike = new NpcMantisStrike(tuned.Grab, bug.Build);
+                // It may end as a grab or a bite, so it only starts where both would reach.
+                strikeReach = MarshStrikes.BiteReachFor(bug, Mathf.Min(tuned.Grab.GrabRange, tuned.Arena.BiteRange));
             }
             else
             {
@@ -255,17 +259,12 @@ namespace DragonflyHunter.Networking
 
         private void TryStrike(in NpcAiDecision decision, int count, float dt)
         {
-            if (!decision.HasTarget || bug.Blinded) return;
-            IMarshBug target = null;
-            for (int i = 0; i < count; i++)
+            ICombatBug defender = StrikeTarget(decision, count);
+            if (defender == null)
             {
-                if (contacts[i].Id != decision.TargetId) continue;
-                target = contactBugs[i];
-                break;
+                strike?.LoseSight();
+                return;
             }
-            if (target == null || !target.IsHuntable || target.StunsPredators) return;
-            ICombatBug defender = target as ICombatBug ?? target.Body.GetComponent<ICombatBug>();
-            if (defender == null) return;
 
             if (mantis != null)
             {
@@ -279,12 +278,26 @@ namespace DragonflyHunter.Networking
             MarshStrikes.Strike(bug, defender);
         }
 
+        /// <summary>The combat body of the decision's target, or null when it cannot be struck now or this bug cannot see it.</summary>
+        private ICombatBug StrikeTarget(in NpcAiDecision decision, int count)
+        {
+            if (!decision.HasTarget || bug.Blinded) return null;
+            for (int i = 0; i < count; i++)
+            {
+                if (contacts[i].Id != decision.TargetId) continue;
+                IMarshBug target = contactBugs[i];
+                if (target == null || !target.IsHuntable || target.StunsPredators) return null;
+                return target as ICombatBug ?? target.Body.GetComponent<ICombatBug>();
+            }
+            return null;
+        }
+
         // The brain measures across the ground; the forelegs reach through the air. Rearing at a bug that has just hatched
         // would only waste the ambush.
         private bool CanWindUpOn(ICombatBug prey) =>
             mantis.IsLungeReady && prey.Vitals.Hatched && prey.Vitals.State.SpawnProtectionRemaining <= 0f
             && bug.Vitals.State.SpawnProtectionRemaining <= 0f
-            && Vector3.Distance(transform.position, prey.Bug.Body.position) <= MantisRules.LungeRange;
+            && Vector3.Distance(transform.position, prey.Bug.Body.position) <= strikeReach;
 
         private static bool IsPerched(ICombatBug prey) => MarshSight.PerchOf(prey.Bug) != PerchExposure.None;
 
@@ -296,31 +309,35 @@ namespace DragonflyHunter.Networking
         {
             ICombatBug prey = strikeTarget;
             strikeTarget = null;
-            mantis.SpendLunge();
+            mantis.SpendLunge(Settle(prey));
+        }
+
+        /// <summary>Settles the due strike on <paramref name="prey"/>. True when it landed.</summary>
+        private bool Settle(ICombatBug prey)
+        {
             if (bug.Blinded || !IsAlive(prey) || prey.Bug == null || prey.Bug.Body == null || !prey.Bug.IsHuntable
                 || prey.Bug.StunsPredators)
             {
                 strike.Finish();
-                return;
+                return false;
             }
-            if (IsPerched(prey))
-            {
-                SnatchOffPerch(prey);
-                return;
-            }
+            if (strike.Snatches(IsPerched(prey))) return SnatchOffPerch(prey);
             strike.Finish();
             // The ambush was full when it reared up, and that is what this bite spends.
             bug.Vitals.Set(bug.Vitals.State.WithAmbushReady(true).WithStrikeCooldown(0f));
-            MarshStrikes.Strike(bug, prey);
+            return MarshStrikes.Strike(bug, prey).Landed;
         }
 
-        /// <summary>A resting dragonfly still there when the strike lands dies to it, as it would to a player mantis's grab.</summary>
-        private void SnatchOffPerch(ICombatBug prey)
+        /// <summary>
+        /// A resting dragonfly still there when the strike lands dies to it, as it would to a player mantis's grab. True when
+        /// the forelegs latched on.
+        /// </summary>
+        private bool SnatchOffPerch(ICombatBug prey)
         {
             if (MarshStrikes.Referee != null && !MarshStrikes.Referee.MayStrike(bug, prey, out _))
             {
                 strike.Finish();
-                return;
+                return false;
             }
             float distance = Vector3.Distance(transform.position, prey.Bug.Body.position);
             MantisGrabResult result = strike.Snatch(bug.Vitals.State, prey.Vitals.State, distance, MarshStrikes.Combat);
@@ -328,7 +345,8 @@ namespace DragonflyHunter.Networking
             {
                 BugStrikeResult latch = MarshStrikes.GrabDamage(bug, prey, result.LatchDamage, true);
                 // After the kill's own messages, so this line is the one left on screen.
-                if (latch.Eaten && prey is PlayerCombat snatched) snatched.NotifySnatchedOffPerch();
+                if (latch.Eaten && prey is PlayerCombat online) online.NotifySnatchedOffPerch();
+                else if (latch.Eaten && prey is LocalPlayerBug offline) offline.NotifySnatchedOffPerch();
             }
             else if (result.Miss == MantisGrabMiss.Absorbed || result.Miss == MantisGrabMiss.Evading)
             {
@@ -336,6 +354,7 @@ namespace DragonflyHunter.Networking
                 StrikeOutcome outcome = result.Miss == MantisGrabMiss.Absorbed ? StrikeOutcome.Absorbed : StrikeOutcome.Evaded;
                 prey.OnStruck(new BugStrikeResult(outcome, 0f, prey.Vitals.Vitality, 0f, true, false, default), bug);
             }
+            return result.Connected;
         }
 
         /// <summary>

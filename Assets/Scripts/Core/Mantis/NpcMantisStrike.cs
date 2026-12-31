@@ -4,7 +4,8 @@ namespace DragonflyHunter.Core
     /// The clock of an NPC mantis's strike: it rears up, waits out a wind-up its prey can see and slip, and only then
     /// strikes. It runs on the player mantis's own <see cref="MantisGrab"/>, so the wind-up, the reach and what stops a grab
     /// are the same rules. An NPC never holds: prey caught in the open takes the ordinary bite, which the host resolves
-    /// before calling <see cref="Finish"/>, and a dragonfly caught on its perch goes through <see cref="Snatch"/>.
+    /// before calling <see cref="Finish"/>, and a dragonfly caught on its perch goes through <see cref="Snatch"/>
+    /// (<see cref="Snatches"/> tells which).
     /// It always takes the plain wind-up, not the shorter ambush one, since an NPC only ever strikes from ambush.
     /// </summary>
     public sealed class NpcMantisStrike
@@ -18,6 +19,7 @@ namespace DragonflyHunter.Core
         private readonly MantisGrab grab;
         private int watchedId;
         private float watched;
+        private bool beganPerched;
 
         public NpcMantisStrike(MantisGrabTuning tuning, PartBuild build)
         {
@@ -47,6 +49,7 @@ namespace DragonflyHunter.Core
             }
             LoseSight();
             WindUpElapsed = 0f;
+            beganPerched = perched;
             return grab.TryBegin(false);
         }
 
@@ -65,6 +68,12 @@ namespace DragonflyHunter.Core
             SinceStrike += deltaTime;
             return grab.Tick(deltaTime).ResolveDue && WindUpElapsed >= MantisGrabTuning.MinTelegraphSeconds;
         }
+
+        /// <summary>
+        /// Whether a due strike is settled with <see cref="Snatch"/> or is an ordinary bite: only prey that was perched when the
+        /// wind-up began and still is. One that landed during it never had its <see cref="PerchPauseSeconds"/>.
+        /// </summary>
+        public bool Snatches(bool perchedNow) => beganPerched && perchedNow;
 
         /// <summary>
         /// Settles a due strike on a perched dragonfly: a latch that kills (<see cref="PerchAmbushRule"/>), unless a dodge, a

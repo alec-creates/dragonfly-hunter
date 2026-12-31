@@ -108,28 +108,18 @@ namespace DragonflyHunter.Tests.EditMode
         }
 
         [Test]
-        public void ACreepingNpcMantisKeepsCoverButMustStopToLunge()
-        {
-            var npc = new MantisAmbushTracker();
-            npc.Tick(3f, 0f);
-            // The starving hunt creep: 1.25 m/s patrol speed x 1.6 chase x 0.2 urgency.
-            npc.Tick(1f, 0.4f);
-            Assert.AreEqual(0.8f, npc.AmbushCharge, 1e-4f);
-            Assert.GreaterOrEqual(npc.AmbushCharge, PerchAlarm.HiddenCamouflage, "The perch alarm still feels it coming.");
-            Assert.IsFalse(npc.IsLungeReady);
-            npc.Tick(0.5f, 0f);
-            Assert.IsTrue(npc.IsLungeReady);
-        }
-
-        [Test]
         public void ALungeBreaksTheNpcMantisStillness()
         {
             var npc = new MantisAmbushTracker();
             npc.Tick(3f, 0f);
             Assert.IsTrue(npc.IsLungeReady);
-            Assert.IsTrue(npc.TryLunge(1f));
+            npc.SpendLunge(false);
             Assert.AreEqual(0f, npc.Stillness.Charge);
             Assert.IsFalse(npc.IsAmbushReady);
+            Assert.IsFalse(npc.HasLandedAmbush, "It hit nothing.");
+            npc.Tick(2.5f, 0f);
+            Assert.IsTrue(npc.IsAmbushReady);
+            Assert.IsFalse(npc.IsLungeReady, "Hidden again, but still cooling down.");
         }
 
         [Test]

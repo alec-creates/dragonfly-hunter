@@ -188,24 +188,15 @@ namespace DragonflyHunter.Core
             }
         }
 
-        /// <summary>Commits a strike when camouflage is full, the lunge is off cooldown, and the target is in range.</summary>
-        public bool TryLunge(float distance)
-        {
-            if (!IsLungeReady) return false;
-            if (float.IsNaN(distance)) return false;
-            if (distance < 0f) distance = 0f;
-            if (distance > MantisRules.LungeRange) return false;
-
-            SpendLunge();
-            Set(AmbushBit);
-            return true;
-        }
-
-        /// <summary>A strike was made, hit or miss: cover is gone and the lunge cools down.</summary>
-        public void SpendLunge()
+        /// <summary>
+        /// A strike was made, hit or miss: cover is gone and the lunge cools down. <paramref name="landed"/> is the ambush
+        /// milestone.
+        /// </summary>
+        public void SpendLunge(bool landed)
         {
             stillness.Break();
             lungeCooldown = MantisRules.LungeCooldown;
+            if (landed) Set(AmbushBit);
         }
 
         public bool TryClaimReed() => Set(ClaimedBit);
