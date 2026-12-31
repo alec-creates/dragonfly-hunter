@@ -9,7 +9,8 @@ namespace DragonflyHunter.Core
     /// middle). The rules, the same offline and online:
     /// an Apex Elder that stays inside for <see cref="ClaimSeconds"/> is crowned; every second it stays after that is
     /// defense time; <see cref="DefenseGoalSeconds"/> of it in one hold defends the territory, for the rest of the life.
-    /// Leaving, dying, or a rival wearing the crown ends the hold and the claim starts from nothing. There is one crown:
+    /// Dying, a rival wearing the crown, or leaving ends the hold and the claim starts from nothing. A crowned Elder may
+    /// leave for up to <see cref="AwaySeconds"/> at a time to hunt; the defense waits for it meanwhile. There is one crown:
     /// nobody can claim while a rival wears it, and if two are crowned in the same moment <see cref="Yields"/> settles it.
     /// Height does not count, so a dragonfly may hold it from the air.
     /// </summary>
@@ -17,10 +18,16 @@ namespace DragonflyHunter.Core
     {
         public const float ClaimSeconds = 8f;
         public const float DefenseGoalSeconds = 60f;
+        /// <summary>
+        /// Time for one hunt outside. A full stomach lasts a dragonfly under 40 seconds and the circle rarely holds a fly, so
+        /// without it nobody could defend for a minute and live.
+        /// </summary>
+        public const float AwaySeconds = 10f;
         /// <summary>The circle's radius as a share of the playable marsh's shorter side.</summary>
         public const float RadiusShare = 0.12f;
 
         private float claimed;
+        private float away;
 
         public bool IsCrowned { get; private set; }
 
@@ -29,6 +36,12 @@ namespace DragonflyHunter.Core
 
         /// <summary>Seconds held since the crown was won. Zero without it.</summary>
         public float DefenseSeconds { get; private set; }
+
+        /// <summary>True while the crown's wearer is outside; the crown falls when <see cref="AwayLeft"/> runs out.</summary>
+        public bool IsAway => IsCrowned && away > 0f;
+
+        /// <summary>Seconds a crowned Elder may still stay outside on this trip.</summary>
+        public float AwayLeft => Mathf.Max(0f, AwaySeconds - away);
 
         /// <summary>True once this life held the crown to the goal, even if it is lost later.</summary>
         public bool IsDefended { get; private set; }
@@ -53,12 +66,19 @@ namespace DragonflyHunter.Core
         /// <summary>One frame of play. <paramref name="rivalHoldsCrown"/> is a rival this player <see cref="Yields"/> to.</summary>
         public void Tick(float deltaTime, GrowthStage stage, bool inside, bool rivalHoldsCrown)
         {
-            if (stage != GrowthStage.ApexElder || !inside || rivalHoldsCrown)
+            if (stage != GrowthStage.ApexElder || rivalHoldsCrown || (!inside && !IsCrowned))
             {
                 Release();
                 return;
             }
             if (!(deltaTime > 0f) || float.IsInfinity(deltaTime)) return;
+            if (!inside)
+            {
+                away += deltaTime;
+                if (away > AwaySeconds) Release();
+                return;
+            }
+            away = 0f;
             if (!IsCrowned)
             {
                 claimed = Math.Min(ClaimSeconds, claimed + deltaTime);
@@ -73,6 +93,7 @@ namespace DragonflyHunter.Core
         public void Release()
         {
             claimed = 0f;
+            away = 0f;
             IsCrowned = false;
             DefenseSeconds = 0f;
         }
