@@ -8,15 +8,32 @@ namespace DragonflyHunter.Tests.EditMode
         [Test]
         public void TheEscapePromptOnlyNamesWhatTheVictimHas()
         {
-            string moth = MantisHudText.EscapePrompt(true, true);
+            string moth = MantisHudText.EscapePrompt(true, true, true);
             StringAssert.Contains("Mash Space", moth);
             StringAssert.Contains("dash", moth);
             StringAssert.Contains("Dust Burst", moth);
 
-            string spent = MantisHudText.EscapePrompt(false, false);
+            string spent = MantisHudText.EscapePrompt(true, false, false);
             StringAssert.Contains("Mash Space", spent);
             StringAssert.DoesNotContain("dash", spent);
             StringAssert.DoesNotContain("Dust", spent);
+        }
+
+        [Test]
+        public void MashingIsOnlyOfferedForAHoldItCanBreak()
+        {
+            string dash = MantisHudText.EscapePrompt(false, true, false);
+            StringAssert.StartsWith("Shift", dash);
+            StringAssert.DoesNotContain("Mash", dash);
+            StringAssert.StartsWith("Shift", MantisHudText.EscapePrompt(true, true, true), "The surest way out leads.");
+
+            string none = MantisHudText.EscapePrompt(false, false, false);
+            Assert.IsNotEmpty(none);
+            StringAssert.DoesNotContain("Mash", none);
+
+            MantisGrabTuning grab = MantisGrabTuning.Default;
+            Assert.IsFalse(grab.CanMashOut(0.5f), "The default forelegs.");
+            Assert.IsTrue(grab.CanMashOut(1f), "Raptorial forelegs.");
         }
 
         [Test]
