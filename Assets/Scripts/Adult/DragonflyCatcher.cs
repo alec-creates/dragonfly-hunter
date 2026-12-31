@@ -1,5 +1,4 @@
 using System;
-using System.Collections;
 using DragonflyHunter.Core;
 using DragonflyHunter.Networking;
 using UnityEngine;
@@ -7,8 +6,10 @@ using UnityEngine;
 namespace DragonflyHunter.Adult
 {
     /// <summary>
-    /// Catches flies that end up inside the "leg basket" just in front of the dragonfly's head,
-    /// then plays the catch feedback: a short hit-stop, a burst, and an optional sound.
+    /// Catches flies that end up inside the "leg basket" just in front of the dragonfly's head. At strike speed the whole
+    /// path since the last physics step is checked, so nothing slips between two of them. The hit-stop, crunch and kick
+    /// of a catch are HitFeedback's, through <see cref="AnyCaught"/>. An intercept that flies its whole line and catches
+    /// nothing gets a dry swish instead.
     /// </summary>
     [RequireComponent(typeof(DragonflyController))]
     public class DragonflyCatcher : MonoBehaviour
@@ -17,34 +18,36 @@ namespace DragonflyHunter.Adult
         [SerializeField] private float basketRadius = 0.9f;
 
         [Header("Feedback")]
-        [SerializeField] private float hitStopSeconds = 0.07f;
-        [SerializeField] private float hitStopTimeScale = 0.05f;
-        [SerializeField] private Material burstMaterial;
         [SerializeField] private AudioClip catchSound;
-        [Tooltip("Extra camera kick and freeze for a catch made by an intercept.")]
-        [SerializeField] private float interceptPunch = 0.18f;
-        [SerializeField] private float interceptHold = 0.06f;
+
+        private const float WhiffSeconds = 0.7f;
 
         /// <summary>Raised after each catch with the EP it gave. The HUD uses it for the pop-up.</summary>
         public event Action<int> CaughtFly;
 
-        /// <summary>Any catcher caught a fly: the catcher and where the fly was. Hit feedback plays the eater's catch effect.</summary>
+        /// <summary>Any catcher caught a fly: the catcher and where the fly was. Raised while an intercept that made the catch is still flying, so hit feedback can tell the two apart.</summary>
         public static event Action<Transform, Vector3> AnyCaught;
 
         public int CatchCount { get; private set; }
 
+        /// <summary>True just after an intercept caught nothing, for the HUD to say so.</summary>
+        public bool JustWhiffed => Time.unscaledTime - whiffedAt < WhiffSeconds;
+
         private DragonflyController dragonfly;
         private AudioSource audioSource;
         private GoalPond goal;
-        private ChaseCamera chase;
-        private readonly Collider[] hits = new Collider[8];
-        private Coroutine hitStop;
+        // Room for the plants and ground a long sweep brushes past, so they cannot crowd out the prey.
+        private readonly Collider[] hits = new Collider[32];
+        private Vector3 lastPosition;
+        private bool caughtOnStrike;
+        private float whiffedAt = float.NegativeInfinity;
+        private WhiffCue whiff;
         private int lastExtraFlies;
 
         private float BasketRadius =>
             basketRadius * Traits.Get(Stat.CatchRadius) * (QuickTest.Enabled ? QuickTest.CatchRadiusMultiplier : 1f);
 
-        private Vector3 BasketCentre => transform.position + dragonfly.LookRotation * Vector3.forward * basketOffset;
+        private Vector3 BasketCentre => transform.position + dragonfly.StrikeDirection * basketOffset;
 
         private void Awake()
         {
@@ -55,26 +58,50 @@ namespace DragonflyHunter.Adult
 
         private void Start() => goal = FindAnyObjectByType<GoalPond>();
 
+        private void OnEnable()
+        {
+            lastPosition = transform.position;
+            dragonfly.InterceptFlown += OnInterceptFlown;
+        }
+
         private void FixedUpdate()
         {
+            Vector3 here = transform.position;
+            Vector3 previous = lastPosition;
+            lastPosition = here;
+            if (!dragonfly.IsIntercepting) caughtOnStrike = false;
             if (GameSession.GameplayPaused) return;
-            int count = Physics.OverlapSphereNonAlloc(BasketCentre, BasketRadius, hits, ~0, QueryTriggerInteraction.Collide);
+
+            Vector3 basket = BasketCentre;
+            float radius = BasketRadius;
+            int count = Physics.OverlapCapsuleNonAlloc(CatchSweep.From(previous, here, basket, radius), basket, radius, hits, ~0,
+                                                       QueryTriggerInteraction.Collide);
             for (int i = 0; i < count; i++)
             {
                 ICatchablePrey prey = hits[i].GetComponentInParent<ICatchablePrey>();
-                if (prey == null) continue;
+                // A caught fly lingers until the end of the frame, long enough for another physics step to find it.
+                if (prey == null || (prey is FlyPrey fly && fly.IsGone)) continue;
 
                 Vector3 where = hits[i].transform.position;
                 int ep = prey.TryCatch(SpeciesId.Dragonfly, transform.position);
                 if (ep < 0) continue;
                 CatchCount++;
+                caughtOnStrike = dragonfly.IsIntercepting;
                 NoteClutchPressure();
-                PlayFeedback(where);
+                PlayCatchSound(where);
                 if (RunState.Instance != null) RunState.Instance.RaiseFeedback(ThreatBeat.FlyCatch);
                 CaughtFly?.Invoke(ep);
                 AnyCaught?.Invoke(transform, where);
                 return; // one per physics step keeps the feedback readable
             }
+        }
+
+        private void OnInterceptFlown()
+        {
+            if (caughtOnStrike) return;
+            whiffedAt = Time.unscaledTime;
+            if (whiff == null) whiff = WhiffCue.Create(transform);
+            whiff.Play();
         }
 
         /// <summary>A new life in the shared marsh starts with an empty stomach count and no clutch pressure.</summary>
@@ -92,48 +119,14 @@ namespace DragonflyHunter.Adult
             lastExtraFlies = extra;
         }
 
-        private void PlayFeedback(Vector3 where)
+        private void PlayCatchSound(Vector3 where)
         {
-            // Time scale is global, so in a shared session the host's hit-stop would stall the marsh for everyone.
-            if (!NetSession.IsActive)
-            {
-                if (hitStop != null) StopCoroutine(hitStop);
-                hitStop = StartCoroutine(HitStop());
-            }
-
-            // The camera's own freeze leaves the world running, so this one is safe in a shared session.
-            if (dragonfly.IsIntercepting)
-            {
-                if (chase == null) chase = FindAnyObjectByType<ChaseCamera>();
-                if (chase != null)
-                {
-                    chase.Punch(interceptPunch);
-                    chase.Hold(interceptHold);
-                }
-            }
-
-            CatchBurst.Spawn(where, burstMaterial);
-
-            if (catchSound != null)
-            {
-                if (audioSource != null) audioSource.PlayOneShot(catchSound);
-                else AudioSource.PlayClipAtPoint(catchSound, where);
-            }
+            if (catchSound == null) return;
+            if (audioSource != null) audioSource.PlayOneShot(catchSound);
+            else AudioSource.PlayClipAtPoint(catchSound, where);
         }
 
-        private IEnumerator HitStop()
-        {
-            Time.timeScale = hitStopTimeScale;
-            yield return new WaitForSecondsRealtime(hitStopSeconds);
-            Time.timeScale = 1f;
-            hitStop = null;
-        }
-
-        private void OnDisable()
-        {
-            // Never leave the game in slow motion if this object goes away mid hit-stop.
-            Time.timeScale = 1f;
-        }
+        private void OnDisable() => dragonfly.InterceptFlown -= OnInterceptFlown;
 
         private void OnDrawGizmosSelected()
         {
