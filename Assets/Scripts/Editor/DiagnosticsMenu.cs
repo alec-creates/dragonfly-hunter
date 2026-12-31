@@ -47,8 +47,18 @@ namespace DragonflyHunter.EditorTools
                     + "Backups of unreadable saves are kept.", "Clear", "Cancel"))
                 return;
 
-            if (Application.isPlaying && GameSession.Exists) GameSession.Instance.ResetAllProgress();
-            else SaveSystem.Delete();
+            if (Application.isPlaying && GameSession.Exists)
+            {
+                if (!GameSession.Instance.ResetAllProgress())
+                {
+                    Debug.LogWarning("Dragonfly Hunter: progress was reset for this session only. The save file was not changed.");
+                    return;
+                }
+            }
+            else
+            {
+                SaveSystem.Delete();
+            }
             Debug.Log("Dragonfly Hunter: save data cleared.");
         }
     }

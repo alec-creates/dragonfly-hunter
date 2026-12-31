@@ -120,7 +120,7 @@ namespace DragonflyHunter.Adult
 
         public void CloseClaim() => openClaims--;
 
-        /// <summary>The host gave the fly this dragonfly closed on to somebody else, so nothing was eaten.</summary>
+        /// <summary>The fly this dragonfly closed on went to somebody else, or the host refused the claim, so nothing was eaten.</summary>
         public void LoseCatch() => whiffedAt = Time.unscaledTime;
 
         private void OnInterceptFlown()

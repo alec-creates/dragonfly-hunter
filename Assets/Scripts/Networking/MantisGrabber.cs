@@ -159,8 +159,20 @@ namespace DragonflyHunter.Networking
             }
             else if (victim != null)
             {
-                if (VictimGone()) grab.Cancel();
-                else grab.NotifyVictimVitality(victim.Vitals.Vitality);
+                if (VictimGone())
+                {
+                    grab.Cancel();
+                }
+                else if (victimPlayer != null && victimPlayer.Holder != this)
+                {
+                    // Already free, or in another mantis's grip: forget it first, so ending this hold cannot end that one.
+                    victimPlayer = null;
+                    grab.Cancel();
+                }
+                else
+                {
+                    grab.NotifyVictimVitality(victim.Vitals.Vitality);
+                }
             }
 
             MantisGrabTick tick = grab.Tick(dt);
@@ -253,7 +265,7 @@ namespace DragonflyHunter.Networking
 
         /// <summary>
         /// The nearest bug in play inside the search reach and roughly ahead of the mantis. <see cref="MantisGrab.Resolve"/>
-        /// then decides whether it can be held. No allocation: runs once per grab.
+        /// then decides whether it can be held. A bug already in another mantis's grip is passed over. Runs once per grab.
         /// </summary>
         private ICombatBug FindTarget(out float distance)
         {
@@ -273,13 +285,16 @@ namespace DragonflyHunter.Networking
                 if (d > reach || d >= bestDistance) continue;
                 if (d > 1f && Vector3.Dot(forward, to / d) < grabCone) continue;
                 if (!(bug is ICombatBug candidate) && !bug.Body.TryGetComponent(out candidate)) continue;
-                if (!candidate.Vitals.Hatched) continue;
+                if (!candidate.Vitals.Hatched || IsHeld(candidate)) continue;
                 best = candidate;
                 bestDistance = d;
             }
             if (best != null) distance = bestDistance;
             return best;
         }
+
+        private static bool IsHeld(ICombatBug bug) =>
+            bug is PlayerCombat player ? player.IsHeld : bug.Bug.Body.TryGetComponent(out GrabbedPin pin) && pin.IsHolding;
 
         /// <summary>Host: the held bug pressed its escape key.</summary>
         public void RegisterMash()

@@ -16,5 +16,7 @@ namespace DragonflyHunter.Core
         Corrupt,
         /// <summary>Written by a newer build: a new game, with the file backed up.</summary>
         Unsupported,
+        /// <summary>The file is there but could not be read (locked, say): a new game that is never saved, so the file stays as it is.</summary>
+        Unreadable,
     }
 }

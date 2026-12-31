@@ -10,7 +10,10 @@ namespace DragonflyHunter.Core
     [Serializable]
     public class BloodlineData
     {
-        public int Version = 1;
+        /// <summary>Bump when the layout changes or a morph or instinct is added, so older builds leave the file alone.</summary>
+        public const int CurrentVersion = 1;
+
+        public int Version = CurrentVersion;
         /// <summary>Lives completed as an Apex Elder.</summary>
         public int BloodlineCount;
         /// <summary><see cref="MorphDefinition.Id"/>s. The default look is never listed.</summary>

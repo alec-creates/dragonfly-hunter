@@ -1,3 +1,4 @@
+using System.IO;
 using DragonflyHunter.Core;
 using NUnit.Framework;
 
@@ -98,6 +99,51 @@ namespace DragonflyHunter.Tests.EditMode
 
             disk.Locked = false;
             Assert.AreEqual(7, store.Load().BloodlineCount);
+        }
+
+        [Test]
+        public void CorruptFile_IsCopiedAside_BeforeItIsReplaced()
+        {
+            string directory = Path.Combine(Path.GetTempPath(), "dragonfly-bloodline-" + Path.GetRandomFileName());
+            try
+            {
+                Directory.CreateDirectory(directory);
+                string path = Path.Combine(directory, BloodlineStore.FileName);
+                const string broken = "{ \"BloodlineCount\": 7,";
+                File.WriteAllText(path, broken);
+
+                BloodlineStore.AtPath(path).Load();
+                // Replaced by the load itself, so the next launch has nothing to copy again.
+                Assert.AreNotEqual(broken, File.ReadAllText(path));
+
+                string[] copies = Directory.GetFiles(directory, "bloodline.corrupt-*.json");
+                Assert.AreEqual(1, copies.Length);
+                Assert.AreEqual(broken, File.ReadAllText(copies[0]));
+
+                // With no file at the backup path the copy fails, and then the document must stay.
+                var disk = new MemoryStore { Json = broken };
+                var uncopied = new BloodlineStore(disk, Path.Combine(directory, "missing.json"));
+                Assert.IsFalse(uncopied.Save(uncopied.Load()));
+                Assert.AreEqual(broken, disk.Json);
+            }
+            finally
+            {
+                if (Directory.Exists(directory)) Directory.Delete(directory, true);
+            }
+        }
+
+        [Test]
+        public void NewerFile_PlaysWithWhatIsKnown_AndIsNeverWrittenOver()
+        {
+            string newer = "{ \"Version\": 2, \"BloodlineCount\": 7, \"UnlockedMorphs\": [\"" + MorphCatalog.CrimsonDarner + "\", \"from_the_future\"] }";
+            var disk = new MemoryStore { Json = newer };
+            var store = new BloodlineStore(disk);
+            BloodlineProgress bloodline = store.Load();
+
+            Assert.AreEqual(7, bloodline.BloodlineCount);
+            Assert.IsTrue(bloodline.IsUnlocked(MorphCatalog.CrimsonDarner));
+            Assert.IsFalse(store.Save(bloodline));
+            Assert.AreEqual(newer, disk.Json);
         }
 
         [Test]

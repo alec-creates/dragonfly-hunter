@@ -13,6 +13,10 @@ namespace DragonflyHunter.Networking
     {
         private static readonly List<IMarshBug> bugs = new List<IMarshBug>();
 
+        // Domain reload is off in this project: start each play session with an empty list.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics() => bugs.Clear();
+
         public static IReadOnlyList<IMarshBug> All => bugs;
 
         public static void Register(IMarshBug bug)
