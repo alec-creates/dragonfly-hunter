@@ -8,7 +8,7 @@ namespace DragonflyHunter.Adult
     /// Shows the live marsh's metamorphosis beat (<see cref="GameSession.MoltBeat"/>): while the chrysalis charges, a
     /// glowing shell swells round the juvenile and the juvenile camera eases in; at the burst, shards fly out, the
     /// chase camera punches and glides over from the juvenile view (<see cref="ChaseCamera.BlendFromCurrent"/>) to its
-    /// bounds-scaled follow, and the adult pops up from small with a little overshoot. Nothing pauses: this only reads
+    /// bounds-scaled follow, and the adult pops up from small with a little overshoot while its wings unfurl. Nothing pauses: this only reads
     /// the beat and dresses it. Created once at start-up and kept across scenes.
     /// </summary>
     public sealed class MoltTransitionFx : MonoBehaviour
@@ -146,6 +146,9 @@ namespace DragonflyHunter.Adult
                     popTarget = followed.transform;
                     popRestScale = popTarget.localScale;
                     popAge = 0f;
+                    // An adult that arrives late, over the network, still has them open as the beat ends.
+                    WingFlap wings = popTarget.GetComponentInChildren<WingFlap>(true);
+                    if (wings != null && beat != null) wings.Unfurl(MoltTransition.TotalSeconds - beat.Elapsed);
                 }
             }
             if (popTarget == null || popAge < 0f) return;
