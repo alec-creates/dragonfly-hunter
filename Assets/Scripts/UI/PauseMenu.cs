@@ -133,7 +133,7 @@ namespace DragonflyHunter.UI
             GameSession.Exists && RunAbandon.IsOffered(SceneManager.GetActiveScene().name, GameSession.Instance.InArena);
 
         /// <summary>
-        /// Abandon Run: drops unbanked samples and ends the life (<see cref="RunState.Abandon"/>). The recap takes over from
+        /// Abandon Run: ends the life (<see cref="RunState.Abandon"/>). The recap takes over from
         /// this menu, then Species Select. Returns false when nothing was ended.
         /// </summary>
         public bool AbandonRun()

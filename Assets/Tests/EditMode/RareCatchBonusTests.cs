@@ -1,0 +1,35 @@
+using DragonflyHunter.Core;
+using NUnit.Framework;
+
+namespace DragonflyHunter.Tests.EditMode
+{
+    public class RareCatchBonusTests
+    {
+        [Test]
+        public void TheBonus_IsPaidOnce()
+        {
+            bool consumed = false;
+
+            Assert.AreEqual(8, RareCatchBonus.Claim(ref consumed, true, 8));
+            Assert.IsTrue(consumed);
+            Assert.AreEqual(0, RareCatchBonus.Claim(ref consumed, true, 8), "A second call on the same prey pays nothing.");
+        }
+
+        [Test]
+        public void ADeadCatcher_GetsNothing()
+        {
+            bool consumed = false;
+
+            Assert.AreEqual(0, RareCatchBonus.Claim(ref consumed, false, 8));
+            Assert.AreEqual(0, RareCatchBonus.Claim(ref consumed, true, 8), "The prey is already spent.");
+        }
+
+        [Test]
+        public void ANegativeBonus_NeverTakesPoints()
+        {
+            bool consumed = false;
+
+            Assert.AreEqual(0, RareCatchBonus.Claim(ref consumed, true, -5));
+        }
+    }
+}

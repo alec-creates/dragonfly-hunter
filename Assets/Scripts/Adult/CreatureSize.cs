@@ -19,6 +19,7 @@ namespace DragonflyHunter.Adult
         private LifeGrowth growth;
         private float speciesLength;
         private float retryAt;
+        private float growthRetryAt;
 
         /// <summary>
         /// A passing scale on the bug's root (the molt's pop) that is not its real size: measuring divides it out, or a body
@@ -33,6 +34,7 @@ namespace DragonflyHunter.Adult
             {
                 if (speciesLength <= 0f && Time.unscaledTime >= retryAt)
                 {
+                    growthRetryAt = 0f; // A length divided by a stale growth would stay wrong.
                     speciesLength = CreatureMeasure.BodyLength(transform, Buffer) / (GrowthScale * PassingScale);
                     retryAt = Time.unscaledTime + RetrySeconds;
                 }
@@ -50,7 +52,16 @@ namespace DragonflyHunter.Adult
         {
             get
             {
-                if (growth == null && !TryGetComponent(out growth)) return 1f;
+                // A bug may have no growth, or get it later: a miss is remembered for a moment, since this is read every frame.
+                if (growth == null)
+                {
+                    if (Time.unscaledTime < growthRetryAt) return 1f;
+                    if (!TryGetComponent(out growth))
+                    {
+                        growthRetryAt = Time.unscaledTime + RetrySeconds;
+                        return 1f;
+                    }
+                }
                 return growth.VisualScale;
             }
         }
@@ -67,6 +78,7 @@ namespace DragonflyHunter.Adult
             if (bug == null || !bug.TryGetComponent(out CreatureSize size)) return;
             size.speciesLength = 0f;
             size.retryAt = 0f;
+            size.growthRetryAt = 0f;
         }
     }
 }
