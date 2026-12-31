@@ -90,6 +90,7 @@ namespace DragonflyHunter.Networking
             if (IsServer) MarshBugs.Register(this);
             controller.Configure(IsServer, IsOwner);
             SpeciesLook.Ensure(gameObject).Dress(SpeciesId.PrayingMantis);
+            MantisTell.Ensure(gameObject);
             controller.SetBuild(Build);
             if (grabber != null) grabber.SetBuild(Build);
             if (IsOwner)
