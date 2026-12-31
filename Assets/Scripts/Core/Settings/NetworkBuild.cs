@@ -14,7 +14,7 @@ namespace DragonflyHunter.Core
         /// Raise this whenever a named message, RPC, NetworkVariable or networked prefab changes shape. Two builds of one
         /// game version can differ here, and would otherwise misread each other's data.
         /// </summary>
-        public const int ProtocolRevision = 2;
+        public const int ProtocolRevision = 3;
 
         private const string Separator = "+net";
 
