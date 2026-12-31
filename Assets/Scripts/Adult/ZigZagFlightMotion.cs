@@ -5,7 +5,8 @@ using UnityEngine;
 namespace DragonflyHunter.Adult
 {
     /// <summary>
-    /// Fast, twitchy flight: heads for random points in the fly's area while snapping side to side,
+    /// Fast, erratic flight: heads for random points in the fly's area while snapping side to side on the steady
+    /// <see cref="JukeRhythm"/> (so a dash released just after a snap meets it on a straight line),
     /// and turns tail when the dragonfly closes in. Writes its velocity to <see cref="FlyPrey"/>
     /// so the lead marker can still predict it. Needs FlyPrey with Use Custom Movement ticked.
     /// </summary>
@@ -14,8 +15,6 @@ namespace DragonflyHunter.Adult
     {
         [SerializeField] private float speed = 8f;
         [SerializeField] private float zigSpeed = 5f;
-        [SerializeField] private float minZigTime = 0.25f;
-        [SerializeField] private float maxZigTime = 0.5f;
         [SerializeField] private float minLegTime = 0.8f;
         [SerializeField] private float maxLegTime = 1.6f;
         [SerializeField] private float turnRate = 5f;
@@ -24,8 +23,7 @@ namespace DragonflyHunter.Adult
         private FlyPrey fly;
         private Vector3 heading;
         private Vector3 forward;
-        private float zigSign = 1f;
-        private float zigTimer;
+        private float jukeClock;
         private float legTimer;
 
         private void Awake()
@@ -69,19 +67,13 @@ namespace DragonflyHunter.Adult
                 PickNewLeg();
             }
 
-            zigTimer -= dt;
-            if (zigTimer <= 0f)
-            {
-                zigSign = -zigSign;
-                zigTimer = Random.Range(minZigTime, maxZigTime);
-            }
-
+            jukeClock += dt;
             forward = Vector3.Slerp(forward, heading, turnRate * dt).normalized;
             Vector3 side = Vector3.Cross(Vector3.up, forward);
             if (side.sqrMagnitude < 0.01f) side = Vector3.right;
             side.Normalize();
 
-            Vector3 velocity = forward * speed + side * (zigSign * zigSpeed);
+            Vector3 velocity = forward * speed + side * (JukeRhythm.SideAt(jukeClock) * zigSpeed);
             fly.SetExternalVelocity(velocity);
             transform.position = p + velocity * dt;
             transform.rotation = Quaternion.LookRotation(velocity);
