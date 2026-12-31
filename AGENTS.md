@@ -119,7 +119,9 @@ The table is the map if a later task splits more assemblies. Do not create those
 ## 9. Quality bar
 
 - Code compiles with **zero errors and no new warnings**.
-- New plain-C# rules in `Assets/Scripts/Core/` should gain EditMode tests once a test assembly exists. Until then, say how to verify in the Editor (which scene, which menu, what to play).
+- **Lean testing.** While you work, run only the tests that cover the code you changed (`-testFilter`, or `unity command test run --mode editor --filter <class>`). Run the `Smoke` category once before each merge (`--filter Smoke --filter-type Category`). Run the full EditMode suite once, at the end, before the branch merges to its target.
+- Write 1 to 3 behaviour tests for a feature and one regression test for a bug, in `Assets/Tests/EditMode/`. Do not test visuals or tuning numbers. Keep `[Category("Smoke")]` to 20 to 40 fast tests.
+- Rules that EditMode tests cannot reach: say how to verify them in the Editor (which scene, which menu, what to play).
 - No dead code, commented-out blocks, debug `Debug.Log` spam, or TODO placeholders left behind.
 - Keep changes minimal and consistent with existing patterns.
 - Never commit `Library/`, `Temp/`, `Logs/`, `obj/`, `Build/`, `Builds/`, or `UserSettings/`. `.claude/agents/` and `.claude/settings.json` are tracked on purpose.

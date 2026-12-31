@@ -15,7 +15,7 @@ namespace DragonflyHunter.Tests.EditMode
         private const float CatchReach = BasketRadius + 0.3f;
         private const float BasketOffset = 0.7f;
 
-        [Test]
+        [Test, Category("Smoke")]
         public void ThePointIsReachedExactlyWhenTheSolverSaidSo()
         {
             var dash = new InterceptDash(17f, Speed, Settle);
@@ -89,7 +89,7 @@ namespace DragonflyHunter.Tests.EditMode
             Assert.Less(ClosestPass(new Vector3(x, 0f, z), velocity, velocity, 0f), 0.2f);
         }
 
-        [Test]
+        [Test, Category("Smoke")]
         public void PreyThatTurnsRightAfterReleaseGetsAway()
         {
             // The dash flies 0.45 s; turning back 0.4 s before the meeting leaves it 4 m off.
@@ -97,7 +97,7 @@ namespace DragonflyHunter.Tests.EditMode
             Assert.Greater(ClosestPass(new Vector3(0f, 0f, 15f), velocity, -velocity, 0.4f), CatchReach * 2f);
         }
 
-        [Test]
+        [Test, Category("Smoke")]
         public void PreyThatTurnsTooLateIsStillCaught()
         {
             var velocity = new Vector3(5.5f, 0f, 0f);

@@ -69,7 +69,7 @@ namespace DragonflyHunter.Tests.EditMode
             Assert.GreaterOrEqual(elapsed, 0.7f, "Eight counted presses need at least seven min-intervals.");
         }
 
-        [Test]
+        [Test, Category("Smoke")]
         public void ADashAlwaysFreesTheVictim()
         {
             foreach (PartBuild build in new[] { DefaultMantis, RaptorialMantis })

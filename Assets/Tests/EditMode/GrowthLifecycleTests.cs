@@ -64,7 +64,7 @@ namespace DragonflyHunter.Tests.EditMode
             Assert.Greater(kill.Points, intercept.Points);
         }
 
-        [Test]
+        [Test, Category("Smoke")]
         public void StagesNeverGoBackDown()
         {
             GrowthLifecycle growth = Adult();
@@ -76,7 +76,7 @@ namespace DragonflyHunter.Tests.EditMode
             Assert.AreEqual(GrowthStage.ApexElder, growth.Stage);
         }
 
-        [Test]
+        [Test, Category("Smoke")]
         public void ANewLifeStartsOver()
         {
             GrowthLifecycle growth = Adult();

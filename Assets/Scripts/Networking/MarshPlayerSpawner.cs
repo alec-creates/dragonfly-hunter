@@ -23,6 +23,7 @@ namespace DragonflyHunter.Networking
         private const string SpawnMessage = "marsh-spawn";
         private const int RemoveRequest = -1;
         private const int RequestBytes = sizeof(int) * 4 + sizeof(float) * 4;
+        private const float RefusalWarningSeconds = 10f;
 
         private readonly NetworkManager manager;
         private readonly GameObject dragonflyPrefab;
@@ -31,6 +32,7 @@ namespace DragonflyHunter.Networking
         private GameObject juvenilePrefab;
         private readonly string buildTag;
         private bool handlerRegistered;
+        private float nextRefusalWarning;
 
         public MarshPlayerSpawner(NetworkManager manager, GameObject mothPrefab = null)
         {
@@ -232,6 +234,9 @@ namespace DragonflyHunter.Networking
             var species = (SpeciesId)request;
             if (!SpeciesCatalog.IsSelectable(species))
             {
+                // A tampered client can ask every frame, so it cannot be allowed to flood the host's log.
+                if (Time.unscaledTime < nextRefusalWarning) return;
+                nextRefusalWarning = Time.unscaledTime + RefusalWarningSeconds;
                 Debug.LogWarning("Dragonfly Hunter: refused client " + clientId + "'s request to spawn species " + request + ".");
                 return;
             }

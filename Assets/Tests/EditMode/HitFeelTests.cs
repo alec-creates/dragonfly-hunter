@@ -53,7 +53,7 @@ namespace DragonflyHunter.Tests.EditMode
             Assert.IsFalse(HitStopRules.MaySlowTime(0f, true, slowed), "Paused mid-freeze: a second hit must not unpause.");
         }
 
-        [Test]
+        [Test, Category("Smoke")]
         public void ASessionHoldsTheCameraAndNeverTheClock()
         {
             const float slowed = 0.05f;

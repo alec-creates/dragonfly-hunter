@@ -25,7 +25,7 @@ namespace DragonflyHunter.Tests.EditMode
             Assert.IsTrue(MarshRunClock.ExtractionRunEnabled);
         }
 
-        [Test]
+        [Test, Category("Smoke")]
         public void TheDayGoesRoundThroughSunsetNightAndSunrise()
         {
             Assert.AreEqual(0f, LookAt(0.0), 1e-4f);

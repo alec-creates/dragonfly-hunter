@@ -37,6 +37,13 @@ namespace DragonflyHunter.Networking
             new NetworkVariable<bool>(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
         private readonly NetworkVariable<bool> sharedStalk =
             new NetworkVariable<bool>(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+        // How the owner's adult looks (SharedLook): its growth stage and its morph. Cosmetic, and the owner may send anything:
+        // only the puppet's model reads them, never a rule.
+        private readonly NetworkVariable<byte> sharedStage =
+            new NetworkVariable<byte>(SharedLook.NotSent, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+        private readonly NetworkVariable<byte> sharedMorph =
+            new NetworkVariable<byte>(SharedLook.DefaultMorph, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+        private readonly SharedStageWait stageWait = new SharedStageWait();
         private readonly NetworkVariable<int> sharedLineage = new NetworkVariable<int>(0);
         // Part ids of an Arena build (ArenaBuildSync); empty in the marsh, where every bug has its species' default parts.
         private readonly NetworkVariable<FixedString512Bytes> sharedArenaBuild = new NetworkVariable<FixedString512Bytes>();
@@ -97,6 +104,8 @@ namespace DragonflyHunter.Networking
             {
                 ChaseCamera chase = FindAnyObjectByType<ChaseCamera>(FindObjectsInactive.Include);
                 if (chase != null) chase.SetTarget(controller);
+                // Before the first send, so a host's bug arrives everywhere already in its size and colours.
+                ShareLook();
             }
             if (!IsServer)
             {
@@ -106,16 +115,25 @@ namespace DragonflyHunter.Networking
             }
             if (IsOwner) return;
             sharedHuntable.OnValueChanged += OnHuntableChanged;
-            SetVisible(sharedHuntable.Value);
+            sharedStage.OnValueChanged += OnSharedLookChanged;
+            sharedMorph.OnValueChanged += OnSharedLookChanged;
+            // Everyone looks alike in the Arena: nothing to wait for.
+            if (GameSession.Exists && GameSession.Instance.InArena) stageWait.Skip();
+            ShowSharedLook();
+            ShowPuppet();
         }
 
         public override void OnNetworkDespawn()
         {
             MarshBugs.Unregister(this);
             sharedHuntable.OnValueChanged -= OnHuntableChanged;
+            sharedStage.OnValueChanged -= OnSharedLookChanged;
+            sharedMorph.OnValueChanged -= OnSharedLookChanged;
         }
 
-        private void OnHuntableChanged(bool previous, bool current) => SetVisible(current);
+        private void OnHuntableChanged(bool previous, bool current) => ShowPuppet();
+
+        private void ShowPuppet() => SetVisible(sharedHuntable.Value && !stageWait.IsWaiting);
 
         private void SetVisible(bool visible)
         {
@@ -127,8 +145,13 @@ namespace DragonflyHunter.Networking
         private void Update()
         {
             if (!IsSpawned) return;
-            if (IsOwner) OwnerTick();
-            else if (IsServer) controller.Drive(new MantisIntent(sharedMove.Value, sharedYaw.Value, false, sharedGlide.Value, sharedSprint.Value, sharedStalk.Value));
+            if (IsOwner)
+            {
+                OwnerTick();
+                return;
+            }
+            WaitForLook();
+            if (IsServer) controller.Drive(new MantisIntent(sharedMove.Value, sharedYaw.Value, false, sharedGlide.Value, sharedSprint.Value, sharedStalk.Value));
         }
 
         private void OwnerTick()
@@ -139,6 +162,7 @@ namespace DragonflyHunter.Networking
             if (sharedStun.Value != stun) sharedStun.Value = stun;
             bool stalk = controller.LocalIntent.StalkHeld;
             if (sharedStalk.Value != stalk) sharedStalk.Value = stalk;
+            ShareLook();
             // The host's own mantis reads its input straight into its controller.
             if (IsServer) return;
 
@@ -150,6 +174,42 @@ namespace DragonflyHunter.Networking
             if (sharedGlide.Value != intent.GlideHeld) sharedGlide.Value = intent.GlideHeld;
             if (sharedSprint.Value != intent.SprintHeld) sharedSprint.Value = intent.SprintHeld;
             if (intent.HopPressed) HopRpc(intent.Yaw);
+        }
+
+        /// <summary>Owner: tells the others how grown this adult is and what it wears. Repeats cost nothing.</summary>
+        private void ShareLook()
+        {
+            byte stage = LifeGrowth.LocalStageCode;
+            if (sharedStage.Value != stage) sharedStage.Value = stage;
+            byte morph = MorphLook.LocalMorphCode(Species);
+            if (sharedMorph.Value != morph) sharedMorph.Value = morph;
+        }
+
+        private void OnSharedLookChanged(byte previous, byte current) => ShowSharedLook();
+
+        /// <summary>Puppet: size, colours and the body itself appear together, once the owner's stage is known or overdue.</summary>
+        private void ShowSharedLook()
+        {
+            bool wasWaiting = stageWait.IsWaiting;
+            stageWait.Hear(sharedStage.Value);
+            if (stageWait.IsWaiting) return;
+            ApplySharedLook();
+            if (wasWaiting) ShowPuppet();
+        }
+
+        private void ApplySharedLook()
+        {
+            LifeGrowth.Ensure(gameObject).ShowShared(stageWait.Stage);
+            MorphLook.Ensure(gameObject).ShowShared(SharedLook.DecodeMorph(sharedMorph.Value, Species));
+        }
+
+        private void WaitForLook()
+        {
+            if (!stageWait.IsWaiting) return;
+            stageWait.Tick(Time.unscaledDeltaTime);
+            if (stageWait.IsWaiting) return;
+            ApplySharedLook();
+            ShowPuppet();
         }
 
         /// <summary>The owner pressed pounce. The facing rides along so the pounce goes where the owner was looking.</summary>

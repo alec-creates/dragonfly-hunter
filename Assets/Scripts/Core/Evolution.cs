@@ -47,8 +47,6 @@ namespace DragonflyHunter.Core
         ThermalGlide = 4,
     }
 
-    public enum BodyPart { Eyes, Wings, Jaws, Legs }
-
     /// <summary>A percentage change to one stat. Bonus 0.2 = +20%, -0.25 = -25%.</summary>
     [Serializable]
     public struct StatModifier
@@ -63,63 +61,42 @@ namespace DragonflyHunter.Core
         }
     }
 
-    /// <summary>A body part the player levels up with evolution points. Each tier applies <see cref="PerTier"/> again.</summary>
+    /// <summary>A body part tier an older save bought. Each tier applies <see cref="PerTier"/> again.</summary>
     public class PartDefinition
     {
-        public BodyPart Part;
-        public string Name;
-        public string Summary;
-        public int[] TierCosts;
         public StatModifier[] PerTier;
     }
 
-    /// <summary>
-    /// A trait offered between generations. One of three is picked each time.
-    /// Rare genes stay out of that offer unless an older save unlocked them.
-    /// </summary>
+    /// <summary>A mutation an older save picked between generations. None can be gained now.</summary>
     public class MutationDefinition
     {
         public string Id;
-        public string Name;
-        public string Description;
         public StatModifier[] Modifiers = Array.Empty<StatModifier>();
         /// <summary>Predator hits survived per life stage (nymph, adult).</summary>
         public int Shields;
         /// <summary>Build-defining behaviour, separate from the percentage modifiers.</summary>
         public MutationHook Hook;
-        /// <summary>When true, the mutation offer skips this unless it is in <see cref="SaveData.UnlockedGenes"/>.</summary>
-        public bool RequiresUnlock;
     }
 
     /// <summary>
-    /// All body parts and mutations in one place, so balancing happens in a single file.
-    /// Kept as code for now; these can move to ScriptableObjects once designers need to edit them in the Inspector.
+    /// What the body part tiers and mutations in an older lineage save do. A new lineage has none, so these only keep a
+    /// saved lineage playing as it did.
     /// </summary>
     public static class EvolutionCatalog
     {
-        public const int MaxTier = 3;
-
+        /// <summary>Indexed like <see cref="LineageData.PartTiers"/>: eyes, wings, jaws, legs. The order is save data.</summary>
         public static readonly PartDefinition[] Parts =
         {
             new PartDefinition
             {
-                Part = BodyPart.Eyes, Name = "Eyes",
-                Summary = "Spot prey from further away; stronger aim assist",
-                TierCosts = new[] { 10, 20, 35 },
                 PerTier = new[] { new StatModifier(Stat.TargetRange, 0.25f), new StatModifier(Stat.AimAssist, 0.3f) },
             },
             new PartDefinition
             {
-                Part = BodyPart.Wings, Name = "Wings",
-                Summary = "Faster flight and a quicker dart recharge",
-                TierCosts = new[] { 10, 20, 35 },
                 PerTier = new[] { new StatModifier(Stat.FlySpeed, 0.1f), new StatModifier(Stat.DartCooldown, -0.12f) },
             },
             new PartDefinition
             {
-                Part = BodyPart.Jaws, Name = "Jaws",
-                Summary = "Longer nymph strike; more EP and food per catch",
-                TierCosts = new[] { 10, 20, 35 },
                 PerTier = new[]
                 {
                     new StatModifier(Stat.NymphStrikeReach, 0.2f),
@@ -129,9 +106,6 @@ namespace DragonflyHunter.Core
             },
             new PartDefinition
             {
-                Part = BodyPart.Legs, Name = "Legs",
-                Summary = "Bigger catch basket; nymph crawls and strikes faster",
-                TierCosts = new[] { 10, 20, 35 },
                 PerTier = new[]
                 {
                     new StatModifier(Stat.CatchRadius, 0.25f),
@@ -154,75 +128,63 @@ namespace DragonflyHunter.Core
         {
             new MutationDefinition
             {
-                Id = "iridescent_wings", Name = "Iridescent Wings",
-                Description = "Shimmering wings confuse birds. Birds spot you from 30% closer.",
+                Id = "iridescent_wings",
                 Modifiers = new[] { new StatModifier(Stat.BirdDetect, -0.3f) },
             },
             new MutationDefinition
             {
-                Id = "camouflage", Name = "Mud Camouflage",
-                Description = "Blotchy colouring. Fish see you from 30% closer.",
+                Id = "camouflage",
                 Modifiers = new[] { new StatModifier(Stat.FishSight, -0.3f) },
             },
             new MutationDefinition
             {
-                Id = "streamlined", Name = "Streamlined Body",
-                Description = "Nymph swims 15% faster.",
+                Id = "streamlined",
                 Modifiers = new[] { new StatModifier(Stat.NymphSwimSpeed, 0.15f) },
             },
             new MutationDefinition
             {
-                Id = "hunters_instinct", Name = "Hunter's Instinct",
-                Description = "Lock onto flies from 30% further away.",
+                Id = "hunters_instinct",
                 Modifiers = new[] { new StatModifier(Stat.TargetRange, 0.3f) },
             },
             new MutationDefinition
             {
-                Id = "hollow_veins", Name = "Hollow Wing Veins",
-                Description = "Dart recharges 25% faster.",
+                Id = "hollow_veins",
                 Modifiers = new[] { new StatModifier(Stat.DartCooldown, -0.25f) },
             },
             new MutationDefinition
             {
-                Id = "big_appetite", Name = "Big Appetite",
-                Description = "Each fly fills 50% more of your food bar.",
+                Id = "big_appetite",
                 Modifiers = new[] { new StatModifier(Stat.FoodPerFly, 0.5f) },
             },
             new MutationDefinition
             {
-                Id = "quick_metabolism", Name = "Quick Metabolism",
-                Description = "Nymph grows 25% faster from each tadpole.",
+                Id = "quick_metabolism",
                 Modifiers = new[] { new StatModifier(Stat.NymphGrowthPerCatch, 0.25f) },
             },
             new MutationDefinition
             {
-                Id = "spiked_labium", Name = "Spiked Labium",
-                Description = "Nymph strike reaches 25% further.",
+                Id = "spiked_labium",
                 Modifiers = new[] { new StatModifier(Stat.NymphStrikeReach, 0.25f) },
             },
             new MutationDefinition
             {
-                Id = "thick_exoskeleton", Name = "Thick Exoskeleton",
-                Description = "Survive one predator attack in each life stage.",
+                Id = "thick_exoskeleton",
                 Shields = 1,
             },
             new MutationDefinition
             {
-                Id = "reed_ambush", Name = "Reed Ambush",
-                Description = "Strike a tadpole while hidden in reeds, or just after leaving them, for +4 EP and a fresh jet dash.",
+                Id = "reed_ambush",
                 Hook = MutationHook.ReedAmbush,
             },
             new MutationDefinition
             {
-                Id = "molt_husk", Name = "Molt Husk",
-                Description = "Survive one predator hit each life stage. The shed husk stuns that predator and throws you clear.",
+                Id = "molt_husk",
                 Shields = 1,
                 Hook = MutationHook.MoltHusk,
             },
             new MutationDefinition
             {
-                Id = "hyper_metabolism", Name = "Hyper Metabolism",
-                Description = "Fly 18% faster and recharge the dart 20% sooner, but hunger drains 40% faster.",
+                Id = "hyper_metabolism",
                 Modifiers = new[]
                 {
                     new StatModifier(Stat.FlySpeed, 0.18f),
@@ -232,56 +194,45 @@ namespace DragonflyHunter.Core
             },
             new MutationDefinition
             {
-                Id = "thermal_glide", Name = "Thermal Glide",
-                Description = "While hovering or gliding slowly, hunger drains much less and the dart recharges faster.",
+                Id = "thermal_glide",
                 Hook = MutationHook.ThermalGlide,
             },
             new MutationDefinition
             {
-                Id = ChitinPlatingId, Name = "Chitin Plating",
-                Description = "Plates from an armored larva. Survive one extra hit each life stage, and the nymph swims faster.",
+                Id = ChitinPlatingId,
                 Modifiers = new[] { new StatModifier(Stat.NymphSwimSpeed, 0.12f) },
                 Shields = 1,
-                RequiresUnlock = true,
             },
             new MutationDefinition
             {
-                Id = JetFinId, Name = "Jet Fin",
-                Description = "A harder, longer nymph jet, and a faster cruise between dashes.",
+                Id = JetFinId,
                 Modifiers = new[]
                 {
                     new StatModifier(Stat.NymphDashSpeed, 0.4f),
                     new StatModifier(Stat.NymphDashDuration, 0.45f),
                     new StatModifier(Stat.NymphSwimSpeed, 0.18f),
                 },
-                RequiresUnlock = true,
             },
             new MutationDefinition
             {
-                Id = TurboWingsId, Name = "Turbo Wings",
-                Description = "Higher top speed and a wider catch basket.",
+                Id = TurboWingsId,
                 Modifiers = new[]
                 {
                     new StatModifier(Stat.FlySpeed, 0.22f),
                     new StatModifier(Stat.CatchRadius, 0.35f),
                 },
-                RequiresUnlock = true,
             },
             new MutationDefinition
             {
-                Id = LuminousSightId, Name = "Luminous Sight",
-                Description = "Lock on from much further away, with stronger aim assist and more EP from every catch.",
+                Id = LuminousSightId,
                 Modifiers = new[]
                 {
                     new StatModifier(Stat.TargetRange, 0.7f),
                     new StatModifier(Stat.AimAssist, 0.5f),
                     new StatModifier(Stat.EvolutionPointsPerCatch, 0.25f),
                 },
-                RequiresUnlock = true,
             },
         };
-
-        public static PartDefinition GetPart(BodyPart part) => Parts[(int)part];
 
         public static MutationDefinition GetMutation(string id)
         {

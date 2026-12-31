@@ -16,7 +16,7 @@ namespace DragonflyHunter.Tests.EditMode
             Assert.AreEqual(0.53f, stamina.Level, 1e-4f);
         }
 
-        [Test]
+        [Test, Category("Smoke")]
         public void ARefusedInterceptSpendsNothing()
         {
             var stamina = new FlightStamina();
@@ -46,7 +46,7 @@ namespace DragonflyHunter.Tests.EditMode
             Assert.AreEqual(0.71f, stamina.Level, 1e-4f);
         }
 
-        [Test]
+        [Test, Category("Smoke")]
         public void APerchRestoresFarFasterThanTheAir()
         {
             var air = new FlightStamina();

@@ -47,6 +47,7 @@ namespace DragonflyHunter.Networking
         private sealed class Dimmed
         {
             public Renderer[] Renderers;
+            public MorphLook Look;
             public bool Seen;
         }
 
@@ -75,6 +76,7 @@ namespace DragonflyHunter.Networking
 
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
         private static readonly int ColorId = Shader.PropertyToID("_Color");
+        private static readonly int EmissionId = Shader.PropertyToID("_EmissionColor");
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Bootstrap()
@@ -455,6 +457,7 @@ namespace DragonflyHunter.Networking
             if (!dimmed.TryGetValue(body, out Dimmed d))
             {
                 d = new Dimmed { Renderers = body.GetComponentsInChildren<Renderer>() };
+                body.TryGetComponent(out d.Look);
                 dimmed[body] = d;
             }
             d.Seen = true;
@@ -467,9 +470,13 @@ namespace DragonflyHunter.Networking
                 if (material == null) continue;
                 int id = material.HasProperty(BaseColorId) ? BaseColorId : material.HasProperty(ColorId) ? ColorId : -1;
                 if (id < 0) continue;
-                Color color = material.GetColor(id);
                 block.Clear();
+                // A morph is a property block too, so this one has to carry its colours.
+                if (d.Look == null || !d.Look.TryFill(renderer, block, out Color color)) color = material.GetColor(id);
                 block.SetColor(id, new Color(color.r * brightness, color.g * brightness, color.b * brightness, color.a));
+                // What glows dims as well, a morph's glow and the species' own alike, or one look would hide better than another.
+                if (material.IsKeywordEnabled("_EMISSION") && material.HasProperty(EmissionId))
+                    block.SetColor(EmissionId, (block.HasColor(EmissionId) ? block.GetColor(EmissionId) : material.GetColor(EmissionId)) * brightness);
                 renderer.SetPropertyBlock(block);
             }
         }

@@ -32,6 +32,7 @@ namespace DragonflyHunter.Networking
         private float sinceStrike = float.PositiveInfinity;
         private float low;
         private bool pouncing;
+        private bool started;
 
         public static MantisTell Ensure(GameObject body) =>
             body.TryGetComponent(out MantisTell tell) ? tell : body.AddComponent<MantisTell>();
@@ -66,6 +67,7 @@ namespace DragonflyHunter.Networking
         {
             MantisGrabber grabber = mantis.Grabber;
             if (grabber == null || !grabber.IsSpawned) return;
+            if (!started) Begin(grabber.Phase);
             float dt = Time.deltaTime;
             Follow(grabber.Phase, dt);
 
@@ -75,6 +77,17 @@ namespace DragonflyHunter.Networking
 
             low = Mathf.MoveTowards(low, mantis.IsLow && !leaping ? 1f : 0f, LowPerSecond * dt);
             Apply(MantisTellPose.At(phase, windUp, sinceStrike, low));
+        }
+
+        /// <summary>What the mantis was already doing when this machine first saw it is a pose to hold, not news to play.</summary>
+        private void Begin(MantisGrabPhase now)
+        {
+            started = true;
+            phase = now;
+            // How long it has been winding up is unknown: show it fully reared.
+            if (IsWinding(now)) windUp = float.PositiveInfinity;
+            pouncing = mantis.Controller.IsPouncing;
+            low = mantis.IsLow && !pouncing ? 1f : 0f;
         }
 
         private void Follow(MantisGrabPhase now, float dt)

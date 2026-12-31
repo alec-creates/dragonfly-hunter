@@ -62,7 +62,7 @@ namespace DragonflyHunter.Tests.EditMode
             Assert.AreEqual(Math.Min(save.GeneticMemory, GameSession.MaxStartingBonus), save.Lineage.EvolutionPoints);
         }
 
-        [Test]
+        [Test, Category("Smoke")]
         public void AbandonFromPauseOpensTheRecapThenSpeciesSelect()
         {
             var flow = new ScreenFlow();

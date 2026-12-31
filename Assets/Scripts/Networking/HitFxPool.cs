@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using DragonflyHunter.Adult;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -30,6 +31,7 @@ namespace DragonflyHunter.Networking
         {
             public Renderer[] Renderers;
             public Color[] BaseColors;
+            public MorphLook Look;
             public float Started;
         }
 
@@ -170,7 +172,8 @@ namespace DragonflyHunter.Networking
                     : Color.white;
             }
             rendererScratch.Clear();
-            return new Flash { Renderers = renderers, BaseColors = colors };
+            victim.TryGetComponent(out MorphLook look);
+            return new Flash { Renderers = renderers, BaseColors = colors, Look = look };
         }
 
         // ---------- Tick ----------
@@ -216,9 +219,11 @@ namespace DragonflyHunter.Networking
                         renderer.SetPropertyBlock(null);
                         continue;
                     }
-                    Color c = Color.Lerp(flashes[i].BaseColors[r], Color.white, amount);
-                    c.a = flashes[i].BaseColors[r].a;
                     block.Clear();
+                    // Asked every frame rather than cached: a morph is a property block too, and may arrive mid-flash.
+                    if (flashes[i].Look == null || !flashes[i].Look.TryFill(renderer, block, out Color own)) own = flashes[i].BaseColors[r];
+                    Color c = Color.Lerp(own, Color.white, amount);
+                    c.a = own.a;
                     block.SetColor(BaseColorId, c);
                     block.SetColor(ColorId, c);
                     renderer.SetPropertyBlock(block);
