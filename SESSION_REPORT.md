@@ -1,3 +1,77 @@
+# Procedural animation: session report
+
+The dragonfly, mantis, prey, juveniles and NPCs now move with code-driven animation. There are no Animator controllers, clips, or scene, prefab, material or model edits, and no new NetworkVariables.
+
+**No person has played this yet, and it has not been seen on a second machine.** I checked poses in still frames rendered from Play mode, offline and as a host. Motion, feel and the client's view still need you: see the [Play-mode checklist](#play-mode-checklist).
+
+| | |
+| --- | --- |
+| Started from | `claude/focus-dragonfly-pass` at `c59a0bb` |
+| Work | `claude/procedural-animation` (pushed, unmerged, no pull request) |
+| Tests | 1184 of 1184 EditMode, including 38 of 38 Smoke. Before: 1176 |
+| Compile | 0 errors, the same 2 old CS0618 warnings |
+
+The three workstreams were each reviewed separately. The two serious findings are fixed: distant wings seemed to freeze or crawl, and the mantis's hind feet walked underground. A last review of those fixes found two small problems, also fixed; that final edit was compile-checked but came after the test run. Smoke ran once, at the end, and not before each of the three local merges.
+
+## What moves now
+
+**Dragonfly.** Wings beat faster with speed and harder in a climb, with the front and back pairs out of step. The body leans into turns and pitches on climbs and dives, the abdomen sways and lags, and a hover shimmers.
+
+- **Focus:** the head and body turn to the target and the wings tighten.
+- **Strike:** a short squash, then a stretched body with swept wings.
+- **Catch:** the front legs reach, the head snaps, then a carry pose and a chew.
+- **Perch:** a flare, a settle, folded wings with an occasional twitch, and a burst on takeoff.
+
+**Mantis.** Four legs step in alternating pairs, with a stride that follows ground speed. At rest it breathes with folded forelegs, tilts its head and flicks its antennae. The head follows the nearest prey or player in view. It rocks while stalking, and crouches, stretches and lands in a pounce. The rear-up, strike and clutch keep their exact timing.
+
+**Prey and NPCs.** Flies blur and jitter, and moths beat slow and wide. NPC dragonflies and mantises use the same animation as players. Dead bugs curl, drop and shrink away, using at most 8 reused copies.
+
+**Juveniles and molt.** Larvae and swimmers ripple as they move, and mantis nymphs walk. Wings unfurl at the end of the molt, inside the same 1.5 s.
+
+**Distance.** Full animation up to 16 m, simpler steps up to 45 m, and only the wing beat beyond that. Nothing here moves the camera, so the Screen Shake setting is unaffected.
+
+## What other players do not see
+
+- **Focus** is not synced, so only the player who is focusing sees that pose.
+- **A strike** is inferred from speed, and **a catch** from a fly vanishing nearby. A fly caught beside another dragonfly can make both grab.
+- **A remote player's corpse** shows only when it was eaten. Starvation and bird deaths just vanish.
+- **On a client**, an NPC removed within 30 m can leave a corpse, because the client cannot tell removal from a kill. A moth killed within 8 m of a dragonfly or bird leaves none.
+
+## Limits of this version
+
+- Mantis legs have no knees. Each leg turns at the hip and changes length slightly to keep its foot down. Feet are set on a flat plane under the body, not on the slope itself.
+- The mantis nymph's feet slide a little at full speed.
+- Springtails are not animated.
+
+## Blender splits needed
+
+What is separate today: the dragonfly's four wings, head, thorax and abdomen, and the mantis's head, eyes, antennae, thorax, abdomen, four walking legs, wings and three-part forelegs.
+
+| Model | Split needed | What it allows |
+| --- | --- | --- |
+| `DragonflyStyleB.fbx` | Abdomen into 3 or more segments (now one piece) | A real bend and lag along the tail |
+| `DragonflyStyleB.fbx` | Six separate legs, ideally with a knee (now one mesh) | Legs that reach, grip a perch and form a basket |
+| `MantisStyleB.fbx` | Each walking leg into upper and lower parts | Knees, longer steps and feet on slopes |
+| `MantisStyleB.fbx` | Abdomen segments | A curl and a breathing abdomen |
+| `NpcMantis.prefab` | Walking legs. It has none, so it only bobs and sways | An NPC that walks |
+| Fly | Left and right wings (now one flat plate) | A true wing beat |
+| Dragonfly nymph | Head, abdomen, legs and wing pads (now one body and a jaw) | A nymph that crawls |
+| Fish | A body that bends (now rigid, with a tail) | A swimming wave |
+
+## Play-mode checklist
+
+1. **Flight bank.** Fly, turn hard both ways, climb, dive and hover. The body should lean into the turn, and the wings should work harder in the climb.
+2. **Intercept.** Focus a fly and strike. Look for the squash, swept wings, the grab and the chew.
+3. **Perch.** Land and wait 10 seconds, then take off. Look for the flare, the folded wings and the burst.
+4. **Mantis.** Walk, sprint and stalk, then pounce on flat ground and onto a slope. Feet should stay on flat ground, and the strike should read as it did before.
+5. **Prey.** Watch a fly and a moth up close and from about 20 m, then kill an NPC bug and watch it drop.
+6. **Juvenile.** Swim or crawl, then molt and watch the wings open.
+7. **Host and client.** Watch the other player bank, strike, perch, walk and pounce. Then join a game already in progress: adults already there should not unfurl their wings.
+
+If a movement is too strong or too weak, its size is set in code, in `DragonflyAnimator`, `MantisAnimator`, `FlyBuzz` or `MothFlutter`.
+
+---
+
 # Focus Pass: session report
 
 Dragonfly Hunter is now a focused insect survival game built around the dragonfly's midair strike. The build-your-own-bug sandbox is gone from this branch and kept on an archive branch.
