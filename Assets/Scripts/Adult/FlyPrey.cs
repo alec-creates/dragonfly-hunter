@@ -68,6 +68,9 @@ namespace DragonflyHunter.Adult
         private DragonflyCatcher claimant;
         private bool claimedOnIntercept;
         private Vector3 lastPosition;
+        // On a client: a refused fly slides back to where the host has it until then, which is not flight.
+        private float settledAt;
+        private const float SettleSeconds = 0.25f;
         private float holdLeft;
         private Vector3 fullScale = Vector3.one;
         private float growStarted = -1f;
@@ -197,7 +200,8 @@ namespace DragonflyHunter.Adult
         {
             float dt = Time.deltaTime;
             Vector3 position = transform.position;
-            if (dt > 0f) Velocity = (position - lastPosition) / dt;
+            if (Time.time < settledAt) Velocity = Vector3.zero;
+            else if (dt > 0f) Velocity = (position - lastPosition) / dt;
             lastPosition = position;
         }
 
@@ -294,14 +298,14 @@ namespace DragonflyHunter.Adult
             NetSession.Remove(gameObject);
         }
 
-        /// <summary>Host: the sender plays a living dragonfly that could have reached this fly.</summary>
+        /// <summary>Host: the sender plays a dragonfly that is not dead here and could have reached this fly. A paused one may: its menu can open while the claim travels.</summary>
         private bool MayClaim(ulong clientId)
         {
             if (!NetworkManager.ConnectedClients.TryGetValue(clientId, out NetworkClient client)) return false;
             NetworkObject player = client.PlayerObject;
             if (player == null || !player.TryGetComponent(out NetworkDragonfly _) || !player.TryGetComponent(out PlayerCombat combat)) return false;
             // The vitals hatch a moment after the player is in play; until then nothing can have killed it.
-            if (!combat.InPlay || (combat.Vitals.Hatched && !combat.Vitals.IsAlive)) return false;
+            if (combat.Vitals.Hatched && !combat.Vitals.IsAlive) return false;
             return (player.transform.position - transform.position).sqrMagnitude <= MaxClaimDistance * MaxClaimDistance;
         }
 
@@ -311,7 +315,8 @@ namespace DragonflyHunter.Adult
         {
             LoseClaim();
             isCaught = false;
-            lastPosition = transform.position;
+            Velocity = Vector3.zero;
+            settledAt = Time.time + SettleSeconds;
             gameObject.SetActive(true);
         }
 
