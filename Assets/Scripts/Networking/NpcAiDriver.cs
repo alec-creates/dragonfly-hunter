@@ -15,7 +15,9 @@ namespace DragonflyHunter.Networking
     /// The tuning comes from the profile the spawner passes, else this component's own <see cref="profile"/>, else
     /// <see cref="NpcAiTuning.CreateDefault"/> for the bug's kind, so NPCs work before any profile asset exists.
     /// Hunger rises over time and a bite that eats something feeds it. A mantis ambushes on its
-    /// <see cref="MantisAmbushTracker"/>; every NPC keeps a <see cref="StillnessTracker"/> that its visibility reads.
+    /// <see cref="MantisAmbushTracker"/> and strikes on its <see cref="NpcMantisStrike"/>: it rears up first, tilting the
+    /// synced body so every machine sees it (<see cref="NpcMantisTell"/>), and its prey can slip away until the strike lands.
+    /// Every NPC keeps a <see cref="StillnessTracker"/> that its visibility reads.
     /// <see cref="NpcBug"/> adds this component if the prefab lacks it.
     /// </summary>
     [RequireComponent(typeof(NpcBug))]
@@ -26,6 +28,8 @@ namespace DragonflyHunter.Networking
         private const int MaxContacts = 24;
         /// <summary>Calm and returning top speed, as a multiple of patrol speed: the default patrol urgency (0.5) is patrol speed.</summary>
         private const float CalmSpeedScale = 2f;
+        /// <summary>Degrees a second a mantis turns toward its prey while it winds up.</summary>
+        private const float StrikeTurnRate = 540f;
 
         [Tooltip("Optional. Used when the spawner passes no profile. With neither, the code defaults for the bug's kind are used.")]
         [SerializeField] private NpcAiProfile profile;
@@ -49,6 +53,8 @@ namespace DragonflyHunter.Networking
         private NpcHunger hunger;
         private NpcSpeciesProfile movement;
         private MantisAmbushTracker mantis;
+        private NpcMantisStrike strike;
+        private ICombatBug strikeTarget;
         private StillnessTracker stillness;
         private float stillnessReduction;
         private SeededNpcRandom rivalRandom;
@@ -99,13 +105,21 @@ namespace DragonflyHunter.Networking
                 mantis = new MantisAmbushTracker();
                 stillness = mantis.Stillness;
                 stillnessReduction = MantisCamouflageTuning.Default.VisibilityReduction;
+                strike = new NpcMantisStrike(MantisSettings.Load().Tuning.Grab, bug.Build);
             }
             else
             {
                 mantis = null;
+                strike = null;
                 stillness = new StillnessTracker();
                 stillnessReduction = BugVisibility.DefaultStillnessReduction;
             }
+        }
+
+        // On clients too: they see the host's synced tilt, and this adds the forelegs and the sound.
+        private void Start()
+        {
+            if (TryGetComponent(out NpcBug self) && self.Species == SpeciesId.PrayingMantis) NpcMantisTell.Ensure(gameObject);
         }
 
         /// <summary>A dragonfly bit this NPC dragonfly: chase it and bite back for a while.</summary>
@@ -143,7 +157,10 @@ namespace DragonflyHunter.Networking
 
             Vector3 direction = new Vector3(decision.Direction.X, 0f, decision.Direction.Z);
             float speed = movement.PatrolSpeed * decision.Urgency * TopSpeedScale(decision.State);
-            if (decision.WantsStrike) TryStrike(decision, count);
+            if (strike != null && strike.Tick(dt)) ResolveStrike();
+            if (decision.WantsStrike) TryStrike(decision, count, dt);
+            else strike?.LoseSight();
+            bool windingUp = strike != null && strike.IsWindingUp;
             bug.Vitals.Tick(dt, decision.State == NpcAiState.Flee, false);
             bool grudge = !brain.IsDodging && FollowGrudge(ref direction);
             if (grudge) speed = movement.PatrolSpeed * bug.ChaseSpeedScale;
@@ -152,12 +169,14 @@ namespace DragonflyHunter.Networking
             speed *= bug.Hazards.SpeedScale;
             Vector3 desired = direction.sqrMagnitude > 0.0001f ? direction.normalized * speed : Vector3.zero;
             desired = KeepInReach(desired, decision.State, grudge);
-            if (bug.Hazards.IsHeld) desired = Vector3.zero;
+            if (bug.Hazards.IsHeld || windingUp) desired = Vector3.zero;
             Vector3 velocity = Vector3.Lerp(bug.Velocity, desired, 1f - Mathf.Exp(-bug.Steering * dt));
             float moved = velocity.magnitude;
-            if (mantis != null) mantis.Tick(dt, moved);
-            else stillness.Tick(dt, moved);
+            // The cover holds through a wind-up, so the perch alarm does not go quiet just before the strike.
+            if (mantis == null) stillness.Tick(dt, moved);
+            else if (!windingUp) mantis.Tick(dt, moved);
             Move(velocity, dt);
+            if (strike != null) PoseStrike(dt);
         }
 
         private float TopSpeedScale(NpcAiState state)
@@ -234,7 +253,7 @@ namespace DragonflyHunter.Networking
             return ReferenceEquals(contactBugs[slot], other) && IsAlive(kept) ? kept : other.Body.GetComponent<ICombatBug>();
         }
 
-        private void TryStrike(in NpcAiDecision decision, int count)
+        private void TryStrike(in NpcAiDecision decision, int count, float dt)
         {
             if (!decision.HasTarget || bug.Blinded) return;
             IMarshBug target = null;
@@ -250,18 +269,90 @@ namespace DragonflyHunter.Networking
 
             if (mantis != null)
             {
-                // The tracker owns the camouflage charge and the lunge cooldown; the bite reads both from it.
-                float distance = Vector3.Distance(transform.position, target.Body.position);
-                bug.Vitals.Set(bug.Vitals.State.WithAmbushReady(mantis.IsAmbushReady).WithStrikeCooldown(mantis.LungeCooldownRemaining));
-                BugStrikeResult result = MarshStrikes.Strike(bug, defender);
-                // A committed swing is a lunge: the ambush milestone and the charge reset still happen.
-                if (result.Committed) mantis.TryLunge(distance);
+                if (!CanWindUpOn(defender)) strike.LoseSight();
+                else if (strike.TryBegin(decision.TargetId, IsPerched(defender), dt)) strikeTarget = defender;
                 return;
             }
 
             if (Time.time < strikeReady) return;
             strikeReady = Time.time + bug.StrikeCooldown;
             MarshStrikes.Strike(bug, defender);
+        }
+
+        // The brain measures across the ground; the forelegs reach through the air. Rearing at a bug that has just hatched
+        // would only waste the ambush.
+        private bool CanWindUpOn(ICombatBug prey) =>
+            mantis.IsLungeReady && prey.Vitals.Hatched && prey.Vitals.State.SpawnProtectionRemaining <= 0f
+            && bug.Vitals.State.SpawnProtectionRemaining <= 0f
+            && Vector3.Distance(transform.position, prey.Bug.Body.position) <= MantisRules.LungeRange;
+
+        private static bool IsPerched(ICombatBug prey) => MarshSight.PerchOf(prey.Bug) != PerchExposure.None;
+
+        /// <summary>
+        /// The wind-up is over: strike wherever the prey is now. The lunge is spent even when it slipped away or the mantis was
+        /// blinded meanwhile.
+        /// </summary>
+        private void ResolveStrike()
+        {
+            ICombatBug prey = strikeTarget;
+            strikeTarget = null;
+            mantis.SpendLunge();
+            if (bug.Blinded || !IsAlive(prey) || prey.Bug == null || prey.Bug.Body == null || !prey.Bug.IsHuntable
+                || prey.Bug.StunsPredators)
+            {
+                strike.Finish();
+                return;
+            }
+            if (IsPerched(prey))
+            {
+                SnatchOffPerch(prey);
+                return;
+            }
+            strike.Finish();
+            // The ambush was full when it reared up, and that is what this bite spends.
+            bug.Vitals.Set(bug.Vitals.State.WithAmbushReady(true).WithStrikeCooldown(0f));
+            MarshStrikes.Strike(bug, prey);
+        }
+
+        /// <summary>A resting dragonfly still there when the strike lands dies to it, as it would to a player mantis's grab.</summary>
+        private void SnatchOffPerch(ICombatBug prey)
+        {
+            if (MarshStrikes.Referee != null && !MarshStrikes.Referee.MayStrike(bug, prey, out _))
+            {
+                strike.Finish();
+                return;
+            }
+            float distance = Vector3.Distance(transform.position, prey.Bug.Body.position);
+            MantisGrabResult result = strike.Snatch(bug.Vitals.State, prey.Vitals.State, distance, MarshStrikes.Combat);
+            if (result.Connected)
+            {
+                BugStrikeResult latch = MarshStrikes.GrabDamage(bug, prey, result.LatchDamage, true);
+                // After the kill's own messages, so this line is the one left on screen.
+                if (latch.Eaten && prey is PlayerCombat snatched) snatched.NotifySnatchedOffPerch();
+            }
+            else if (result.Miss == MantisGrabMiss.Absorbed || result.Miss == MantisGrabMiss.Evading)
+            {
+                // The prey's machine spends the shield's charge, and says what was dodged, when it hears of it.
+                StrikeOutcome outcome = result.Miss == MantisGrabMiss.Absorbed ? StrikeOutcome.Absorbed : StrikeOutcome.Evaded;
+                prey.OnStruck(new BugStrikeResult(outcome, 0f, prey.Vitals.Vitality, 0f, true, false, default), bug);
+            }
+        }
+
+        /// <summary>
+        /// Rears the whole body up and snaps it forward again. The tilt goes out with the synced transform, so clients see the
+        /// wind-up without anything new to replicate.
+        /// </summary>
+        private void PoseStrike(float dt)
+        {
+            float yaw = transform.eulerAngles.y;
+            if (strike.IsWindingUp && IsAlive(strikeTarget) && strikeTarget.Bug?.Body != null)
+            {
+                Vector3 to = strikeTarget.Bug.Body.position - transform.position;
+                if (to.x * to.x + to.z * to.z > 0.0001f)
+                    yaw = MantisBodyMotion.TurnToward(yaw, Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg, StrikeTurnRate * dt);
+            }
+            float pitch = MantisTellPose.At(strike.Phase, strike.WindUpElapsed, strike.SinceStrike, 0f).BodyPitch;
+            transform.rotation = Quaternion.Euler(pitch, yaw, 0f);
         }
 
         /// <summary>

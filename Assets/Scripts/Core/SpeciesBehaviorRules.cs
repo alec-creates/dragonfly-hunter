@@ -226,10 +226,16 @@ namespace DragonflyHunter.Core
             if (distance < 0f) distance = 0f;
             if (distance > MantisRules.LungeRange) return false;
 
-            stillness.Break();
-            lungeCooldown = MantisRules.LungeCooldown;
+            SpendLunge();
             Set(AmbushBit);
             return true;
+        }
+
+        /// <summary>A strike was made, hit or miss: cover is gone and the lunge cools down.</summary>
+        public void SpendLunge()
+        {
+            stillness.Break();
+            lungeCooldown = MantisRules.LungeCooldown;
         }
 
         public bool TryClaimReed() => Set(ClaimedBit);

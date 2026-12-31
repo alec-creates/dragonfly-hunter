@@ -17,6 +17,8 @@ namespace DragonflyHunter.Core
         public const float AudibleRange = 14f;
 
         private const float RearPitch = -16f;
+        // The sine of 6 degrees: soon into the rear-up, and well clear of a body at rest.
+        private const float RearedForwardY = 0.1f;
         private const float CockedForelegs = -38f;
         private const float SnapPitch = 12f;
         private const float SnapForelegs = 48f;
@@ -37,6 +39,12 @@ namespace DragonflyHunter.Core
             ForelegPitch = forelegPitch;
             Drop = drop;
         }
+
+        /// <summary>
+        /// True while a body facing <paramref name="forward"/> is reared up to strike. An NPC mantis rears with its whole
+        /// synced body and otherwise stays level, so this tells its wind-up on every machine.
+        /// </summary>
+        public static bool IsRearedUp(Vector3 forward) => forward.y > RearedForwardY;
 
         /// <param name="phase">The grab's replicated phase.</param>
         /// <param name="windUpSeconds">Seconds since the wind-up began.</param>
