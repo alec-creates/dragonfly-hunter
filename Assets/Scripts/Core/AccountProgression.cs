@@ -3,38 +3,6 @@ using System.Collections.Generic;
 
 namespace DragonflyHunter.Core
 {
-    /// <summary>A perk a species' life tracker can grant for one life. It is not written to the account.</summary>
-    public class LifePerkDefinition
-    {
-        public string Id;
-        public SpeciesId Species;
-        public int AscendEssence;
-    }
-
-    /// <summary>The one-life perks the species trackers name.</summary>
-    public static class SpeciesPowerTree
-    {
-        public const string MothRareBloom = "life_mo_rare_bloom";
-        public const string MothPetalSlip = "life_mo_petal_slip";
-        public const string MantisKillingStroke = "life_ma_killing_stroke";
-        public const string MantisFrozenReed = "life_ma_frozen_reed";
-
-        private static readonly LifePerkDefinition[] Perks =
-        {
-            new LifePerkDefinition { Id = MothRareBloom, Species = SpeciesId.Moth, AscendEssence = 6 },
-            new LifePerkDefinition { Id = MothPetalSlip, Species = SpeciesId.Moth, AscendEssence = 4 },
-            new LifePerkDefinition { Id = MantisKillingStroke, Species = SpeciesId.PrayingMantis, AscendEssence = 4 },
-            new LifePerkDefinition { Id = MantisFrozenReed, Species = SpeciesId.PrayingMantis, AscendEssence = 3 },
-        };
-
-        public static LifePerkDefinition GetPerk(string id)
-        {
-            for (int i = 0; i < Perks.Length; i++)
-                if (Perks[i].Id == id) return Perks[i];
-            return null;
-        }
-    }
-
     /// <summary>
     /// Tuning for <see cref="AccountProgressionService.RecordLifeCompleted"/>.
     /// Foragers bank the most.
@@ -100,39 +68,6 @@ namespace DragonflyHunter.Core
             data.SpeciesEvolution.RemoveAll(record => record == null);
             for (int i = 0; i < data.SpeciesEvolution.Count; i++)
                 if (data.SpeciesEvolution[i].Xp < 0) data.SpeciesEvolution[i].Xp = 0;
-        }
-    }
-
-    /// <summary>
-    /// Perks for a single life. Construct with <c>new</c>, drop it on death.
-    /// </summary>
-    public sealed class ActiveLifeBuild
-    {
-        private readonly SpeciesId species;
-        private readonly List<string> perkIds = new List<string>();
-
-        public ActiveLifeBuild(SpeciesId species)
-        {
-            this.species = species;
-        }
-
-        public SpeciesId Species => species;
-
-        private bool HasPerk(string perkId)
-        {
-            if (string.IsNullOrEmpty(perkId)) return false;
-            for (int i = 0; i < perkIds.Count; i++)
-                if (perkIds[i] == perkId) return true;
-            return false;
-        }
-
-        /// <summary>Grants a catalog perk for this life only. Rejects other species, unknown ids, and duplicates.</summary>
-        public bool TryGrant(string perkId)
-        {
-            LifePerkDefinition perk = SpeciesPowerTree.GetPerk(perkId);
-            if (perk == null || perk.Species != species || HasPerk(perkId)) return false;
-            perkIds.Add(perkId);
-            return true;
         }
     }
 

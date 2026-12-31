@@ -93,7 +93,7 @@ namespace DragonflyHunter.Core
         public bool TryLayEggs()
         {
             if (!GameSession.Exists || GameSession.Instance.GenerationComplete || !Tracker.TryLayEggs()) return false;
-            GameSession.Instance.CompleteGeneration(Tracker.ToLifeCompletion(null));
+            GameSession.Instance.CompleteGeneration(Tracker.ToLifeCompletion());
             News("Eggs laid");
             return true;
         }

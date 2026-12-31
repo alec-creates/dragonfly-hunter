@@ -5,25 +5,12 @@ namespace DragonflyHunter.Core
     /// <summary>
     /// Tuning for a moth life. Forage and the host plant gate egg-laying.
     /// Larva feeding and a predator escape are milestones either way.
-    /// The escape also grants <see cref="EvasionPerkId"/>, which is the ascend bonus on top of that milestone.
     /// </summary>
     public static class MothRules
     {
         public const float NectarToFinish = 4f;
         public const float NectarPerFlower = 1f;
         public const int ClutchEggs = 4;
-        public const string EvasionPerkId = SpeciesPowerTree.MothPetalSlip;
-        public const string RareBloomPerkId = SpeciesPowerTree.MothRareBloom;
-
-        /// <summary>Ascend essence <see cref="EvasionPerkId"/> banks when the life lays eggs.</summary>
-        public static int EvasionBonusEssence
-        {
-            get
-            {
-                LifePerkDefinition perk = SpeciesPowerTree.GetPerk(EvasionPerkId);
-                return perk == null ? 0 : perk.AscendEssence;
-            }
-        }
     }
 
     /// <summary>
@@ -88,8 +75,8 @@ namespace DragonflyHunter.Core
         }
 
         /// <summary>
-        /// Records a predator escape. The first one sets <see cref="SpeciesCatalog.MothEvadedPredator"/>
-        /// and arms <see cref="MothRules.EvasionPerkId"/>. Later escapes still increment <see cref="NearMissCount"/>.
+        /// Records a predator escape. The first one sets <see cref="SpeciesCatalog.MothEvadedPredator"/>.
+        /// Later escapes still increment <see cref="NearMissCount"/>.
         /// Returns true only when the milestone is new.
         /// </summary>
         public bool TryEvadePredator()
@@ -107,21 +94,8 @@ namespace DragonflyHunter.Core
             return true;
         }
 
-        /// <summary>
-        /// Grants bloom and evasion perks already earned. Safe after the first grant; the build rejects duplicates.
-        /// Call when the milestone happens so the stat bonus applies for the rest of the life, and again via
-        /// <see cref="ToLifeCompletion"/> before the account banks the life.
-        /// </summary>
-        public void ApplyEarnedPerks(ActiveLifeBuild life)
+        public LifeCompletion ToLifeCompletion()
         {
-            if (life == null || life.Species != SpeciesId.Moth) return;
-            if (HasRareBloom) life.TryGrant(MothRules.RareBloomPerkId);
-            if (HasEvadedPredator) life.TryGrant(MothRules.EvasionPerkId);
-        }
-
-        public LifeCompletion ToLifeCompletion(ActiveLifeBuild life)
-        {
-            ApplyEarnedPerks(life);
             int milestonesMet = SurvivalMilestones;
             int cap = SpeciesCatalog.MilestoneCount(SpeciesId.Moth);
             if (milestonesMet > cap) milestonesMet = cap;
@@ -162,8 +136,6 @@ namespace DragonflyHunter.Core
         public const float LungeRange = 2.5f;
         public const float LungeCooldown = 3f;
         public const int OothecaEggs = 4;
-        public const string StillnessPerkId = SpeciesPowerTree.MantisFrozenReed;
-        public const string KillingStrokePerkId = SpeciesPowerTree.MantisKillingStroke;
     }
 
     /// <summary>
@@ -180,7 +152,6 @@ namespace DragonflyHunter.Core
         private readonly StillnessTracker stillness = new StillnessTracker(StillnessTuning.Default);
         private float lungeCooldown;
         private int milestones;
-        private bool stillnessMastered;
         private bool laid;
 
         public float AmbushCharge => stillness.Charge;
@@ -209,7 +180,6 @@ namespace DragonflyHunter.Core
 
             // A creep keeps most of its cover, as a player's does.
             stillness.Tick(MantisCamouflageTuning.Default.CoverStep(deltaTime, speed), speed);
-            if (stillness.IsReady) stillnessMastered = true;
 
             if (lungeCooldown > 0f)
             {
@@ -259,16 +229,8 @@ namespace DragonflyHunter.Core
             return true;
         }
 
-        public void ApplyEarnedPerks(ActiveLifeBuild life)
+        public LifeCompletion ToLifeCompletion()
         {
-            if (life == null || life.Species != SpeciesId.PrayingMantis) return;
-            if (stillnessMastered) life.TryGrant(MantisRules.StillnessPerkId);
-            if (HasLandedAmbush) life.TryGrant(MantisRules.KillingStrokePerkId);
-        }
-
-        public LifeCompletion ToLifeCompletion(ActiveLifeBuild life)
-        {
-            ApplyEarnedPerks(life);
             int milestonesMet = SurvivalMilestones;
             int cap = SpeciesCatalog.MilestoneCount(SpeciesId.PrayingMantis);
             if (milestonesMet > cap) milestonesMet = cap;
