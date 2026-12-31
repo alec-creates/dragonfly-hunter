@@ -70,6 +70,17 @@ namespace DragonflyHunter.Core
             return inside;
         }
 
+        /// <summary>The height of what a falling body meets at <paramref name="point"/> (world X/Z): the ground, or a pond's water.</summary>
+        public static float SurfaceAt(MarshLayout layout, Vector2 point)
+        {
+            float surface = GroundAt(layout, point);
+            for (int i = 0; i < layout.Ponds.Count; i++)
+            {
+                if (InWater(layout.Ponds[i], point)) surface = Mathf.Max(surface, WaterLevel(layout, layout.Ponds[i]));
+            }
+            return surface;
+        }
+
         /// <summary>The pond furthest north (largest Z): eggs are laid there. -1 when the marsh has no pond.</summary>
         public static int GoalPondIndex(MarshLayout layout)
         {

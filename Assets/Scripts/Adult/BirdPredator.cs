@@ -64,6 +64,7 @@ namespace DragonflyHunter.Adult
         private IMarshBug moth;
         private NetworkDragonfly preyNetwork;
         private BirdSpawner spawner;
+        private MarshSpawner marsh;
         private BirdPacing pacing;
         private Vector3 centre;
         private Vector3 velocity;
@@ -155,6 +156,7 @@ namespace DragonflyHunter.Adult
 
         private void Start()
         {
+            marsh = FindAnyObjectByType<MarshSpawner>();
             if (visitStarted) return;
             if (!NetSession.IsActive) SetPrey(FindAnyObjectByType<DragonflyController>(FindObjectsInactive.Include));
             centre = new Vector3(transform.position.x, 0f, transform.position.z);
@@ -419,10 +421,20 @@ namespace DragonflyHunter.Adult
                 return;
             }
 
-            // Give up when the dive runs long, nears the water, or has clearly overshot.
+            // Give up when the dive runs long, comes down to its prey's height (or the ground), or has clearly overshot.
             timer -= dt;
             bool overshot = Vector3.Dot(velocity, toPrey) < 0f && toPrey.magnitude > 3f;
-            if (timer <= 0f || transform.position.y < 0.8f || overshot) state = Phase.Recovering;
+            if (timer <= 0f || transform.position.y < DiveFloor() || overshot) state = Phase.Recovering;
+        }
+
+        private float DiveFloor()
+        {
+            Vector3 here = transform.position;
+            // Without a generated marsh the ground is flat at zero.
+            float surface = marsh != null && marsh.Layout != null
+                ? MarshLayoutQueries.SurfaceAt(marsh.Layout, new Vector2(here.x, here.z))
+                : 0f;
+            return BirdDiveRules.Floor(TargetBody.position.y, surface);
         }
 
         private void Recover(float dt)
