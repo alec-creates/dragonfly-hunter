@@ -345,7 +345,7 @@ namespace DragonflyHunter.Networking
             switch (command)
             {
                 case Command.Join:
-                    var species = (SpeciesId)number;
+                    SpeciesId species = ArenaMatch.PlayableSpecies((SpeciesId)number);
                     if (!IsArenaSpecies(species)) return;
                     if (!names.ContainsKey(client)) names[client] = "Player " + nextPlayerNumber++;
                     if (!match.TryJoin(client, species)) match.TrySetSpecies(client, species);
@@ -375,9 +375,9 @@ namespace DragonflyHunter.Networking
             return text.ToString();
         }
 
-        /// <summary>Species that can fight here: a networked adult body with a bite. The dragonfly, the moth and the mantis.</summary>
+        /// <summary>Species a player can fight as here: a networked adult body with a bite. The dragonfly and the mantis.</summary>
         public static bool IsArenaSpecies(SpeciesId species) =>
-            (species == SpeciesId.Dragonfly || species == SpeciesId.Moth || species == SpeciesId.PrayingMantis)
+            (species == SpeciesId.Dragonfly || species == SpeciesId.PrayingMantis)
             && MarshStrikes.AdultBites(species);
 
         /// <summary>The registered network prefab carrying <typeparamref name="T"/>: the moth body is not the player prefab.</summary>

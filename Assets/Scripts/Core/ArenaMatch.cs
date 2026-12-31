@@ -124,12 +124,18 @@ namespace DragonflyHunter.Core
 
         // ---------- Roster ----------
 
+        /// <summary>The species a player asking for <paramref name="requested"/> gets: nobody plays the moth, so it becomes a dragonfly.</summary>
+        public static SpeciesId PlayableSpecies(SpeciesId requested) =>
+            requested == SpeciesId.Moth ? SpeciesId.Dragonfly : requested;
+
         /// <summary>
         /// Adds a player on their species' default parts. In the lobby they are ready for round 1; mid-match they sit out
         /// the round being fought and count as having lost it, so they get catch-up offers at the next pick phase.
+        /// A moth joins as a dragonfly (<see cref="PlayableSpecies"/>).
         /// </summary>
         public bool TryJoin(ulong playerId, SpeciesId species)
         {
+            species = PlayableSpecies(species);
             if (Phase == ArenaPhase.Ended) return false;
             if (SpeciesCatalog.Get(species) == null) return false;
             if (Find(playerId) != null) return false;
@@ -168,6 +174,7 @@ namespace DragonflyHunter.Core
         /// <summary>Species is locked when the match starts, so a kill stays with the bug they spawned. Resets the build.</summary>
         public bool TrySetSpecies(ulong playerId, SpeciesId species)
         {
+            species = PlayableSpecies(species);
             if (Phase != ArenaPhase.Waiting) return false;
             if (SpeciesCatalog.Get(species) == null) return false;
             Player player = Find(playerId);
