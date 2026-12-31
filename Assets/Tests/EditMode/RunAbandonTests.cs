@@ -40,10 +40,10 @@ namespace DragonflyHunter.Tests.EditMode
         }
 
         [Test]
-        public void EndingTheLineageKeepsBankedGenesAccountAndLoadoutsAndNeedsASpeciesAgain()
+        public void EndingTheLineageKeepsBankedGenesAccountAndSavedPartsAndNeedsASpeciesAgain()
         {
             SaveData save = MidRunSave();
-            List<SpeciesLoadoutRecord> loadouts = save.Lineage.PartLoadouts;
+            List<SpeciesLoadoutRecord> savedParts = save.Lineage.PartLoadouts;
 
             LineageData fallen = LineageEnd.Apply(save, GameSession.MemoryPerGeneration, GameSession.MaxStartingBonus, out int memory);
 
@@ -55,7 +55,7 @@ namespace DragonflyHunter.Tests.EditMode
             CollectionAssert.AreEqual(new[] { EvolutionCatalog.ChitinPlatingId }, save.UnlockedGenes, "Banked genes stay.");
             Assert.AreEqual(120, save.Account.EcoPoints);
             Assert.AreEqual(3, save.BestGeneration);
-            Assert.AreSame(loadouts, save.Lineage.PartLoadouts, "Per-species part loadouts carry into the new lineage.");
+            Assert.AreSame(savedParts, save.Lineage.PartLoadouts, "Parts saved by older versions carry into the new lineage.");
 
             Assert.AreEqual(1, save.Lineage.Generation, "The run state is cleared: a fresh generation-1 lineage.");
             Assert.IsFalse(save.Lineage.SpeciesChosen, "So Species Select opens for it instead of a locked-in larva.");
@@ -75,7 +75,7 @@ namespace DragonflyHunter.Tests.EditMode
             Assert.IsFalse(flow.InPause);
 
             Assert.IsTrue(flow.ContinueRecap());
-            Assert.IsTrue(flow.ShowSpeciesSelect(), "The new lineage picks its species and loadout.");
+            Assert.IsTrue(flow.ShowSpeciesSelect(), "The new lineage picks its species.");
             Assert.AreEqual(MenuScreen.SpeciesSelect, flow.Current);
         }
 
@@ -86,7 +86,7 @@ namespace DragonflyHunter.Tests.EditMode
             flow.ShowMainMenu();
             Assert.IsTrue(flow.Play(false, true));
             Assert.AreEqual(MenuScreen.SpeciesSelect, flow.Current);
-            Assert.IsTrue(flow.HoldsGameplay, "The juvenile holds still until a loadout is picked.");
+            Assert.IsTrue(flow.HoldsGameplay, "The juvenile holds still until a species is picked.");
         }
     }
 }

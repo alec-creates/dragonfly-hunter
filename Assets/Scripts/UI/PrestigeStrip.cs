@@ -47,7 +47,7 @@ namespace DragonflyHunter.UI
             MorphDefinition next = bloodline.NextMorph(species);
             string count = bloodline.BloodlineCount > 0 ? "Bloodline " + bloodline.BloodlineCount + ".  " : "";
             lockedHint = count + (next != null
-                ? next.Name + ": Reach Apex Elder, then finish the life or defend the marsh center."
+                ? next.Name + ": Reach Apex Elder, then " + ApexGoal(species) + "."
                 : "Every morph unlocked.");
         }
 
@@ -71,6 +71,10 @@ namespace DragonflyHunter.UI
             Hint(row, InstinctCatalog.DescriptionOf(bloodline.ActiveInstinct));
             return changed;
         }
+
+        // Only the dragonfly lays eggs; every other bug finishes at the apex territory.
+        private static string ApexGoal(SpeciesId species) =>
+            species == SpeciesId.Dragonfly ? "lay eggs or defend the marsh center" : "defend the marsh center";
 
         private static void Hint(Rect row, string text) =>
             UiTheme.Label(new Rect(row.x + UiTheme.S(16f), row.yMax, row.width - UiTheme.S(32f), UiTheme.S(20f)), text, UiTheme.Small, UiTheme.Faint);

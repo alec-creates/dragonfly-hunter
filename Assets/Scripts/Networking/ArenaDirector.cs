@@ -70,7 +70,7 @@ namespace DragonflyHunter.Networking
         private GameObject dragonflyPrefab;
         private GameObject mothPrefab;
         private GameObject mantisPrefab;
-        private string version;
+        private string buildTag;
         private bool handlersRegistered;
         private bool wasActive;
         private bool wasHost;
@@ -109,7 +109,7 @@ namespace DragonflyHunter.Networking
         private void Awake()
         {
             GameSession.Instance.EnterArena();
-            version = Application.version;
+            buildTag = NetworkBuild.LocalTag;
         }
 
         private void Start()
@@ -125,7 +125,7 @@ namespace DragonflyHunter.Networking
                 mothPrefab = NetworkPrefabLookup.Find<NetworkMoth>(manager);
                 mantisPrefab = NetworkPrefabLookup.Find<NetworkMantis>(manager);
                 manager.NetworkConfig.ConnectionApproval = true;
-                manager.NetworkConfig.ConnectionData = Encoding.UTF8.GetBytes(version);
+                manager.NetworkConfig.ConnectionData = Encoding.UTF8.GetBytes(buildTag);
                 manager.ConnectionApprovalCallback = Approve;
                 manager.OnServerStarted += OnServerStarted;
                 manager.OnServerStopped += OnServerStopped;
@@ -252,11 +252,11 @@ namespace DragonflyHunter.Networking
         private void Approve(NetworkManager.ConnectionApprovalRequest request, NetworkManager.ConnectionApprovalResponse response)
         {
             response.CreatePlayerObject = false;
-            string theirs = request.Payload != null && request.Payload.Length > 0 ? Encoding.UTF8.GetString(request.Payload) : "unknown";
-            if (theirs != version)
+            string theirs = request.Payload != null && request.Payload.Length > 0 ? Encoding.UTF8.GetString(request.Payload) : "";
+            if (!NetworkBuild.Matches(buildTag, theirs))
             {
                 response.Approved = false;
-                response.Reason = "This arena runs game version " + version + " and you have " + theirs + ". Update to join.";
+                response.Reason = NetworkBuild.RefusalReason("arena", buildTag, theirs);
                 return;
             }
             bool room = manager.ConnectedClientsIds.Count < ArenaSessionConfig.MaxPlayers;
@@ -361,7 +361,7 @@ namespace DragonflyHunter.Networking
                     break;
                 case Command.Loadout:
                     if (match.TrySetLoadout(client, ArenaBuildSync.Split(text), out PartBuildResult result) == ArenaDeny.None && !result.IsValid)
-                        Debug.Log("Arena: " + NameFor(client) + "'s build broke the marsh rules; kept the defaults for " + Issues(result));
+                        Debug.Log("Arena: " + NameFor(client) + "'s build broke the budget rules; kept the defaults for " + Issues(result));
                     break;
             }
             stateDirty = true;

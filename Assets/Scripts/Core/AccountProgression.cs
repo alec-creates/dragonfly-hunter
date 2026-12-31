@@ -413,7 +413,7 @@ namespace DragonflyHunter.Core
 
     /// <summary>
     /// Tuning for <see cref="AccountProgressionService.RecordLifeCompleted"/>.
-    /// Foragers bank the most: a moth life is how a new account affords the mantis.
+    /// Foragers bank the most.
     /// </summary>
     public static class LifeEssenceRules
     {
@@ -611,23 +611,6 @@ namespace DragonflyHunter.Core
             if (definition == null) return false;
             if (definition.StartsUnlocked) return true;
             return OwnsSpecies(species);
-        }
-
-        public bool CanUnlockSpecies(SpeciesId species)
-        {
-            SpeciesDefinition definition = SpeciesCatalog.Get(species);
-            if (definition == null || definition.StartsUnlocked) return false;
-            if (OwnsSpecies(species)) return false;
-            return data.EcoPoints >= definition.UnlockCost;
-        }
-
-        public bool TryUnlockSpecies(SpeciesId species)
-        {
-            if (!CanUnlockSpecies(species)) return false;
-            SpeciesDefinition definition = SpeciesCatalog.Get(species);
-            data.EcoPoints -= definition.UnlockCost;
-            data.UnlockedSpecies.Add((int)species);
-            return true;
         }
 
         public bool IsNodeUnlocked(string nodeId) => ContainsNode(nodeId);

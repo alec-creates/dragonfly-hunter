@@ -91,11 +91,6 @@ namespace DragonflyHunter.UI
                 GUI.Label(new Rect(20, y, 400, 30), $"Generation {GameSession.Instance.Generation}", label);
                 y += 28;
             }
-            if (RunState.Instance != null)
-            {
-                GUI.Label(new Rect(20, y, 400, 30), $"Evolution points: {RunState.Instance.EvolutionPoints}", label);
-                y += 28;
-            }
             if (catcher != null)
             {
                 bool laying = goal != null;
@@ -196,11 +191,8 @@ namespace DragonflyHunter.UI
         private string ClutchLine()
         {
             int extra = ClutchBonus.ExtraFlies(catcher.CatchCount, goal.FliesNeeded);
-            int until = ClutchBonus.FliesUntilNextReroll(extra);
-            if (extra <= 0) return $"Quota met. Keep hunting ({until} more flies for a reroll)";
-            int rerolls = ClutchBonus.RerollsFrom(extra);
-            string reroll = rerolls > 0 ? $" · {rerolls} reroll{(rerolls == 1 ? "" : "s")}" : "";
-            return $"Clutch +{ClutchBonus.BonusEp(extra)} EP{reroll} · {until} more for the next · {BirdMood(extra)}";
+            if (extra <= 0) return "Quota met. Lay your eggs, or keep hunting for a clutch bonus";
+            return $"Clutch +{ClutchBonus.BonusEp(extra)} EP · {BirdMood(extra)}";
         }
 
         private static string BirdMood(int extra)
