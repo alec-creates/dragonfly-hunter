@@ -32,7 +32,7 @@ namespace DragonflyHunter.Networking
         {
             /// <summary>Flying: prey flee from it and birds may hunt it.</summary>
             Playing,
-            /// <summary>A mid-run perk card is open: still in the marsh, but left alone.</summary>
+            /// <summary>A full-screen menu holds its player still: still in the marsh, but left alone.</summary>
             Paused,
             /// <summary>Dead, choosing an evolution, or respawning: hidden from everyone else.</summary>
             Down,

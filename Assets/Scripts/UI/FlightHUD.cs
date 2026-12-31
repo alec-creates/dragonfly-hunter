@@ -109,7 +109,7 @@ namespace DragonflyHunter.UI
                     y += 28;
                 }
             }
-            DrawActivePerks(ref y);
+            DrawThermalGlide(ref y);
             if (hunger != null)
             {
                 Color food = hunger.Normalized < 0.25f ? new Color(1f, 0.3f, 0.2f) : new Color(0.95f, 0.65f, 0.2f);
@@ -211,17 +211,11 @@ namespace DragonflyHunter.UI
             return "birds growing restless";
         }
 
-        private void DrawActivePerks(ref float y)
+        private void DrawThermalGlide(ref float y)
         {
-            if (!GameSession.Exists) return;
-            LineageData lineage = GameSession.Instance.Lineage;
-            DrawPerk(ref y, lineage.InstarPerkId, "Instar");
-            if (GameSession.Instance.InAdultStage) DrawPerk(ref y, lineage.EmergencePerkId, "Emergence");
-            if (dragonfly != null && dragonfly.IsGliding && Traits.HasHook(MutationHook.ThermalGlide))
-            {
-                GUI.Label(new Rect(20, y, 400, 26), "Thermal glide", label);
-                y += 24;
-            }
+            if (dragonfly == null || !dragonfly.IsGliding || !Traits.HasHook(MutationHook.ThermalGlide)) return;
+            GUI.Label(new Rect(20, y, 400, 26), "Thermal glide", label);
+            y += 24;
         }
 
         private void DrawStamina(ref float y)
@@ -245,14 +239,6 @@ namespace DragonflyHunter.UI
             DrawBar(new Rect(20, y, 220, 6), life.Growth.Progress, UiTheme.Accent);
             GUI.Label(new Rect(248, y - 10, 160, 26), GrowthLifecycle.NameOf(life.Growth.Stage));
             y += 20;
-        }
-
-        private void DrawPerk(ref float y, string id, string kind)
-        {
-            MidRunPerks.Definition perk = MidRunPerks.Get(id);
-            if (perk == null) return;
-            GUI.Label(new Rect(20, y, 480, 26), $"{kind}: {perk.Name} (temporary)", label);
-            y += 24;
         }
 
         private void DrawClutchHeat()

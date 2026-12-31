@@ -78,7 +78,7 @@ namespace DragonflyHunter.Networking
                 || attacker.Bug?.Body == null || defender.Bug?.Body == null)
                 return default;
 
-            // A bug out of play (dead, choosing a perk, respawning) cannot be bitten, whatever its vitals say.
+            // A bug out of play (dead, in a full-screen menu, respawning) cannot be bitten, whatever its vitals say.
             if (!defender.Bug.IsHuntable)
             {
                 var gone = new BugStrikeResult(StrikeOutcome.DefenderDead, 0f, 0f, 0f, false, false, default);

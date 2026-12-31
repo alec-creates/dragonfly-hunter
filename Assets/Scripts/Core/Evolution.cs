@@ -354,8 +354,7 @@ namespace DragonflyHunter.Core
                     if (mutation.Modifiers[i].Stat == stat) bonus += mutation.Modifiers[i].Bonus;
             }
 
-            bonus += MidRunPerks.StatBonus(lineage, stat);
-            // This life's hatch quirk (live marsh only), in the same additive layer as mutations and perks.
+            // This life's hatch quirk (live marsh only), in the same additive layer as mutations.
             bonus += HatchQuirk.StatBonus(GameSession.Instance.HatchQuirk, stat, state);
 
             // Never let stacked penalties reach zero or flip sign. The parts build is its own floored layer on top,

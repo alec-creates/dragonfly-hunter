@@ -2,7 +2,6 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 
 namespace DragonflyHunter.Core
@@ -33,8 +32,6 @@ namespace DragonflyHunter.Core
         public const int RerollEpCost = 8;
 
         private const float FadeSeconds = 0.6f;
-        /// <summary>4 skips the snap, so a flyer with the mouse locked to steering never has to free it.</summary>
-        private const int FastMoltSkipKeyIndex = 3;
 
         private static GameSession instance;
 
@@ -110,7 +107,7 @@ namespace DragonflyHunter.Core
 
         /// <summary>
         /// True while this machine plays an Arena match. The Arena is its own world: the bug wears the match's build (not the
-        /// saved loadout), counts as an adult, ignores the marsh lineage's evolution, perks and pending evolution screen,
+        /// saved loadout), counts as an adult, ignores the marsh lineage's evolution and pending evolution screen,
         /// and nothing it does is saved or scored. Set by the Arena scene for as long as it is loaded.
         /// </summary>
         public bool InArena { get; private set; }
@@ -121,7 +118,6 @@ namespace DragonflyHunter.Core
             InArena = true;
             arenaBuild = null;
             LifeSource = EvolutionXpSource.Arena;
-            CloseMidRunChoice();
             // The arena draws its own lobby and cards: no marsh recap or Species Select holds play here.
             Screens.ShowMainMenu();
             Screens.Play(false, false);
@@ -229,19 +225,9 @@ namespace DragonflyHunter.Core
         public bool CanHatch => GenerationComplete && Lineage.PendingOffer.Count == 0;
 
         public int MutationRerolls => Lineage.MutationRerolls;
-        public bool ChoosingInstar { get; private set; }
-        public bool ChoosingEmergence { get; private set; }
-        /// <summary>True while an instar or emergence card is up. Gameplay treats this like the evolution screen.</summary>
-        public bool MidRunChoiceOpen => ChoosingInstar || ChoosingEmergence;
-        public IReadOnlyList<string> MidRunOffer => midRunOffer;
-        /// <summary>
-        /// The open Mutation Snap after a molt in the live marsh, or null. Unlike <see cref="MidRunChoiceOpen"/> it never
-        /// pauses gameplay: the adult keeps flying while the player picks, skips, or lets it time out.
-        /// </summary>
-        public FastMoltOffer FastMolt => fastMolt != null && fastMolt.IsOpen ? fastMolt : null;
         /// <summary>
         /// True while the local player is an adult: after molting in the live marsh, or anywhere in an
-        /// adult-only scene. Emergence perks and the flight HUD key off this.
+        /// adult-only scene. The flight HUD keys off this.
         /// </summary>
         public bool InAdultStage => InArena || (liveMarsh != null ? liveMarsh.IsAdult : inAdultScene);
 
@@ -258,7 +244,7 @@ namespace DragonflyHunter.Core
         public bool InSharedWorld { get; set; }
 
         /// <summary>
-        /// Death, a recap or Species Select or Main Menu screen, a fade, or a mid-run perk card. Actors should hold
+        /// Death, a pending evolution, a recap or Species Select or Main Menu screen, or a fade. Actors should hold
         /// still. The pause menu is not part of this: it stops time or input itself and must stay openable.
         /// </summary>
         public static bool GameplayPaused
@@ -267,15 +253,12 @@ namespace DragonflyHunter.Core
             {
                 if (RunState.Instance != null && RunState.Instance.IsDead) return true;
                 if (!Exists) return false;
-                // The marsh lineage's pending evolution and perk cards wait outside the Arena.
+                // The marsh lineage's pending evolution waits outside the Arena.
                 if (Instance.InArena) return Instance.IsTransitioning || Instance.Screens.HoldsGameplay;
-                return Instance.GenerationComplete || Instance.IsTransitioning || Instance.MidRunChoiceOpen || Instance.Screens.HoldsGameplay;
+                return Instance.GenerationComplete || Instance.IsTransitioning || Instance.Screens.HoldsGameplay;
             }
         }
 
-        private readonly List<string> midRunOffer = new List<string>(3);
-        private FastMoltOffer fastMolt;
-        private System.Random fastMoltRandom;
         private bool inAdultScene;
         private bool sceneHooked;
         private bool firstSceneSeen;
@@ -301,8 +284,6 @@ namespace DragonflyHunter.Core
             DontDestroyOnLoad(gameObject);
             LastLoad = SaveSystem.LoadWithReport();
             save = LastLoad.Data;
-            if (Lineage.InstarPerkId == null) Lineage.InstarPerkId = "";
-            if (Lineage.EmergencePerkId == null) Lineage.EmergencePerkId = "";
             ScrubOwnedFromOffer();
             if (!sceneHooked)
             {
@@ -315,7 +296,6 @@ namespace DragonflyHunter.Core
         {
             RefreshAdultScene();
             if (!firstSceneSeen) EnterScene(SceneManager.GetActiveScene().name);
-            TryOfferEmergence();
         }
 
         private void OnDestroy()
@@ -462,7 +442,7 @@ namespace DragonflyHunter.Core
         /// <summary>Nymph is grown and in the reeds: climb out and become an adult.</summary>
         public void Molt()
         {
-            if (IsTransitioning || MidRunChoiceOpen || moltBeat != null) return;
+            if (IsTransitioning || moltBeat != null) return;
             BankEvolutionPoints();
             Persist();
             if (liveMarsh != null)
@@ -498,7 +478,7 @@ namespace DragonflyHunter.Core
 
         private void StartAdultStage()
         {
-            // Stage first: shields and perks per stage are read from it.
+            // Stage first: shields per stage are read from it.
             if (liveMarsh != null) liveMarsh.BeginAdult();
             if (RunState.Instance != null) RunState.Instance.BeginStage();
         }
@@ -566,7 +546,6 @@ namespace DragonflyHunter.Core
             RecordGeneration();
             Lineage.AwaitingEvolution = false;
             Lineage.Generation++;
-            ClearMidRunPerks();
             Persist();
             string text = $"Generation {Generation} hatches";
             if (liveMarsh != null) StartCoroutine(FadeInPlace(text, StartJuvenileStage));
@@ -584,7 +563,6 @@ namespace DragonflyHunter.Core
             LineageEnd.Apply(save, MemoryPerGeneration, MaxStartingBonus, out int memoryEarned);
             MemoryEarned = memoryEarned;
             localBuild = null;
-            CloseMidRunChoice();
             Persist();
         }
 
@@ -771,77 +749,7 @@ namespace DragonflyHunter.Core
         /// <summary>RarePreyGene calls this after a catch. Listeners draw the discovery toast.</summary>
         public void RaiseGeneDiscovered(GeneDiscovery discovery) => OnGeneDiscovered?.Invoke(discovery);
 
-        // ---------- Mid-run perks ----------
-
-        /// <summary>
-        /// Halfway nymph growth. Pauses like the evolution screen until one temporary perk is picked. Not in the live marsh,
-        /// where the feeding frenzy runs straight through (<see cref="JuvenilePacing.PausesForInstar"/>).
-        /// </summary>
-        public void OfferInstar()
-        {
-            if (!JuvenilePacing.PausesForInstar(liveMarsh != null)) return;
-            if (Lineage.InstarChosen || ChoosingInstar || ChoosingEmergence) return;
-            if (IsTransitioning || GenerationComplete || InAdultStage) return;
-            if (RunState.Instance != null && RunState.Instance.IsDead) return;
-            MidRunPerks.FillOffer(MidRunPerks.Slot.Instar, midRunOffer);
-            if (midRunOffer.Count == 0) return;
-            ChoosingInstar = true;
-            UnlockCursor();
-        }
-
-        public void PickMidRunPerk(string id)
-        {
-            if (string.IsNullOrEmpty(id) || !midRunOffer.Contains(id)) return;
-            if (ChoosingInstar)
-            {
-                Lineage.InstarPerkId = id;
-                Lineage.InstarChosen = true;
-                ChoosingInstar = false;
-            }
-            else if (ChoosingEmergence)
-            {
-                Lineage.EmergencePerkId = id;
-                Lineage.EmergenceChosen = true;
-                ChoosingEmergence = false;
-            }
-            else
-            {
-                return;
-            }
-            Persist();
-        }
-
-        /// <summary>Takes card <paramref name="index"/> of the open Mutation Snap. Its perk applies at once.</summary>
-        public void PickFastMolt(int index)
-        {
-            if (fastMolt != null && fastMolt.Pick(index)) ResolveFastMolt();
-        }
-
-        /// <summary>Closes the open Mutation Snap with no perk.</summary>
-        public void SkipFastMolt()
-        {
-            if (fastMolt != null && fastMolt.Skip()) ResolveFastMolt();
-        }
-
-        private void ResolveFastMolt()
-        {
-            fastMolt.ApplyTo(Lineage);
-            fastMolt = null;
-            Persist();
-        }
-
-        /// <summary>
-        /// Counts the open Mutation Snap down (game time, so the offline pause menu holds it) and closes it if the life
-        /// moved on under it. Timing out resolves with no perk, so an online player is never left waiting on it.
-        /// </summary>
-        private void TickFastMolt()
-        {
-            if (fastMolt == null) return;
-            bool lifeMovedOn = GenerationComplete || !InAdultStage || RunState.Instance == null || RunState.Instance.IsDead;
-            if (lifeMovedOn) fastMolt.Skip();
-            else fastMolt.Tick(Time.deltaTime);
-            if (!fastMolt.IsOpen) ResolveFastMolt();
-        }
+        // ---------- Generation history and mutation offers ----------
 
         /// <summary>Writes this generation into the history. Called when hatching so late part purchases count.</summary>
         private void RecordGeneration()
@@ -910,78 +818,6 @@ namespace DragonflyHunter.Core
             return offer;
         }
 
-        private void ClearMidRunPerks()
-        {
-            Lineage.InstarChosen = false;
-            Lineage.InstarPerkId = "";
-            Lineage.EmergenceChosen = false;
-            Lineage.EmergencePerkId = "";
-            CloseMidRunChoice();
-        }
-
-        private void CloseMidRunChoice()
-        {
-            ChoosingInstar = false;
-            ChoosingEmergence = false;
-            midRunOffer.Clear();
-            fastMolt = null;
-        }
-
-        private void TryOfferEmergence()
-        {
-            if (InArena || Lineage.EmergenceChosen || ChoosingEmergence || ChoosingInstar || fastMolt != null || moltBeat != null) return;
-            if (IsTransitioning || GenerationComplete || !InAdultStage) return;
-            if (RunState.Instance == null || RunState.Instance.IsDead) return;
-            if (liveMarsh != null)
-            {
-                // The live marsh may be online: the snap runs beside play instead of holding everyone on a card.
-                fastMoltRandom ??= new System.Random(UnityEngine.Random.Range(int.MinValue, int.MaxValue));
-                fastMolt = FastMoltOffer.Roll(fastMoltRandom);
-                if (!fastMolt.IsOpen) ResolveFastMolt();
-                return;
-            }
-            MidRunPerks.FillOffer(MidRunPerks.Slot.Emergence, midRunOffer);
-            if (midRunOffer.Count == 0)
-            {
-                Lineage.EmergenceChosen = true;
-                return;
-            }
-            ChoosingEmergence = true;
-            UnlockCursor();
-        }
-
-        private void PickMidRunByKey()
-        {
-            bool snapOpen = FastMolt != null;
-            if ((!MidRunChoiceOpen && !snapOpen) || IsTransitioning || Keyboard.current == null) return;
-            // The snap sits behind any full-screen menu (pause included) and takes no keys there.
-            if (snapOpen && !MidRunChoiceOpen && Screens.Current != MenuScreen.None) return;
-            int index = -1;
-            if (Keyboard.current.digit1Key.wasPressedThisFrame || Keyboard.current.numpad1Key.wasPressedThisFrame) index = 0;
-            else if (Keyboard.current.digit2Key.wasPressedThisFrame || Keyboard.current.numpad2Key.wasPressedThisFrame) index = 1;
-            else if (Keyboard.current.digit3Key.wasPressedThisFrame || Keyboard.current.numpad3Key.wasPressedThisFrame) index = 2;
-            else if (snapOpen && (Keyboard.current.digit4Key.wasPressedThisFrame || Keyboard.current.numpad4Key.wasPressedThisFrame)) index = FastMoltSkipKeyIndex;
-            if (index < 0) return;
-            if (MidRunChoiceOpen)
-            {
-                if (index < midRunOffer.Count) PickMidRunPerk(midRunOffer[index]);
-            }
-            else if (index == FastMoltSkipKeyIndex)
-            {
-                SkipFastMolt();
-            }
-            else
-            {
-                PickFastMolt(index);
-            }
-        }
-
-        private static void UnlockCursor()
-        {
-            Cursor.lockState = CursorLockMode.None;
-            Cursor.visible = true;
-        }
-
         public static string Roman(int n) => n switch { 1 => "I", 2 => "II", 3 => "III", _ => n.ToString() };
 
         // ---------- Saving ----------
@@ -1003,7 +839,6 @@ namespace DragonflyHunter.Core
             FallenLineage = null;
             LastLifeRecord = null;
             Life.Reset();
-            CloseMidRunChoice();
             Persist();
             // The cleared save has no recap to show, and its new lineage needs a species.
             Screens.ContinueRecap();
@@ -1013,11 +848,8 @@ namespace DragonflyHunter.Core
         private void Update()
         {
             TickMolt();
-            TryOfferEmergence();
-            PickMidRunByKey();
-            TickFastMolt();
 
-            if (IsTransitioning || MidRunChoiceOpen || !CommonInput.RestartPressed) return;
+            if (IsTransitioning || !CommonInput.RestartPressed) return;
             if (Screens.Current == MenuScreen.Recap) ContinueFromRecap();
         }
 

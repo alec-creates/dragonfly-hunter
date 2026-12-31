@@ -14,7 +14,7 @@ namespace DragonflyHunter.UI
     /// Report a bug bundles the playtest logs (<see cref="PlaytestProbe.CreateReport"/>) and opens the folder.
     /// Abandon Run ends the life like a death without dropping Gene Pods; the recap then replaces this menu.
     /// Offline it pauses time; in an online marsh the world keeps running, so it only takes over the controls.
-    /// It opens only when <see cref="ScreenFlow"/> has no other screen up, so never over the recap, perk cards or Species Select.
+    /// It opens only when <see cref="ScreenFlow"/> has no other screen up, so never over the recap or Species Select.
     /// Leaving loads the main menu; the marsh's online panel leaves the session as it unloads.
     /// Created automatically and kept across scene loads.
     /// </summary>
@@ -106,7 +106,7 @@ namespace DragonflyHunter.UI
                 return;
             }
 
-            // A molt or perk card that lands while the menu is open (online, time keeps running) takes the screen.
+            // A fade that starts while the menu is open (online, time keeps running) takes the screen.
             // A death does too: the recap replaces Pause in ScreenFlow, which releases the hold in OnScreenChanged.
             if (GameSession.GameplayPaused)
             {

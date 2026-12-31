@@ -54,12 +54,6 @@ namespace DragonflyHunter.Core
         public static string ProgressLabel(float growth, float growthToMolt, float growthPerFood) =>
             "Molt " + FoodEaten(growth, growthToMolt, growthPerFood) + "/" + FoodNeeded(growthToMolt, growthPerFood);
 
-        /// <summary>
-        /// Whether halfway growth stops play for the instar perk card. Never in the live marsh: the feeding frenzy is a
-        /// sprint that must not freeze (and online nobody else would wait). The nymph sandbox keeps the card.
-        /// </summary>
-        public static bool PausesForInstar(bool inLiveMarsh) => !inLiveMarsh;
-
         private static JuvenileDefinition Row(SpeciesId species) => JuvenileCatalog.Get(species) ?? JuvenileCatalog.Get(SpeciesId.Dragonfly);
     }
 }

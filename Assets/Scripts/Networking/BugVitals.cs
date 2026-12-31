@@ -5,7 +5,7 @@ namespace DragonflyHunter.Networking
 {
     /// <summary>
     /// One bug's <see cref="BugCombatant"/> for one life, kept where the world is decided. Hatched when the bug
-    /// first comes into play (so a molt fade or a perk card does not eat the spawn protection), ticked every frame
+    /// first comes into play (so a molt fade does not eat the spawn protection), ticked every frame
     /// with what the bug is doing, and replaced by <see cref="MarshStrikes"/> when a bite resolves.
     /// </summary>
     public sealed class BugVitals

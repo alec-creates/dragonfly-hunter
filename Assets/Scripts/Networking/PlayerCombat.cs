@@ -13,7 +13,7 @@ namespace DragonflyHunter.Networking
     /// resolves the bite with <see cref="MarshStrikes"/>. Vitality, max vitality and spawn protection are synced to
     /// everyone; the outcome goes to the two owners by RPC, where <see cref="LocalCombat"/> shows it, pays the kill
     /// and ends the run when eaten. The vitals hatch (full vitality, spawn protection) the first time the bug is in
-    /// play, so the emergence fade and perk card do not use up the protection.
+    /// play, so the emergence fade does not use up the protection.
     /// Dashes and Dust Burst are host-authoritative too: the owner's <see cref="FlightAbilities"/> spends a charge at once
     /// so the dash feels instant, and asks the host, which keeps its own <see cref="DashCharges"/>; a refused dash is
     /// stopped and the owner takes the host's charges. Only the host releases the dust: it keeps the clouds
@@ -44,7 +44,7 @@ namespace DragonflyHunter.Networking
             new NetworkVariable<bool>(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
         private readonly NetworkVariable<bool> sharedAbsorbs =
             new NetworkVariable<bool>(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
-        // The owner's dash recharge multiplier from its stats (parts, perks, glide), which the host mirrors within limits.
+        // The owner's dash recharge multiplier from its stats (parts, mutations, glide), which the host mirrors within limits.
         private readonly NetworkVariable<float> sharedRechargeScale =
             new NetworkVariable<float>(1f, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
         // How dusted this bug is, 0-255, decided by the host.

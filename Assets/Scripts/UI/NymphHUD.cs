@@ -46,8 +46,6 @@ namespace DragonflyHunter.UI
             GUI.Label(new Rect(20, 16, 400, 30), $"Generation {generation}", label);
             GUI.Label(new Rect(20, 44, 400, 30), $"Evolution points: {run.EvolutionPoints}", label);
             DrawBar(new Rect(20, 78, 260, 18), run.GrowthNormalized, new Color(0.35f, 0.8f, 0.35f), run.MoltLabel);
-            DrawInstarMark();
-            DrawInstarPerk();
 
             if (nymph != null)
             {
@@ -72,22 +70,6 @@ namespace DragonflyHunter.UI
                     ? "Press E (or Y) to climb the reeds and molt"
                     : "Swim into a reed bed to climb out and molt", sub);
             }
-        }
-
-        private static void DrawInstarMark()
-        {
-            Color old = GUI.color;
-            GUI.color = Color.white;
-            GUI.DrawTexture(new Rect(20f + 260f * 0.5f - 1f, 76f, 2f, 22f), Texture2D.whiteTexture);
-            GUI.color = old;
-        }
-
-        private void DrawInstarPerk()
-        {
-            if (!GameSession.Exists) return;
-            MidRunPerks.Definition perk = MidRunPerks.Get(GameSession.Instance.Lineage.InstarPerkId);
-            if (perk == null) return;
-            GUI.Label(new Rect(20, 152, 460, 28), $"Instar: {perk.Name} (this generation)", label);
         }
 
         private static void DrawBar(Rect rect, float fill, Color color, string caption)

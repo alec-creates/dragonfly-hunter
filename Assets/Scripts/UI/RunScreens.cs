@@ -5,19 +5,16 @@ namespace DragonflyHunter.UI
 {
     /// <summary>
     /// Screens shared by every scene, drawn over the HUDs: the short recap card after a life ends (death or eggs laid),
-    /// the instar and emergence perk cards, the rare-gene discovery toast, and the shield flash.
+    /// the rare-gene discovery toast, and the shield flash.
     /// The recap draws only while <see cref="ScreenFlow"/> says it is the screen up. Created automatically and kept
     /// across scene loads. IMGUI so the cards need no scene wiring.
     /// </summary>
     public class RunScreens : MonoBehaviour
     {
-        private const float PanelWidth = 860f;
         private const float DiscoveryToastSeconds = 4.5f;
         private const float RareCatchToastSeconds = 2.3f;
 
         private GUIStyle title;
-        private GUIStyle quiet;
-        private GUIStyle button;
         private GUIStyle toastStyle;
         private GUIStyle toastQuietStyle;
         private bool listening;
@@ -61,43 +58,10 @@ namespace DragonflyHunter.UI
             MakeStyles();
 
             RunState run = RunState.Instance;
-            MenuScreen screen = session.Screens.Current;
-            if (screen == MenuScreen.Recap) DrawRecap(session);
-            else if (screen == MenuScreen.None && session.MidRunChoiceOpen) DrawMidRunChoice(session);
+            if (session.Screens.Current == MenuScreen.Recap) DrawRecap(session);
 
             if (run != null && Time.unscaledTime - run.LastShieldTime < 1.5f) DrawShieldFlash(run);
             DrawDiscoveryToast();
-        }
-
-        // ---------- Mid-run perk card ----------
-
-        private void DrawMidRunChoice(GameSession session)
-        {
-            Cursor.lockState = CursorLockMode.None;
-            Cursor.visible = true;
-            Dim(0.72f);
-
-            bool instar = session.ChoosingInstar;
-            GUILayout.BeginArea(new Rect((Screen.width - PanelWidth) / 2f, Screen.height * 0.18f, PanelWidth, Screen.height * 0.7f));
-            GUILayout.Label(instar ? "Instar molt" : "Emergence", title);
-            GUILayout.Label(instar
-                ? "Pick one temporary perk for the rest of this generation. It is not a lineage mutation."
-                : "Pick one temporary perk for this flight. It is not a lineage mutation.", quiet);
-            GUILayout.Space(12);
-            GUILayout.BeginHorizontal();
-            int count = session.MidRunOffer.Count;
-            for (int i = 0; i < count; i++)
-            {
-                string id = session.MidRunOffer[i];
-                MidRunPerks.Definition perk = MidRunPerks.Get(id);
-                if (perk == null) continue;
-                if (GUILayout.Button($"{i + 1}.  {perk.Name}\n\n{perk.Description}", button, GUILayout.Width(276), GUILayout.Height(120)))
-                    session.PickMidRunPerk(id);
-            }
-            GUILayout.EndHorizontal();
-            GUILayout.Space(8);
-            GUILayout.Label("Click a card, or press 1, 2, or 3.", quiet);
-            GUILayout.EndArea();
         }
 
         // ---------- Recap ----------
@@ -266,19 +230,9 @@ namespace DragonflyHunter.UI
             GUI.color = old;
         }
 
-        private static void Dim(float alpha)
-        {
-            Color old = GUI.color;
-            GUI.color = new Color(0f, 0f, 0f, alpha);
-            GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture);
-            GUI.color = old;
-        }
-
         private void MakeStyles()
         {
             title ??= new GUIStyle(GUI.skin.label) { fontSize = 34, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, wordWrap = true };
-            quiet ??= new GUIStyle(GUI.skin.label) { fontSize = 15, wordWrap = true, normal = { textColor = new Color(0.85f, 0.85f, 0.85f) } };
-            button ??= new GUIStyle(GUI.skin.button) { fontSize = 15, wordWrap = true };
             toastStyle ??= new GUIStyle(GUI.skin.label)
             {
                 fontSize = 22,

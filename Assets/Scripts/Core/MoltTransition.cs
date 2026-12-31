@@ -6,8 +6,8 @@ namespace DragonflyHunter.Core
     /// The live marsh's metamorphosis beat: about one and a half seconds that never pauses or blacks out the world.
     /// First the chrysalis charges round the juvenile while the camera eases in (<see cref="ChargeSeconds"/>), then it
     /// bursts: the stage swaps to the adult, which pops up from <see cref="PopStartScale"/> with a little overshoot, the
-    /// camera punches and hands over to the adult's chase camera over the rest of the beat. When <see cref="IsDone"/> the
-    /// Mutation Snap may open. <see cref="GameSession"/> ticks it; presentation reads the curves. Data and maths only.
+    /// camera punches and hands over to the adult's chase camera over the rest of the beat. <see cref="IsDone"/> ends it.
+    /// <see cref="GameSession"/> ticks it; presentation reads the curves. Data and maths only.
     /// </summary>
     public sealed class MoltTransition
     {

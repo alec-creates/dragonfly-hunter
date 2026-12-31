@@ -152,7 +152,7 @@ namespace DragonflyHunter.Adult
 
         private static float SpeedScale => Traits.Get(Stat.FlySpeed);
 
-        /// <summary>No flying while dead, between generations, during a fade, or while a mid-run perk card is open.</summary>
+        /// <summary>No flying while dead, between generations, during a fade, or while a full-screen menu is up.</summary>
         private static bool InputBlocked => GameSession.GameplayPaused || FlightInput.Suppressed;
 
         private void OnEnable() => LockCursor(true);

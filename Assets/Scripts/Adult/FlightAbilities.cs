@@ -33,7 +33,7 @@ namespace DragonflyHunter.Adult
         public bool IsDashing => dashLeft > 0f;
         /// <summary>Where the current dash is headed (unit length). Fixed when it starts.</summary>
         public Vector3 DashDirection => dashDirection;
-        /// <summary>The recharge multiplier from parts and perks this frame (below 1 is faster), for the host to mirror.</summary>
+        /// <summary>The recharge multiplier from its stats this frame (below 1 is faster), for the host to mirror.</summary>
         public float RechargeScale { get; private set; } = 1f;
         /// <summary>0 to 1: how dusted this bug is, set by the combat glue from where the world is decided.</summary>
         public float DustStrength { get; set; }

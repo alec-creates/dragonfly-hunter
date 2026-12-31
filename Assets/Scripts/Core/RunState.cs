@@ -79,7 +79,7 @@ namespace DragonflyHunter.Core
         public float ThreatIntensity { get; private set; }
         /// <summary>Raised when <see cref="ThreatIntensity"/> changes by a visible step.</summary>
         public event Action<float> ThreatChanged;
-        /// <summary>Lock-on, dive, shield, strike, catch, and mid-run moments. Not raised for sustained threat.</summary>
+        /// <summary>Lock-on, dive, shield, strike, and catch moments. Not raised for sustained threat.</summary>
         public event Action<ThreatBeat> Feedback;
         public ThreatBeat LastBeat { get; private set; }
         public float LastBeatUnscaledTime { get; private set; } = -100f;
@@ -112,11 +112,6 @@ namespace DragonflyHunter.Core
             EvolutionPoints += evolutionPoints;
             Growth += growth;
             Changed?.Invoke();
-
-            // Halfway growth is an instar molt. OfferInstar ignores repeats, and a catch that
-            // jumps past the mark still opens it, including in Quick Test Mode.
-            if (GrowthToMolt > 0f && Growth >= GrowthToMolt * 0.5f - GrowthSlack && GameSession.Exists && !GameSession.Instance.InAdultStage)
-                GameSession.Instance.OfferInstar();
 
             if (!wasReady && ReadyToMolt) MoltReady?.Invoke();
         }

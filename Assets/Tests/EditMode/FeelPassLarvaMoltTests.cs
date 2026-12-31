@@ -72,13 +72,6 @@ namespace DragonflyHunter.Tests.EditMode
             Assert.Less(bites, JuvenilePacing.FoodToMolt(SpeciesId.Dragonfly));
         }
 
-        [Test]
-        public void TheLiveMarshNeverPausesForTheInstarCard()
-        {
-            Assert.IsFalse(JuvenilePacing.PausesForInstar(true), "the frenzy runs straight through in MarshRun");
-            Assert.IsTrue(JuvenilePacing.PausesForInstar(false), "the nymph sandbox keeps the card");
-        }
-
         // ---------- Feeding frenzy placement ----------
 
         [Test]
