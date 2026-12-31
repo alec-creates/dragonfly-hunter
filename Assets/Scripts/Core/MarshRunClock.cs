@@ -19,6 +19,10 @@ namespace DragonflyHunter.Core
         /// </summary>
         public static bool ExtractionRunEnabled { get; set; }
 
+        // Domain reload is off in this project, so statics outlive a play session.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics() => ExtractionRunEnabled = false;
+
         /// <summary>The design run length: 15 minutes.</summary>
         public const float DefaultRunSeconds = 900f;
 

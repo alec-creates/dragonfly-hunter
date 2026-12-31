@@ -19,6 +19,8 @@ namespace DragonflyHunter.Networking
         {
             NetworkManager manager = NetworkManager.Singleton;
             if (cycle == null || manager == null || !manager.IsListening) return;
+            // While a client is still joining its server time reads zero, which would flash midday.
+            if (!manager.IsServer && !manager.IsConnectedClient) return;
             cycle.UseSharedClock(manager.ServerTime.Time);
         }
     }

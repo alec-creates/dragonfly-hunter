@@ -606,7 +606,7 @@ namespace DragonflyHunter.Adult
         private float ScaledDiveSpeed =>
             diveSpeed * (1f + Mathf.Min(maxDiveSpeedBonus, ExtraFlies * diveSpeedBonusPerExtraFly)) * NightThreatRules.DiveSpeedScale(ThreatLevel);
 
-        /// <summary>The run's Dusk and Night pressure, through the spawner's day cycle. A hand-placed bird hunts as by day.</summary>
+        /// <summary>How hard the time of day makes birds hunt, through the spawner's day cycle. A hand-placed bird hunts as by day.</summary>
         private float ThreatLevel => spawner != null ? spawner.ThreatLevel : 0f;
 
         private float ShortHover => pacing != null ? pacing.PickShortHover() * NightThreatRules.HoverScale(ThreatLevel) : restSeconds;
