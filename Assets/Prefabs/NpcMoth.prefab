@@ -387,7 +387,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DragonflyHunter.Adult.FlyPrey
   ShowTopMostFoldoutHeaderGroup: 1
-  evolutionPoints: 8
   speed: 5.5
   turnRate: 6
   minLegTime: 0.6

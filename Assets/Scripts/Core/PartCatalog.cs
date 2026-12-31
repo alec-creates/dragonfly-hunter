@@ -244,7 +244,7 @@ namespace DragonflyHunter.Core
             {
                 Id = "mo_pollen_abdomen", Name = "Pollen Abdomen", LookId = "moth_abdomen_pollen", Look = "Abdomen flecked with yellow pollen",
                 Slot = PartSlot.Abdomen, SourceSpecies = SpeciesId.Moth, Complexity = 1, Fits = AnyBug,
-                AbilitySummary = "+1 egg per clutch",
+                AbilitySummary = "No bonus in the Arena",
                 ExtraEggs = 1,
                 TradeOffSummary = "+5% Visibility",
                 TradeOffs = new[] { M(Stat.Visibility, 0.05f) },
@@ -311,7 +311,7 @@ namespace DragonflyHunter.Core
             {
                 Id = "ma_leaf_abdomen", Name = "Leaf Abdomen", LookId = "mantis_abdomen_leaf", Look = "Flat, leaf-shaped abdomen",
                 Slot = PartSlot.Abdomen, SourceSpecies = SpeciesId.PrayingMantis, IsDefault = true, Fits = AnyBug,
-                AbilitySummary = "+1 egg per clutch",
+                AbilitySummary = "No bonus in the Arena",
                 ExtraEggs = 1,
                 TradeOffSummary = "-5% turn speed",
                 TradeOffs = new[] { M(Stat.TurnSpeed, -0.05f) },

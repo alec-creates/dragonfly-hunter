@@ -4188,7 +4188,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::DragonflyHunter.Nymph.LeafFood
   larva: {fileID: 1337324311}
   life: {fileID: 135115077}
-  evolutionPoints: 2
   leavesToMolt: 6
   radius: 0.9
   regrowSeconds: 25
@@ -4499,7 +4498,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::DragonflyHunter.Nymph.LeafFood
   larva: {fileID: 1337324311}
   life: {fileID: 135115077}
-  evolutionPoints: 2
   leavesToMolt: 6
   radius: 0.9
   regrowSeconds: 25
@@ -5944,7 +5942,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::DragonflyHunter.Nymph.LeafFood
   larva: {fileID: 1337324311}
   life: {fileID: 135115077}
-  evolutionPoints: 2
   leavesToMolt: 6
   radius: 0.9
   regrowSeconds: 25
@@ -9510,7 +9507,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: DragonflyHunter.Core::DragonflyHunter.Core.MothLife
   liveMarsh: {fileID: 1852679198}
-  nectarEvolutionPoints: 3
 --- !u!114 &135115078
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -10100,7 +10096,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::DragonflyHunter.Nymph.LeafFood
   larva: {fileID: 1337324311}
   life: {fileID: 135115077}
-  evolutionPoints: 2
   leavesToMolt: 6
   radius: 0.9
   regrowSeconds: 25
@@ -14875,7 +14870,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::DragonflyHunter.Nymph.LeafFood
   larva: {fileID: 1337324311}
   life: {fileID: 135115077}
-  evolutionPoints: 2
   leavesToMolt: 6
   radius: 0.9
   regrowSeconds: 25
@@ -36158,7 +36152,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::DragonflyHunter.Nymph.LeafFood
   larva: {fileID: 1337324311}
   life: {fileID: 135115077}
-  evolutionPoints: 2
   leavesToMolt: 6
   radius: 0.9
   regrowSeconds: 25
@@ -36375,7 +36368,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::DragonflyHunter.Nymph.LeafFood
   larva: {fileID: 1337324311}
   life: {fileID: 135115077}
-  evolutionPoints: 2
   leavesToMolt: 6
   radius: 0.9
   regrowSeconds: 25
@@ -45569,7 +45561,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::DragonflyHunter.Nymph.LeafFood
   larva: {fileID: 1337324311}
   life: {fileID: 135115077}
-  evolutionPoints: 2
   leavesToMolt: 6
   radius: 0.9
   regrowSeconds: 25
@@ -49664,7 +49655,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::DragonflyHunter.Nymph.LeafFood
   larva: {fileID: 1337324311}
   life: {fileID: 135115077}
-  evolutionPoints: 2
   leavesToMolt: 6
   radius: 0.9
   regrowSeconds: 25
@@ -67360,7 +67350,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::DragonflyHunter.Nymph.LeafFood
   larva: {fileID: 1337324311}
   life: {fileID: 135115077}
-  evolutionPoints: 2
   leavesToMolt: 6
   radius: 0.9
   regrowSeconds: 25
@@ -76923,7 +76912,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::DragonflyHunter.Nymph.LeafFood
   larva: {fileID: 1337324311}
   life: {fileID: 135115077}
-  evolutionPoints: 2
   leavesToMolt: 6
   radius: 0.9
   regrowSeconds: 25
@@ -100023,7 +100011,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::DragonflyHunter.Nymph.LeafFood
   larva: {fileID: 1337324311}
   life: {fileID: 135115077}
-  evolutionPoints: 2
   leavesToMolt: 6
   radius: 0.9
   regrowSeconds: 25
@@ -103160,7 +103147,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::DragonflyHunter.Nymph.LeafFood
   larva: {fileID: 1337324311}
   life: {fileID: 135115077}
-  evolutionPoints: 2
   leavesToMolt: 6
   radius: 0.9
   regrowSeconds: 25
@@ -104061,7 +104047,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::DragonflyHunter.Nymph.LeafFood
   larva: {fileID: 1337324311}
   life: {fileID: 135115077}
-  evolutionPoints: 2
   leavesToMolt: 6
   radius: 0.9
   regrowSeconds: 25

@@ -276,7 +276,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ea200fc46ddb8ed47a8a70bbd05fc648, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DragonflyHunter.Nymph.Prey
-  evolutionPoints: 5
   growth: 10
   wanderSpeed: 1.2
   fleeSpeed: 3.3
