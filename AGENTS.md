@@ -6,7 +6,7 @@ Single source of truth for every coding agent working on this repository:
 
 ## 1. Project target
 
-- **Game:** Dragonfly Hunter, a dragonfly life-cycle roguelike (nymph hunt, adult flight, generational evolution).
+- **Game:** Dragonfly Hunter, an Isle-style insect survival game built on the dragonfly's midair hunting success: hatch as a dragonfly or praying mantis, grow to Apex Elder, and die for good. There is no build-your-own-bug sandbox; do not reintroduce parts, perks, loadouts, genes or extraction.
 - **Engine target for this agent kit:** Unity 6, editor `6000.6.7f1`.
 - **Checked-in editor:** `ProjectSettings/ProjectVersion.txt` is `6000.6.6f1` (`d20c9ac777da`). That file is the source of truth for which Editor opens the project. Report the difference; do not edit `ProjectVersion.txt` to match `6000.6.7f1`.
 - **Language:** C# (Unity 6 runtime).
