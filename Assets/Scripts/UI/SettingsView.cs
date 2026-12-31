@@ -17,6 +17,7 @@ namespace DragonflyHunter.UI
         private const float VolumeStep = 0.05f;
         private const float SensitivityStep = 0.05f;
         private const float FovStep = 1f;
+        private const float ShakeStep = 0.05f;
 
         private int tab;
 
@@ -82,6 +83,9 @@ namespace DragonflyHunter.UI
                     settings.FieldOfView = UiWidgets.Slider(nav, row, "Field of view", settings.FieldOfView,
                         PlayerSettings.MinFieldOfView, PlayerSettings.MaxFieldOfView, FovStep, Mathf.RoundToInt(settings.FieldOfView) + "°");
                     row.y += rowHeight + rowGap;
+                    settings.ScreenShake = UiWidgets.Slider(nav, row, "Screen shake", settings.ScreenShake,
+                        PlayerSettings.MinScreenShake, PlayerSettings.MaxScreenShake, ShakeStep, Percent(settings.ScreenShake));
+                    row.y += rowHeight + rowGap;
                     int display = UiWidgets.Choice(nav, row, "Display", DisplayModes, Screen.fullScreen ? 0 : 1);
                     bool wantFull = display == 0;
                     if (wantFull != Screen.fullScreen) SetFullScreen(wantFull);
@@ -122,6 +126,7 @@ namespace DragonflyHunter.UI
                         break;
                     default:
                         draft.FieldOfView = PlayerSettings.DefaultFieldOfView;
+                        draft.ScreenShake = PlayerSettings.DefaultScreenShake;
                         break;
                 }
             });

@@ -58,6 +58,7 @@ namespace DragonflyHunter.Core
             recap.InterceptKills = Highlights.InterceptKills;
             recap.LongestStreak = Highlights.LongestStreak;
             recap.TerritoryHeld = Territory.IsDefended;
+            recap.BloodlineEarned = BloodlineEarned;
         }
     }
 }

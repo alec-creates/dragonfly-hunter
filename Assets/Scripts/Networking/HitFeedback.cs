@@ -2,7 +2,6 @@ using System.Collections.Generic;
 using DragonflyHunter.Adult;
 using DragonflyHunter.Core;
 using DragonflyHunter.Nymph;
-using DragonflyHunter.UI;
 using Unity.Collections;
 using Unity.Netcode;
 using UnityEngine;
@@ -35,6 +34,7 @@ namespace DragonflyHunter.Networking
         private Texture2D edgeTex;
         private CustomMessagingManager registeredWith;
         private ChaseCamera chase;
+        private TopDownCamera topDown;
         private float hurtStarted = -100f;
         private float markerStarted = -100f;
         private float markerScale = 1f;
@@ -65,19 +65,21 @@ namespace DragonflyHunter.Networking
 
             edgeTex = MakeEdgeTexture();
             MarshStrikes.Landed += OnLanded;
-            DragonflyCatcher.AnyCaught += OnCaught;
-            NymphStrike.AnyPreyCaught += OnCaught;
-            LeafFood.AnyEaten += OnCaught;
-            NectarFlower.AnySipped += OnCaught;
+            DragonflyCatcher.AnyCaught += OnPreyCaught;
+            NymphStrike.AnyPreyCaught += OnPreyCaught;
+            MantisNymphController.AnyPreyCaught += OnPreyCaught;
+            LeafFood.AnyEaten += OnFed;
+            NectarFlower.AnySipped += OnFed;
         }
 
         private void OnDestroy()
         {
             MarshStrikes.Landed -= OnLanded;
-            DragonflyCatcher.AnyCaught -= OnCaught;
-            NymphStrike.AnyPreyCaught -= OnCaught;
-            LeafFood.AnyEaten -= OnCaught;
-            NectarFlower.AnySipped -= OnCaught;
+            DragonflyCatcher.AnyCaught -= OnPreyCaught;
+            NymphStrike.AnyPreyCaught -= OnPreyCaught;
+            MantisNymphController.AnyPreyCaught -= OnPreyCaught;
+            LeafFood.AnyEaten -= OnFed;
+            NectarFlower.AnySipped -= OnFed;
             Unregister();
             EndHitStop();
             if (edgeTex != null) Destroy(edgeTex);
@@ -213,14 +215,34 @@ namespace DragonflyHunter.Networking
         }
 
         /// <summary>
-        /// The local player ate a fly or prey: a gentle version of a bite, for the eater only. Small flecks, a soft
-        /// pop and a faint hitmarker; no hit-stop or camera kick of its own (the catch keeps its existing feel).
+        /// The local player caught live prey: the shared catch burst, plus a crunch and a hit-stop. A catch made by an
+        /// intercept dash (read from the catcher, so the event must fire before the dash ends) holds longer, crunches
+        /// louder and kicks the camera.
         /// </summary>
-        private void OnCaught(Transform catcher, Vector3 where)
+        private void OnPreyCaught(Transform catcher, Vector3 where)
         {
-            if (catcher == null) return;
-            // A networked adult only counts on its owner's machine; a juvenile is local-only and always this player's.
-            if (catcher.TryGetComponent(out NetworkObject networkObject) && networkObject.IsSpawned && !networkObject.IsOwner) return;
+            if (!IsEatenHere(catcher)) return;
+            CatchEffect(catcher, where);
+            bool intercept = catcher.TryGetComponent(out DragonflyController flyer) && flyer.IsIntercepting;
+            pool.Play(Pick(settings.BiteClip, HitSounds.Crunch), where,
+                intercept ? settings.InterceptCrunchVolume : settings.CatchCrunchVolume, settings.BitePitchJitter);
+            HitStop(intercept ? settings.InterceptHitStop : settings.CatchHitStop);
+            if (intercept) Shake(settings.InterceptShake);
+        }
+
+        /// <summary>The local player ate a leaf or sipped nectar: the same burst, with nothing struck.</summary>
+        private void OnFed(Transform eater, Vector3 where)
+        {
+            if (IsEatenHere(eater)) CatchEffect(eater, where);
+        }
+
+        // A networked adult only counts on its owner's machine; a juvenile is local-only and always this player's.
+        private static bool IsEatenHere(Transform eater) =>
+            eater != null && !(eater.TryGetComponent(out NetworkObject networkObject) && networkObject.IsSpawned && !networkObject.IsOwner);
+
+        /// <summary>Small flecks, a soft pop and a faint hitmarker: a gentle version of a bite, for the eater only.</summary>
+        private void CatchEffect(Transform catcher, Vector3 where)
+        {
             float intensity = settings.Intensity * settings.CatchIntensity;
             Vector3 direction = where - catcher.position;
             direction = direction.sqrMagnitude > 0.0001f ? direction.normalized : catcher.forward;
@@ -275,23 +297,37 @@ namespace DragonflyHunter.Networking
         }
 
         /// <summary>
-        /// A brief freeze for the attacker. Offline and on a client the whole local game pauses, as a fly catch does;
-        /// the host's time scale would also stall the world it runs for everyone, so there only the camera holds.
+        /// A brief freeze for the attacker or catcher. Offline the whole game pauses; in a session, host or client, only
+        /// this player's camera holds and the clock is left alone: the host's runs everyone's world, and a client's own
+        /// body would fall behind it.
         /// </summary>
         private void HitStop(float seconds)
         {
+            seconds = HitStopRules.Seconds(seconds);
             if (seconds <= 0f) return;
-            if (NetSession.Role == WorldRole.Authority)
+            switch (HitStopRules.ModeFor(NetSession.IsActive, Time.timeScale, hitStopUntil >= 0f, settings.HitStopTimeScale))
             {
-                ChaseCamera cam = Chase();
-                if (cam != null) cam.Hold(seconds);
+                case HitStopRules.Mode.Camera:
+                    HoldCamera(seconds);
+                    break;
+                case HitStopRules.Mode.Clock:
+                    Time.timeScale = settings.HitStopTimeScale;
+                    hitStopUntil = Mathf.Max(hitStopUntil, Time.unscaledTime + seconds);
+                    break;
+            }
+        }
+
+        /// <summary>Holds whichever camera is showing: the adult's chase camera, or the juvenile's.</summary>
+        private void HoldCamera(float seconds)
+        {
+            ChaseCamera cam = Chase();
+            if (cam != null)
+            {
+                cam.Hold(seconds);
                 return;
             }
-            bool ours = hitStopUntil >= 0f;
-            // Something else (a pause, a menu) owns the time scale: leave it alone.
-            if (!ours && Time.timeScale != 1f) return;
-            Time.timeScale = settings.HitStopTimeScale;
-            hitStopUntil = Mathf.Max(hitStopUntil, Time.unscaledTime + seconds);
+            if (topDown == null || !topDown.isActiveAndEnabled) topDown = FindAnyObjectByType<TopDownCamera>();
+            if (topDown != null && topDown.isActiveAndEnabled) topDown.Hold(seconds);
         }
 
         private void EndHitStop()
@@ -303,16 +339,15 @@ namespace DragonflyHunter.Networking
 
         private void Shake(float amplitude)
         {
-            float scaled = amplitude * settings.Intensity * GameSettings.Current.ScreenShake;
-            if (scaled <= 0f) return;
             ChaseCamera cam = Chase();
-            if (cam != null) cam.Punch(scaled);
+            if (cam != null) cam.Punch(amplitude * settings.Intensity);
         }
 
         private ChaseCamera Chase()
         {
             if (chase == null || !chase.isActiveAndEnabled) chase = FindAnyObjectByType<ChaseCamera>();
-            return chase;
+            // Switched off while a juvenile is played: a kick would wait and go off at the molt.
+            return chase != null && chase.isActiveAndEnabled ? chase : null;
         }
 
         private void Hurt()

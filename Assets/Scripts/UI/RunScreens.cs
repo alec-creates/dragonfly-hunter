@@ -12,6 +12,10 @@ namespace DragonflyHunter.UI
     public class RunScreens : MonoBehaviour
     {
         private const float RareCatchToastSeconds = 2.3f;
+        /// <summary>Continue is dead this long after the recap opens, so a key mashed in flight cannot skip it.</summary>
+        private const float RecapGuardSeconds = 0.6f;
+        /// <summary>The most one frame adds to the recap's time on screen: a scene loading behind it must not use up the guard unseen.</summary>
+        private const float RecapMaxFrameSeconds = 0.05f;
 
         private GUIStyle title;
         private GUIStyle toastStyle;
@@ -19,7 +23,8 @@ namespace DragonflyHunter.UI
         private string toastText;
         private float toastUntil;
         private readonly UiNav recapNav = new UiNav();
-        private float recapShownAt = -1f;
+        // Seconds the recap has been on screen, or below 0 while it is not up.
+        private float recapShownFor = -1f;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void Bootstrap()
@@ -63,39 +68,52 @@ namespace DragonflyHunter.UI
 
         // ---------- Recap ----------
 
-        /// <summary>Fades the recap card in from when it appears and polls its keys while it is up.</summary>
+        private bool RecapReady => recapShownFor >= RecapGuardSeconds;
+
+        /// <summary>
+        /// Fades the recap card in from when it appears. Its keys are read only once the guard has passed, and every one of
+        /// them counts on the frame it goes down, so a key still held from the flight does nothing until pressed again.
+        /// </summary>
         private void TrackRecapScreen()
         {
             bool up = GameSession.Exists && GameSession.Instance.Screens.Current == MenuScreen.Recap && !GameSession.Instance.IsTransitioning;
             if (!up)
             {
-                recapShownAt = -1f;
+                recapShownFor = -1f;
                 return;
             }
-            if (recapShownAt < 0f)
+            if (recapShownFor < 0f)
             {
-                recapShownAt = Time.unscaledTime;
+                recapShownFor = 0f;
                 recapNav.Reset();
             }
+            else
+            {
+                recapShownFor += Mathf.Min(Time.unscaledDeltaTime, RecapMaxFrameSeconds);
+            }
+            if (!RecapReady) return;
             recapNav.Poll();
+            if (CommonInput.RestartPressed) GameSession.Instance.ContinueFromRecap();
         }
 
         /// <summary>
         /// The card for the life that just ended, one line per fact, with the button (or R) that continues. A death is the
         /// end of the lineage, so its card is an epitaph and its button starts from nothing; eggs laid hatch the next
-        /// generation. A line the life has no answer for (a recap saved before these were tracked) is left out. What
-        /// happens next is <see cref="GameSession.ContinueFromRecap"/>'s call.
+        /// generation. What outlives the life comes last: the bloodline, and the morph this life unlocked. A line the life
+        /// has no answer for (a recap saved before these were tracked) is left out. What happens next is <see cref="GameSession.ContinueFromRecap"/>'s call.
         /// </summary>
         private void DrawRecap(GameSession session)
         {
             UiTheme.Dim(0.62f);
             LifeRecap recap = session.PendingRecap;
-            float shownAt = recapShownAt >= 0f ? recapShownAt : Time.unscaledTime;
+            float shownAt = Time.unscaledTime - Mathf.Max(0f, recapShownFor);
             bool died = recap.LineageEnded;
             bool hasCause = died && !string.IsNullOrEmpty(recap.Cause);
             bool hasLife = !string.IsNullOrEmpty(recap.Species);
+            BloodlineProgress bloodline = session.Bloodline;
+            MorphDefinition morph = recap.BloodlineEarned ? bloodline.LastUnlocked : null;
             float row = UiTheme.S(34f);
-            int rows = 2 + (hasLife ? 4 : 0) + (recap.TerritoryHeld ? 1 : 0) + (hasCause ? 1 : 0);
+            int rows = 3 + (hasLife ? 4 : 0) + (recap.TerritoryHeld ? 1 : 0) + (hasCause ? 1 : 0) + (morph != null ? 1 : 0);
 
             float pad = UiTheme.S(40f);
             float buttonHeight = UiTheme.S(50f);
@@ -121,14 +139,17 @@ namespace DragonflyHunter.UI
             if (hasLife)
             {
                 RecapRow(x, ref y, w, row, "Species", recap.Species, UiTheme.Text);
-                RecapRow(x, ref y, w, row, "Peak growth stage", recap.PeakStage, UiTheme.Text);
+                RecapRow(x, ref y, w, row, "Stage reached", recap.PeakStage, UiTheme.Text);
                 RecapRow(x, ref y, w, row, "Intercept kills", recap.InterceptKills.ToString(), UiTheme.Text);
                 RecapRow(x, ref y, w, row, "Longest kill streak", recap.LongestStreak.ToString(), UiTheme.Text);
             }
             if (recap.TerritoryHeld) RecapRow(x, ref y, w, row, "Apex territory", "Defended", UiTheme.Accent);
-            RecapRow(x, ref y, w, row, "Hunts", recap.Hunts.ToString(), UiTheme.Text);
+            RecapRow(x, ref y, w, row, "Bug kills", recap.Hunts.ToString(), UiTheme.Text);
             RecapRow(x, ref y, w, row, "Time survived", Clock(recap.SecondsAlive), UiTheme.Text);
             if (hasCause) RecapRow(x, ref y, w, row, "Cause of death", recap.Cause, UiTheme.Danger);
+            string count = bloodline.BloodlineCount.ToString();
+            RecapRow(x, ref y, w, row, "Bloodline", recap.BloodlineEarned ? count + "  (+1)" : count, recap.BloodlineEarned ? UiTheme.Accent : UiTheme.Text);
+            if (morph != null) RecapRow(x, ref y, w, row, "New morph unlocked", morph.Name, UiTheme.Accent);
 
             bool proceed = RecapButton(new Rect(x, card.yMax - pad - buttonHeight, w, buttonHeight), died ? "Hatch New Life" : "Continue");
             GUI.color = old;
@@ -148,7 +169,7 @@ namespace DragonflyHunter.UI
         private bool RecapButton(Rect continueRect, string text)
         {
             recapNav.BeginPass();
-            bool proceed = UiWidgets.Button(recapNav, continueRect, text, true, true);
+            bool proceed = UiWidgets.Button(recapNav, continueRect, text, RecapReady, true);
             recapNav.EndPass();
             UiWidgets.KeyCaps(continueRect.xMax - UiTheme.S(48f), continueRect.y + (continueRect.height - UiTheme.S(28f)) * 0.5f, new[] { "R" }, UiTheme.S(28f));
             return proceed;

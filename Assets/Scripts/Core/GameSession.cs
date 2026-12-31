@@ -30,6 +30,9 @@ namespace DragonflyHunter.Core
         public const int MutationChoices = 3;
 
         private const float FadeSeconds = 0.6f;
+        // Quick, so losing or finishing a life leads straight into the next one.
+        private const float NewLifeFadeSeconds = 0.35f;
+        private const float NewLifeHoldSeconds = 0.1f;
 
         private static GameSession instance;
 
@@ -692,13 +695,7 @@ namespace DragonflyHunter.Core
             if (NeedsSpecies) Screens.ShowSpeciesSelect();
         }
 
-        private void Update()
-        {
-            TickMolt();
-
-            if (IsTransitioning || !CommonInput.RestartPressed) return;
-            if (Screens.Current == MenuScreen.Recap) ContinueFromRecap();
-        }
+        private void Update() => TickMolt();
 
         // ---------- Fades ----------
 
@@ -713,14 +710,12 @@ namespace DragonflyHunter.Core
             yield return FadeIn();
         }
 
-        /// <summary>Fades out, changes the stage in the live marsh (no load, so an online session carries on), fades in.</summary>
-        private IEnumerator FadeInPlace(string text, Action change) => FadeInPlace(text, change, FadeSeconds, 0.5f);
-
-        private IEnumerator FadeInPlace(string text, Action change, float seconds, float hold)
+        /// <summary>Fades out, starts the next life in the live marsh (no load, so an online session carries on), fades in.</summary>
+        private IEnumerator FadeInPlace(string text, Action change)
         {
-            yield return FadeOut(text, seconds);
+            yield return FadeOut(text, NewLifeFadeSeconds);
             change();
-            yield return FadeIn(seconds, hold);
+            yield return FadeIn(NewLifeFadeSeconds, NewLifeHoldSeconds);
         }
 
         private IEnumerator FadeOut(string text, float seconds = FadeSeconds)

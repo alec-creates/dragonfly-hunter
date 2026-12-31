@@ -50,6 +50,9 @@ namespace DragonflyHunter.Nymph
         private Vector3 planarVelocity;
         private TopDownCamera follow;
 
+        /// <summary>Any mantis nymph caught prey: the nymph and where the prey was. Hit feedback plays the eater's catch effect.</summary>
+        public static event Action<Transform, Vector3> AnyPreyCaught;
+
         public MantisNymphHunt Hunt => hunt;
         public HabitatZone Reeds => reeds;
         /// <summary>Ground velocity this frame, in m/s.</summary>
@@ -186,6 +189,7 @@ namespace DragonflyHunter.Nymph
 
             RunState run = RunState.Instance;
             if (run != null) run.RaiseFeedback(ThreatBeat.PreyCatch);
+            AnyPreyCaught?.Invoke(transform, best.transform.position);
             best.GetCaught();
             if (run == null || run.IsDead || hunt.BonusEp <= 0) return;
             run.AddEvolutionPoints(hunt.BonusEp);

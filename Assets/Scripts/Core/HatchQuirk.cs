@@ -18,6 +18,10 @@ namespace DragonflyHunter.Core
         /// </summary>
         public static bool Enabled { get; set; }
 
+        // Domain reload is off in this project, so statics outlive a play session.
+        [UnityEngine.RuntimeInitializeOnLoadMethod(UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics() => Enabled = false;
+
         public string Id { get; }
         public string Name { get; }
         /// <summary>One short line for the HUD badge, such as "+12% speed  -10% vitality".</summary>
