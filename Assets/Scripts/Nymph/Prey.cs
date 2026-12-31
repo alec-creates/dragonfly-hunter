@@ -74,6 +74,8 @@ namespace DragonflyHunter.Nymph
             body.constraints = Constraints;
             rareGene = GetComponentInChildren<RarePreyGene>(true);
             PickWanderDirection();
+            // A custom mover brings the look that suits how it moves.
+            if (!useCustomMovement) RigAnimator.Ensure<SwimWag>(gameObject, transform);
         }
 
         private void Start()

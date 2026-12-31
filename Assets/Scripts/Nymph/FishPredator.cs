@@ -53,6 +53,7 @@ namespace DragonflyHunter.Nymph
             body.useGravity = false;
             body.interpolation = RigidbodyInterpolation.Interpolate;
             body.constraints = RigidbodyConstraints.FreezePositionY | RigidbodyConstraints.FreezeRotation;
+            RigAnimator.Ensure<SwimWag>(gameObject, transform);
         }
 
         private void Start()

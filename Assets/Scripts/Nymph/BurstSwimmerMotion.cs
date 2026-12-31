@@ -32,6 +32,7 @@ namespace DragonflyHunter.Nymph
         private void Awake()
         {
             body = GetComponent<Rigidbody>();
+            RigAnimator.Ensure<SwimWag>(gameObject, transform);
             Vector2 r = Random.insideUnitCircle.normalized;
             heading = new Vector3(r.x, 0f, r.y);
         }
