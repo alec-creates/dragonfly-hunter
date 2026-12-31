@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using DragonflyHunter.Core;
 using NUnit.Framework;
 using UnityEngine;
@@ -145,6 +146,30 @@ namespace DragonflyHunter.Tests.EditMode
             Assert.IsFalse(life.Territory.IsCrowned);
             Assert.IsFalse(life.Territory.IsDefended);
             Assert.AreEqual(0f, life.Territory.Claim);
+        }
+
+        [Test]
+        public void EveryMarsh_HasAHotspotInTheCircle_WhoseStockArrivesUnseen()
+        {
+            // The MarshRun scene's fly spawners keep new flies 8 m from a player, and its NPC spawner 12 m.
+            const float NpcGap = 12f;
+            var spots = new List<Vector2>();
+            for (int seed = 1; seed <= 200; seed++)
+            {
+                MarshLayout layout = MarshGenerator.Generate(seed, new MarshGenTuning());
+                MarshHotspots.Collect(layout, spots);
+                Assert.IsTrue(spots.Exists(s => ApexTerritory.Contains(layout.PlayableBounds, new Vector3(s.x, 0f, s.y))
+                    && MarshHotspots.LivesInTerritory(s, ApexTerritory.CenterOf(layout.PlayableBounds))), "seed " + seed);
+            }
+
+            // A player standing in the middle must not block it.
+            int unseen = 0;
+            for (int i = 0; i < 100; i++)
+            {
+                Vector2 p = MarshHotspots.ArrivalPoint(Vector2.zero, (i + 0.5f) / 100f, i * 0.618f % 1f);
+                if (SpawnSight.IsHidden(new Vector3(p.x, 0f, p.y), Vector3.zero, Vector3.forward, NpcGap)) unseen++;
+            }
+            Assert.Greater(unseen, 15);
         }
 
         [Test]

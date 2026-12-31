@@ -17,8 +17,9 @@ namespace DragonflyHunter.Networking
     /// <see cref="NpcAiDriver"/> hands the <see cref="NpcAiBrain"/>, so each NPC patrols and holds territory in its zone.
     /// Most of them (<see cref="MarshHotspots.SpawnShare"/>) appear round the marsh's hotspots instead (pond banks, the big
     /// logs and rocks) and patrol there, so an adult flying between landmarks keeps running into prey and threats. A mantis
-    /// waits beside a perch (a log, a rock or a reed bed) instead, so landing is a risk. An NPC never appears where a player
-    /// would see it (<see cref="SpawnSight"/>): with no hidden spot the next plan tries again.
+    /// waits beside a perch (a log, a rock or a reed bed) instead, so landing is a risk. New moths go to the apex
+    /// territory first while it is short of them (<see cref="MarshHotspots.TerritoryMoths"/>), so a mantis that holds it can
+    /// feed there. An NPC never appears where a player would see it (<see cref="SpawnSight"/>): with no hidden spot the next plan tries again.
     /// </summary>
     public class MarshNpcSpawner : MonoBehaviour, INpcSpawner
     {
@@ -53,6 +54,8 @@ namespace DragonflyHunter.Networking
         private readonly int[] nextPlace = new int[SpeciesCatalog.Count];
         private WorldRole role;
         private int spawned;
+        // How many of the ten tries for a spot may go to the apex territory: the rest keep a moth from waiting on it.
+        private const int TerritoryTries = 5;
 
         /// <summary>
         /// NPCs now appear in <paramref name="generated"/>'s spawn zones (null goes back to the habitat boxes). Any NPCs
@@ -197,10 +200,18 @@ namespace DragonflyHunter.Networking
             Vector2 point = zone.Center;
             bool ambusher = habitat.species == SpeciesId.PrayingMantis;
             bool nearLandmark = MarshHotspots.GoesToHotspot(UnityEngine.Random.value, ambusher ? perches.Count : hotspots.Count);
+            bool stocksTerritory = habitat.species == SpeciesId.Moth && CountInTerritory(live[(int)SpeciesId.Moth]) < MarshHotspots.TerritoryMoths;
             bool hidden = false;
             for (int attempt = 0; attempt < 10 && !hidden; attempt++)
             {
-                if (nearLandmark && ambusher)
+                if (stocksTerritory && attempt < TerritoryTries)
+                {
+                    // It may appear outside the circle, behind a player who stands in it, but its home is the middle.
+                    Vector2 territory = ApexTerritory.CenterOf(layout.PlayableBounds);
+                    zone = new MarshSpawnZone(territory, 0f);
+                    point = MarshHotspots.ArrivalPoint(territory, UnityEngine.Random.value, UnityEngine.Random.value);
+                }
+                else if (nearLandmark && ambusher)
                 {
                     MarshSpawnZone perch = perches[nextPlace[(int)habitat.species]++ % perches.Count];
                     point = MarshHotspots.PointBeside(perch, UnityEngine.Random.value, UnityEngine.Random.value, layout.PlayableBounds);
@@ -219,7 +230,7 @@ namespace DragonflyHunter.Networking
                     zone = zones[UnityEngine.Random.Range(0, zones.Count)];
                     point = MarshLayoutQueries.PointInZone(zone, UnityEngine.Random.value, UnityEngine.Random.value);
                 }
-                var candidate = new Vector3(point.x, MarshLayoutQueries.GroundAt(layout, point) + lift, point.y);
+                var candidate = new Vector3(point.x, FloorAt(habitat, point) + lift, point.y);
                 bool standable = habitat.prefab.Flies ||
                     (MarshLayoutQueries.NearestShoreDistance(layout, point) > 0f && !MarshHotspots.InsideObstacle(layout, point));
                 hidden = standable && HiddenFromPlayers(candidate);
@@ -227,11 +238,28 @@ namespace DragonflyHunter.Networking
             // The habitat's own box can span the marsh, and fitting that inside would drag every home to the middle.
             var roamHalf = new Vector3(MarshHotspots.NpcHomeInset, habitat.areaHalfSize.y, MarshHotspots.NpcHomeInset);
             MarshLayoutQueries.NpcArea(zone, roamHalf, layout.PlayableBounds, out Vector2 areaCentre, out half);
-            float ground = MarshLayoutQueries.GroundAt(layout, areaCentre);
+            float ground = FloorAt(habitat, areaCentre);
             centre = new Vector3(areaCentre.x, ground + lift, areaCentre.y);
-            float y = MarshLayoutQueries.GroundAt(layout, point) + lift + UnityEngine.Random.Range(-0.5f, 0.5f) * half.y;
+            float y = FloorAt(habitat, point) + lift + UnityEngine.Random.Range(-0.5f, 0.5f) * half.y;
             position = new Vector3(point.x, y, point.y);
             return hidden;
+        }
+
+        // A flyer keeps its height over a pond's water; a walker's is measured from the bed (NpcAiDriver adds the water).
+        private float FloorAt(in Habitat habitat, Vector2 point) => habitat.prefab.Flies
+            ? MarshLayoutQueries.SurfaceAt(layout, point)
+            : MarshLayoutQueries.GroundAt(layout, point);
+
+        private int CountInTerritory(List<NpcBug> list)
+        {
+            Vector2 territory = ApexTerritory.CenterOf(layout.PlayableBounds);
+            int count = 0;
+            for (int i = 0; i < list.Count; i++)
+            {
+                NpcAiBrain brain = list[i] != null ? list[i].Driver.Brain : null;
+                if (brain != null && MarshHotspots.LivesInTerritory(new Vector2(brain.Home.X, brain.Home.Z), territory)) count++;
+            }
+            return count;
         }
 
         private bool HiddenFromPlayers(Vector3 position)

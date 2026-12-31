@@ -277,7 +277,7 @@ namespace DragonflyHunter.Networking
             if (npcs != null) npcs.UseSpawnZones(Layout);
             MarshHotspots.Collect(Layout, hotspots);
             FlySpawner[] flySpawners = FindObjectsByType<FlySpawner>(FindObjectsInactive.Exclude);
-            for (int i = 0; i < flySpawners.Length; i++) flySpawners[i].UseHotspots(hotspots);
+            for (int i = 0; i < flySpawners.Length; i++) flySpawners[i].UseHotspots(hotspots, ApexTerritory.CenterOf(Layout.PlayableBounds));
             RestartLarva();
             hazardsPlanted = false;
             foodScanned = false;
