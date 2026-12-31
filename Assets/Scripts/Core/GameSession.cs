@@ -157,6 +157,7 @@ namespace DragonflyHunter.Core
         public int EvolutionPoints => Lineage.EvolutionPoints;
         public bool GenerationComplete => Lineage.AwaitingEvolution;
         public bool IsTransitioning { get; private set; }
+
         /// <summary>
         /// True while the local player is an adult: after molting in the live marsh, or anywhere in an
         /// adult-only scene. The flight HUD keys off this.
