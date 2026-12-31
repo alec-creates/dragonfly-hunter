@@ -78,7 +78,7 @@ namespace DragonflyHunter.UI
             if (catcher != null)
             {
                 bool laying = goal != null && goal.IsPlayerGrown;
-                string quota = laying ? $" / {goal.FliesNeeded}" : "";
+                string quota = laying && !goal.WellFed ? $" / {goal.FliesNeeded}" : "";
                 GUI.Label(new Rect(20, y, 400, 30), $"Flies caught: {catcher.CatchCount}{quota}", label);
                 y += 28;
                 if (laying && goal.WellFed)
