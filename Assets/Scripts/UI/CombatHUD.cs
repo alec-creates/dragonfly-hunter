@@ -48,7 +48,8 @@ namespace DragonflyHunter.UI
             {
                 Color old = GUI.color;
                 GUI.color = combat.MessageIsGood ? new Color(0.7f, 1f, 0.7f) : new Color(1f, 0.75f, 0.6f);
-                GUI.Label(new Rect(0f, Screen.height * 0.62f, Screen.width, UiTheme.S(36f)), combat.Message, UiTheme.HudMessage);
+                // Below the "grabbed" card, which can show at the same time.
+                GUI.Label(new Rect(0f, Screen.height * 0.66f, Screen.width, UiTheme.S(36f)), combat.Message, UiTheme.HudMessage);
                 GUI.color = old;
             }
         }

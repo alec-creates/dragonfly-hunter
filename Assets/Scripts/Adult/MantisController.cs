@@ -181,13 +181,16 @@ namespace DragonflyHunter.Adult
             Locomotion.SetBuild(Build);
         }
 
-        /// <summary>The latest intent from the player who drives this body. A hop press is kept until the next physics step.</summary>
-        public void Drive(in MantisIntent next)
+        /// <summary>
+        /// The latest intent from the player who drives this body. A hop press is kept until the next physics step.
+        /// <paramref name="mayLetGo"/>: a hop pressed now may let go of held prey (<see cref="LetGoToPounce"/>).
+        /// </summary>
+        public void Drive(in MantisIntent next, bool mayLetGo = true)
         {
             intent = next;
             if (!next.HopPressed) return;
             hopQueued = true;
-            if (Rooted && Locomotion.CanPounce && LetGoToPounce != null && LetGoToPounce()) Rooted = false;
+            if (mayLetGo && Rooted && Locomotion.CanPounce && LetGoToPounce != null && LetGoToPounce()) Rooted = false;
         }
 
         /// <summary>A new life or round: stand at the pose, facing its direction, with the hop ready.</summary>

@@ -57,7 +57,7 @@ namespace DragonflyHunter.UI
             FlightHUD.DrawQuickTestBadge();
 
             if (run.FeedbackFresh(ThreatBeat.ReedAmbush, 1.1f))
-                GUI.Label(new Rect(0, Screen.height * 0.3f, Screen.width, UiTheme.S(34f)), "Ambush!", UiTheme.HudSub);
+                GUI.Label(new Rect(0, Screen.height * 0.33f, Screen.width, UiTheme.S(34f)), "Ambush!", UiTheme.HudSub);
 
             if (!Grown || GameSession.GameplayPaused) return;
             GUI.Label(new Rect(0, Screen.height * 0.12f, Screen.width, UiTheme.S(50f)), "Ready to molt!", UiTheme.HudBig);

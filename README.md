@@ -46,7 +46,7 @@ Food is always running out. Easy flies hold a straight line; moths and the horse
 
 ### Praying Mantis
 
-You hunt from the ground and win by not being seen. Keep still, or stalk with **Ctrl** / **C** (**LB**), to build camouflage; reeds help. Pounce with **Space**, grab with right click or **Q**. A dragonfly grabbed off its perch from an ambush dies at once. Your wind-up can be seen and heard, and a quick dash slips it. Birds hunt a mantis in the open: freeze or reach cover when one calls.
+You hunt from the ground and win by not being seen. Keep still, or stalk with **Ctrl** / **C** (**LB**), to build camouflage; reeds help. Pounce with **Space**, grab with right click or **Q**. A dragonfly grabbed off its perch from an ambush dies at once. Press grab again to let go of what you hold, or pounce to let go and leap away. Your wind-up can be seen and heard, and a quick dash slips it. Birds hunt a mantis in the open: freeze or reach cover when one calls.
 
 ### Other bugs
 

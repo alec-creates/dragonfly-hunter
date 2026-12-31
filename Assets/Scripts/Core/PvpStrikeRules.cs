@@ -74,7 +74,7 @@ namespace DragonflyHunter.Core
             if (escape > 0f && roll < escape)
                 return Swing(StrikeOutcome.Escaped, 0f, defender.Vitality, cooldown, false, default);
 
-            // A plate eats the whole strike, same as chitin in PredationRules. Dodge and escape are checked
+            // A plate eats the whole strike. Dodge and escape are checked
             // first so a slip does not spend the plate; the host decrements a charge only on Absorbed.
             if (defender.AbsorbsIncoming)
                 return Swing(StrikeOutcome.Absorbed, 0f, defender.Vitality, cooldown, false, default);

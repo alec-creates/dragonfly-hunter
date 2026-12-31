@@ -355,13 +355,6 @@ namespace DragonflyHunter.Core
             return definition != null && definition.PlayerPreyRequiresAmbush;
         }
 
-        /// <summary>The catch itself. Open-air hunters ignore <paramref name="ambushLanded"/>.</summary>
-        public static bool CatchSucceeds(SpeciesId hunter, SpeciesId target, bool ambushLanded)
-        {
-            if (!CanPreyOn(hunter, target)) return false;
-            return !RequiresAmbush(hunter) || ambushLanded;
-        }
-
         /// <summary>True when <paramref name="other"/> can prey on <paramref name="self"/>.</summary>
         public static bool IsThreat(SpeciesId self, SpeciesId other) => CanPreyOn(other, self);
 

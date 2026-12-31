@@ -51,7 +51,7 @@ namespace DragonflyHunter.UI
             FlightHUD.DrawQuickTestBadge();
 
             if (!string.IsNullOrEmpty(life.LastNews) && Time.unscaledTime - life.LastNewsTime < 2.5f)
-                GUI.Label(new Rect(0, Screen.height * 0.3f, Screen.width, UiTheme.S(34f)), life.LastNews, UiTheme.HudSub);
+                GUI.Label(new Rect(0, Screen.height * 0.33f, Screen.width, UiTheme.S(34f)), life.LastNews, UiTheme.HudSub);
         }
 
         private void DrawLarva(RunState run)

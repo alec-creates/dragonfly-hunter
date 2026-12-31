@@ -66,7 +66,7 @@ namespace DragonflyHunter.UI
                 new Binding("Bite (from hiding)", new[] { "Click", "F" }, "X / Square"),
                 new Binding("Lay egg case (hold)", new[] { "E" }, "Y / Triangle")),
             new Group("ARENA",
-                new Binding("Glide (mantis, gliding wings)", new[] { "Space" }, "A / Cross"),
+                new Binding("Glide (mantis with wings)", new[] { "Space" }, "A / Cross"),
                 new Binding("Scoreboard (hold)", new[] { "Tab" }, "")),
         };
 

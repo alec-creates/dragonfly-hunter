@@ -613,7 +613,8 @@ namespace DragonflyHunter.Core
 
             // Lowest depth draws on top of every other OnGUI.
             GUI.depth = -100;
-            big ??= new GUIStyle(GUI.skin.label) { fontSize = 40, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
+            big ??= new GUIStyle(GUI.skin.label) { fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
+            big.fontSize = Mathf.RoundToInt(Screen.height * 0.037f);
 
             Color old = GUI.color;
             GUI.color = new Color(0f, 0f, 0f, fade);
@@ -621,7 +622,7 @@ namespace DragonflyHunter.Core
             if (!string.IsNullOrEmpty(fadeText))
             {
                 GUI.color = new Color(1f, 1f, 1f, fade);
-                GUI.Label(new Rect(0, Screen.height * 0.4f, Screen.width, 60), fadeText, big);
+                GUI.Label(new Rect(0, Screen.height * 0.4f, Screen.width, Screen.height * 0.06f), fadeText, big);
             }
             GUI.color = old;
         }

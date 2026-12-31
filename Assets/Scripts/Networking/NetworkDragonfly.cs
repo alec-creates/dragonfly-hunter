@@ -292,7 +292,7 @@ namespace DragonflyHunter.Networking
 
         /// <summary>
         /// Puppet: hides the body, leaving a corpse if it died where it was. The host's vitality tells that it was eaten.
-        /// Starving leaves it untouched, but in the marsh only a bird's catch and a clutch laid in the goal pond look the
+        /// Starving and giving up a life leave it untouched, but in the marsh only a bird's catch and a clutch laid in the goal pond look the
         /// same: menus are Paused, and the fades between lives come after the life is over. A bird carries its catch off,
         /// as it does a moth.
         /// </summary>

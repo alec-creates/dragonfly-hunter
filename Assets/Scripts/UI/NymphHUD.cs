@@ -48,7 +48,7 @@ namespace DragonflyHunter.UI
             FlightHUD.DrawQuickTestBadge();
 
             if (run.FeedbackFresh(ThreatBeat.ReedAmbush, 1.1f))
-                GUI.Label(new Rect(0, Screen.height * 0.3f, Screen.width, UiTheme.S(40f)), "Reed ambush!", UiTheme.HudBig);
+                GUI.Label(new Rect(0, Screen.height * 0.33f, Screen.width, UiTheme.S(40f)), "Reed ambush!", UiTheme.HudBig);
 
             if (run.ReadyToMolt && !run.IsDead && !GameSession.GameplayPaused)
             {

@@ -56,6 +56,8 @@ Watch for these. They are the failures this build actually produces.
 - Someone who cannot bite or be bitten. They are still a juvenile.
 - A dragonfly killed in one hit on its perch. That is a mantis ambush, not a bug. Ask whether they saw or heard it coming.
 - A strike that missed. Ask whether they knew why.
+- Text that is cut off or on top of other text. Ask for a screenshot and the screen size. The layout is meant to work from 1280x720 to 3840x2160.
+- A mantis that dropped its prey by accident. Pressing grab again lets go on purpose.
 - Voice failed, or they cannot hear you because they are more than 40 metres apart, or Windows blocked the mic.
 - Stutters, a red Console if you are watching a development player, and any crash. Ask for `Player.log` then, while the file is fresh.
 

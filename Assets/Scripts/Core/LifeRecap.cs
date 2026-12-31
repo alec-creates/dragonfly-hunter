@@ -19,14 +19,6 @@ namespace DragonflyHunter.Core
         public string Cause = "";
         /// <summary>From saves made while finished lives unlocked parts. Nothing writes or shows it now; it stays so those files load whole.</summary>
         public string Progress = "";
-        /// <summary>
-        /// This and the next three are from saves made while a run could end by extracting. Nothing writes or shows them
-        /// now; they stay so those files load whole.
-        /// </summary>
-        public bool Extracted;
-        public string ExtractedVia = "";
-        public int SamplesBanked;
-        public string NewGenes = "";
         /// <summary>The species' name. Empty on old saves, like the rest of the permadeath card's lines below.</summary>
         public string Species = "";
         /// <summary>The highest <see cref="GrowthStage"/> reached, by name.</summary>

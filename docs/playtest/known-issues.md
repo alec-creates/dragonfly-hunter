@@ -37,7 +37,9 @@ The adult bite is left click or F.
 ## A few smaller ones you will see
 
 - **Birds hunt dragonflies, wild moths and mantises in the open.** A mantis that keeps still or hides is safe.
-- **The time of day jumps** when you start or leave an online marsh, because the host's clock takes over.
+- **The time of day changes once when you join** somebody else's marsh, because everyone there shares the host's clock. Hosting and leaving no longer change it.
+- **You cannot see another player focus.** Their strikes, catches and perching do show.
+- **A catch you see from another player can be a guess.** If a plant, a bird or a mantis takes a bug right beside a dragonfly, it can look as if the dragonfly grabbed it. Food is always counted correctly.
 - **Pouncing backward.** A mantis holding S while it pounces goes backward.
 - **The version is not on screen.** It is `label` and `playerVersion` in `dragonfly-hunter_Data\StreamingAssets\build-info.json`. Two different numbers never meet. A development build (`-dev`) never meets a release build.
 - **Talk is V.** Hold V, or the gamepad View / Share button. Open mic and mute live on the marsh panel. There is no settings screen for volume or a different key.

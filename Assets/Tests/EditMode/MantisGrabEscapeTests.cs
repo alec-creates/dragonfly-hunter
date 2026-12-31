@@ -207,6 +207,7 @@ namespace DragonflyHunter.Tests.EditMode
             // Presses 0.40 s apart: the second lands 0.05 s into the hold, with none in the wind-up.
             grab = Holding(DefaultMantis);
             grab.Tick(0.05f);
+            Assert.IsFalse(grab.LetGo(), "A pounce pressed at the wind-up keeps the prey too.");
             Assert.IsFalse(grab.LetGoByGrabPress(), "Pressed at the wind-up, not at the hold.");
             grab.Tick(MantisGrab.LetGoGuardSeconds);
             Assert.IsFalse(grab.LetGoByGrabPress(), "Still hammering.");

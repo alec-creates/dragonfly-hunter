@@ -203,7 +203,7 @@ namespace DragonflyHunter.Networking
             if (Mathf.Abs(Mathf.DeltaAngle(sharedYaw.Value, intent.Yaw)) > yawSendThreshold) sharedYaw.Value = intent.Yaw;
             if (sharedGlide.Value != intent.GlideHeld) sharedGlide.Value = intent.GlideHeld;
             if (sharedSprint.Value != intent.SprintHeld) sharedSprint.Value = intent.SprintHeld;
-            if (intent.HopPressed) HopRpc(intent.Yaw);
+            if (intent.HopPressed) HopRpc(intent.Yaw, grabber != null && grabber.Phase == MantisGrabPhase.Holding);
         }
 
         /// <summary>Owner: tells the others how grown this adult is and what it wears. Repeats cost nothing.</summary>
@@ -242,12 +242,15 @@ namespace DragonflyHunter.Networking
             ShowPuppet();
         }
 
-        /// <summary>The owner pressed pounce. The facing rides along so the pounce goes where the owner was looking.</summary>
+        /// <summary>
+        /// The owner pressed pounce. The facing rides along so the pounce goes where the owner was looking.
+        /// <paramref name="letGo"/>: its screen already showed a hold, as with the grab key (<see cref="MantisGrabber"/>).
+        /// </summary>
         [Rpc(SendTo.Server)]
-        private void HopRpc(float yaw, RpcParams rpcParams = default)
+        private void HopRpc(float yaw, bool letGo, RpcParams rpcParams = default)
         {
             if (rpcParams.Receive.SenderClientId != OwnerClientId) return;
-            controller.Drive(new MantisIntent(sharedMove.Value, yaw, true, sharedGlide.Value, sharedSprint.Value, sharedStalk.Value));
+            controller.Drive(new MantisIntent(sharedMove.Value, yaw, true, sharedGlide.Value, sharedSprint.Value, sharedStalk.Value), letGo);
         }
 
         public override void OnDestroy()

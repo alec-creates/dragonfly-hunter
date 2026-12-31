@@ -24,7 +24,7 @@ namespace DragonflyHunter.Core
     public sealed class MantisGrab
     {
         /// <summary>
-        /// Seconds into a hold before pressing the grab again lets go. A press sooner than this was made at the wind-up,
+        /// Seconds into a hold before pressing the grab or a pounce lets go. A press sooner than this was made at the wind-up,
         /// before its player could have reacted to the hold.
         /// </summary>
         public const float LetGoGuardSeconds = 0.15f;
@@ -224,11 +224,12 @@ namespace DragonflyHunter.Core
 
         /// <summary>
         /// The mantis chose to let go. Ends like a hold that ran out, except that a victim already breaking free gets the
-        /// re-grab immunity of an escape. False when nothing is held.
+        /// re-grab immunity of an escape. False when nothing is held, or within <see cref="LetGoGuardSeconds"/> of the hold's
+        /// start: that press was meant for the wind-up.
         /// </summary>
         public bool LetGo()
         {
-            if (!IsHolding) return false;
+            if (!IsHolding || holdSeconds - holdRemaining < LetGoGuardSeconds) return false;
             Release(MantisGrabRelease.Expired);
             return true;
         }

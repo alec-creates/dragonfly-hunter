@@ -129,7 +129,7 @@ namespace DragonflyHunter.Core
     }
 
     /// <summary>
-    /// One wild mantis's cover and lunge. <see cref="IsAmbushReady"/> is the flag <see cref="FoodChain.CatchSucceeds"/> wants.
+    /// One wild mantis's cover and lunge.
     /// </summary>
     public sealed class MantisAmbushTracker
     {
@@ -143,10 +143,6 @@ namespace DragonflyHunter.Core
         public float LungeCooldownRemaining => lungeCooldown;
         public bool IsLungeReady => IsAmbushReady && lungeCooldown <= 0f;
         public bool HasLandedAmbush { get; private set; }
-
-        /// <summary>Passes <see cref="IsAmbushReady"/> straight into <see cref="FoodChain.CatchSucceeds"/>.</summary>
-        public bool CatchSucceedsAgainst(SpeciesId prey) =>
-            FoodChain.CatchSucceeds(SpeciesId.PrayingMantis, prey, IsAmbushReady);
 
         public void Tick(float deltaTime, float speed)
         {
@@ -174,166 +170,11 @@ namespace DragonflyHunter.Core
         }
     }
 
-    /// <summary>One hunter against one prey, already resolved into distance and defense. The evaluator does not read the scene.</summary>
-    public readonly struct PredationAttempt
-    {
-        public readonly SpeciesId Hunter;
-        public readonly SpeciesId Target;
-        public readonly float Distance;
-        public readonly float StrikeRange;
-        public readonly bool AmbushReady;
-        public readonly int ChitinCharges;
-        public readonly bool ChitinGraceActive;
-
-        public PredationAttempt(
-            SpeciesId hunter,
-            SpeciesId target,
-            float distance,
-            float strikeRange,
-            bool ambushReady,
-            int chitinCharges = 0,
-            bool chitinGraceActive = false)
-        {
-            Hunter = hunter;
-            Target = target;
-            Distance = distance;
-            StrikeRange = strikeRange;
-            AmbushReady = ambushReady;
-            ChitinCharges = chitinCharges;
-            ChitinGraceActive = chitinGraceActive;
-        }
-    }
-
-    /// <summary>Result of <see cref="PredationRules.Evaluate"/>. A plate absorbs the hit that would have landed, then grace holds until it ends.</summary>
-    public readonly struct PredationOutcome
-    {
-        public readonly bool IsLegalPrey;
-        public readonly bool InStrikeRange;
-        public readonly bool Caught;
-        public readonly bool AbsorbedByChitin;
-        public readonly bool HeldByChitinGrace;
-
-        public PredationOutcome(bool isLegalPrey, bool inStrikeRange, bool caught, bool absorbedByChitin, bool heldByChitinGrace)
-        {
-            IsLegalPrey = isLegalPrey;
-            InStrikeRange = inStrikeRange;
-            Caught = caught;
-            AbsorbedByChitin = absorbedByChitin;
-            HeldByChitinGrace = heldByChitinGrace;
-        }
-    }
-
-    /// <summary>One nearby hunter for <see cref="PredationRules.ComputePredatorThreatIntensity"/>.</summary>
-    public readonly struct PredatorThreatSample
-    {
-        public readonly SpeciesId Hunter;
-        public readonly float Distance;
-        public readonly float ClosingSpeed;
-        public readonly bool AmbushReady;
-
-        public PredatorThreatSample(SpeciesId hunter, float distance, float closingSpeed, bool ambushReady)
-        {
-            Hunter = hunter;
-            Distance = distance;
-            ClosingSpeed = closingSpeed;
-            AmbushReady = ambushReady;
-        }
-    }
-
-    /// <summary>
-    /// Catch and threat checks shared by players and NPCs.
-    /// <see cref="ChitinPlatingId"/> is <see cref="EvolutionCatalog.ChitinPlatingId"/>.
-    /// The grace window matches the shield invulnerability already used when an exoskeleton saves a life.
-    /// </summary>
+    /// <summary>How a hunter closing in raises the alarm of what it hunts.</summary>
     public static class PredationRules
     {
-        public const float ChitinGraceSeconds = 2f;
-        public const float DefaultAwarenessRadius = 8f;
         public const float ClosingSpeedForFullThreat = 8f;
         /// <summary>Share of the remaining gap that a full closing speed can fill. A hunter already on top of you stays at 1.</summary>
         public const float ClosingLift = 0.5f;
-        public const float AmbushThreatBonus = 0.25f;
-
-        public static bool IsChitinPlating(string defenseId)
-        {
-            return !string.IsNullOrEmpty(defenseId) && defenseId == EvolutionCatalog.ChitinPlatingId;
-        }
-
-        public static PredationOutcome Evaluate(in PredationAttempt attempt)
-        {
-            bool legal = FoodChain.CanPreyOn(attempt.Hunter, attempt.Target);
-            bool inRange = IsInStrikeRange(attempt.Distance, attempt.StrikeRange);
-            bool wouldHit = inRange && FoodChain.CatchSucceeds(attempt.Hunter, attempt.Target, attempt.AmbushReady);
-            if (!wouldHit)
-                return new PredationOutcome(legal, inRange, false, false, false);
-
-            // An open grace window is the plate already spent. Do not spend a second charge.
-            if (attempt.ChitinGraceActive)
-                return new PredationOutcome(legal, inRange, false, false, true);
-
-            if (attempt.ChitinCharges > 0)
-                return new PredationOutcome(legal, inRange, false, true, false);
-
-            return new PredationOutcome(legal, inRange, true, false, false);
-        }
-
-        public static float ComputePredatorThreatIntensity(SpeciesId self, ReadOnlySpan<PredatorThreatSample> hunters)
-        {
-            return ComputePredatorThreatIntensity(self, hunters, DefaultAwarenessRadius);
-        }
-
-        /// <summary>
-        /// Normalized danger, 0 calm to 1 critical, for <see cref="RunState.SetThreatIntensity"/>.
-        /// The loudest legal hunter wins. Hunters outside <paramref name="awarenessRadius"/> contribute nothing,
-        /// so a distant crowd cannot pile into a full vignette.
-        /// </summary>
-        public static float ComputePredatorThreatIntensity(
-            SpeciesId self,
-            ReadOnlySpan<PredatorThreatSample> hunters,
-            float awarenessRadius)
-        {
-            if (hunters.Length == 0) return 0f;
-            if (float.IsNaN(awarenessRadius) || awarenessRadius <= 0f) return 0f;
-
-            float best = 0f;
-            for (int i = 0; i < hunters.Length; i++)
-            {
-                float intensity = IntensityFrom(self, hunters[i], awarenessRadius);
-                if (intensity > best) best = intensity;
-            }
-            if (best < 0f || float.IsNaN(best)) return 0f;
-            if (best > 1f) return 1f;
-            return best;
-        }
-
-        private static float IntensityFrom(SpeciesId self, PredatorThreatSample sample, float awarenessRadius)
-        {
-            if (!FoodChain.CanPreyOn(sample.Hunter, self)) return 0f;
-
-            float distance = sample.Distance;
-            if (float.IsNaN(distance)) return 0f;
-            if (distance < 0f) distance = 0f;
-            if (distance >= awarenessRadius) return 0f;
-
-            float proximity = 1f - distance / awarenessRadius;
-            float closing = sample.ClosingSpeed;
-            if (float.IsNaN(closing) || closing < 0f) closing = 0f;
-            float closing01 = closing >= ClosingSpeedForFullThreat ? 1f : closing / ClosingSpeedForFullThreat;
-            float intensity = proximity + (1f - proximity) * (closing01 * ClosingLift);
-
-            if (sample.AmbushReady && FoodChain.RequiresAmbush(sample.Hunter))
-                intensity += AmbushThreatBonus;
-
-            if (intensity < 0f || float.IsNaN(intensity)) return 0f;
-            if (intensity > 1f) return 1f;
-            return intensity;
-        }
-
-        private static bool IsInStrikeRange(float distance, float strikeRange)
-        {
-            if (float.IsNaN(distance) || float.IsNaN(strikeRange) || strikeRange < 0f) return false;
-            if (distance < 0f) distance = 0f;
-            return distance <= strikeRange;
-        }
     }
 }

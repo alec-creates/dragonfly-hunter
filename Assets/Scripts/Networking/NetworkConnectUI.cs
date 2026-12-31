@@ -223,7 +223,7 @@ namespace DragonflyHunter.Networking
             if (marsh == null || marsh.Layout == null) return;
 
             GUILayout.BeginHorizontal();
-            GUILayout.Label("Marsh seed: " + marsh.SeedCode, UiTheme.Subheading);
+            GUILayout.Label("Seed: " + marsh.SeedCode, UiTheme.Subheading);
             GUI.enabled = marsh.CanChooseSeed;
             if (GUILayout.Button("New Seed", GUILayout.Width(UiTheme.S(90f))))
             {
@@ -347,7 +347,9 @@ namespace DragonflyHunter.Networking
             if (!manager.IsListening) return;
             Camera view = Camera.main;
             if (view == null) return;
-            talkingTag ??= new GUIStyle(GUI.skin.box) { alignment = TextAnchor.MiddleCenter, font = UiTheme.SemiBold, fontSize = 12, padding = new RectOffset(4, 4, 2, 2) };
+            talkingTag ??= new GUIStyle(GUI.skin.box) { alignment = TextAnchor.MiddleCenter, font = UiTheme.SemiBold, padding = new RectOffset(4, 4, 2, 2) };
+            talkingTag.fontSize = UiTheme.TextSize(14f);
+            float width = UiTheme.S(96f), height = UiTheme.S(28f);
 
             foreach (NetworkObject spawned in manager.SpawnManager.SpawnedObjectsList)
             {
@@ -355,7 +357,7 @@ namespace DragonflyHunter.Networking
                 if (!voice.IsSpeaking(bug.ServicesPlayerId)) continue;
                 Vector3 screen = view.WorldToScreenPoint(bug.Body.position + Vector3.up * TalkingTagHeight);
                 if (screen.z <= 0f) continue; // behind the camera
-                GUI.Box(new Rect(screen.x - 40f, Screen.height - screen.y - 12f, 80f, 24f), "talking", talkingTag);
+                GUI.Box(new Rect(screen.x - width * 0.5f, Screen.height - screen.y - height * 0.5f, width, height), "talking", talkingTag);
             }
         }
 
