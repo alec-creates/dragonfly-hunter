@@ -2,8 +2,8 @@ namespace DragonflyHunter.Core
 {
     /// <summary>
     /// A mantis that vanishes when it holds still. Its camouflage is the shared <see cref="StillnessTracker"/> charge:
-    /// it fills while the speed stays at or under the still speed and drains faster when it moves; attacking (a wind-up
-    /// or a hold) breaks it at once. <see cref="IsFullyCamouflaged"/> is the ambush flag for <see cref="MantisGrab.TryBegin"/>
+    /// it fills while the speed stays at or under the still speed and drains faster when it moves, except at a stalk, which
+    /// loses it slowly (<see cref="MantisCamouflageTuning.CoverStep"/>); attacking (a pounce, a wind-up or a hold) breaks it at once. <see cref="IsFullyCamouflaged"/> is the ambush flag for <see cref="MantisGrab.TryBegin"/>
     /// and <see cref="BugCombatant.WithAmbushReady"/>. <see cref="Visibility"/> is the multiplier on how far others spot
     /// the mantis, from <see cref="BugVisibility"/> with no weather: the stillness term times the build's
     /// <see cref="Stat.Visibility"/> multiplier read in the situation the mantis is in (Lichen Shell while still, Leaf
@@ -48,11 +48,11 @@ namespace DragonflyHunter.Core
 
         /// <param name="speed">The mantis's speed in m/s. NaN counts as moving.</param>
         /// <param name="inReeds">The caller says the mantis stands in reeds (Leaf Green).</param>
-        /// <param name="attacking">True during a wind-up or a hold (<see cref="MantisGrab.IsBusy"/>).</param>
+        /// <param name="attacking">True during a wind-up or a hold (<see cref="MantisGrab.IsBusy"/>), or a pounce.</param>
         public void Tick(float deltaTime, float speed, bool inReeds, bool attacking)
         {
             if (!MantisMath.IsValidDelta(deltaTime)) return;
-            stillness.Tick(deltaTime, speed, attacking);
+            stillness.Tick(tuning.CoverStep(deltaTime, speed), speed, attacking);
             Refresh(IsStill, inReeds);
         }
 

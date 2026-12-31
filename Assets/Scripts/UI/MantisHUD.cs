@@ -8,7 +8,8 @@ namespace DragonflyHunter.UI
     /// <summary>
     /// The local mantis's readout, in the same small style as <see cref="AbilityHUD"/> and just under the aim point: the
     /// grab as a ring marked Q that fills through the wind-up, glows while holding and refills through the cooldown; a hop
-    /// pip beside it; and a thin camouflage meter below with one line saying whether the mantis is hidden. Everything is
+    /// pip beside it; and a thin camouflage meter below with one line saying whether the mantis is hidden and from how far off
+    /// it is noticed. While it holds a bug the meter shows that bug's struggle instead. Everything is
     /// what the host replicated on <see cref="MantisGrabber"/>, so it shows the host's truth. Created at start-up and kept
     /// across scene loads, like the ability HUD, so no scene needs wiring.
     /// </summary>
@@ -23,6 +24,9 @@ namespace DragonflyHunter.UI
         private float nextSearch;
         private GUIStyle keyStyle;
         private GUIStyle noteStyle;
+        private string hiddenStatus;
+        private int hiddenPercent = -1;
+        private string hiddenLine = "";
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Bootstrap()
@@ -128,17 +132,30 @@ namespace DragonflyHunter.UI
             float height = Mathf.Max(2f, UiTheme.S(4f));
             var bar = new Rect((Screen.width - width) * 0.5f, y, width, height);
             float level = grabber.Camouflage;
+            // A hold breaks all cover, so the meter is free to show how close the victim is to getting away.
+            bool holding = grabber.Phase == MantisGrabPhase.Holding;
+            float fill = holding ? grabber.Struggle : level;
+            Color color = holding ? UiTheme.Danger : level >= 1f ? Leaf : new Color(Leaf.r, Leaf.g, Leaf.b, 0.55f);
             UiTheme.Fill(bar, Empty, height * 0.5f);
-            if (level > 0f)
-                UiTheme.Fill(new Rect(bar.x, bar.y, bar.width * Mathf.Clamp01(level), bar.height), level >= 1f ? Leaf : new Color(Leaf.r, Leaf.g, Leaf.b, 0.55f), height * 0.5f);
+            if (fill > 0f) UiTheme.Fill(new Rect(bar.x, bar.y, bar.width * Mathf.Clamp01(fill), bar.height), color, height * 0.5f);
 
             noteStyle ??= new GUIStyle(UiTheme.Small) { alignment = TextAnchor.UpperCenter };
             noteStyle.fontSize = Mathf.RoundToInt(UiTheme.S(12f));
             string line = grabber.Phase == MantisGrabPhase.Ready
-                ? MantisHudText.CamouflageStatus(level, grabber.IsStill)
-                : MantisHudText.GrabStatus(grabber.Phase, grabber.CanGrab);
-            UiTheme.Label(new Rect(bar.x - UiTheme.S(60f), y + UiTheme.S(8f), width + UiTheme.S(120f), UiTheme.S(18f)), line, noteStyle,
+                ? HiddenLine(MantisHudText.CamouflageStatus(level, grabber.IsStill, grabber.IsStalking))
+                : MantisHudText.GrabStatus(grabber.Phase, grabber.CanGrab, holding && fill > 0f);
+            UiTheme.Label(new Rect(bar.x - UiTheme.S(130f), y + UiTheme.S(8f), width + UiTheme.S(260f), UiTheme.S(18f)), line, noteStyle,
                 level >= 1f && grabber.Phase == MantisGrabPhase.Ready ? Leaf : UiTheme.Muted);
+        }
+
+        /// <summary>The camouflage line, rebuilt only when it changes so drawing it allocates nothing.</summary>
+        private string HiddenLine(string status)
+        {
+            int percent = MantisHudText.SpottedPercent(grabber.Visibility);
+            if (percent == hiddenPercent && status == hiddenStatus) return hiddenLine;
+            hiddenPercent = percent;
+            hiddenStatus = status;
+            return hiddenLine = MantisHudText.HiddenLine(status, percent);
         }
 
         private static void FillFromCentre(Rect rect, float progress, Color color)

@@ -20,8 +20,8 @@ namespace DragonflyHunter.Core
 
         /// <summary>
         /// The world velocity for this tick. Horizontal speed follows the stick in the intent's facing, capped by the
-        /// locomotion state (walk, sprint, pounce or glide speed). A pounce with the stick idle still bursts straight ahead
-        /// along the facing. Vertical speed is the locomotion's while airborne, or a small ground stick while walking.
+        /// locomotion state (walk, sprint, stalk, pounce or glide speed). A pounce always bursts at full speed: along the
+        /// stick however gently it is pushed, or straight ahead along the facing with the stick idle. Vertical speed is the locomotion's while airborne, or a small ground stick while walking.
         /// <paramref name="rooted"/> (a wind-up or a hold) stops walking but not falling.
         /// </summary>
         public static Vector3 Velocity(MantisLocomotion locomotion, in MantisIntent intent, bool rooted)
@@ -34,7 +34,8 @@ namespace DragonflyHunter.Core
             float cos = Mathf.Cos(radians);
             float speed = locomotion.HorizontalSpeedCap;
             Vector2 move = intent.Move;
-            if (locomotion.IsPouncing && move.sqrMagnitude < PounceStickDeadZone * PounceStickDeadZone) move = Vector2.up;
+            if (locomotion.IsPouncing)
+                move = move.sqrMagnitude < PounceStickDeadZone * PounceStickDeadZone ? Vector2.up : move.normalized;
             // Unity's yaw: forward is +z at 0 degrees and +x at 90; right is forward turned a quarter clockwise.
             float x = (move.y * sin + move.x * cos) * speed;
             float z = (move.y * cos - move.x * sin) * speed;

@@ -20,6 +20,8 @@ namespace DragonflyHunter.Core
             [SerializeField] private float walkSpeed = MantisMoveTuning.Default.WalkSpeed;
             [Tooltip("Ground speed while sprint (Shift) is held.")]
             [SerializeField] private float sprintSpeed = MantisMoveTuning.Default.SprintSpeed;
+            [Tooltip("Ground speed while stalk (Ctrl or C) is held. Keep it at or under the camouflage's stalk speed.")]
+            [SerializeField] private float stalkSpeed = MantisMoveTuning.Default.StalkSpeed;
             [SerializeField] private float turnRateDegrees = MantisMoveTuning.Default.TurnRateDegrees;
             [Tooltip("Pounce: upward speed at take-off, in m/s.")]
             [SerializeField] private float hopImpulse = MantisMoveTuning.Default.HopImpulse;
@@ -37,7 +39,7 @@ namespace DragonflyHunter.Core
 
             public MantisMoveTuning Tuning => new MantisMoveTuning(
                 walkSpeed, turnRateDegrees, hopImpulse, hopForwardSpeed, hopCooldown,
-                hopAirTimeCap, gravity, hopLiftOffSeconds, glideForwardSpeed, glideSinkRate, sprintSpeed);
+                hopAirTimeCap, gravity, hopLiftOffSeconds, glideForwardSpeed, glideSinkRate, sprintSpeed, stalkSpeed);
         }
 
         [System.Serializable]
@@ -78,9 +80,13 @@ namespace DragonflyHunter.Core
             [SerializeField] private float secondsToBreak = MantisCamouflageTuning.Default.SecondsToBreak;
             [SerializeField] private float stillSpeed = MantisCamouflageTuning.Default.StillSpeed;
             [Range(0f, 1f)] [SerializeField] private float visibilityReduction = MantisCamouflageTuning.Default.VisibilityReduction;
+            [Tooltip("Up to this speed, in m/s, a moving mantis is stalking and loses cover slowly.")]
+            [SerializeField] private float stalkSpeed = MantisCamouflageTuning.Default.StalkSpeed;
+            [Tooltip("Share of the normal cover drain a stalk costs.")]
+            [Range(0f, 1f)] [SerializeField] private float stalkDrainScale = MantisCamouflageTuning.Default.StalkDrainScale;
 
             public MantisCamouflageTuning Tuning =>
-                new MantisCamouflageTuning(secondsToFill, secondsToBreak, stillSpeed, visibilityReduction);
+                new MantisCamouflageTuning(secondsToFill, secondsToBreak, stillSpeed, visibilityReduction, stalkSpeed, stalkDrainScale);
         }
 
         [System.Serializable]

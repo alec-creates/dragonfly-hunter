@@ -88,7 +88,8 @@ namespace DragonflyHunter.Tests.EditMode
         {
             var npc = new MantisAmbushTracker();
             var player = new MantisCamouflage(MantisCamouflageTuning.Default, null);
-            float[] speeds = { 0f, 0f, 0.2f, 1f, 0f, 0f, 0f, 3f, 0f };
+            // Still or walking; a player's stalk (MantisCamouflageTuning.StalkSpeed) drains slower and has its own tests.
+            float[] speeds = { 0f, 0f, 0.2f, 2.5f, 0f, 0f, 0f, 3f, 0f };
             foreach (float speed in speeds)
             {
                 npc.Tick(0.7f, speed);

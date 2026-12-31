@@ -6,26 +6,40 @@ namespace DragonflyHunter.Core
     /// </summary>
     public static class MantisHudText
     {
-        /// <summary>A short status under the grab ring.</summary>
-        public static string GrabStatus(MantisGrabPhase phase, bool canGrab)
+        /// <summary>A short status under the grab ring. <paramref name="struggling"/>: the held bug has begun to break free.</summary>
+        public static string GrabStatus(MantisGrabPhase phase, bool canGrab, bool struggling = false)
         {
             if (!canGrab) return "No grasping forelegs";
             switch (phase)
             {
                 case MantisGrabPhase.WindUp:
                 case MantisGrabPhase.Resolving: return "Striking";
-                case MantisGrabPhase.Holding: return "Holding";
+                case MantisGrabPhase.Holding: return struggling ? "It is breaking free!" : "Holding";
                 case MantisGrabPhase.Recovering: return "Recovering";
                 default: return "Grab ready";
             }
         }
 
-        /// <summary>A camouflage line: hidden, hiding (still and filling), or seen.</summary>
-        public static string CamouflageStatus(float level, bool still)
+        /// <summary>A camouflage line: hidden, hiding (still and filling), stalking (losing cover slowly), or seen.</summary>
+        public static string CamouflageStatus(float level, bool still, bool stalking = false)
         {
             if (level >= 1f) return "Hidden: ambush ready";
-            return still ? "Hiding..." : "Hold still to hide";
+            if (still) return "Hiding...";
+            return stalking && level > 0f ? "Stalking: cover fading slowly" : "Hold still to hide";
         }
+
+        /// <summary>
+        /// How far off others notice the mantis, as a percentage of the usual range in steps of 5, from the visibility the
+        /// marsh's senses use (stillness, reeds, plants and rain).
+        /// </summary>
+        public static int SpottedPercent(float visibility)
+        {
+            if (float.IsNaN(visibility)) return 100;
+            return (int)(MantisMath.Clamp01(visibility) * 20f + 0.5f) * 5;
+        }
+
+        /// <summary>The camouflage line with how far off the mantis is noticed. Allocates: build it only when a value changes.</summary>
+        public static string HiddenLine(string status, int spottedPercent) => $"{status}   ·   noticed from {spottedPercent}% range";
 
         /// <summary>The escape keys a grabbed bug can use, most reliable first.</summary>
         public static string EscapePrompt(bool canDash, bool hasDustBurst)
@@ -35,6 +49,7 @@ namespace DragonflyHunter.Core
             if (hasDustBurst) prompt += "   ·   Q / LT: Dust Burst";
             return prompt;
         }
+
         /// <summary>The mantis player's line for a grab that did not connect, or "" when another line covers it.</summary>
         public static string MissLine(MantisGrabMiss miss, string targetName)
         {

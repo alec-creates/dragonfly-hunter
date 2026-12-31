@@ -13,9 +13,9 @@ namespace DragonflyHunter.Networking
     /// still decides who may be hurt. A held player is pinned by its own machine (<see cref="PlayerCombat"/> follows
     /// <see cref="HoldPoint"/>), an NPC by the host. The victim escapes by mashing or a confirmed dash (sent through its
     /// <see cref="PlayerCombat"/>), and any Dust Burst cloud reaching the mantis breaks the hold (<see cref="DustField"/>).
-    /// The camouflage fills while the host sees the body still, drops on any grab, bite or hit, and makes the mantis's
+    /// The camouflage fills while the host sees the body still, fades slowly at a stalk, drops on any pounce, grab, bite or hit, and makes the mantis's
     /// bite legal (<see cref="FoodChain.RequiresAmbush"/>) once full. Phase, ring progress, camouflage and the hop
-    /// cooldown are replicated for the HUD; <see cref="Visibility"/> is there for the senses to read.
+    /// cooldown, and how far a held bug is toward breaking free, are replicated for the HUD.
     /// </summary>
     [RequireComponent(typeof(NetworkMantis), typeof(PlayerCombat))]
     public class MantisGrabber : NetworkBehaviour
@@ -31,6 +31,7 @@ namespace DragonflyHunter.Networking
         private readonly NetworkVariable<bool> sharedStill = new NetworkVariable<bool>(false);
         private readonly NetworkVariable<byte> sharedHopReady = new NetworkVariable<byte>(255);
         private readonly NetworkVariable<float> sharedVisibility = new NetworkVariable<float>(1f);
+        private readonly NetworkVariable<byte> sharedStruggle = new NetworkVariable<byte>(0);
 
         private NetworkMantis mantis;
         private PlayerCombat combat;
@@ -45,6 +46,7 @@ namespace DragonflyHunter.Networking
         private MantisCamouflage camouflage;
         private readonly MantisGrabMeter meter = new MantisGrabMeter();
         private HabitatZone reeds;
+        private MarshSpawner marshSpawner;
         private ICombatBug victim;
         private PlayerCombat victimPlayer;
         private GrabbedPin npcPin;
@@ -55,13 +57,21 @@ namespace DragonflyHunter.Networking
         public float Camouflage => sharedCamouflage.Value / 255f;
         public bool IsStill => sharedStill.Value;
         public float HopReadiness => sharedHopReady.Value / 255f;
-        /// <summary>Multiplier on the range others spot this mantis from (camouflage and parts), as the host sees it.</summary>
-        public float Visibility => sharedVisibility.Value;
+        /// <summary>0 to 1, how close the held bug is to breaking free. 0 while nothing is held.</summary>
+        public float Struggle => sharedStruggle.Value / 255f;
+        /// <summary>
+        /// Multiplier on the range others spot this mantis from, the same number NPC senses use on the host: stillness,
+        /// reeds and parts from the host, with the plants and rain every machine agrees on.
+        /// </summary>
+        public float Visibility => MarshSight.Of(mantis);
+        /// <summary>The owner is creeping slowly enough to keep most of its cover.</summary>
+        public bool IsStalking => controller.IsStalking;
         /// <summary>The worn forelegs can grab.</summary>
         public bool CanGrab => build != null && build.HasAbility(PartAbility.Grab);
 
-        /// <summary>Host: the camouflage's parts and stillness terms for <see cref="MarshSight"/>; open elsewhere.</summary>
-        public VisibilityFactors SightFactors => camouflage != null ? camouflage.SightFactors : VisibilityFactors.Open;
+        /// <summary>The camouflage's terms for <see cref="MarshSight"/>. A client has the host's result, already combined, as one term.</summary>
+        public VisibilityFactors SightFactors =>
+            camouflage != null ? camouflage.SightFactors : new VisibilityFactors(1f, sharedVisibility.Value, 0f, 0f);
 
         /// <summary>Host: full camouflage, which makes the mantis's bite legal.</summary>
         public bool AmbushReady => camouflage != null && camouflage.IsFullyCamouflaged;
@@ -98,7 +108,13 @@ namespace DragonflyHunter.Networking
             if (grab == null) SetBuild(mantis.Build);
             LiveMarsh marsh = FindAnyObjectByType<LiveMarsh>();
             reeds = marsh != null ? marsh.FindHabitat(SpeciesId.PrayingMantis, LifeStageId.Adult) : null;
+            marshSpawner = FindAnyObjectByType<MarshSpawner>();
         }
+
+        /// <summary>Host: standing in any reed bed of the generated marsh, or in the hand-made scene's mantis reeds.</summary>
+        private bool InReeds(Vector3 position) =>
+            MantisReeds.InZone(reeds, position)
+            || (marshSpawner != null && marshSpawner.Layout != null && MantisReeds.InBed(marshSpawner.Layout.ReedBeds, position));
 
         public override void OnNetworkDespawn()
         {
@@ -150,7 +166,8 @@ namespace DragonflyHunter.Networking
             else if (victim != null) KeepHolding();
 
             controller.Rooted = grab.IsBusy;
-            camouflage.Tick(dt, controller.Speed, reeds != null && reeds.Contains(transform.position), grab.IsBusy);
+            // A pounce is loud and sudden: it gives the mantis away at once, like a strike.
+            camouflage.Tick(dt, controller.Speed, InReeds(transform.position), grab.IsBusy || controller.Locomotion.IsPouncing);
             meter.Observe(grab);
             Publish();
         }
@@ -300,6 +317,7 @@ namespace DragonflyHunter.Networking
             SetByte(sharedProgress, meter.Progress);
             SetByte(sharedCamouflage, camouflage.Level);
             if (sharedStill.Value != camouflage.IsStill) sharedStill.Value = camouflage.IsStill;
+            SetByte(sharedStruggle, grab.EscapeProgress);
             MantisLocomotion move = controller.Locomotion;
             float hop = tuning.Move.HopCooldown > 0f ? 1f - move.HopCooldownRemaining / tuning.Move.HopCooldown : 1f;
             SetByte(sharedHopReady, hop);

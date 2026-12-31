@@ -8,20 +8,25 @@ namespace DragonflyHunter.Core
     public readonly struct MantisMoveTuning
     {
         /// <summary>
-        /// Walk 5.4 m/s and sprint 7.6 against the dragonfly's 9 m/s cruise: a mantis stalks fast and closes gaps with a
-        /// 12 m/s pounce (about 1.2 m up and 7 m along), every 1.8 s.
+        /// Walk 5.4 m/s and sprint 7.6 against the dragonfly's 9 m/s cruise: a mantis is fast on foot and closes gaps with a
+        /// 12 m/s pounce (about 1.2 m up and 7 m along), every 1.8 s. Its 1.8 m/s stalk is a third of the walk: slow
+        /// enough to keep most of its camouflage (<see cref="MantisCamouflageTuning.StalkSpeed"/>).
         /// </summary>
         public static readonly MantisMoveTuning Default = new MantisMoveTuning(
             walkSpeed: 5.4f, turnRateDegrees: 540f, hopImpulse: 8f, hopForwardSpeed: 12f, hopCooldown: 1.8f,
             hopAirTimeCap: 1f, gravity: 26f, hopLiftOffSeconds: 0.1f, glideForwardSpeed: 4.5f, glideSinkRate: 2f,
-            sprintSpeed: 7.6f);
+            sprintSpeed: 7.6f, stalkSpeed: 1.8f);
 
         /// <summary>Sprint speed when none is given: this many times the walk.</summary>
         public const float DefaultSprintRatio = 1.4f;
+        /// <summary>Stalk speed when none is given: this share of the walk.</summary>
+        public const float DefaultStalkRatio = 1f / 3f;
 
         public readonly float WalkSpeed;
         /// <summary>Ground speed while the sprint is held. Never below the walk.</summary>
         public readonly float SprintSpeed;
+        /// <summary>Ground speed while stalking (creeping low). Never above the walk.</summary>
+        public readonly float StalkSpeed;
         public readonly float TurnRateDegrees;
         /// <summary>Upward speed at pounce take-off, in m/s.</summary>
         public readonly float HopImpulse;
@@ -42,11 +47,12 @@ namespace DragonflyHunter.Core
         public MantisMoveTuning(
             float walkSpeed, float turnRateDegrees, float hopImpulse, float hopForwardSpeed, float hopCooldown,
             float hopAirTimeCap, float gravity, float hopLiftOffSeconds, float glideForwardSpeed, float glideSinkRate,
-            float sprintSpeed = 0f)
+            float sprintSpeed = 0f, float stalkSpeed = 0f)
         {
             WalkSpeed = MantisMath.AtLeast(walkSpeed, 0.1f);
             // 0 (or anything at or under the walk) means "not given": a sprint is always at least the walk.
             SprintSpeed = sprintSpeed > WalkSpeed ? sprintSpeed : WalkSpeed * DefaultSprintRatio;
+            StalkSpeed = !(stalkSpeed > 0f) ? WalkSpeed * DefaultStalkRatio : stalkSpeed < WalkSpeed ? stalkSpeed : WalkSpeed;
             TurnRateDegrees = MantisMath.AtLeast(turnRateDegrees, 1f);
             HopImpulse = MantisMath.AtLeast(hopImpulse, 0f);
             HopForwardSpeed = MantisMath.AtLeast(hopForwardSpeed, 0.1f);
