@@ -76,9 +76,13 @@ namespace DragonflyHunter.UI
             DrawBirdWarning();
         }
 
+        private const float HidingInTime = 0.4f;
+        private const float PounceDistance = 12f;
+
         /// <summary>
         /// The way out of a bird's attack: freeze while it still only warns, since camouflage takes longer to build than the
-        /// dive lasts, and jump clear once it dives.
+        /// dive lasts. Once it dives, a mantis already well hidden stays put; any other jumps clear, but only when the bird is
+        /// close, because it can still turn after an early jump.
         /// </summary>
         private void DrawBirdWarning()
         {
@@ -89,7 +93,10 @@ namespace DragonflyHunter.UI
                 if (birds[i] == null) continue;
                 if (birds[i].IsDiving)
                 {
-                    line = "POUNCE!";
+                    if (grabber.IsStill && grabber.Camouflage >= HidingInTime) line = "STAY STILL!";
+                    else if ((birds[i].transform.position - grabber.transform.position).sqrMagnitude <= PounceDistance * PounceDistance)
+                        line = "POUNCE!";
+                    else line = "BIRD DIVING!";
                     break;
                 }
                 if (birds[i].IsWarning) line = "BIRD ABOVE - FREEZE!";

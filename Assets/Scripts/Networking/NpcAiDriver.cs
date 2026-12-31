@@ -244,7 +244,9 @@ namespace DragonflyHunter.Networking
                 Vector3 position = other.Body.position;
                 // The real lineage: one id for all of a player's bugs, 0 for NPC backfill, so family immunity can trip.
                 int id = MarshStrikes.IdOf(other.Body);
-                bool leftAlone = id == givenUp && Time.time < givenUpUntil;
+                // Given up only while it is out over the water; on the bank it is fair game again.
+                bool leftAlone = id == givenUp && Time.time < givenUpUntil && layout != null
+                    && MarshLayoutQueries.InWater(layout, new Vector2(position.x, position.z));
                 contacts[count] = new NpcAiContact(id, other.LineageId, NpcFoodWeb.KindOf(other.Species),
                     new NpcPlanePoint(position.x, position.z), other.IsPlayerControlled, other.IsHuntable && !leftAlone,
                     MarshSight.Of(other), closing, combat, approach, mantis != null && IsResting(other));
