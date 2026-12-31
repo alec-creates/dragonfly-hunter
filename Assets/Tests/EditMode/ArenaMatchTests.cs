@@ -453,17 +453,31 @@ namespace DragonflyHunter.Tests.EditMode
         {
             var match = new ArenaMatch(Settings(), 1);
             Assert.IsTrue(match.TryJoin(Host, SpeciesId.Dragonfly));
-            Assert.IsFalse(match.TryJoin(Host, SpeciesId.Moth));
+            Assert.IsFalse(match.TryJoin(Host, SpeciesId.PrayingMantis));
             Assert.IsFalse(match.TryStart(), "one player cannot start");
             Assert.IsTrue(match.TryJoin(Guest, SpeciesId.Dragonfly));
-            Assert.IsTrue(match.TrySetSpecies(Guest, SpeciesId.Moth));
+            Assert.IsTrue(match.TrySetSpecies(Guest, SpeciesId.PrayingMantis));
             var ids = new List<string>();
             match.CopyBuildIds(Guest, ids);
-            Assert.AreEqual(PartCatalog.GetDefault(SpeciesId.Moth, PartSlot.Wings).Id, ids[(int)PartSlot.Wings]);
+            Assert.AreEqual(PartCatalog.GetDefault(SpeciesId.PrayingMantis, PartSlot.Wings).Id, ids[(int)PartSlot.Wings]);
             Assert.IsFalse(match.TryAuthorizeStrike(Host, Guest).Allowed);
             Assert.AreEqual(ArenaDeny.MatchNotRunning, match.TryPick(Host, "df_razor_wings").Deny);
             Assert.IsTrue(match.TryStart());
             Assert.IsFalse(match.TrySetSpecies(Guest, SpeciesId.Dragonfly), "species locks when the match starts");
+        }
+
+        [Test]
+        public void NobodyPlaysTheMothAndAskingForItGivesADragonfly()
+        {
+            var match = new ArenaMatch(Settings(), 1);
+            Assert.IsTrue(match.TryJoin(Host, SpeciesId.Moth));
+            Assert.IsTrue(match.TryJoin(Guest, SpeciesId.PrayingMantis));
+            Assert.IsTrue(match.TrySetSpecies(Guest, SpeciesId.Moth));
+            foreach (ulong player in new[] { Host, Guest })
+            {
+                Assert.IsTrue(match.TryGetPlayer(player, out ArenaStanding standing));
+                Assert.AreEqual(SpeciesId.Dragonfly, standing.Species);
+            }
         }
 
         [Test]

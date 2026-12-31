@@ -52,7 +52,7 @@ namespace DragonflyHunter.Tests.EditMode
             Assert.AreEqual(ArenaBuildMode.Presets, match.BuildMode);
             Join(match);
             Assert.AreEqual(0, PresetOf(match, Host, SpeciesId.Dragonfly));
-            Assert.AreEqual(0, PresetOf(match, Guest, SpeciesId.Moth));
+            Assert.AreEqual(0, PresetOf(match, Guest, SpeciesId.PrayingMantis));
         }
 
         [Test]
@@ -85,7 +85,7 @@ namespace DragonflyHunter.Tests.EditMode
             Assert.AreEqual(0, PresetOf(match, Host, SpeciesId.Dragonfly));
 
             Assert.AreEqual(ArenaDeny.None, match.TryChoosePreset(Guest, 2));
-            Assert.AreEqual(2, PresetOf(match, Guest, SpeciesId.Moth));
+            Assert.AreEqual(2, PresetOf(match, Guest, SpeciesId.PrayingMantis));
             Assert.AreEqual(ArenaDeny.UnknownPreset, match.TryChoosePreset(Guest, 3));
             Assert.AreEqual(ArenaDeny.UnknownPreset, match.TryChoosePreset(Guest, -1));
             Assert.AreEqual(ArenaDeny.UnknownPlayer, match.TryChoosePreset(7, 0));
@@ -148,9 +148,9 @@ namespace DragonflyHunter.Tests.EditMode
             CollectionAssert.DoesNotContain(worn, "df_gripping_legs");
 
             // Unlocks do not matter (a fresh account has none), but the foreign-part cap does.
-            match.TrySetLoadout(Guest, new[] { "df_speedy_wings", "df_hawk_eyes", "ma_lichen_shell" }, out result);
+            match.TrySetLoadout(Guest, new[] { "df_speedy_wings", "df_hawk_eyes", "mo_bark_camo" }, out result);
             Assert.IsTrue(result.HasIssue(PartBuildIssueKind.TooManyForeign));
-            CollectionAssert.DoesNotContain(Ids(match, Guest), "ma_lichen_shell");
+            CollectionAssert.DoesNotContain(Ids(match, Guest), "mo_bark_camo");
 
             Assert.AreEqual(ArenaDeny.WrongBuildMode, match.TryChoosePreset(Host, 0));
         }
@@ -190,7 +190,7 @@ namespace DragonflyHunter.Tests.EditMode
         private static void Join(ArenaMatch match)
         {
             Assert.IsTrue(match.TryJoin(Host, SpeciesId.Dragonfly));
-            Assert.IsTrue(match.TryJoin(Guest, SpeciesId.Moth));
+            Assert.IsTrue(match.TryJoin(Guest, SpeciesId.PrayingMantis));
         }
 
         private static void WinRound(ArenaMatch match, ulong winner)
