@@ -1,5 +1,6 @@
 using DragonflyHunter.Core;
 using NUnit.Framework;
+using UnityEngine;
 
 namespace DragonflyHunter.Tests.EditMode
 {
@@ -19,16 +20,23 @@ namespace DragonflyHunter.Tests.EditMode
         }
 
         [Test]
-        public void AFreezingMantisIsHiddenBeforeTheDiveLands()
+        public void AMantisThatFreezesAtTheWarningIsHiddenBeforeANightDiveLands()
         {
+            // Birds as shipped (BirdPacing.asset, Bird.prefab): a 1.8 s warning, then a dive at 19 m/s from a circle 14 m out
+            // and 18 m up, caught at 1.1 m. Night shortens both.
+            const float night = NightThreatRules.LoopNightLevel;
+            float warning = 1.8f * NightThreatRules.WarningSecondsScale(night);
+            float dive = (Mathf.Sqrt(14f * 14f + 18f * 18f) - 1.1f) / (19f * NightThreatRules.DiveSpeedScale(night));
+
             var camouflage = new MantisCamouflage(MantisCamouflageTuning.Default, null);
-            float seconds = 0f;
-            while (BirdMantisRules.IsExposed(camouflage.Level, false) && seconds < 10f)
+            camouflage.Tick(0.01f, 5f, false, false);
+            float frozen = 0f;
+            while (BirdMantisRules.IsExposed(camouflage.Level, false) && frozen < 10f)
             {
-                camouflage.Tick(0.05f, 0f, false, false);
-                seconds += 0.05f;
+                camouflage.Tick(0.01f, 0f, false, false);
+                frozen += 0.01f;
             }
-            Assert.Less(seconds, 2f);
+            Assert.Less(frozen, warning + dive);
         }
     }
 }
