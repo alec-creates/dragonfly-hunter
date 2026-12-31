@@ -25,6 +25,9 @@ namespace DragonflyHunter.Adult
         private float unfurlAge = -1f;
         private float unfurlSeconds;
 
+        /// <summary>Where the fore wings are in their beat: 1 at the top, -1 at the bottom.</summary>
+        public float Stroke => Mathf.Sin(beat * Mathf.PI * 2f);
+
         /// <summary>The wings of <paramref name="model"/>, adding still ones for a model whose prefab never flapped.</summary>
         public static WingFlap Ensure(Transform model)
         {

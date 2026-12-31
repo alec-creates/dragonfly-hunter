@@ -76,6 +76,8 @@ namespace DragonflyHunter.Networking
         {
             if (IsServer) MarshBugs.Register(this);
             SpeciesLook.Ensure(gameObject).Dress(SpeciesId.Moth);
+            // The pieces inside the model: the controller banks the model itself.
+            RigAnimator.Ensure<MothFlutter>(gameObject, transform.Find("Model"));
             if (IsOwner)
             {
                 controller.enabled = true;

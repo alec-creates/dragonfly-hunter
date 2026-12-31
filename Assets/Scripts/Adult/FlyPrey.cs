@@ -94,6 +94,8 @@ namespace DragonflyHunter.Adult
         {
             rareGene = GetComponentInChildren<RarePreyGene>(true);
             fullScale = transform.localScale;
+            // A custom mover brings the look that suits how it flies.
+            if (!useCustomMovement) RigAnimator.Ensure<FlyBuzz>(gameObject, transform);
         }
 
         private void OnEnable()
