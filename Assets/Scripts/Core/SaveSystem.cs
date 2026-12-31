@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.IO;
 using UnityEngine;
 
@@ -118,27 +117,40 @@ namespace DragonflyHunter.Core
 
         private static string FilePath => Path.Combine(Application.persistentDataPath, "lineage.json");
 
+        // The file the last load could neither read nor back up. Nothing is written over it until a later load succeeds.
+        private static string protectedPath;
+
         /// <summary>
         /// Reads the save. A file that cannot be used is copied aside as <c>lineage.corrupt-*.json</c> before the clean
-        /// save replaces it, so a bad load never destroys the player's data.
+        /// save replaces it, so a bad load never destroys the player's data. A file that could not be read or copied aside
+        /// is left alone, and this session is not saved.
         /// </summary>
-        public static SaveLoadResult LoadWithReport()
+        public static SaveLoadResult LoadWithReport() => LoadWithReport(FilePath, SaveFileBackup.TryCopyAside);
+
+        /// <summary><see cref="LoadWithReport()"/> for any file. <paramref name="copyAside"/> returns false when it made no copy.</summary>
+        public static SaveLoadResult LoadWithReport(string path, Func<string, bool> copyAside)
         {
+            protectedPath = null;
             SaveLoadResult result;
             try
             {
-                string json = File.Exists(FilePath) ? File.ReadAllText(FilePath) : null;
-                result = Parse(json);
+                result = Parse(File.Exists(path) ? File.ReadAllText(path) : null);
             }
             catch (Exception e)
             {
-                result = Reject(SaveLoadStatus.Corrupt, 0, e.Message);
+                // Parse never throws, so this is the disk: the save itself may be fine.
+                result = Reject(SaveLoadStatus.Unreadable, 0, e.Message);
             }
 
-            if (result.Status == SaveLoadStatus.Corrupt || result.Status == SaveLoadStatus.Unsupported) BackUpBadFile();
+            bool unusable = result.Status == SaveLoadStatus.Corrupt || result.Status == SaveLoadStatus.Unsupported;
+            if (result.Status == SaveLoadStatus.Unreadable || (unusable && !copyAside(path)))
+            {
+                protectedPath = path;
+                Debug.LogWarning("Dragonfly Hunter: the save file is left as it is, so nothing is saved this session.");
+            }
             if (result.Status != SaveLoadStatus.Fresh && result.Status != SaveLoadStatus.Loaded)
             {
-                Save(result.Data);
+                Save(result.Data, path);
                 Debug.LogWarning($"Dragonfly Hunter: save {result.Status} (file version {result.FoundVersion}). {result.Detail}");
             }
             return result;
@@ -199,7 +211,10 @@ namespace DragonflyHunter.Core
             return new SaveLoadResult(data, SaveLoadStatus.Loaded, found, "");
         }
 
-        public static void Save(SaveData data)
+        public static void Save(SaveData data) => Save(data, FilePath);
+
+        /// <summary>Writes the save, unless the last load had to leave the file at <paramref name="path"/> alone.</summary>
+        public static void Save(SaveData data, string path)
         {
             if (data == null) return;
             data.Version = CurrentVersion;
@@ -207,14 +222,10 @@ namespace DragonflyHunter.Core
             // forgot StartNew, and a real id is never replaced.
             if (data.Lineage != null)
                 LineageIdentity.Ensure(data.Lineage);
-            try
-            {
-                File.WriteAllText(FilePath, JsonUtility.ToJson(data, true));
-            }
-            catch (Exception e)
-            {
-                Debug.LogWarning($"Dragonfly Hunter: couldn't write save. {e.Message}");
-            }
+            if (path == protectedPath) return;
+            // Written through a temp file, so a crash mid-write cannot leave half a save.
+            if (!new FileSettingsStore(path).TrySave(JsonUtility.ToJson(data, true)))
+                Debug.LogWarning("Dragonfly Hunter: couldn't write save.");
         }
 
         /// <summary>Removes the save. Backups of bad files are kept.</summary>
@@ -251,21 +262,6 @@ namespace DragonflyHunter.Core
             lineage.PartLoadouts.RemoveAll(record => record == null);
             for (int i = 0; i < lineage.PartLoadouts.Count; i++)
                 if (lineage.PartLoadouts[i].PartIds == null) lineage.PartLoadouts[i].PartIds = new List<string>();
-        }
-
-        private static void BackUpBadFile()
-        {
-            try
-            {
-                if (!File.Exists(FilePath)) return;
-                string stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
-                string backup = Path.Combine(Path.GetDirectoryName(FilePath), $"lineage.corrupt-{stamp}.json");
-                File.Copy(FilePath, backup, true);
-            }
-            catch (Exception e)
-            {
-                Debug.LogWarning($"Dragonfly Hunter: couldn't back up the unreadable save. {e.Message}");
-            }
         }
     }
 }
