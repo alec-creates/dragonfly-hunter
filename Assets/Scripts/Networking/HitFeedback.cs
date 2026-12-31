@@ -34,6 +34,7 @@ namespace DragonflyHunter.Networking
         private Texture2D edgeTex;
         private CustomMessagingManager registeredWith;
         private ChaseCamera chase;
+        private TopDownCamera topDown;
         private float hurtStarted = -100f;
         private float markerStarted = -100f;
         private float markerScale = 1f;
@@ -66,6 +67,7 @@ namespace DragonflyHunter.Networking
             MarshStrikes.Landed += OnLanded;
             DragonflyCatcher.AnyCaught += OnPreyCaught;
             NymphStrike.AnyPreyCaught += OnPreyCaught;
+            MantisNymphController.AnyPreyCaught += OnPreyCaught;
             LeafFood.AnyEaten += OnFed;
             NectarFlower.AnySipped += OnFed;
         }
@@ -75,6 +77,7 @@ namespace DragonflyHunter.Networking
             MarshStrikes.Landed -= OnLanded;
             DragonflyCatcher.AnyCaught -= OnPreyCaught;
             NymphStrike.AnyPreyCaught -= OnPreyCaught;
+            MantisNymphController.AnyPreyCaught -= OnPreyCaught;
             LeafFood.AnyEaten -= OnFed;
             NectarFlower.AnySipped -= OnFed;
             Unregister();
@@ -295,7 +298,8 @@ namespace DragonflyHunter.Networking
 
         /// <summary>
         /// A brief freeze for the attacker or catcher. Offline the whole game pauses; in a session, host or client, only
-        /// this player's camera holds and the clock is left alone (<see cref="HitStopRules.MaySlowTime"/>).
+        /// this player's camera holds and the clock is left alone: the host's runs everyone's world, and a client's own
+        /// body would fall behind it.
         /// </summary>
         private void HitStop(float seconds)
         {
@@ -303,14 +307,25 @@ namespace DragonflyHunter.Networking
             if (seconds <= 0f) return;
             if (NetSession.IsActive)
             {
-                ChaseCamera cam = Chase();
-                if (cam != null) cam.Hold(seconds);
+                HoldCamera(seconds);
                 return;
             }
-            bool ours = hitStopUntil >= 0f;
-            if (!ours && !HitStopRules.MaySlowTime(NetSession.IsActive, Time.timeScale)) return;
+            if (!HitStopRules.MaySlowTime(Time.timeScale, hitStopUntil >= 0f, settings.HitStopTimeScale)) return;
             Time.timeScale = settings.HitStopTimeScale;
             hitStopUntil = Mathf.Max(hitStopUntil, Time.unscaledTime + seconds);
+        }
+
+        /// <summary>Holds whichever camera is showing: the adult's chase camera, or the juvenile's.</summary>
+        private void HoldCamera(float seconds)
+        {
+            ChaseCamera cam = Chase();
+            if (cam != null)
+            {
+                cam.Hold(seconds);
+                return;
+            }
+            if (topDown == null || !topDown.isActiveAndEnabled) topDown = FindAnyObjectByType<TopDownCamera>();
+            if (topDown != null && topDown.isActiveAndEnabled) topDown.Hold(seconds);
         }
 
         private void EndHitStop()

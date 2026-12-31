@@ -43,11 +43,21 @@ namespace DragonflyHunter.Tests.EditMode
         }
 
         [Test]
-        public void OnlyALoneUnpausedGameSlowsItsClock()
+        public void AHitStopNeverTakesTheClockFromAPause()
         {
-            Assert.IsTrue(HitStopRules.MaySlowTime(false, 1f));
-            Assert.IsFalse(HitStopRules.MaySlowTime(true, 1f), "A shared session keeps its clock, host or client.");
-            Assert.IsFalse(HitStopRules.MaySlowTime(false, 0f), "A pause owns the clock.");
+            const float slowed = 0.05f;
+            Assert.IsTrue(HitStopRules.MaySlowTime(1f, false, slowed), "Normal time: a fresh freeze may start.");
+            Assert.IsFalse(HitStopRules.MaySlowTime(0f, false, slowed), "Paused before it.");
+            Assert.IsFalse(HitStopRules.MaySlowTime(slowed, false, slowed), "Slowed by something else.");
+            Assert.IsTrue(HitStopRules.MaySlowTime(slowed, true, slowed), "A second hit runs its own freeze on.");
+            Assert.IsFalse(HitStopRules.MaySlowTime(0f, true, slowed), "Paused mid-freeze: a second hit must not unpause.");
+        }
+
+        [Test]
+        public void TheFieldOfViewCeilingLeavesEveryReachableKickWhole()
+        {
+            const float dartKick = 18f;
+            Assert.GreaterOrEqual(ChaseFovKick.MaxFieldOfView, PlayerSettings.MaxFieldOfView + dartKick + CreatureFraming.MaxFovOffset);
         }
     }
 }

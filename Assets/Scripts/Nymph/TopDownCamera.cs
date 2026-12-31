@@ -58,6 +58,7 @@ namespace DragonflyHunter.Nymph
         private float rumbleAmplitude;
         private float rumbleFrequency = 1.5f;
         private float rumblePhase;
+        private float holdUntil = -1f;
 
         private bool snapNext = true;
         private float tilt = -1f;
@@ -155,6 +156,12 @@ namespace DragonflyHunter.Nymph
                 impulse *= cap / impulse.magnitude;
         }
 
+        /// <summary>Freezes the view where it is for a moment (a hit-stop that leaves the world running).</summary>
+        public void Hold(float seconds)
+        {
+            if (seconds > 0f) holdUntil = Mathf.Max(holdUntil, Time.unscaledTime + seconds);
+        }
+
         private void OnDisable()
         {
             ClearFeel();
@@ -164,6 +171,7 @@ namespace DragonflyHunter.Nymph
 
         private void LateUpdate()
         {
+            if (Time.unscaledTime < holdUntil) return;
             if (target == null)
             {
                 ClearFeel();

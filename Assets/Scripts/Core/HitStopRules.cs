@@ -21,10 +21,11 @@ namespace DragonflyHunter.Core
         public static float Seconds(float tuned) => tuned > 0f ? Mathf.Clamp(tuned, MinSeconds, MaxSeconds) : 0f;
 
         /// <summary>
-        /// True when the freeze may slow the clock: only alone, and only while nothing else (a pause, a menu) has changed it.
-        /// In a session the host's clock runs everyone's world and a client's own body would fall behind it, so there
-        /// only the camera holds.
+        /// True when an offline freeze may set the clock: only while nothing else (a pause, a menu) has changed it. A
+        /// fresh freeze needs normal time; one that is <paramref name="alreadySlowed"/> may run on only while the clock
+        /// still reads its own <paramref name="slowedScale"/>, or it would unpause a game paused mid-freeze.
         /// </summary>
-        public static bool MaySlowTime(bool inSession, float timeScale) => !inSession && Mathf.Approximately(timeScale, 1f);
+        public static bool MaySlowTime(float timeScale, bool alreadySlowed, float slowedScale) =>
+            Mathf.Approximately(timeScale, alreadySlowed ? slowedScale : 1f);
     }
 }
