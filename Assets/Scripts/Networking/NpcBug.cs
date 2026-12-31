@@ -128,8 +128,8 @@ namespace DragonflyHunter.Networking
         public override void OnNetworkDespawn()
         {
             Unregister();
-            // The host knows how it went and drops its own (OnStruck). A client only sees the bug go. The ecosystem
-            // culls the one farthest from every player, nearly always past where a corpse shows, so one close by was killed.
+            // The host knows how it went and drops its own (OnStruck). A client only sees the bug go. The spawner holds a
+            // cull back while a player is close enough to see a corpse (MarshNpcSpawner), so one close by was killed.
             if (!IsServer && !WasCarriedOff()) BugCorpse.Drop(model, watched.Velocity);
         }
 
@@ -208,7 +208,8 @@ namespace DragonflyHunter.Networking
             if (result.Eaten)
             {
                 bool carriedOff = species == SpeciesId.Moth && attacker != null && attacker.Vitals.State.Species == SpeciesId.Dragonfly;
-                if (!dead && !carriedOff) BugCorpse.Drop(model, Velocity);
+                if (!dead && carriedOff) DragonflyAnimator.ShowCatch(attacker.Bug?.Body);
+                else if (!dead) BugCorpse.Drop(model, Velocity);
                 Remove();
                 return;
             }

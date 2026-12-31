@@ -8,9 +8,10 @@ namespace DragonflyHunter.Adult
     /// <summary>
     /// Moves a dragonfly's model to match what it is doing. Looks only: it poses the pieces inside the model and never the
     /// model or the root, so colliders, the networked bank and the camera stay where they were. The same component runs on
-    /// the local player, on another player's puppet and on an NPC. What a puppet or NPC is doing is read from its motion,
-    /// its synced perch and the flies that vanish in its legs. Focus is the exception: nobody else is told about it, so it
-    /// only shows on its owner's screen. Add with <see cref="Ensure"/>.
+    /// the local player, on another player's puppet and on an NPC. A puppet dashes when its owner's shared velocity says so
+    /// and perches when it is told; an NPC's burst is read from its motion. The host knows who caught what
+    /// (<see cref="ShowCatch"/>), a client works it out (<see cref="ShowLikelyCatch"/>). Focus is the exception: nobody else
+    /// is told about it, so it only shows on its owner's screen. Add with <see cref="Ensure"/>.
     /// </summary>
     [DefaultExecutionOrder(50)]
     public sealed class DragonflyAnimator : MonoBehaviour
@@ -31,10 +32,8 @@ namespace DragonflyHunter.Adult
         /// <summary>Share of the turn toward a target the body makes; the head adds the rest.</summary>
         private const float BodyAimShare = 0.3f;
 
-        // Other machines see a dragonfly and the fly it takes a little apart, more so at speed.
-        private const float BasketAhead = 0.7f;
-        private const float SnatchRange = 2.5f;
-        private const float SnatchSecondsOfLag = 0.08f;
+        private const float GripSeconds = 0.06f;
+        private const float LetGoSeconds = 0.2f;
 
         private const float ChewsPerSecond = 5f;
         private const float TwitchSeconds = 0.22f;
@@ -54,6 +53,8 @@ namespace DragonflyHunter.Adult
         private static readonly WingPose TakeOffWings = new WingPose { FrequencyScale = 1.5f, AmplitudeScale = 1.6f, Raise = 8f, Sweep = 0f };
         private static readonly WingPose RestWings = new WingPose { FrequencyScale = 0.75f, AmplitudeScale = 0f, Raise = -10f, Sweep = 32f };
         private static readonly WingPose DeadWings = new WingPose { FrequencyScale = 0.75f, AmplitudeScale = 0f, Raise = 14f, Sweep = 72f };
+
+        private static readonly List<DragonflyAnimator> active = new List<DragonflyAnimator>();
 
         private readonly BodyMotion motion = new BodyMotion();
         private readonly AnimationLod lod = new AnimationLod();
@@ -77,11 +78,23 @@ namespace DragonflyHunter.Adult
         private float twitchIn;
         private float twitchAge = TwitchSeconds;
         private float twitchSide = 1f;
+        // 1 while whatever it caught is really in its legs; slides to 0 when that turns out to be somebody else's.
+        private float grip = 1f;
+        private bool preyLost;
 
         // Only the machine that flies this body keeps its controller switched on.
         private bool IsFlownHere => controller != null && controller.IsFlownHere;
+        private bool IsPuppet => network != null && network.IsSpawned && !network.IsOwner;
         private bool IsPerched => IsFlownHere ? controller.IsPerched : network != null && network.IsSpawned && network.IsPerched;
         private bool IsDead => IsFlownHere && RunState.Instance != null && RunState.Instance.IsDead;
+
+        private float Grab => verbs.Grab * grip;
+        private float Carry => verbs.Carry * grip;
+        private float Chew => verbs.Chew * grip;
+
+        // Domain reload is off in this project: start each play session with an empty list.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics() => active.Clear();
 
         public static DragonflyAnimator Ensure(GameObject body)
         {
@@ -98,6 +111,8 @@ namespace DragonflyHunter.Adult
             bank = pitch = aimYaw = aimPitch = 0f;
             tailYaw = tailYawSpeed = tailPitch = tailPitchSpeed = 0f;
             twitchAge = TwitchSeconds;
+            grip = 1f;
+            preyLost = false;
         }
 
         private void Awake()
@@ -121,13 +136,13 @@ namespace DragonflyHunter.Adult
         private void OnEnable()
         {
             DragonflyCatcher.AnyCaught += OnPreyCaught;
-            FlyPrey.Vanished += OnPreyVanished;
+            active.Add(this);
         }
 
         private void OnDisable()
         {
             DragonflyCatcher.AnyCaught -= OnPreyCaught;
-            FlyPrey.Vanished -= OnPreyVanished;
+            active.Remove(this);
             ResetForNewLife();
             Rest();
         }
@@ -137,16 +152,49 @@ namespace DragonflyHunter.Adult
 
         private void OnPreyCaught(Transform catcher, Vector3 where)
         {
-            if (catcher == transform) verbs.Catch();
+            if (catcher == transform) Catch();
         }
 
-        private void OnPreyVanished(Vector3 where)
+        private void Catch()
         {
-            if (IsFlownHere) return;
-            Vector3 basket = transform.position + transform.forward * BasketAhead;
-            float range = SnatchRange + motion.Speed * SnatchSecondsOfLag;
-            if ((where - basket).sqrMagnitude <= range * range) verbs.Catch();
+            preyLost = false;
+            verbs.Catch();
         }
+
+        /// <summary>Where the world is decided: this dragonfly took prey, other than in the basket of the one flown here (<see cref="OnPreyCaught"/>).</summary>
+        public static void ShowCatch(Transform catcher)
+        {
+            if (catcher != null && catcher.TryGetComponent(out DragonflyAnimator animator) && animator.enabled)
+                animator.Catch();
+        }
+
+        /// <summary>
+        /// On a client: prey that this machine's player did not claim, or lost, vanished at <paramref name="where"/>. At most
+        /// one dragonfly is seen to take it (<see cref="CatcherGuess"/>).
+        /// </summary>
+        /// <param name="npcsToo">NPC dragonflies hunt this prey as well. They leave flies alone.</param>
+        /// <param name="localToo">The dragonfly flown here may have bitten it to death, which makes no claim.</param>
+        public static void ShowLikelyCatch(Vector3 where, bool npcsToo, bool localToo)
+        {
+            var guess = new CatcherGuess(where);
+            DragonflyAnimator best = null;
+            for (int i = 0; i < active.Count; i++)
+            {
+                DragonflyAnimator one = active[i];
+                if (!one.MayTakePrey(npcsToo, localToo)) continue;
+                if (guess.Offer(one.transform.position, one.transform.forward, one.motion.Speed)) best = one;
+            }
+            if (best != null) best.Catch();
+        }
+
+        private bool MayTakePrey(bool npcsToo, bool localToo)
+        {
+            if (controller == null) return npcsToo;
+            return (IsPuppet || (localToo && IsFlownHere)) && network != null && network.IsHuntable;
+        }
+
+        /// <summary>The prey this dragonfly closed on was not its own after all: the legs open and it stops chewing.</summary>
+        public void LoseCatch() => preyLost = true;
 
         private void FindPieces()
         {
@@ -182,6 +230,7 @@ namespace DragonflyHunter.Adult
 
             clock += step;
             verbs.Step(IsFlownHere && controller.IsFocusing, IsDashing(), IsPerched, IsDead, motion.Speed, step);
+            grip = Mathf.MoveTowards(grip, preyLost ? 0f : 1f, step / (preyLost ? LetGoSeconds : GripSeconds));
             FollowAim(step);
             FollowTail(step);
             float twitch = Twitch(step);
@@ -199,7 +248,9 @@ namespace DragonflyHunter.Adult
         {
             if (IsFlownHere) return controller.IsIntercepting || controller.IsDarting;
             float start = controller != null ? PlayerDashSpeed : NpcDashSpeed;
-            fastEnough = motion.Speed > (fastEnough ? start * DashEndShare : start);
+            // What its owner flew, not what the smoothed copy here covers: that blurs a short dash away.
+            float speed = IsPuppet ? network.Velocity.magnitude : motion.Speed;
+            fastEnough = speed > (fastEnough ? start * DashEndShare : start);
             return fastEnough;
         }
 
@@ -292,13 +343,13 @@ namespace DragonflyHunter.Adult
             // Real dragonflies keep their eyes level while the body banks, and look into a turn.
             float level = Mathf.Clamp(-0.35f * (Mathf.DeltaAngle(0f, model.localEulerAngles.z) + bodyRoll), -16f, 16f) * alive;
             float lead = Mathf.Clamp(motion.TurnRate * 0.05f, -10f, 10f) * alive * (1f - verbs.Focus);
-            float bite = lod.IsNear ? verbs.Chew * Mathf.Sin(clock * ChewsPerSecond * 2f * Mathf.PI) : 0f;
+            float bite = lod.IsNear ? Chew * Mathf.Sin(clock * ChewsPerSecond * 2f * Mathf.PI) : 0f;
 
-            float nod = aimPitch * (1f - BodyAimShare) + 20f * verbs.Grab + 7f * verbs.Chew + 3.5f * bite + 25f * verbs.Death;
+            float nod = aimPitch * (1f - BodyAimShare) + 20f * Grab + 7f * Chew + 3.5f * bite + 25f * verbs.Death;
             float turn = aimYaw * (1f - BodyAimShare) + lead + 9f * twitch * twitchSide;
             rig.Turn(head, Neck, Quaternion.Euler(nod, turn, level));
             // Forward onto the prey, and no further than the neck reaches.
-            Vector3 jab = new Vector3(0f, -0.008f, 0.02f) * (verbs.Grab * (1f - verbs.Dash));
+            Vector3 jab = new Vector3(0f, -0.008f, 0.02f) * (Grab * (1f - verbs.Dash));
             for (int i = 0; i < head.Count; i++) rig.Move(head[i], jab);
             rig.Move(mouth, new Vector3(0f, 0.008f * bite, 0f));
         }
@@ -315,13 +366,13 @@ namespace DragonflyHunter.Adult
         private void PoseLegs()
         {
             // Negative swings the feet forward, positive tucks them back.
-            float walking = -32f * verbs.Grab - 16f * verbs.Carry + 25f * verbs.Dash - 18f * verbs.Flare + 20f * verbs.TakeOff + 35f * verbs.Death;
+            float walking = -32f * Grab - 16f * Carry + 25f * verbs.Dash - 18f * verbs.Flare + 20f * verbs.TakeOff + 35f * verbs.Death;
             rig.Turn(legs, Hips, Quaternion.Euler(walking, 0f, 0f));
             rig.Move(legs, new Vector3(0f, -0.04f * verbs.Flare - 0.01f * verbs.Rest + 0.03f * verbs.Death, 0f));
 
-            float catching = -35f * verbs.Grab - 12f * verbs.Carry + 30f * verbs.Dash + 35f * verbs.Flare + 40f * verbs.Rest + 60f * verbs.Death;
+            float catching = -35f * Grab - 12f * Carry + 30f * verbs.Dash + 35f * verbs.Flare + 40f * verbs.Rest + 60f * verbs.Death;
             // The two catching legs close on each other around the prey.
-            float close = 6f * verbs.Grab + 16f * verbs.Carry + 30f * verbs.Death;
+            float close = 6f * Grab + 16f * Carry + 30f * verbs.Death;
             rig.Turn(forelegL, rig.RestPosition(forelegL), Quaternion.Euler(catching, 0f, close));
             rig.Turn(forelegR, rig.RestPosition(forelegR), Quaternion.Euler(catching, 0f, -close));
         }

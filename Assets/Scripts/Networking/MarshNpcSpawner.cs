@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using DragonflyHunter.Core;
+using Unity.Netcode;
 using UnityEngine;
 
 namespace DragonflyHunter.Networking
@@ -56,6 +57,16 @@ namespace DragonflyHunter.Networking
         private TerritoryStock stock;
         private float nextStockCheck;
         private const float StockCheckSeconds = 0.5f;
+
+        // A client cannot tell a cull from a kill and shows a corpse this close, so culls wait for the players to move on.
+        // The margin covers the camera behind the body and how far a player flies before the news arrives.
+        private const float CullDistance = SpawnSight.ClearDistance + 10f;
+        /// <summary>A crowded marsh still gets back to its numbers: past this many seconds a cull goes ahead anyway.</summary>
+        private const float MaxCullWait = 20f;
+        /// <summary>No cull asked for in this long: the next one starts a new wait. Longer than the time between two plans.</summary>
+        private const float CullForgetSeconds = 10f;
+        private readonly float[] cullAskedAt = new float[SpeciesCatalog.Count];
+        private readonly float[] cullWaitingSince = new float[SpeciesCatalog.Count];
 
         /// <summary>
         /// NPCs now appear in <paramref name="generated"/>'s spawn zones (null goes back to the habitat boxes). Any NPCs
@@ -119,7 +130,9 @@ namespace DragonflyHunter.Networking
             if (CountNpcs(SpeciesId.Moth) >= target)
             {
                 Farthest(moths, out float distanceSqr);
-                if (distanceSqr < SpawnSight.ClearDistance * SpawnSight.ClearDistance) return;
+                // Where culls wait for more distance, so does the moth that would call for one.
+                float clear = NetSession.IsShared ? CullDistance : SpawnSight.ClearDistance;
+                if (distanceSqr < clear * clear) return;
             }
             if (TryGetHabitat(SpeciesId.Moth, out Habitat habitat) && TrySpawn(habitat, toTerritory: true)) stock.MothSent(Time.time);
         }
@@ -140,7 +153,13 @@ namespace DragonflyHunter.Networking
             int index = (int)directive.Species;
             if (directive.DespawnCount > 0)
             {
-                for (int i = 0; i < directive.DespawnCount; i++) RemoveFarthest(live[index]);
+                // Alone there is nobody to mislead.
+                bool evenInSight = !NetSession.IsShared || CullIsOverdue(index);
+                for (int i = 0; i < directive.DespawnCount; i++)
+                {
+                    if (!RemoveFarthest(live[index], evenInSight)) return;
+                }
+                cullWaitingSince[index] = Time.time;
                 return;
             }
             if (directive.SpawnCount <= 0) return;
@@ -150,6 +169,15 @@ namespace DragonflyHunter.Networking
             {
                 if (!TrySpawn(habitat)) return;
             }
+        }
+
+        /// <summary>The plan has wanted fewer of this species for too long.</summary>
+        private bool CullIsOverdue(int species)
+        {
+            float now = Time.time;
+            if (now - cullAskedAt[species] > CullForgetSeconds) cullWaitingSince[species] = now;
+            cullAskedAt[species] = now;
+            return now - cullWaitingSince[species] >= MaxCullWait;
         }
 
         /// <summary>Deaths of this species still inside their respawn cooldown; expired ones are dropped.</summary>
@@ -296,14 +324,18 @@ namespace DragonflyHunter.Networking
             return true;
         }
 
-        /// <summary>The plan wants fewer: take away the one farthest from every player, where nobody sees it go.</summary>
-        private void RemoveFarthest(List<NpcBug> list)
+        /// <summary>
+        /// The plan wants fewer: take away the one farthest from every player, where nobody sees it go. False when even that
+        /// one is too close to a player, unless <paramref name="evenInSight"/>.
+        /// </summary>
+        private bool RemoveFarthest(List<NpcBug> list, bool evenInSight)
         {
-            NpcBug farthest = Farthest(list, out _);
-            if (farthest == null) return;
+            NpcBug farthest = Farthest(list, out float distanceSqr);
+            if (farthest == null || (!evenInSight && distanceSqr < CullDistance * CullDistance)) return false;
             list.Remove(farthest);
             farthest.Removed -= onRemoved; // culled, not killed: no respawn cooldown
             farthest.Remove();
+            return true;
         }
 
         /// <summary>The one farthest from every player, or null, and its squared distance to the nearest of them (-1 for null).</summary>
@@ -311,6 +343,7 @@ namespace DragonflyHunter.Networking
         {
             NpcBug farthest = null;
             best = -1f;
+            NetworkManager manager = NetSession.IsShared && NetSession.HasWorldAuthority ? NetworkManager.Singleton : null;
             for (int i = 0; i < list.Count; i++)
             {
                 NpcBug bug = list[i];
@@ -321,6 +354,12 @@ namespace DragonflyHunter.Networking
                 {
                     if (!bugs[j].IsPlayerControlled) continue;
                     nearest = Mathf.Min(nearest, (bugs[j].Body.position - bug.transform.position).sqrMagnitude);
+                }
+                // Juveniles watch too, but MarshBugs lists only adults.
+                for (int j = 0; manager != null && j < manager.ConnectedClientsList.Count; j++)
+                {
+                    NetworkObject player = manager.ConnectedClientsList[j].PlayerObject;
+                    if (player != null) nearest = Mathf.Min(nearest, (player.transform.position - bug.transform.position).sqrMagnitude);
                 }
                 if (nearest > best)
                 {

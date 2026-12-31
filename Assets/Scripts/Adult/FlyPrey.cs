@@ -37,12 +37,6 @@ namespace DragonflyHunter.Adult
 
         public event Action<FlyPrey> Caught;
 
-        /// <summary>
-        /// Any fly left the marsh, on every machine, and where: caught, eaten by a plant, or taken away. Looks only, so
-        /// another player's puppet can be seen to snatch the fly that vanished in its legs.
-        /// </summary>
-        public static event Action<Vector3> Vanished;
-
         private static readonly List<FlyPrey> active = new List<FlyPrey>();
 
         /// <summary>Every fly switched on in the loaded scenes, on every machine. Hazard plants check them on the host.</summary>
@@ -50,11 +44,7 @@ namespace DragonflyHunter.Adult
 
         // Domain reload is off in this project: start each play session with an empty list.
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetStatics()
-        {
-            active.Clear();
-            Vanished = null;
-        }
+        private static void ResetStatics() => active.Clear();
 
         public Vector3 Velocity { get; private set; }
         public bool UsesCustomMovement => useCustomMovement;
@@ -112,7 +102,6 @@ namespace DragonflyHunter.Adult
         private void OnDisable()
         {
             active.Remove(this);
-            Vanished?.Invoke(transform.position);
             if (growStarted >= 0f)
             {
                 growStarted = -1f;
@@ -298,6 +287,7 @@ namespace DragonflyHunter.Adult
                 return;
             }
             isCaught = true;
+            DragonflyAnimator.ShowCatch(NetworkManager.ConnectedClients[sender].PlayerObject.transform);
             // Sent before the despawn on the same reliable channel, so the fly is still there to hear it.
             CatchConfirmedRpc(RpcTarget.Single(sender, RpcTargetUse.Temp));
             Caught?.Invoke(this);
@@ -336,8 +326,17 @@ namespace DragonflyHunter.Adult
             Pay(catcher, claimedOnIntercept);
         }
 
-        // Gone without an answer: somebody else had it first.
-        public override void OnNetworkDespawn() => LoseClaim();
+        public override void OnNetworkDespawn()
+        {
+            // Gone without an answer: somebody else had it first.
+            bool lostClaim = claimant != null;
+            LoseClaim();
+            // The host knows who took it and has shown that already. Here it is a guess, unless this player got it.
+            // A fly a plant ate can still look like a grab: nothing says so to a client.
+            if (IsServer || (isCaught && !lostClaim)) return;
+            bool isBug = TryGetComponent(out NpcBug _);
+            DragonflyAnimator.ShowLikelyCatch(transform.position, isBug, isBug && !lostClaim);
+        }
 
         private void LoseClaim()
         {
@@ -345,6 +344,8 @@ namespace DragonflyHunter.Adult
             {
                 claimant.CloseClaim();
                 claimant.LoseCatch();
+                // Unless its legs have closed on another fly since.
+                if (!claimant.MealOnTheWay && claimant.TryGetComponent(out DragonflyAnimator animator)) animator.LoseCatch();
             }
             claimant = null;
         }

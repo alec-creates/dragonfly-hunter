@@ -76,6 +76,10 @@ namespace DragonflyHunter.Networking
         private Collider[] colliders;
         private bool markerDetached;
         private const float UnfurlSeconds = 0.9f;
+        // How far this copy may trail the owner that laid its eggs inside the pond's zone.
+        private const float PondMargin = 3f;
+        // How far a bird is from its catch by the time the owner's death is heard here: it climbs away at 8 m/s.
+        private const float BirdCatchRange = 8f;
         private PlayerCombat combat;
         private Transform model;
         private bool hasEmerged;
@@ -287,16 +291,40 @@ namespace DragonflyHunter.Networking
         }
 
         /// <summary>
-        /// Puppet: hides the body, leaving a corpse if it was eaten. Down also covers laying eggs and the fades between
-        /// lives, and only the host's vitality tells a death apart. Starving or a bird leaves that untouched, so those
-        /// deaths just vanish.
+        /// Puppet: hides the body, leaving a corpse if it died where it was. The host's vitality tells that it was eaten.
+        /// Starving leaves it untouched, but in the marsh only a bird's catch and a clutch laid in the goal pond look the
+        /// same: menus are Paused, and the fades between lives come after the life is over. A bird carries its catch off,
+        /// as it does a moth.
         /// </summary>
         private void GoDown()
         {
             goingDown = false;
             bool eaten = combat != null && combat.MaxVitality > 0f && combat.Vitality <= 0f;
-            if (eaten && model != null && !stageWait.IsWaiting) BugCorpse.Drop(model, Velocity);
+            bool inMarsh = GameSession.Exists && !GameSession.Instance.InArena;
+            bool died = eaten || (inMarsh && !MayHaveLaidEggs() && !WasTakenByBird());
+            if (died && model != null && !stageWait.IsWaiting) BugCorpse.Drop(model, Velocity);
             ShowPuppet();
+        }
+
+        /// <summary>In or right by the goal pond, or no pond to rule it out with. Searches the scene, so only once a life.</summary>
+        private bool MayHaveLaidEggs()
+        {
+            GoalPond pond = FindAnyObjectByType<GoalPond>();
+            if (pond == null || !pond.TryGetComponent(out Collider zone) || !zone.enabled) return true;
+            return zone.bounds.SqrDistance(transform.position) <= PondMargin * PondMargin;
+        }
+
+        /// <summary>A bird is on top of it, diving or just pulling up. Searches the scene, so only once a life.</summary>
+        private bool WasTakenByBird()
+        {
+            BirdPredator[] birds = FindObjectsByType<BirdPredator>();
+            for (int i = 0; i < birds.Length; i++)
+            {
+                BirdPredator.Phase phase = birds[i].CurrentPhase;
+                if (phase != BirdPredator.Phase.Diving && phase != BirdPredator.Phase.Recovering) continue;
+                if ((birds[i].transform.position - transform.position).sqrMagnitude <= BirdCatchRange * BirdCatchRange) return true;
+            }
+            return false;
         }
 
         /// <summary>This machine just joined: the dragonflies already here molted long ago, so their wings are open.</summary>
