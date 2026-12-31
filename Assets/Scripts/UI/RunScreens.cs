@@ -14,6 +14,8 @@ namespace DragonflyHunter.UI
         private const float RareCatchToastSeconds = 2.3f;
         /// <summary>Continue is dead this long after the recap opens, so a key mashed in flight cannot skip it.</summary>
         private const float RecapGuardSeconds = 0.6f;
+        /// <summary>The most one frame adds to the recap's time on screen: a scene loading behind it must not use up the guard unseen.</summary>
+        private const float RecapMaxFrameSeconds = 0.05f;
 
         private GUIStyle title;
         private GUIStyle toastStyle;
@@ -21,7 +23,8 @@ namespace DragonflyHunter.UI
         private string toastText;
         private float toastUntil;
         private readonly UiNav recapNav = new UiNav();
-        private float recapShownAt = -1f;
+        // Seconds the recap has been on screen, or below 0 while it is not up.
+        private float recapShownFor = -1f;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void Bootstrap()
@@ -65,7 +68,7 @@ namespace DragonflyHunter.UI
 
         // ---------- Recap ----------
 
-        private bool RecapReady => recapShownAt >= 0f && Time.unscaledTime - recapShownAt >= RecapGuardSeconds;
+        private bool RecapReady => recapShownFor >= RecapGuardSeconds;
 
         /// <summary>
         /// Fades the recap card in from when it appears. Its keys are read only once the guard has passed, and every one of
@@ -76,13 +79,17 @@ namespace DragonflyHunter.UI
             bool up = GameSession.Exists && GameSession.Instance.Screens.Current == MenuScreen.Recap && !GameSession.Instance.IsTransitioning;
             if (!up)
             {
-                recapShownAt = -1f;
+                recapShownFor = -1f;
                 return;
             }
-            if (recapShownAt < 0f)
+            if (recapShownFor < 0f)
             {
-                recapShownAt = Time.unscaledTime;
+                recapShownFor = 0f;
                 recapNav.Reset();
+            }
+            else
+            {
+                recapShownFor += Mathf.Min(Time.unscaledDeltaTime, RecapMaxFrameSeconds);
             }
             if (!RecapReady) return;
             recapNav.Poll();
@@ -99,7 +106,7 @@ namespace DragonflyHunter.UI
         {
             UiTheme.Dim(0.62f);
             LifeRecap recap = session.PendingRecap;
-            float shownAt = recapShownAt >= 0f ? recapShownAt : Time.unscaledTime;
+            float shownAt = Time.unscaledTime - Mathf.Max(0f, recapShownFor);
             bool died = recap.LineageEnded;
             bool hasCause = died && !string.IsNullOrEmpty(recap.Cause);
             bool hasLife = !string.IsNullOrEmpty(recap.Species);

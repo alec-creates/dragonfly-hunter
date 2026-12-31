@@ -16,8 +16,11 @@ namespace DragonflyHunter.UI
         private const float NoticeSeconds = 6f;
         private const float Width = 240f;
         private const float Height = 54f;
-        /// <summary>In an extraction run the clock has the middle: half its width, and a gap, to sit beside it.</summary>
-        private const float BesideRunClock = 150f;
+        /// <summary>
+        /// Gap from the middle of the screen to the badge's right edge. The middle belongs to the dive warning, whose text
+        /// does not scale with the screen, and to an extraction run's clock: beside them it never covers either.
+        /// </summary>
+        private const float FromMiddle = 200f;
 
         private MarshTerritory territory;
         private int shownSeconds = -1;
@@ -38,9 +41,7 @@ namespace DragonflyHunter.UI
             if (hold == null) return;
             UiTheme.Begin();
 
-            float left = MarshRunClock.ExtractionRunEnabled ? BesideRunClock + Width : Width * 0.5f;
-            // Compact, so it ends above the dive warning the flight HUD draws below it.
-            var panel = new Rect(Screen.width * 0.5f - UiTheme.S(left), UiTheme.S(8f), UiTheme.S(Width), UiTheme.S(Height));
+            var panel = new Rect(Screen.width * 0.5f - UiTheme.S(FromMiddle + Width), UiTheme.S(8f), UiTheme.S(Width), UiTheme.S(Height));
             Color back = UiTheme.Panel;
             back.a = 0.62f;
             UiTheme.Fill(panel, back, UiTheme.S(10f), hold.IsCrowned ? UiTheme.Accent : UiTheme.Line);
