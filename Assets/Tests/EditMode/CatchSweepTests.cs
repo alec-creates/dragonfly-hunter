@@ -21,8 +21,16 @@ namespace DragonflyHunter.Tests.EditMode
         [TestCase(0.68f)]
         [TestCase(0.92f)]
         [TestCase(1.7f)]
-        public void AStrikeChecksBackToWhereTheBodyWas(float moved) =>
-            Assert.AreEqual(new Vector3(0f, 3f, 0f), From(moved));
+        public void AStrikeChecksBackToWhereTheBasketWas(float moved) =>
+            Assert.AreEqual(0f, Vector3.Distance(new Vector3(0f, 3f, 0.7f), From(moved)), 1e-4f);
+
+        [Test]
+        public void PreyBehindTheLaunchPointIsNotSweptUp()
+        {
+            const float flyRadius = 0.3f;
+            var behind = new Vector3(0f, 3f, -0.6f);
+            Assert.Greater(Vector3.Distance(From(0.68f), behind), Radius + flyRadius);
+        }
 
         [Test]
         public void ARespawnSweepsNothingAlongTheWay() =>

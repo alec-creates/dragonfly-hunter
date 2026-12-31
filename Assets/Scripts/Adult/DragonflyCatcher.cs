@@ -21,8 +21,6 @@ namespace DragonflyHunter.Adult
         [SerializeField] private AudioClip catchSound;
 
         private const float WhiffSeconds = 0.7f;
-        // The dash reports its end before its last bit of motion is flown and checked, whichever script runs first.
-        private const int WhiffSteps = 2;
 
         /// <summary>Raised after each catch with the EP it gave. Hunger and growth listen.</summary>
         public event Action<int> CaughtFly;
@@ -42,7 +40,8 @@ namespace DragonflyHunter.Adult
         private readonly Collider[] hits = new Collider[32];
         private Vector3 lastPosition;
         private bool caughtOnStrike;
-        private int whiffIn;
+        // An intercept flew its whole line without a catch so far; its last motion may still have to be checked.
+        private bool missPending;
         private float whiffedAt = float.NegativeInfinity;
         private WhiffCue whiff;
         private int lastExtraFlies;
@@ -75,7 +74,7 @@ namespace DragonflyHunter.Adult
             if (!dragonfly.IsIntercepting) caughtOnStrike = false;
             if (GameSession.GameplayPaused)
             {
-                whiffIn = 0;
+                missPending = false;
                 return;
             }
 
@@ -94,7 +93,7 @@ namespace DragonflyHunter.Adult
                 if (ep < 0) continue;
                 CatchCount++;
                 caughtOnStrike = dragonfly.IsIntercepting;
-                whiffIn = 0;
+                missPending = false;
                 NoteClutchPressure();
                 PlayCatchSound(where);
                 if (RunState.Instance != null) RunState.Instance.RaiseFeedback(ThreatBeat.FlyCatch);
@@ -102,16 +101,17 @@ namespace DragonflyHunter.Adult
                 AnyCaught?.Invoke(transform, where);
                 return; // one per physics step keeps the feedback readable
             }
-            if (whiffIn > 0 && --whiffIn == 0) Whiff();
+            if (missPending && !dragonfly.IsIntercepting) Whiff();
         }
 
         private void OnInterceptFlown()
         {
-            if (!caughtOnStrike) whiffIn = WhiffSteps;
+            if (!caughtOnStrike) missPending = true;
         }
 
         private void Whiff()
         {
+            missPending = false;
             whiffedAt = Time.unscaledTime;
             if (whiff == null) whiff = WhiffCue.Create(transform);
             whiff.Play();
@@ -122,6 +122,13 @@ namespace DragonflyHunter.Adult
         {
             CatchCount = 0;
             lastExtraFlies = 0;
+            ForgetStrike();
+        }
+
+        private void ForgetStrike()
+        {
+            caughtOnStrike = false;
+            missPending = false;
         }
 
         private void NoteClutchPressure()
@@ -139,7 +146,11 @@ namespace DragonflyHunter.Adult
             else AudioSource.PlayClipAtPoint(catchSound, where);
         }
 
-        private void OnDisable() => dragonfly.InterceptFlown -= OnInterceptFlown;
+        private void OnDisable()
+        {
+            dragonfly.InterceptFlown -= OnInterceptFlown;
+            ForgetStrike();
+        }
 
         private void OnDrawGizmosSelected()
         {

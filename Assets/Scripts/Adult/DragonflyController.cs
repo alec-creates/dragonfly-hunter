@@ -78,6 +78,7 @@ namespace DragonflyHunter.Adult
         private GrabbedPin pin;
         private InterceptDash intercept;
         private Vector3 interceptDirection;
+        private double interceptFlownAt = double.NegativeInfinity;
         private bool liftingOff;
         private float perchLevel;
 
@@ -100,7 +101,11 @@ namespace DragonflyHunter.Adult
             return (point - body.position).sqrMagnitude <= reach * reach;
         }
         private float InterceptReach => Mathf.Min(maxInterceptDistance, InterceptDashSpeed * maxInterceptSeconds);
-        public bool IsIntercepting => intercept.IsActive;
+        /// <summary>
+        /// On an intercept, up to the moment its last bit of motion has been flown and checked for prey. A step's motion is
+        /// only seen in the next one, so this outlasts the dash itself by one physics step.
+        /// </summary>
+        public bool IsIntercepting => intercept.IsActive || Time.fixedTimeAsDouble - interceptFlownAt < Time.fixedDeltaTime * 1.5;
         /// <summary>Where the legs reach: along the line of an intercept, otherwise where the player looks.</summary>
         public Vector3 StrikeDirection => IsIntercepting ? interceptDirection : LookRotation * Vector3.forward;
         /// <summary>An intercept flew its whole line, whether or not it caught anything. Not raised for one broken off.</summary>
@@ -162,7 +167,18 @@ namespace DragonflyHunter.Adult
         private static bool InputBlocked => GameSession.GameplayPaused || FlightInput.Suppressed;
 
         private void OnEnable() => LockCursor(true);
-        private void OnDisable() => LockCursor(false);
+        private void OnDisable()
+        {
+            EndIntercept();
+            LockCursor(false);
+        }
+
+        /// <summary>Breaks off an intercept, or drops one that has just been flown.</summary>
+        private void EndIntercept()
+        {
+            intercept = default;
+            interceptFlownAt = double.NegativeInfinity;
+        }
 
         private void Update()
         {
@@ -171,7 +187,7 @@ namespace DragonflyHunter.Adult
                 // Free the mouse for the evolution and end screens.
                 if (Cursor.lockState == CursorLockMode.Locked) LockCursor(false);
                 Abilities.Halt();
-                intercept = default;
+                EndIntercept();
                 UpdateBank();
                 return;
             }
@@ -196,7 +212,7 @@ namespace DragonflyHunter.Adult
             // It breaks off an intercept, so a committed hunter can still dodge.
             if (FlightInput.DartPressed && Abilities.TryDash(LookRotation * Vector3.forward))
             {
-                intercept = default;
+                EndIntercept();
                 perch.TakeOff();
             }
 
@@ -207,7 +223,7 @@ namespace DragonflyHunter.Adult
         {
             if (InputBlocked)
             {
-                intercept = default;
+                EndIntercept();
                 body.linearVelocity = Vector3.zero;
                 return;
             }
@@ -220,12 +236,12 @@ namespace DragonflyHunter.Adult
             bool heldFast = IsHeldFast;
             if (heldFast)
             {
-                intercept = default;
+                EndIntercept();
                 perch.TakeOff();
             }
 
             Vector3 target;
-            bool intercepting = IsIntercepting;
+            bool intercepting = intercept.IsActive;
             bool dashing = Abilities.IsDashing;
             if (intercepting)
             {
@@ -234,7 +250,11 @@ namespace DragonflyHunter.Adult
                 // but never to a standstill that would not end.
                 float pace = Mathf.Max(MinInterceptPace, InterceptDashSpeed / intercept.Speed);
                 body.linearVelocity = interceptDirection * (intercept.Step(Time.fixedDeltaTime * pace) / Time.fixedDeltaTime);
-                if (!IsIntercepting) InterceptFlown?.Invoke();
+                if (!intercept.IsActive)
+                {
+                    interceptFlownAt = Time.fixedTimeAsDouble;
+                    InterceptFlown?.Invoke();
+                }
             }
             else if (dashing)
             {
@@ -267,7 +287,7 @@ namespace DragonflyHunter.Adult
                 body.linearVelocity = Vector3.MoveTowards(body.linearVelocity, target, rate * Time.fixedDeltaTime);
             }
             // An intercept that ran its course has already braked; one that was cut short still has to.
-            wasDashing = dashing || IsIntercepting;
+            wasDashing = dashing || intercept.IsActive;
 
             // Low flight stays impossible except on a perch: climb back up after leaving one.
             if (liftingOff && body.position.y >= minHeight) liftingOff = false;
@@ -285,7 +305,7 @@ namespace DragonflyHunter.Adult
         {
             RunState run = RunState.Instance;
             if (run == null || !run.HuskBurstActive) return false;
-            intercept = default;
+            EndIntercept();
             perch.TakeOff();
             Vector3 dir = run.HuskBurstDirection;
             if (dir.sqrMagnitude < 0.01f) dir = LookRotation * Vector3.forward;
@@ -306,7 +326,7 @@ namespace DragonflyHunter.Adult
             bank = 0f;
             Abilities.Reset();
             wasDashing = false;
-            intercept = default;
+            EndIntercept();
             liftingOff = false;
             perchLevel = 0f;
             if (perch != null) perch.TakeOff();

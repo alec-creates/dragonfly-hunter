@@ -10,8 +10,9 @@ namespace DragonflyHunter.Tests.EditMode
         private const float Speed = 34f;
         private const float Settle = 2f;
         private const float Step = 0.02f;
+        private const float BasketRadius = 0.9f;
         // The basket's radius plus a fly's own.
-        private const float CatchReach = 0.9f + 0.3f;
+        private const float CatchReach = BasketRadius + 0.3f;
         private const float BasketOffset = 0.7f;
 
         [Test]
@@ -134,7 +135,8 @@ namespace DragonflyHunter.Tests.EditMode
                 float straight = Mathf.Clamp(turnAt - time, 0f, Step);
                 prey += velocity * straight + turned * (Step - straight);
                 time += Step;
-                closest = Mathf.Min(closest, DistanceToSegment(prey, previous, body + line * BasketOffset));
+                Vector3 basket = body + line * BasketOffset;
+                closest = Mathf.Min(closest, DistanceToSegment(prey, CatchSweep.From(previous, body, basket, BasketRadius), basket));
             }
             return closest;
         }
@@ -142,7 +144,9 @@ namespace DragonflyHunter.Tests.EditMode
         private static float DistanceToSegment(Vector3 point, Vector3 a, Vector3 b)
         {
             Vector3 ab = b - a;
-            return Vector3.Distance(point, a + ab * Mathf.Clamp01(Vector3.Dot(point - a, ab) / ab.sqrMagnitude));
+            // In slow flight the sweep is the basket itself, with no length to divide by.
+            float along = ab.sqrMagnitude > 0f ? Mathf.Clamp01(Vector3.Dot(point - a, ab) / ab.sqrMagnitude) : 0f;
+            return Vector3.Distance(point, a + ab * along);
         }
     }
 }
