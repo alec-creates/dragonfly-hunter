@@ -32,6 +32,12 @@ namespace DragonflyHunter.Adult
         [Tooltip("Turn on when another component moves this fly. Call SetExternalVelocity so the lead marker can predict it. Leave off for the built-in buzz. Custom movement should stop while GameSession.GameplayPaused is set.")]
         [SerializeField] private bool useCustomMovement;
 
+        /// <summary>
+        /// Metres between a client's dragonfly and the fly it claims, as the host sees them. Generous on purpose: at a 34 m/s
+        /// intercept the host's copy trails by about 17 m on half a second of lag, and the fly has moved on by several more.
+        /// </summary>
+        private const float MaxClaimDistance = 30f;
+
         public event Action<FlyPrey> Caught;
 
         private static readonly List<FlyPrey> active = new List<FlyPrey>();
@@ -275,11 +281,38 @@ namespace DragonflyHunter.Adult
         {
             // Two players can reach the same fly in the same moment; the first request wins and the other gets no answer.
             if (isCaught) return;
+            ulong sender = rpcParams.Receive.SenderClientId;
+            if (!MayClaim(sender))
+            {
+                CatchRefusedRpc(RpcTarget.Single(sender, RpcTargetUse.Temp));
+                return;
+            }
             isCaught = true;
             // Sent before the despawn on the same reliable channel, so the fly is still there to hear it.
-            CatchConfirmedRpc(RpcTarget.Single(rpcParams.Receive.SenderClientId, RpcTargetUse.Temp));
+            CatchConfirmedRpc(RpcTarget.Single(sender, RpcTargetUse.Temp));
             Caught?.Invoke(this);
             NetSession.Remove(gameObject);
+        }
+
+        /// <summary>Host: the sender plays a living dragonfly that could have reached this fly.</summary>
+        private bool MayClaim(ulong clientId)
+        {
+            if (!NetworkManager.ConnectedClients.TryGetValue(clientId, out NetworkClient client)) return false;
+            NetworkObject player = client.PlayerObject;
+            if (player == null || !player.TryGetComponent(out NetworkDragonfly _) || !player.TryGetComponent(out PlayerCombat combat)) return false;
+            // The vitals hatch a moment after the player is in play; until then nothing can have killed it.
+            if (!combat.InPlay || (combat.Vitals.Hatched && !combat.Vitals.IsAlive)) return false;
+            return (player.transform.position - transform.position).sqrMagnitude <= MaxClaimDistance * MaxClaimDistance;
+        }
+
+        /// <summary>The host turned this client's claim down: the fly was never caught, so it shows again and can be tried again.</summary>
+        [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)]
+        private void CatchRefusedRpc(RpcParams rpcParams)
+        {
+            LoseClaim();
+            isCaught = false;
+            lastPosition = transform.position;
+            gameObject.SetActive(true);
         }
 
         [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)]
@@ -292,9 +325,11 @@ namespace DragonflyHunter.Adult
             Pay(catcher, claimedOnIntercept);
         }
 
-        public override void OnNetworkDespawn()
+        // Gone without an answer: somebody else had it first.
+        public override void OnNetworkDespawn() => LoseClaim();
+
+        private void LoseClaim()
         {
-            // Gone without an answer: somebody else had it first.
             if (claimant != null)
             {
                 claimant.CloseClaim();
