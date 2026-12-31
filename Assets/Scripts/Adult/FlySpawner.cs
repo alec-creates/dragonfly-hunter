@@ -42,15 +42,12 @@ namespace DragonflyHunter.Adult
         private readonly List<Vector2> hotspots = new List<Vector2>();
         // One slot per fly the spawner keeps: the living fly in it, or null while it grows back.
         private FlyPrey[] slots = new FlyPrey[0];
-        // Slots whose fly was sent to the apex territory and has not grown back at its own home yet.
-        private bool[] borrowed = new bool[0];
         private FoodRegrowth regrowth;
         // The ground (X/Z) flies may be moved to: this area and every hotspot of the marsh.
         private Rect marshLimits;
         // Shared by the marsh's fly areas; null outside a generated marsh.
         private TerritoryStock stock;
-        // This area's part of the stock's committed flies.
-        private int committed;
+        private TerritoryShare share;
         private int nextHotspot;
         private int fliesKept;
         // True in a generated marsh for common flies, with or without a hotspot in this area.
@@ -109,7 +106,7 @@ namespace DragonflyHunter.Adult
         public void UseHotspots(IReadOnlyList<Vector2> spots, TerritoryStock territoryStock)
         {
             stock = territoryStock;
-            committed = 0;
+            share = new TerritoryShare(stock);
             hotspots.Clear();
             marshLimits = new Rect(areaCentre.x - areaHalfSize.x, areaCentre.z - areaHalfSize.z, areaHalfSize.x * 2f, areaHalfSize.z * 2f);
             if (spots != null)
@@ -146,7 +143,7 @@ namespace DragonflyHunter.Adult
             MatchSupplyToPlayers();
             lastRegrowTick = Time.time;
             slots = new FlyPrey[Mathf.Max(0, fliesKept)];
-            borrowed = new bool[slots.Length];
+            if (share != null) share.Reset(slots.Length);
             for (int i = 0; i < slots.Length; i++)
             {
                 Vector3 position = RandomPoint();
@@ -186,17 +183,23 @@ namespace DragonflyHunter.Adult
             regrowClock += (Time.time - lastRegrowTick) * regrowRate;
             lastRegrowTick = Time.time;
             regrowth.Tick(regrowClock, null);
+            if (scalesWithPlayers)
+            {
+                for (int i = 0; i < slots.Length; i++) Track(i);
+            }
             // When a dragonfly leaves, the extra flies are not taken away: they just stop coming back once eaten.
             for (int i = 0; i < slots.Length && flies.Count < fliesKept; i++)
             {
                 if (slots[i] != null || !regrowth.IsAlive(i)) continue;
                 Vector3 position = ClampToReach(regrowth.PositionOf(i));
+                if (scalesWithPlayers && !share.MayReturn(i, position, regrowth.AnchorOf(i))) continue;
                 if (!HiddenFromPlayers(position)) continue;
                 slots[i] = Spawn(position);
-                borrowed[i] = false;
+                if (!scalesWithPlayers) continue;
+                share.Return(i);
+                Track(i);
             }
             if (!scalesWithPlayers) return;
-            CountCommitted();
             StockTerritory();
             RefillAhead();
         }
@@ -207,7 +210,7 @@ namespace DragonflyHunter.Adult
         /// </summary>
         private void StockTerritory()
         {
-            if (!stock.IsHeld || !stock.WantsFly(this, Time.time, CountTerritoryFlies())) return;
+            if (!stock.IsHeld || !stock.WantsFly(share, Time.time, CountTerritoryFlies())) return;
             int slot = SpareFlyNearTerritory();
             if (slot < 0) return;
             for (int attempt = 0; attempt < ArrivalTries; attempt++)
@@ -216,27 +219,17 @@ namespace DragonflyHunter.Adult
                 var position = new Vector3(point.x, areaCentre.y + Random.Range(-1f, 1f) * areaHalfSize.y, point.y);
                 if (!HiddenFromPlayers(position)) continue;
                 MoveFly(slot, position, new Vector3(stock.Middle.x, position.y, stock.Middle.y));
-                borrowed[slot] = true;
-                stock.FlySent(this, Time.time);
-                CountCommitted();
+                share.Lend(slot, Time.time);
                 return;
             }
         }
 
-        /// <summary>Tells the stock how many of this area's slots the apex territory ties up now.</summary>
-        private void CountCommitted()
+        /// <summary>Tells the stock whether the apex territory ties this slot up now.</summary>
+        private void Track(int slot)
         {
-            int count = 0;
-            for (int i = 0; i < slots.Length; i++)
-            {
-                if (IsCommitted(i)) count++;
-            }
-            stock.CommittedFlies += count - committed;
-            committed = count;
+            bool inMarsh = slots[slot] != null;
+            share.Track(slot, inMarsh, regrowth.IsAlive(slot), flies.Count >= fliesKept, regrowth.AnchorOf(slot), inMarsh && IsTerritoryFly(slots[slot]));
         }
-
-        private bool IsCommitted(int slot) =>
-            borrowed[slot] || stock.Contains(regrowth.AnchorOf(slot)) || (slots[slot] != null && IsTerritoryFly(slots[slot]));
 
         private int CountTerritoryFlies()
         {
@@ -270,7 +263,7 @@ namespace DragonflyHunter.Adult
 
             int had = slots.Length;
             System.Array.Resize(ref slots, fliesKept);
-            System.Array.Resize(ref borrowed, fliesKept);
+            share.Grow(fliesKept);
             for (int i = had; i < slots.Length; i++) regrowth.Add(FoodKind.Fly, RandomPoint());
         }
 
@@ -304,7 +297,8 @@ namespace DragonflyHunter.Adult
                 var position = new Vector3(point.x, areaCentre.y + Random.Range(-1f, 1f) * areaHalfSize.y, point.y);
                 if (!HiddenFromPlayers(position)) continue;
                 MoveFly(slot, position, position);
-                borrowed[slot] = false;
+                share.Return(slot);
+                Track(slot);
                 return;
             }
         }
@@ -497,11 +491,11 @@ namespace DragonflyHunter.Adult
             {
                 if (slots[i] != fly) continue;
                 Vector3 caughtAt = fly.transform.position;
-                bool goesHome = scalesWithPlayers && stock.GoesHome(caughtAt, borrowed[i], IsCommitted(i));
+                bool goesHome = scalesWithPlayers && share.GoesHome(i, caughtAt);
                 slots[i] = null;
                 if (goesHome) regrowth.Eat(i, regrowClock);
                 else regrowth.Eat(i, regrowClock, caughtAt);
-                if (scalesWithPlayers) CountCommitted();
+                if (scalesWithPlayers) Track(i);
                 return;
             }
         }

@@ -38,7 +38,7 @@ namespace DragonflyHunter.Core
         /// <summary>A bug wears the crown, as this machine sees it.</summary>
         public bool IsHeld { get; set; }
 
-        /// <summary>Fly slots tied up here, summed over the areas. Each area adds its own changes.</summary>
+        /// <summary>Fly slots tied up here, summed over the areas. Each <see cref="TerritoryShare"/> adds its own changes.</summary>
         public int CommittedFlies { get; set; }
 
         public bool Contains(Vector3 position) => ApexTerritory.Contains(playable, position);
@@ -56,13 +56,6 @@ namespace DragonflyHunter.Core
             lastSender = sender;
             nextFly = now + FlySeconds;
         }
-
-        /// <summary>
-        /// Whether an eaten fly grows back at its old home and not where it was caught: a borrowed one always, and one that was
-        /// only passing through (its slot is not <paramref name="committed"/>) when the budget is full.
-        /// </summary>
-        public bool GoesHome(Vector3 caughtAt, bool borrowed, bool committed) =>
-            borrowed || (!committed && CommittedFlies >= FlyBudget && Contains(caughtAt));
 
         /// <param name="mothTarget">How many NPC moths the whole marsh should have now.</param>
         public bool WantsMoth(float now, int livingHere, int mothTarget) =>
