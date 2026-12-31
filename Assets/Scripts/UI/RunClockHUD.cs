@@ -146,6 +146,7 @@ namespace DragonflyHunter.UI
             stylesScale = UiTheme.Scale;
             titleStyle = Centered(UiTheme.Subheading);
             lineStyle = Centered(UiTheme.Small);
+            lineStyle.fontSize = UiTheme.TextSize(14f);
             bannerTitleStyle = Centered(UiTheme.Heading);
             bannerLineStyle = Centered(UiTheme.Body);
         }

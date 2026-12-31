@@ -199,14 +199,15 @@ namespace DragonflyHunter.UI
             float x = Screen.width * 0.5f + UiTheme.S(ToastFromMiddle);
             float y = UiTheme.S(12f);
             float padding = UiTheme.S(12f);
-            toastStyle.fontSize = Mathf.RoundToInt(UiTheme.S(16f));
+            float edge = UiTheme.S(3f);
+            toastStyle.fontSize = UiTheme.TextSize(16f);
 
             int previousDepth = GUI.depth;
             Color previous = GUI.color;
             GUI.depth = -80;
 
             GUI.color = new Color(0.05f, 0.07f, 0.04f, 0.82f * alpha);
-            GUI.DrawTexture(new Rect(x - 3f, y - 3f, width + 6f, height + 6f), Texture2D.whiteTexture);
+            GUI.DrawTexture(new Rect(x - edge, y - edge, width + edge * 2f, height + edge * 2f), Texture2D.whiteTexture);
             GUI.color = new Color(0.45f, 0.62f, 0.32f, 0.92f * alpha);
             GUI.DrawTexture(new Rect(x, y, width, height), Texture2D.whiteTexture);
             GUI.color = new Color(0.95f, 0.98f, 0.9f, alpha);
@@ -224,13 +225,14 @@ namespace DragonflyHunter.UI
             string saved = husk
                 ? $"The husk bursts. Predators reel!  ({run.ShieldsLeft} left)"
                 : $"Your exoskeleton saved you!  ({run.ShieldsLeft} left)";
-            GUI.Label(new Rect(0, Screen.height * 0.25f, Screen.width, 50), saved, title);
+            GUI.Label(new Rect(0, Screen.height * 0.27f, Screen.width, UiTheme.S(50f)), saved, title);
             GUI.color = old;
         }
 
         private void MakeStyles()
         {
-            title ??= new GUIStyle(GUI.skin.label) { fontSize = 34, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, wordWrap = true };
+            title ??= new GUIStyle(GUI.skin.label) { fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, wordWrap = true };
+            title.fontSize = UiTheme.TextSize(34f);
             toastStyle ??= new GUIStyle(GUI.skin.label)
             {
                 fontStyle = FontStyle.Bold,

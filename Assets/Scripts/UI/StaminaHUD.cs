@@ -78,7 +78,7 @@ namespace DragonflyHunter.UI
             string text = missed ? "Missed" : StaminaReadout.Line(mood);
             if (text.Length == 0) return;
             line ??= new GUIStyle(UiTheme.Small) { alignment = TextAnchor.UpperCenter };
-            line.fontSize = Mathf.RoundToInt(UiTheme.S(15f));
+            line.fontSize = UiTheme.TextSize(15f);
             UiTheme.Label(new Rect(0f, middle + UiTheme.S(LineTop), Screen.width, UiTheme.S(LineHeight)), text, line,
                           missed ? UiTheme.Text : ColorOf(mood));
         }

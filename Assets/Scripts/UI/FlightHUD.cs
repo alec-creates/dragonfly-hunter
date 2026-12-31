@@ -22,9 +22,7 @@ namespace DragonflyHunter.UI
         private BirdPredator[] birds = new BirdPredator[0];
         private Camera cam;
 
-        private GUIStyle label;
-        private GUIStyle centre;
-        private GUIStyle warning;
+        private InterceptMarkerHalo halo;
         private float birdRefreshTimer;
 
         private void Start()
@@ -40,6 +38,8 @@ namespace DragonflyHunter.UI
             dragonfly = target;
             catcher = target != null ? target.GetComponent<DragonflyCatcher>() : null;
             assist = target != null ? target.GetComponent<InterceptAssist>() : null;
+            if (halo == null) halo = gameObject.AddComponent<InterceptMarkerHalo>();
+            halo.Bind(assist);
             hunger = target != null ? target.GetComponent<DragonflyHunger>() : null;
             focus = target != null ? CompoundEyeFocus.Ensure(target.gameObject) : null;
             combat = target != null ? target.GetComponent<PlayerCombat>() : null;
@@ -57,75 +57,81 @@ namespace DragonflyHunter.UI
         private void OnGUI()
         {
             UiTheme.Begin();
-            label ??= new GUIStyle(GUI.skin.label) { fontSize = 20 };
-            centre ??= new GUIStyle(GUI.skin.label) { fontSize = 24, alignment = TextAnchor.MiddleCenter };
-            warning ??= new GUIStyle(GUI.skin.label) { fontSize = 30, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
+            GUIStyle label = UiTheme.HudLabel;
+            GUIStyle centre = UiTheme.HudCentre;
 
             Color old = GUI.color;
 
             // Crosshair: gold when a target is locked.
             GUI.color = assist != null && assist.CurrentTarget != null ? new Color(1f, 0.85f, 0.2f) : Color.white;
-            GUI.Label(new Rect(Screen.width / 2f - 20, Screen.height / 2f - 20, 40, 40), "+", centre);
+            float aim = UiTheme.S(40f);
+            GUI.Label(new Rect((Screen.width - aim) * 0.5f, (Screen.height - aim) * 0.5f, aim, aim), "+", centre);
             GUI.color = old;
 
             // Top-left stats.
-            float y = 16;
+            float left = UiTheme.S(20f);
+            float line = UiTheme.S(30f);
+            float step = UiTheme.S(28f);
+            float y = UiTheme.S(16f);
             if (GameSession.Exists)
             {
-                GUI.Label(new Rect(20, y, 400, 30), $"Generation {GameSession.Instance.Generation}", label);
-                y += 28;
+                GUI.Label(new Rect(left, y, UiTheme.S(400f), line), $"Generation {GameSession.Instance.Generation}", label);
+                y += step;
             }
             if (catcher != null)
             {
                 bool laying = goal != null && goal.IsPlayerGrown;
                 string quota = laying && !goal.WellFed ? $" / {goal.FliesNeeded}" : "";
-                GUI.Label(new Rect(20, y, 400, 30), $"Flies caught: {catcher.CatchCount}{quota}", label);
-                y += 28;
+                GUI.Label(new Rect(left, y, UiTheme.S(400f), line), $"Flies caught: {catcher.CatchCount}{quota}", label);
+                y += step;
                 if (laying && goal.WellFed)
                 {
-                    GUI.Label(new Rect(20, y, 920, 30), "Well fed: lay your eggs at the better pond", label);
-                    y += 28;
+                    GUI.Label(new Rect(left, y, UiTheme.S(480f), line), "Well fed: lay your eggs at the better pond", label);
+                    y += step;
                 }
             }
             DrawThermalGlide(ref y);
             if (hunger != null)
             {
                 Color food = hunger.Normalized < 0.25f ? new Color(1f, 0.3f, 0.2f) : new Color(0.95f, 0.65f, 0.2f);
-                DrawBar(new Rect(20, y, 220, 16), hunger.Normalized, food);
-                GUI.Label(new Rect(248, y - 5, 120, 26), "Food");
-                y += 24;
+                DrawBar(new Rect(left, y, UiTheme.S(220f), UiTheme.S(16f)), hunger.Normalized, food);
+                GUI.Label(new Rect(UiTheme.S(248f), y - UiTheme.S(5f), UiTheme.S(120f), UiTheme.S(26f)), "Food", UiTheme.HudCaption);
+                y += UiTheme.S(24f);
             }
             DrawGrowth(ref y);
             // While a mantis holds this bug, the grabbed card is drawn here instead.
             bool held = combat != null && combat.IsHeld;
             if (focus != null && focus.JustRefused && !held)
-                GUI.Label(new Rect(0, Screen.height * 0.5f + UiTheme.S(68f), Screen.width, 34), "Too tired to intercept", centre);
+                GUI.Label(new Rect(0, Screen.height * 0.5f + UiTheme.S(68f), Screen.width, UiTheme.S(34f)), "Too tired to intercept", centre);
 
             DrawGoal();
             DrawBirdWarning();
 
-            DrawQuickTestBadge(label);
+            DrawQuickTestBadge();
 
             if (!GameSession.GameplayPaused && Cursor.lockState != CursorLockMode.Locked)
-                GUI.Label(new Rect(0, Screen.height - 50, Screen.width, 40), "Click to capture the mouse", centre);
+                GUI.Label(new Rect(0, Screen.height - UiTheme.S(50f), Screen.width, UiTheme.S(40f)), "Click to capture the mouse", centre);
         }
 
         private void DrawGoal()
         {
             if (goal == null || !goal.IsPlayerGrown || dragonfly == null || cam == null) return;
+            GUIStyle centre = UiTheme.HudCentre;
+            float promptY = Screen.height * 0.68f;
+            float promptHeight = UiTheme.S(34f);
 
             if (goal.PlayerInside && !goal.EggsLaid && !goal.WellFed)
             {
                 int left = goal.FliesNeeded - goal.FliesEaten;
-                GUI.Label(new Rect(0, Screen.height * 0.68f, Screen.width, 34),
+                GUI.Label(new Rect(0, promptY, Screen.width, promptHeight),
                     $"Too hungry to lay eggs. Catch {left} more fl{(left == 1 ? "y" : "ies")}.", centre);
                 return;
             }
 
             if (goal.PlayerInside && !goal.EggsLaid)
             {
-                GUI.Label(new Rect(0, Screen.height * 0.68f, Screen.width, 34), "Hold E (or Y) to lay your eggs", centre);
-                DrawBar(new Rect(Screen.width / 2f - 150, Screen.height * 0.68f + 38, 300, 14), goal.Progress, new Color(0.4f, 0.9f, 0.9f));
+                GUI.Label(new Rect(0, promptY, Screen.width, promptHeight), "Hold E (or Y) to lay your eggs", centre);
+                DrawBar(new Rect(Screen.width * 0.5f - UiTheme.S(150f), promptY + UiTheme.S(38f), UiTheme.S(300f), UiTheme.S(14f)), goal.Progress, new Color(0.4f, 0.9f, 0.9f));
                 return;
             }
 
@@ -137,13 +143,15 @@ namespace DragonflyHunter.UI
             if (sp.z > 0f)
             {
                 // IMGUI's y runs top to bottom; screen space runs bottom to top.
-                float x = Mathf.Clamp(sp.x, 120, Screen.width - 120);
-                float gy = Mathf.Clamp(Screen.height - sp.y, 60, Screen.height - 60);
-                GUI.Label(new Rect(x - 120, gy - 15, 240, 30), "[ " + text + " ]", centre);
+                // Half the longest text each way, and clear of the clock and dive warning above and the vitality block below.
+                float half = UiTheme.S(goal.WellFed ? 140f : 250f);
+                float x = Mathf.Clamp(sp.x, half, Screen.width - half);
+                float gy = Mathf.Clamp(Screen.height - sp.y, UiTheme.S(130f), Screen.height - UiTheme.S(230f));
+                UiTheme.OutlinedLabel(new Rect(x - half, gy - UiTheme.S(15f), half * 2f, UiTheme.S(30f)), "[ " + text + " ]", centre, UiTheme.Text);
             }
             else
             {
-                GUI.Label(new Rect(0, Screen.height - 90, Screen.width, 30), text + " (behind you)", centre);
+                UiTheme.OutlinedLabel(new Rect(0, Screen.height - UiTheme.S(90f), Screen.width, UiTheme.S(30f)), text + " (behind you)", centre, UiTheme.Text);
             }
         }
 
@@ -156,7 +164,7 @@ namespace DragonflyHunter.UI
                 if (!flash) return;
                 Color old = GUI.color;
                 GUI.color = new Color(1f, 0.25f, 0.2f);
-                GUI.Label(new Rect(0, 70, Screen.width, 40), "BIRD DIVING - DASH!", warning);
+                GUI.Label(new Rect(0, UiTheme.S(70f), Screen.width, UiTheme.S(40f)), "BIRD DIVING - DASH!", UiTheme.HudWarning);
                 GUI.color = old;
                 return;
             }
@@ -165,25 +173,26 @@ namespace DragonflyHunter.UI
         private void DrawThermalGlide(ref float y)
         {
             if (dragonfly == null || !dragonfly.IsGliding || !Traits.HasHook(MutationHook.ThermalGlide)) return;
-            GUI.Label(new Rect(20, y, 400, 26), "Thermal glide", label);
-            y += 24;
+            GUI.Label(new Rect(UiTheme.S(20f), y, UiTheme.S(400f), UiTheme.S(26f)), "Thermal glide", UiTheme.HudLabel);
+            y += UiTheme.S(24f);
         }
 
         private void DrawGrowth(ref float y)
         {
             LifeProgress life = LifeGrowth.LocalAdultLife;
             if (life == null) return;
-            DrawBar(new Rect(20, y, 220, 6), life.Growth.Progress, UiTheme.Accent);
-            GUI.Label(new Rect(248, y - 10, 160, 26), GrowthLifecycle.NameOf(life.Growth.Stage));
-            y += 20;
+            DrawBar(new Rect(UiTheme.S(20f), y, UiTheme.S(220f), UiTheme.S(6f)), life.Growth.Progress, UiTheme.Accent);
+            GUI.Label(new Rect(UiTheme.S(248f), y - UiTheme.S(10f), UiTheme.S(160f), UiTheme.S(26f)), GrowthLifecycle.NameOf(life.Growth.Stage), UiTheme.HudCaption);
+            y += UiTheme.S(20f);
         }
 
-        internal static void DrawQuickTestBadge(GUIStyle style)
+        internal static void DrawQuickTestBadge()
         {
             if (!QuickTest.Enabled) return;
             Color old = GUI.color;
             GUI.color = new Color(1f, 0.6f, 0.2f);
-            GUI.Label(new Rect(Screen.width - 220, 16, 200, 30), "QUICK TEST MODE", style);
+            // Left of the marsh panel, which has the corner, and under the rare catch toast.
+            GUI.Label(new Rect(Screen.width - UiTheme.S(540f), UiTheme.S(62f), UiTheme.S(200f), UiTheme.S(30f)), "QUICK TEST MODE", UiTheme.HudLabel);
             GUI.color = old;
         }
 

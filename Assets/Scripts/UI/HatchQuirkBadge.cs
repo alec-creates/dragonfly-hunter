@@ -95,7 +95,7 @@ namespace DragonflyHunter.UI
             if (titleStyle != null && Mathf.Approximately(stylesScale, UiTheme.Scale)) return;
             stylesScale = UiTheme.Scale;
             titleStyle = new GUIStyle(UiTheme.Subheading) { alignment = TextAnchor.MiddleCenter, wordWrap = false };
-            effectStyle = new GUIStyle(UiTheme.Small) { alignment = TextAnchor.MiddleCenter, wordWrap = false };
+            effectStyle = new GUIStyle(UiTheme.Small) { alignment = TextAnchor.MiddleCenter, wordWrap = false, fontSize = UiTheme.TextSize(14f) };
         }
     }
 }

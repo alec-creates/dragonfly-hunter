@@ -60,6 +60,7 @@ namespace DragonflyHunter.UI
             new Group("MANTIS",
                 new Binding("Pounce", new[] { "Space" }, "A / Cross"),
                 new Binding("Grab", new[] { "Right click", "Q" }, "LT"),
+                new Binding("Let go of prey", new[] { "Space", "Q" }, "A / Cross · LT"),
                 new Binding("Stalk (hold)", new[] { "Ctrl", "C" }, "LB"),
                 new Binding("Sprint (hold)", new[] { "Shift" }, "L3"),
                 new Binding("Bite (from hiding)", new[] { "Click", "F" }, "X / Square"),

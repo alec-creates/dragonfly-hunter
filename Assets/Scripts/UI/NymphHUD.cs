@@ -13,9 +13,6 @@ namespace DragonflyHunter.UI
     public class NymphHUD : MonoBehaviour
     {
         private NymphController nymph;
-        private GUIStyle label;
-        private GUIStyle big;
-        private GUIStyle sub;
 
         private void Start()
         {
@@ -38,35 +35,35 @@ namespace DragonflyHunter.UI
             RunState run = RunState.Instance;
             if (run == null) return;
 
-            label ??= new GUIStyle(GUI.skin.label) { fontSize = 20 };
-            big ??= new GUIStyle(GUI.skin.label) { fontSize = 36, alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
-            sub ??= new GUIStyle(GUI.skin.label) { fontSize = 22, alignment = TextAnchor.MiddleCenter };
-
             int generation = GameSession.Exists ? GameSession.Instance.Generation : 1;
-            GUI.Label(new Rect(20, 16, 400, 30), $"Generation {generation}", label);
-            DrawBar(new Rect(20, 50, 260, 18), run.GrowthNormalized, new Color(0.35f, 0.8f, 0.35f), run.MoltLabel);
+            GUI.Label(Scaled(20, 16, 400, 30), $"Generation {generation}", UiTheme.HudLabel);
+            DrawBar(Scaled(20, 50, 260, 18), run.GrowthNormalized, new Color(0.35f, 0.8f, 0.35f), run.MoltLabel);
 
             if (nymph != null)
             {
-                DrawBar(new Rect(20, 76, 260, 10), nymph.DashReadiness, new Color(0.3f, 0.6f, 1f), null);
-                if (nymph.IsHidden) GUI.Label(new Rect(20, 92, 300, 30), "Hidden in the reeds", label);
+                DrawBar(Scaled(20, 76, 260, 10), nymph.DashReadiness, new Color(0.3f, 0.6f, 1f), null);
+                if (nymph.IsHidden) GUI.Label(Scaled(20, 92, 300, 30), "Hidden in the reeds", UiTheme.HudLabel);
             }
 
-            FlightHUD.DrawQuickTestBadge(label);
+            FlightHUD.DrawQuickTestBadge();
 
             if (run.FeedbackFresh(ThreatBeat.ReedAmbush, 1.1f))
-                GUI.Label(new Rect(0, Screen.height * 0.2f, Screen.width, 40), "Reed ambush!", big);
+                GUI.Label(new Rect(0, Screen.height * 0.3f, Screen.width, UiTheme.S(40f)), "Reed ambush!", UiTheme.HudBig);
 
             if (run.ReadyToMolt && !run.IsDead && !GameSession.GameplayPaused)
             {
-                Rect top = new Rect(0, Screen.height * 0.12f, Screen.width, 50);
-                Rect line = new Rect(0, Screen.height * 0.12f + 48, Screen.width, 32);
-                GUI.Label(top, "Ready to molt!", big);
+                Rect top = new Rect(0, Screen.height * 0.12f, Screen.width, UiTheme.S(50f));
+                Rect line = new Rect(0, Screen.height * 0.12f + UiTheme.S(48f), Screen.width, UiTheme.S(32f));
+                GUI.Label(top, "Ready to molt!", UiTheme.HudBig);
                 GUI.Label(line, nymph != null && nymph.IsHidden
                     ? "Press E (or Y) to climb the reeds and molt"
-                    : "Swim into a reed bed to climb out and molt", sub);
+                    : "Swim into a reed bed to climb out and molt", UiTheme.HudSub);
             }
         }
+
+        /// <summary>A rectangle in reference pixels from the top left corner.</summary>
+        private static Rect Scaled(float x, float y, float width, float height) =>
+            new Rect(UiTheme.S(x), UiTheme.S(y), UiTheme.S(width), UiTheme.S(height));
 
         private static void DrawBar(Rect rect, float fill, Color color, string caption)
         {
@@ -76,7 +73,7 @@ namespace DragonflyHunter.UI
             GUI.color = color;
             GUI.DrawTexture(new Rect(rect.x, rect.y, rect.width * Mathf.Clamp01(fill), rect.height), Texture2D.whiteTexture);
             GUI.color = old;
-            if (!string.IsNullOrEmpty(caption)) GUI.Label(new Rect(rect.xMax + 8, rect.y - 4, 120, 26), caption);
+            if (!string.IsNullOrEmpty(caption)) GUI.Label(new Rect(rect.xMax + UiTheme.S(8f), rect.y - UiTheme.S(4f), UiTheme.S(120f), UiTheme.S(26f)), caption, UiTheme.HudCaption);
         }
     }
 }

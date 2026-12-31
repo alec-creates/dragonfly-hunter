@@ -16,9 +16,6 @@ namespace DragonflyHunter.UI
         [Tooltip("Other players further than this, in metres, get no vitality bar.")]
         [SerializeField] private float barRange = 40f;
 
-        private GUIStyle label;
-        private GUIStyle centre;
-        private GUIStyle message;
         private Camera view;
 
         private void OnGUI()
@@ -28,32 +25,30 @@ namespace DragonflyHunter.UI
             RunState run = RunState.Instance;
             if (run == null || run.IsDead) return;
 
-            label ??= new GUIStyle(GUI.skin.label) { fontSize = 18 };
-            centre ??= new GUIStyle(GUI.skin.label) { fontSize = 18, alignment = TextAnchor.MiddleCenter };
-            message ??= new GUIStyle(GUI.skin.label) { fontSize = 24, alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
-
             DrawOtherPlayers();
             if (!combat.HasBody) return;
 
-            float width = 320f;
+            GUIStyle centre = UiTheme.HudKeys;
+            float width = UiTheme.S(320f);
+            float line = UiTheme.S(24f);
             float x = (Screen.width - width) / 2f;
-            float y = Screen.height - 160f;
+            float y = Screen.height - UiTheme.S(160f);
             float fill = combat.MaxVitality > 0f ? Mathf.Clamp01(combat.Vitality / combat.MaxVitality) : 0f;
-            Bar(new Rect(x, y, width, 18f), fill, Color.Lerp(new Color(0.85f, 0.2f, 0.15f), new Color(0.3f, 0.85f, 0.35f), fill));
-            GUI.Label(new Rect(x, y - 26f, width, 24f),
+            Bar(new Rect(x, y, width, UiTheme.S(18f)), fill, Color.Lerp(new Color(0.85f, 0.2f, 0.15f), new Color(0.3f, 0.85f, 0.35f), fill));
+            GUI.Label(new Rect(x, y - UiTheme.S(26f), width, line),
                 $"Vitality {Mathf.CeilToInt(combat.Vitality)} / {Mathf.RoundToInt(combat.MaxVitality)}", centre);
 
             // The whole width: the mantis's line is too long for the bar's, and would wrap.
-            GUI.Label(new Rect(0f, y + 22f, Screen.width, 24f), Keys(combat.CanBite), centre);
+            GUI.Label(new Rect(0f, y + UiTheme.S(22f), Screen.width, line), Keys(combat.CanBite), centre);
             if (combat.ProtectionRemaining > 0f)
-                GUI.Label(new Rect(x - 80f, y - 52f, width + 160f, 24f),
+                GUI.Label(new Rect(x - UiTheme.S(80f), y - UiTheme.S(52f), width + UiTheme.S(160f), line),
                     $"Hatch protection {combat.ProtectionRemaining:0.0}s: no bites either way", centre);
 
             if (combat.MessageFresh)
             {
                 Color old = GUI.color;
                 GUI.color = combat.MessageIsGood ? new Color(0.7f, 1f, 0.7f) : new Color(1f, 0.75f, 0.6f);
-                GUI.Label(new Rect(0f, Screen.height * 0.62f, Screen.width, 36f), combat.Message, message);
+                GUI.Label(new Rect(0f, Screen.height * 0.62f, Screen.width, UiTheme.S(36f)), combat.Message, UiTheme.HudMessage);
                 GUI.color = old;
             }
         }
@@ -80,7 +75,7 @@ namespace DragonflyHunter.UI
                 Vector3 screen = view.WorldToScreenPoint(head);
                 if (screen.z <= 0f || screen.z > barRange) continue;
                 float fill = Mathf.Clamp01(player.Vitality / player.MaxVitality);
-                var rect = new Rect(screen.x - 30f, Screen.height - screen.y - 6f, 60f, 7f);
+                var rect = new Rect(screen.x - UiTheme.S(30f), Screen.height - screen.y - UiTheme.S(6f), UiTheme.S(60f), UiTheme.S(7f));
                 Bar(rect, fill, player.ProtectionRemaining > 0f ? new Color(0.5f, 0.75f, 1f) : new Color(0.95f, 0.35f, 0.25f));
             }
         }

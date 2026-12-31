@@ -23,6 +23,9 @@ namespace DragonflyHunter.UI
         private const float EdgeWidth = 0.16f;
         private const int GradientSize = 64;
         private const int ArrowSize = 32;
+        private const int OutlineSize = 64;
+        /// <summary>Room around the arrow for its outline, as a share of the arrow's size. The sharp tip needs the most.</summary>
+        private const float OutlineMargin = 0.3f;
         private const int Kinds = 3;
         // Outside the dash pips and the stamina bar, inside the edge glow.
         private const float RingRadius = 190f;
@@ -52,6 +55,7 @@ namespace DragonflyHunter.UI
         private float phase;
         private Texture2D gradient;
         private Texture2D arrow;
+        private Texture2D outline;
         private GUIStyle label;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -66,6 +70,7 @@ namespace DragonflyHunter.UI
         {
             if (gradient != null) Destroy(gradient);
             if (arrow != null) Destroy(arrow);
+            if (outline != null) Destroy(outline);
         }
 
         private void Update()
@@ -208,6 +213,7 @@ namespace DragonflyHunter.UI
         private void DrawArrow(int kind, float alpha)
         {
             if (arrow == null) arrow = MakeArrow();
+            if (outline == null) outline = MakeOutline();
             UiTheme.Begin();
             var centre = new Vector2(Screen.width * 0.5f, Screen.height * 0.5f);
             float radius = UiTheme.S(RingRadius);
@@ -216,9 +222,12 @@ namespace DragonflyHunter.UI
             Color tint = Tints[kind];
             tint.a = alpha;
 
-            GUI.color = tint;
             Matrix4x4 matrix = GUI.matrix;
             GUIUtility.RotateAroundPivot(bearings[kind], centre);
+            float around = size * (1f + 2f * OutlineMargin);
+            GUI.color = new Color(UiTheme.Ink.r, UiTheme.Ink.g, UiTheme.Ink.b, alpha);
+            GUI.DrawTexture(new Rect(centre.x - around * 0.5f, centre.y - radius - around * 0.5f, around, around), outline);
+            GUI.color = tint;
             GUI.DrawTexture(new Rect(centre.x - size * 0.5f, centre.y - radius - size * 0.5f, size, size), arrow);
             GUI.matrix = matrix;
 
@@ -229,9 +238,9 @@ namespace DragonflyHunter.UI
             float width = UiTheme.S(90f);
             float height = UiTheme.S(20f);
             label ??= new GUIStyle(UiTheme.Small) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
-            label.fontSize = Mathf.RoundToInt(UiTheme.S(14f));
+            label.fontSize = UiTheme.TextSize(14f);
             GUI.color = Color.white;
-            UiTheme.Label(new Rect(at.x - width * 0.5f, at.y - height * 0.5f, width, height), Names[kind], label, tint);
+            UiTheme.OutlinedLabel(new Rect(at.x - width * 0.5f, at.y - height * 0.5f, width, height), Names[kind], label, tint);
         }
 
         /// <summary>A white triangle pointing up, with a soft edge.</summary>
@@ -251,6 +260,37 @@ namespace DragonflyHunter.UI
                 {
                     float inside = halfWidth - Mathf.Abs(x + 0.5f - ArrowSize * 0.5f);
                     pixels[y * ArrowSize + x] = new Color32(255, 255, 255, (byte)(Mathf.Clamp01(inside) * 255f));
+                }
+            }
+            texture.SetPixels32(pixels);
+            texture.Apply(false, true);
+            return texture;
+        }
+
+        /// <summary>
+        /// A band just outside the triangle of <see cref="MakeArrow"/>, hollow so the see-through arrow keeps its colour.
+        /// </summary>
+        private static Texture2D MakeOutline()
+        {
+            const float band = 0.1f;
+            var texture = new Texture2D(OutlineSize, OutlineSize, TextureFormat.RGBA32, false)
+            {
+                name = "PerchAlarmArrowOutline",
+                wrapMode = TextureWrapMode.Clamp,
+                hideFlags = HideFlags.HideAndDontSave,
+            };
+            var pixels = new Color32[OutlineSize * OutlineSize];
+            float step = (1f + 2f * OutlineMargin) / OutlineSize;
+            for (int y = 0; y < OutlineSize; y++)
+            {
+                float v = (y + 0.5f) * step - OutlineMargin;
+                for (int x = 0; x < OutlineSize; x++)
+                {
+                    float u = Mathf.Abs((x + 0.5f) * step - OutlineMargin - 0.5f);
+                    // Distance outside the triangle: its base is at v = 0, half a unit wide each way, its tip at v = 1.
+                    float outside = Mathf.Max(-v, (2f * u + v - 1f) / Mathf.Sqrt(5f));
+                    float alpha = Mathf.Clamp01(outside / step + 1f) * Mathf.Clamp01((band - outside) / step);
+                    pixels[y * OutlineSize + x] = new Color32(255, 255, 255, (byte)(alpha * 255f));
                 }
             }
             texture.SetPixels32(pixels);

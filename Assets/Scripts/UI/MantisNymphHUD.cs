@@ -17,10 +17,6 @@ namespace DragonflyHunter.UI
 
         [SerializeField] private MantisNymphController nymph;
 
-        private GUIStyle label;
-        private GUIStyle big;
-        private GUIStyle sub;
-
         public void Configure(MantisNymphController body) => nymph = body;
 
         private bool Grown
@@ -45,33 +41,33 @@ namespace DragonflyHunter.UI
             if (run == null || nymph == null) return;
             UiTheme.Begin();
 
-            label ??= new GUIStyle(GUI.skin.label) { fontSize = 20 };
-            big ??= new GUIStyle(GUI.skin.label) { fontSize = 36, alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
-            sub ??= new GUIStyle(GUI.skin.label) { fontSize = 22, alignment = TextAnchor.MiddleCenter };
-
             JuvenileDefinition juvenile = JuvenileCatalog.Get(SpeciesId.PrayingMantis);
             int generation = GameSession.Exists ? GameSession.Instance.Generation : 1;
-            GUI.Label(new Rect(20, 16, 420, 30), $"{juvenile.Name}  ·  Generation {generation}", label);
+            GUI.Label(Scaled(20, 16, 420, 30), $"{juvenile.Name}  ·  Generation {generation}", UiTheme.HudLabel);
 
             MantisNymphHunt hunt = nymph.Hunt;
-            DrawBar(new Rect(20, 50, 260, 18), run.GrowthNormalized, GrowthColor, run.MoltLabel);
-            DrawBar(new Rect(20, 76, 260, 12), hunt.Camouflage, CamouflageColor, hunt.IsHidden ? "Hidden" : "Camouflage");
-            DrawBar(new Rect(20, 96, 125, 8), hunt.GrabReadiness, ReadyColor, null);
-            DrawBar(new Rect(155, 96, 125, 8), nymph.ScuttleReadiness, ReadyColor, null);
+            DrawBar(Scaled(20, 50, 260, 18), run.GrowthNormalized, GrowthColor, run.MoltLabel);
+            DrawBar(Scaled(20, 76, 260, 12), hunt.Camouflage, CamouflageColor, hunt.IsHidden ? "Hidden" : "Camouflage");
+            DrawBar(Scaled(20, 96, 125, 8), hunt.GrabReadiness, ReadyColor, null);
+            DrawBar(Scaled(155, 96, 125, 8), nymph.ScuttleReadiness, ReadyColor, null);
             string where = hunt.InReeds ? "In the reeds. Hold still and let prey come close" : "Out in the open: prey sees you coming";
-            GUI.Label(new Rect(20, 110, 560, 30), where, label);
-            GUI.Label(new Rect(20, 136, 560, 30), "Space or click to grab  ·  Shift to scuttle", label);
+            GUI.Label(Scaled(20, 110, 560, 30), where, UiTheme.HudLabel);
+            GUI.Label(Scaled(20, 136, 560, 30), "Space or click to grab  ·  Shift to scuttle", UiTheme.HudLabel);
 
-            FlightHUD.DrawQuickTestBadge(label);
+            FlightHUD.DrawQuickTestBadge();
 
             if (run.FeedbackFresh(ThreatBeat.ReedAmbush, 1.1f))
-                GUI.Label(new Rect(0, Screen.height * 0.3f, Screen.width, 34), "Ambush!", sub);
+                GUI.Label(new Rect(0, Screen.height * 0.3f, Screen.width, UiTheme.S(34f)), "Ambush!", UiTheme.HudSub);
 
             if (!Grown || GameSession.GameplayPaused) return;
-            GUI.Label(new Rect(0, Screen.height * 0.12f, Screen.width, 50), "Ready to molt!", big);
-            GUI.Label(new Rect(0, Screen.height * 0.12f + 48, Screen.width, 32),
-                hunt.InReeds ? "Press E (or Y) to climb a reed stem and molt into an adult mantis" : "Go back into the reeds to molt", sub);
+            GUI.Label(new Rect(0, Screen.height * 0.12f, Screen.width, UiTheme.S(50f)), "Ready to molt!", UiTheme.HudBig);
+            GUI.Label(new Rect(0, Screen.height * 0.12f + UiTheme.S(48f), Screen.width, UiTheme.S(32f)),
+                hunt.InReeds ? "Press E (or Y) to climb a reed stem and molt into an adult mantis" : "Go back into the reeds to molt", UiTheme.HudSub);
         }
+
+        /// <summary>A rectangle in reference pixels from the top left corner.</summary>
+        private static Rect Scaled(float x, float y, float width, float height) =>
+            new Rect(UiTheme.S(x), UiTheme.S(y), UiTheme.S(width), UiTheme.S(height));
 
         private static void DrawBar(Rect rect, float fill, Color color, string caption)
         {
@@ -81,7 +77,7 @@ namespace DragonflyHunter.UI
             GUI.color = color;
             GUI.DrawTexture(new Rect(rect.x, rect.y, rect.width * Mathf.Clamp01(fill), rect.height), Texture2D.whiteTexture);
             GUI.color = old;
-            if (caption != null) GUI.Label(new Rect(rect.xMax + 10f, rect.y - 4f, 240f, 28f), caption);
+            if (caption != null) GUI.Label(new Rect(rect.xMax + UiTheme.S(10f), rect.y - UiTheme.S(4f), UiTheme.S(240f), UiTheme.S(28f)), caption, UiTheme.HudCaption);
         }
     }
 }

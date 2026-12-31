@@ -112,8 +112,9 @@ namespace DragonflyHunter.UI
             }
             float half = UiTheme.S(80f);
             float x = Mathf.Clamp(at.x, half, Screen.width - half);
-            float top = Mathf.Clamp(Screen.height - at.y, UiTheme.S(70f), Screen.height - UiTheme.S(70f));
-            UiTheme.Label(new Rect(x - half, top - UiTheme.S(20f), half * 2f, UiTheme.S(20f)), reedLine, noteStyle, UiTheme.Accent);
+            // Clear of the clock and the bird warning above, and of the vitality block below.
+            float top = Mathf.Clamp(Screen.height - at.y, UiTheme.S(134f), Screen.height - UiTheme.S(216f));
+            UiTheme.OutlinedLabel(new Rect(x - half, top - UiTheme.S(20f), half * 2f, UiTheme.S(20f)), reedLine, noteStyle, UiTheme.Accent);
         }
 
         private const float HidingInTime = 0.4f;
@@ -143,6 +144,8 @@ namespace DragonflyHunter.UI
             }
             if (line == null) return;
             warningStyle ??= new GUIStyle(UiTheme.Heading) { alignment = TextAnchor.MiddleCenter };
+            // The theme rebuilds its styles when the screen size changes; keep the copy's size in step.
+            warningStyle.fontSize = UiTheme.Heading.fontSize;
             UiTheme.Label(new Rect(0f, UiTheme.S(70f), Screen.width, UiTheme.S(40f)), line, warningStyle, UiTheme.Danger);
         }
 
@@ -190,7 +193,7 @@ namespace DragonflyHunter.UI
                     break;
             }
             keyStyle ??= new GUIStyle(UiTheme.Small) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
-            keyStyle.fontSize = Mathf.RoundToInt(UiTheme.S(11f));
+            keyStyle.fontSize = UiTheme.TextSize(11f);
             UiTheme.Label(rect, "Q", keyStyle, key);
         }
 
@@ -220,11 +223,11 @@ namespace DragonflyHunter.UI
             if (fill > 0f) UiTheme.Fill(new Rect(bar.x, bar.y, bar.width * Mathf.Clamp01(fill), bar.height), color, height * 0.5f);
 
             noteStyle ??= new GUIStyle(UiTheme.Small) { alignment = TextAnchor.UpperCenter };
-            noteStyle.fontSize = Mathf.RoundToInt(UiTheme.S(12f));
+            noteStyle.fontSize = UiTheme.TextSize(12f);
             string line = grabber.Phase == MantisGrabPhase.Ready
                 ? HiddenLine(MantisHudText.CamouflageStatus(level, grabber.IsStill, grabber.IsStalking))
                 : MantisHudText.GrabStatus(grabber.Phase, grabber.CanGrab, holding && fill > 0f);
-            UiTheme.Label(new Rect(bar.x - UiTheme.S(130f), y + UiTheme.S(8f), width + UiTheme.S(260f), UiTheme.S(18f)), line, noteStyle,
+            UiTheme.Label(new Rect(0f, y + UiTheme.S(8f), Screen.width, UiTheme.S(18f)), line, noteStyle,
                 level >= 1f && grabber.Phase == MantisGrabPhase.Ready ? Leaf : UiTheme.Muted);
         }
 

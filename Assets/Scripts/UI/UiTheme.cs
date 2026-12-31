@@ -53,11 +53,28 @@ namespace DragonflyHunter.UI
         public static GUIStyle SliderHit { get; private set; }
         public static GUIStyle ThumbHit { get; private set; }
 
+        // The in-play readouts' text, from the skin's label.
+        public static GUIStyle HudLabel { get; private set; }
+        public static GUIStyle HudCaption { get; private set; }
+        public static GUIStyle HudKeys { get; private set; }
+        public static GUIStyle HudCentre { get; private set; }
+        public static GUIStyle HudMessage { get; private set; }
+        public static GUIStyle HudWarning { get; private set; }
+        public static GUIStyle HudBig { get; private set; }
+        public static GUIStyle HudSub { get; private set; }
+
+        /// <summary>The smallest in-play text in screen pixels: under this Inter is hard to read at 720p.</summary>
+        private const int MinHudTextSize = 11;
+        private static readonly Color MarkOutline = new Color(0.02f, 0.05f, 0.05f, 0.8f);
+
         /// <summary>Screen pixels per reference pixel. 1 at 1080p, 1.33 at 1440p; never wider than the screen allows.</summary>
         public static float Scale => Mathf.Max(0.5f, Mathf.Min(Screen.height / ReferenceHeight, Screen.width / ReferenceWidth * 1.25f));
 
         /// <summary>A reference-pixel length in screen pixels.</summary>
         public static float S(float referencePixels) => Mathf.Round(referencePixels * Scale);
+
+        /// <summary>A font size for in-play text: scaled like <see cref="S"/>, but never too small to read.</summary>
+        public static int TextSize(float referencePixels) => Mathf.Max(MinHudTextSize, Mathf.RoundToInt(referencePixels * Scale));
 
         public static Font Regular => regular != null ? regular : regular = LoadFont("Fonts/Inter-Regular");
         public static Font SemiBold => semiBold != null ? semiBold : semiBold = LoadFont("Fonts/Inter-SemiBold");
@@ -111,6 +128,19 @@ namespace DragonflyHunter.UI
             style.normal.textColor = old;
         }
 
+        /// <summary>A label with a thin dark edge, for marks drawn straight over the world: bright water would swallow them.</summary>
+        public static void OutlinedLabel(Rect rect, string text, GUIStyle style, Color color)
+        {
+            float edge = Mathf.Max(1f, S(1f));
+            Color dark = MarkOutline;
+            dark.a *= color.a;
+            Label(new Rect(rect.x - edge, rect.y, rect.width, rect.height), text, style, dark);
+            Label(new Rect(rect.x + edge, rect.y, rect.width, rect.height), text, style, dark);
+            Label(new Rect(rect.x, rect.y - edge, rect.width, rect.height), text, style, dark);
+            Label(new Rect(rect.x, rect.y + edge, rect.width, rect.height), text, style, dark);
+            Label(rect, text, style, color);
+        }
+
         public static float Height(GUIStyle style, string text, float width) => style.CalcHeight(new GUIContent(text), width);
 
         public static float Width(GUIStyle style, string text) => style.CalcSize(new GUIContent(text)).x;
@@ -126,6 +156,7 @@ namespace DragonflyHunter.UI
             builtScale = scale;
             BuildStyles();
             BuildSkin();
+            BuildHudStyles();
         }
 
         private static GUIStyle MakeText(Font font, float size, Color color, TextAnchor anchor = TextAnchor.UpperLeft, bool wrap = false)
@@ -164,6 +195,21 @@ namespace DragonflyHunter.UI
             SliderHit = new GUIStyle { fixedHeight = S(22f) };
             ThumbHit = new GUIStyle { fixedWidth = S(18f), fixedHeight = S(22f) };
         }
+
+        private static void BuildHudStyles()
+        {
+            HudLabel = MakeHud(20f, TextAnchor.UpperLeft);
+            HudCaption = MakeHud(15f, TextAnchor.UpperLeft);
+            HudKeys = MakeHud(18f, TextAnchor.MiddleCenter);
+            HudCentre = MakeHud(24f, TextAnchor.MiddleCenter);
+            HudMessage = MakeHud(24f, TextAnchor.MiddleCenter, FontStyle.Bold);
+            HudWarning = MakeHud(30f, TextAnchor.MiddleCenter, FontStyle.Bold);
+            HudBig = MakeHud(36f, TextAnchor.MiddleCenter, FontStyle.Bold);
+            HudSub = MakeHud(22f, TextAnchor.MiddleCenter);
+        }
+
+        private static GUIStyle MakeHud(float size, TextAnchor anchor, FontStyle weight = FontStyle.Normal) =>
+            new GUIStyle(skin.label) { fontSize = TextSize(size), alignment = anchor, fontStyle = weight, wordWrap = false };
 
         private static void BuildSkin()
         {

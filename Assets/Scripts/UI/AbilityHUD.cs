@@ -86,7 +86,7 @@ namespace DragonflyHunter.UI
             UiTheme.Fill(ring, ready ? new Color(0.93f, 0.85f, 0.66f, 0.22f) : PipEmpty, burst * 0.5f, ready ? DustReady : PipRing);
             if (!ready) FillFromCentre(ring, cooldown.Progress, new Color(DustReady.r, DustReady.g, DustReady.b, 0.35f));
             keyStyle ??= new GUIStyle(UiTheme.Small) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
-            keyStyle.fontSize = Mathf.RoundToInt(UiTheme.S(11f));
+            keyStyle.fontSize = UiTheme.TextSize(11f);
             UiTheme.Label(ring, "Q", keyStyle, ready ? DustReady : UiTheme.Faint);
         }
 

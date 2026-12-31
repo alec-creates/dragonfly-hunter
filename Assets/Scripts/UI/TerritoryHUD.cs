@@ -14,11 +14,11 @@ namespace DragonflyHunter.UI
     public sealed class TerritoryHUD : MonoBehaviour
     {
         private const float NoticeSeconds = 6f;
-        private const float Width = 240f;
+        private const float Width = 270f;
         private const float Height = 54f;
         /// <summary>
-        /// Gap from the middle of the screen to the badge's right edge. The middle belongs to the dive warning, whose text
-        /// does not scale with the screen, and to a timed run's clock: beside them it never covers either.
+        /// Gap from the middle of the screen to the badge's right edge. The middle belongs to the dive warning and to a
+        /// timed run's clock: beside them it never covers either.
         /// </summary>
         private const float FromMiddle = 200f;
 
@@ -31,6 +31,9 @@ namespace DragonflyHunter.UI
         private string away = "";
         private float noticeFor = -1f;
         private string notice = "";
+        private GUIStyle titleStyle;
+        private GUIStyle lineStyle;
+        private GUIStyle noticeStyle;
 
         public void Bind(MarshTerritory source) => territory = source;
 
@@ -40,6 +43,10 @@ namespace DragonflyHunter.UI
             ApexTerritory hold = territory.Hold;
             if (hold == null) return;
             UiTheme.Begin();
+            titleStyle ??= new GUIStyle(UiTheme.Eyebrow);
+            lineStyle ??= new GUIStyle(UiTheme.Small);
+            noticeStyle ??= new GUIStyle(UiTheme.Small) { alignment = TextAnchor.UpperRight };
+            titleStyle.fontSize = lineStyle.fontSize = noticeStyle.fontSize = UiTheme.TextSize(14f);
 
             var panel = new Rect(Screen.width * 0.5f - UiTheme.S(FromMiddle + Width), UiTheme.S(8f), UiTheme.S(Width), UiTheme.S(Height));
             Color back = UiTheme.Panel;
@@ -52,25 +59,26 @@ namespace DragonflyHunter.UI
 
             if (hold.IsCrowned)
             {
-                UiTheme.Label(title, "CROWNED", UiTheme.Eyebrow, UiTheme.Accent);
-                if (hold.IsAway) UiTheme.Label(line, AwayText(hold), UiTheme.Small, UiTheme.Danger);
-                else UiTheme.Label(line, hold.IsDefended ? "Marsh defended" : DefenseText(hold), UiTheme.Small, UiTheme.Text);
+                UiTheme.Label(title, "CROWNED", titleStyle, UiTheme.Accent);
+                if (hold.IsAway) UiTheme.Label(line, AwayText(hold), lineStyle, UiTheme.Danger);
+                else UiTheme.Label(line, hold.IsDefended ? "Marsh defended" : DefenseText(hold), lineStyle, UiTheme.Text);
                 Bar(bar, hold.DefenseSeconds / ApexTerritory.DefenseGoalSeconds);
             }
             else
             {
-                UiTheme.Label(title, "APEX TERRITORY", UiTheme.Eyebrow, UiTheme.Muted);
+                UiTheme.Label(title, "APEX TERRITORY", titleStyle, UiTheme.Muted);
                 string text = territory.RivalCrowned ? "A rival wears the crown"
                     : hold.IsDefended ? "Defended in this life"
                     : hold.Claim > 0f ? "Claiming, stay inside" : DistanceText();
-                UiTheme.Label(line, text, UiTheme.Small, UiTheme.Text);
+                UiTheme.Label(line, text, lineStyle, UiTheme.Text);
                 Bar(bar, hold.Claim);
             }
 
             if (Time.unscaledTime - territory.DefendedTime < NoticeSeconds)
             {
+                // A long morph name runs left, away from the dive warning at this height.
                 var below = new Rect(title.x, panel.yMax + UiTheme.S(6f), title.width, UiTheme.S(20f));
-                UiTheme.Label(below, NoticeText(), UiTheme.Small, UiTheme.Accent);
+                UiTheme.Label(below, NoticeText(), noticeStyle, UiTheme.Accent);
             }
         }
 

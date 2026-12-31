@@ -20,6 +20,9 @@ namespace DragonflyHunter.UI
         private float nextSearch;
         private GUIStyle titleStyle;
         private GUIStyle lineStyle;
+        private string prompt = "";
+        private float promptWidth;
+        private int promptSize;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Bootstrap()
@@ -65,20 +68,22 @@ namespace DragonflyHunter.UI
             if (GameSession.GameplayPaused || (RunState.Instance != null && RunState.Instance.IsDead)) return;
             UiTheme.Begin();
 
-            float width = UiTheme.S(460f);
+            titleStyle ??= new GUIStyle(UiTheme.Eyebrow) { alignment = TextAnchor.UpperCenter };
+            lineStyle ??= new GUIStyle(UiTheme.Small) { alignment = TextAnchor.UpperCenter };
+            // The theme rebuilds its styles when the screen size changes; keep the copies' sizes in step.
+            titleStyle.fontSize = lineStyle.fontSize = UiTheme.TextSize(14f);
+            MeasurePrompt(MantisHudText.EscapePrompt(canMash, player.CanDashFree, player.CanDustFree));
+
+            float pad = UiTheme.S(16f);
+            // With all three ways out the line is longer than the usual card.
+            float width = Mathf.Max(UiTheme.S(460f), promptWidth + pad * 2f);
             float height = UiTheme.S(92f);
             var card = new Rect((Screen.width - width) * 0.5f, Screen.height * 0.5f + UiTheme.S(70f), width, height);
             UiTheme.Fill(card, UiTheme.Panel, UiTheme.S(10f), UiTheme.Danger);
 
-            float pad = UiTheme.S(16f);
-            titleStyle ??= new GUIStyle(UiTheme.Eyebrow) { alignment = TextAnchor.UpperCenter };
-            lineStyle ??= new GUIStyle(UiTheme.Small) { alignment = TextAnchor.UpperCenter };
-            // The theme rebuilds its styles when the screen size changes; keep the copies' sizes in step.
-            titleStyle.fontSize = UiTheme.Eyebrow.fontSize;
-            lineStyle.fontSize = UiTheme.Small.fontSize;
             UiTheme.Label(new Rect(card.x, card.y + UiTheme.S(10f), width, UiTheme.S(20f)), "GRABBED BY A MANTIS", titleStyle, UiTheme.Danger);
             UiTheme.Label(new Rect(card.x, card.y + UiTheme.S(34f), width, UiTheme.S(20f)),
-                MantisHudText.EscapePrompt(canMash, player.CanDashFree, player.CanDustFree), lineStyle, UiTheme.Text);
+                prompt, lineStyle, UiTheme.Text);
 
             if (!canMash) return;
             var bar = new Rect(card.x + pad, card.yMax - pad - UiTheme.S(6f), width - pad * 2f, UiTheme.S(6f));
@@ -86,6 +91,15 @@ namespace DragonflyHunter.UI
             float escape = player.EscapeProgress;
             if (escape > 0f)
                 UiTheme.Fill(new Rect(bar.x, bar.y, bar.width * escape, bar.height), UiTheme.Accent, bar.height * 0.5f);
+        }
+
+        // Measuring allocates, so only when the words or their size change.
+        private void MeasurePrompt(string text)
+        {
+            if (text == prompt && lineStyle.fontSize == promptSize) return;
+            prompt = text;
+            promptSize = lineStyle.fontSize;
+            promptWidth = UiTheme.Width(lineStyle, text);
         }
     }
 }
