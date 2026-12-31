@@ -37,6 +37,13 @@ namespace DragonflyHunter.Core
 
         public float Level { get; private set; } = 1f;
         public bool CanAffordIntercept => Level + Tolerance >= interceptCost;
+        public float InterceptCost => interceptCost;
+
+        /// <summary>How many intercepts the bar pays for as it stands.</summary>
+        public int InterceptsLeft => interceptCost > 0f ? (int)((Level + Tolerance) / interceptCost) : int.MaxValue;
+
+        /// <summary>Getting its breath back: nothing recovers until the delay after the last effort is over.</summary>
+        public bool IsRecovering => Level < 1f && delayLeft <= 0f;
 
         /// <summary>Pays for an intercept. False, and nothing changes, when there is not enough.</summary>
         public bool TrySpendIntercept()
