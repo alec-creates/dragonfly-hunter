@@ -530,11 +530,12 @@ namespace DragonflyHunter.Core
         public void ContinueFromRecap()
         {
             if (IsTransitioning || !Screens.ContinueRecap()) return;
-            bool lineageEnded = save.Recap.LineageEnded;
             save.Recap.Pending = false;
             speciesPickOwed = true;
             Persist();
-            if (lineageEnded || !GenerationComplete)
+            // Asked of the lineage, not the recap: a save that says both died and waiting to hatch would otherwise start a
+            // life that still counts as finished.
+            if (!GenerationComplete)
             {
                 NewLineage();
                 return;
