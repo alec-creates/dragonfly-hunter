@@ -24,8 +24,6 @@ namespace DragonflyHunter.Core
     public sealed class MantisGrab
     {
         private const int NoVictim = -1;
-        // Presses that add up to a whole escape can sum a hair short of 1 as floats.
-        private const float Escaped = 1f - 1e-4f;
         private static readonly MantisGrabTick Idle = new MantisGrabTick(0f, NoVictim, false, false, MantisGrabRelease.None);
 
         private readonly MantisGrabTuning tuning;
@@ -66,6 +64,8 @@ namespace DragonflyHunter.Core
         public float WindUpRemaining => Phase == MantisGrabPhase.WindUp ? timer : 0f;
         /// <summary>0 to 1. The victim is freed at 1.</summary>
         public float EscapeProgress { get; private set; }
+        /// <summary>The hold lasts long enough for mashing alone to break it. The default forelegs' 0.5 s hold does not.</summary>
+        public bool CanBeMashedOut => tuning.FastestMashSeconds < holdSeconds;
 
         /// <summary>Swaps the parts behind its stats and returns to Ready. Use between lives, not mid-hold.</summary>
         public void SetBuild(PartBuild build)
@@ -193,8 +193,8 @@ namespace DragonflyHunter.Core
         {
             if (!IsHolding || mashLockout > 0f) return false;
             mashLockout = tuning.MashMinIntervalSeconds;
-            EscapeProgress += tuning.MashProgressFor(holdSeconds);
-            if (EscapeProgress >= Escaped) Release(MantisGrabRelease.MashEscape);
+            EscapeProgress += tuning.MashProgressPerPress;
+            if (EscapeProgress >= 1f) Release(MantisGrabRelease.MashEscape);
             return true;
         }
 

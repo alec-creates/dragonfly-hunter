@@ -40,10 +40,7 @@ namespace DragonflyHunter.Core
         public readonly float SlowMissRecoveryScale;
         /// <summary>Cooldown after any release.</summary>
         public readonly float ReleaseRecoverySeconds;
-        /// <summary>
-        /// Escape progress (0 to 1) a counted mash press adds against a 1 s hold: 0.125 means eight clean presses. A shorter
-        /// hold needs proportionally fewer (<see cref="MashProgressFor"/>).
-        /// </summary>
+        /// <summary>Escape progress (0 to 1) a counted mash press adds. 0.125 means eight clean presses.</summary>
         public readonly float MashProgressPerPress;
         /// <summary>Presses closer together than this are not counted, so a macro or packet spam cannot escape instantly.</summary>
         public readonly float MashMinIntervalSeconds;
@@ -75,11 +72,8 @@ namespace DragonflyHunter.Core
             RegrabImmunitySeconds = MantisMath.AtLeast(regrabImmunitySeconds, 0f);
         }
 
-        /// <summary>
-        /// Escape progress per counted press against a hold of <paramref name="holdSeconds"/>. Shorter holds take fewer
-        /// presses, so the "mash to break free" prompt is true for every pair of forelegs; longer ones never take more.
-        /// </summary>
-        public float MashProgressFor(float holdSeconds) =>
-            holdSeconds > 0f && holdSeconds < 1f ? MashProgressPerPress / holdSeconds : MashProgressPerPress;
+        /// <summary>The least time a full mash escape takes: the first press is free, each later one waits out the minimum interval.</summary>
+        public float FastestMashSeconds =>
+            ((float)System.Math.Ceiling(1f / MashProgressPerPress) - 1f) * MashMinIntervalSeconds;
     }
 }

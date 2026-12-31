@@ -57,7 +57,7 @@ namespace DragonflyHunter.Networking
         public float Camouflage => sharedCamouflage.Value / 255f;
         public bool IsStill => sharedStill.Value;
         public float HopReadiness => sharedHopReady.Value / 255f;
-        /// <summary>0 to 1, how close the held bug is to breaking free. 0 while nothing is held.</summary>
+        /// <summary>0 to 1, how close the held bug is to mashing free. 0 while nothing is held, or when the hold is too short to mash out of.</summary>
         public float Struggle => sharedStruggle.Value / 255f;
         /// <summary>
         /// Multiplier on the range others spot this mantis from, the same number NPC senses use on the host: stillness,
@@ -317,7 +317,7 @@ namespace DragonflyHunter.Networking
             SetByte(sharedProgress, meter.Progress);
             SetByte(sharedCamouflage, camouflage.Level);
             if (sharedStill.Value != camouflage.IsStill) sharedStill.Value = camouflage.IsStill;
-            SetByte(sharedStruggle, grab.EscapeProgress);
+            SetByte(sharedStruggle, grab.CanBeMashedOut ? grab.EscapeProgress : 0f);
             MantisLocomotion move = controller.Locomotion;
             float hop = tuning.Move.HopCooldown > 0f ? 1f - move.HopCooldownRemaining / tuning.Move.HopCooldown : 1f;
             SetByte(sharedHopReady, hop);

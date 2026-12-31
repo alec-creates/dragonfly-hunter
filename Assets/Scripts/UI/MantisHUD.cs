@@ -9,7 +9,8 @@ namespace DragonflyHunter.UI
     /// The local mantis's readout, in the same small style as <see cref="AbilityHUD"/> and just under the aim point: the
     /// grab as a ring marked Q that fills through the wind-up, glows while holding and refills through the cooldown; a hop
     /// pip beside it; and a thin camouflage meter below with one line saying whether the mantis is hidden and from how far off
-    /// it is noticed. While it holds a bug the meter shows that bug's struggle instead. Everything is
+    /// it is noticed. While it holds a bug that can mash free in time, the meter
+    /// shows that bug's struggle instead. Everything is
     /// what the host replicated on <see cref="MantisGrabber"/>, so it shows the host's truth. Created at start-up and kept
     /// across scene loads, like the ability HUD, so no scene needs wiring.
     /// </summary>

@@ -160,6 +160,14 @@ namespace DragonflyHunter.Tests.EditMode
                 MantisHudText.GrabStatus(MantisGrabPhase.Holding, true, true));
         }
 
+        [Test]
+        public void TheStruggleOnlyShowsForAHoldThatMashingCanBreak()
+        {
+            Assert.AreEqual(0.7f, Tuning.Grab.FastestMashSeconds, 1e-4f, "Eight presses, seven waits of 0.1 s.");
+            Assert.IsFalse(GrabWith(DefaultMantis).CanBeMashedOut, "The default 0.5 s hold needs a dash.");
+            Assert.IsTrue(GrabWith(Build(SpeciesId.PrayingMantis, Raptorial)).CanBeMashedOut);
+        }
+
         // ---------- Tells ----------
 
         [Test]
