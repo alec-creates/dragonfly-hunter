@@ -3,8 +3,8 @@ namespace DragonflyHunter.Core
     /// <summary>
     /// What a lineage ending (a death, or Abandon Run from the pause menu) does to the save, as plain rules: genetic
     /// memory is banked and a fresh generation-1 lineage takes over, starting with the memory bonus and keeping the
-    /// saved part records. It needs a species again, so Species Select opens for it. Banked genes, the
-    /// account and the best generation are never touched.
+    /// saved part records. It needs a species again, so Species Select opens for it. Banked genes and
+    /// the best generation are never touched.
     /// </summary>
     public static class LineageEnd
     {
