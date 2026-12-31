@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using DragonflyHunter.Core;
 using Unity.Services.Multiplayer;
 using UnityEngine;
 
@@ -157,7 +158,7 @@ namespace DragonflyHunter.Networking
                 SessionProperties = new Dictionary<string, SessionProperty>
                 {
                     [MarshSessionConfig.BuildVersionKey] =
-                        new SessionProperty(Application.version, VisibilityPropertyOptions.Public, PropertyIndex.String1),
+                        new SessionProperty(NetworkBuild.LocalTag, VisibilityPropertyOptions.Public, PropertyIndex.String1),
                     [MarshSessionConfig.ModeKey] =
                         new SessionProperty(sessionType, VisibilityPropertyOptions.Public, PropertyIndex.String2),
                 },
@@ -169,7 +170,7 @@ namespace DragonflyHunter.Networking
 
         private List<FilterOption> MatchingBuildFilters() => new List<FilterOption>
         {
-            new FilterOption(FilterField.StringIndex1, Application.version, FilterOperation.Equal),
+            new FilterOption(FilterField.StringIndex1, NetworkBuild.LocalTag, FilterOperation.Equal),
             new FilterOption(FilterField.StringIndex2, sessionType, FilterOperation.Equal),
             new FilterOption(FilterField.AvailableSlots, "0", FilterOperation.Greater),
         };
