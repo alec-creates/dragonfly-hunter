@@ -90,8 +90,6 @@ namespace DragonflyHunter.Networking
         [Range(0f, 1f)] [SerializeField] private float catchCrunchVolume = 0.35f;
         [Tooltip("Pause on a catch made by an intercept dash, in seconds.")]
         [SerializeField] private float interceptHitStop = HitStopRules.InterceptCatchSeconds;
-        [Tooltip("Extra camera kick on an intercept catch, in metres.")]
-        [SerializeField] private float interceptShake = 0.1f;
         [Range(0f, 1f)] [SerializeField] private float interceptCrunchVolume = 0.5f;
 
         [Header("Hitmarker (attacker's screen)")]
@@ -161,7 +159,6 @@ namespace DragonflyHunter.Networking
         public float CatchHitStop => catchHitStop;
         public float CatchCrunchVolume => catchCrunchVolume;
         public float InterceptHitStop => interceptHitStop;
-        public float InterceptShake => interceptShake;
         public float InterceptCrunchVolume => interceptCrunchVolume;
 
         public float HitmarkerSize => hitmarkerSize;

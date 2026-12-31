@@ -156,7 +156,7 @@ namespace DragonflyHunter.UI
                 if (!flash) return;
                 Color old = GUI.color;
                 GUI.color = new Color(1f, 0.25f, 0.2f);
-                GUI.Label(new Rect(0, 70, Screen.width, 40), "BIRD DIVING - DART!", warning);
+                GUI.Label(new Rect(0, 70, Screen.width, 40), "BIRD DIVING - DASH!", warning);
                 GUI.color = old;
                 return;
             }

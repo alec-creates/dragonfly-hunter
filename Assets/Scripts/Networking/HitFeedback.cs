@@ -227,7 +227,6 @@ namespace DragonflyHunter.Networking
             pool.Play(Pick(settings.BiteClip, HitSounds.Crunch), where,
                 intercept ? settings.InterceptCrunchVolume : settings.CatchCrunchVolume, settings.BitePitchJitter);
             HitStop(intercept ? settings.InterceptHitStop : settings.CatchHitStop);
-            if (intercept) Shake(settings.InterceptShake);
         }
 
         /// <summary>The local player ate a leaf or sipped nectar: the same burst, with nothing struck.</summary>
