@@ -6,7 +6,7 @@ namespace DragonflyHunter.Tests.EditMode
 {
     public class SpeciesSelectTests
     {
-        [Test]
+        [Test, Category("Smoke")]
         public void OnlyTheDragonflyAndTheMantisAreOffered()
         {
             SpeciesId[] offered = Array.ConvertAll(SpeciesCatalog.Selectable, species => species.Id);

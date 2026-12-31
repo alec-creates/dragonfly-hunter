@@ -31,7 +31,7 @@ namespace DragonflyHunter.Tests.EditMode
             Assert.IsNull(bloodline.WornMorph(SpeciesId.Dragonfly));
         }
 
-        [Test]
+        [Test, Category("Smoke")]
         public void RoundTrip_KeepsCountMorphsAndInstinct()
         {
             var disk = new MemoryStore();
@@ -87,7 +87,7 @@ namespace DragonflyHunter.Tests.EditMode
             Assert.AreEqual(1, new BloodlineStore(disk).Load().BloodlineCount);
         }
 
-        [Test]
+        [Test, Category("Smoke")]
         public void UnreadableFile_IsNeverWrittenOver()
         {
             var disk = new MemoryStore { Json = "{ \"BloodlineCount\": 7 }", Locked = true };

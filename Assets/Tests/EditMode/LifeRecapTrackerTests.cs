@@ -80,7 +80,7 @@ namespace DragonflyHunter.Tests.EditMode
             Assert.AreEqual("Caught by a bird", loaded.Cause);
         }
 
-        [Test]
+        [Test, Category("Smoke")]
         public void AnOldSaveLoadsWithDefaults()
         {
             LifeRecap old = JsonUtility.FromJson<LifeRecap>("{\"Pending\":true,\"LineageEnded\":true,\"Generation\":3}");

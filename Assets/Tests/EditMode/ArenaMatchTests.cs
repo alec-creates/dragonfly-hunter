@@ -251,7 +251,7 @@ namespace DragonflyHunter.Tests.EditMode
             CollectionAssert.Contains(ids, picks[0].PartId);
         }
 
-        [Test]
+        [Test, Category("Smoke")]
         public void FirstToThreeRoundWinsTakesTheMatch()
         {
             ArenaMatch match = Started(2);
@@ -369,7 +369,7 @@ namespace DragonflyHunter.Tests.EditMode
             Assert.IsTrue(anyDifferent, "other seeds deal other offers");
         }
 
-        [Test]
+        [Test, Category("Smoke")]
         public void LeavingEndsTheRoundOrForfeitsTheMatch()
         {
             ArenaMatch match = Started(3);

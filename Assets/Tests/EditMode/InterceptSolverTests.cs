@@ -16,7 +16,7 @@ namespace DragonflyHunter.Tests.EditMode
             Assert.AreEqual(0f, Vector3.Distance(target, solution.Point), 1e-4f);
         }
 
-        [Test]
+        [Test, Category("Smoke")]
         public void ACrossingTargetIsMetAheadOfIt()
         {
             var target = new Vector3(10f, 0f, 0f);
@@ -27,7 +27,7 @@ namespace DragonflyHunter.Tests.EditMode
             Assert.AreEqual(0f, Vector3.Distance(target + velocity * solution.Time, solution.Point), 1e-4f);
         }
 
-        [Test]
+        [Test, Category("Smoke")]
         public void AFasterFleeingTargetCannotBeMet()
         {
             var target = new Vector3(10f, 0f, 0f);
