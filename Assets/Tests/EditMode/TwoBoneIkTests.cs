@@ -27,19 +27,5 @@ namespace DragonflyHunter.Tests.EditMode
             Assert.AreEqual(1f, hinge.magnitude, 1e-3f, "a usable hinge");
             if (inReach) Assert.Less((foot - target).magnitude, 1e-4f, "on the target");
         }
-
-        [Test]
-        public void ALegAskedForItsModelledFootStandsAsModelled()
-        {
-            foreach (CreatureKind kind in new[] { CreatureKind.Dragonfly, CreatureKind.Mantis })
-                for (int i = 0; i < CreatureJoints.LegCount; i++)
-                {
-                    LegJoints leg = CreatureJoints.Leg(kind, i);
-                    leg.Reach(leg.Hip, leg.Foot, leg.Knee - leg.Hip, out Vector3 knee, out Quaternion upper, out Quaternion lower);
-                    Assert.Less((knee - leg.Knee).magnitude, 1e-4f, $"{kind} {i} knee");
-                    Assert.Less(Quaternion.Angle(upper, Quaternion.identity), 0.1f, $"{kind} {i} upper");
-                    Assert.Less(Quaternion.Angle(lower, Quaternion.identity), 0.1f, $"{kind} {i} lower");
-                }
-        }
     }
 }

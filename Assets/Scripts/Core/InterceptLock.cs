@@ -16,7 +16,8 @@ namespace DragonflyHunter.Core
         private const float BeatsPerSecond = 3f;
         private const float BeatDepth = 0.18f;
         private const float SteadySize = 0.8f;
-        private const float OutOfReachSize = 0.55f;
+        // The smallest, but still wider than the fly it can sit on.
+        private const float OutOfReachSize = 0.72f;
         // Wide open and still: past the top of the ready beat, so it closes in the moment the strike comes free.
         private const float BusySize = 1.4f;
 

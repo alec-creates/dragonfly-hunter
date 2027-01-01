@@ -143,9 +143,9 @@ namespace DragonflyHunter.UI
             if (sp.z > 0f)
             {
                 // IMGUI's y runs top to bottom; screen space runs bottom to top.
-                // Half the longest text each way, and clear of the clock and dive warning above and the vitality block below.
+                // Half the longest text each way, and clear of the clock and dive warning above, the vitality block below and the marsh panel on the right.
                 float half = UiTheme.S(goal.WellFed ? 140f : 250f);
-                float x = Mathf.Clamp(sp.x, half, Screen.width - half);
+                float x = Mathf.Clamp(sp.x, half, Screen.width - UiTheme.S(NetworkConnectUI.ScreenShare) - half);
                 float gy = Mathf.Clamp(Screen.height - sp.y, UiTheme.S(130f), Screen.height - UiTheme.S(230f));
                 UiTheme.OutlinedLabel(new Rect(x - half, gy - UiTheme.S(15f), half * 2f, UiTheme.S(30f)), "[ " + text + " ]", centre, UiTheme.Text);
             }

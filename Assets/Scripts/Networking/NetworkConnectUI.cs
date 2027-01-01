@@ -43,6 +43,10 @@ namespace DragonflyHunter.Networking
         [SerializeField] private LiveMarsh liveMarsh;
 
         private const float PanelWidth = 300f;
+        private const float PanelMargin = 24f;
+
+        /// <summary>The strip of the screen's right side the panel covers, at 1080p. In-play text that can move keeps out of it.</summary>
+        public const float ScreenShare = PanelWidth + PanelMargin;
 
         private readonly UgsSignIn signIn = new UgsSignIn();
         private readonly SessionService sessions = new SessionService();
@@ -163,7 +167,7 @@ namespace DragonflyHunter.Networking
             DrawTalkingTags(manager);
 
             float width = UiTheme.S(PanelWidth);
-            float margin = UiTheme.S(24f);
+            float margin = UiTheme.S(PanelMargin);
             float height = UiTheme.S(browsing && !manager.IsListening ? 520f : 560f);
             GUILayout.BeginArea(new Rect(Screen.width - width - margin, margin, width, height), GUI.skin.box);
             GUILayout.Label(StatusLine(manager), UiTheme.Subheading);
@@ -172,7 +176,7 @@ namespace DragonflyHunter.Networking
             if (signIn.State == UgsSignIn.SignInState.Failed && GUILayout.Button("Retry sign-in")) _ = signIn.SignInAsync();
 
             DrawMarshSeed();
-            if (soloHost) GUILayout.Label("Your mantis is played on a private marsh on this computer. Online play opens again with your next life.", UiTheme.Small);
+            if (soloHost) GUILayout.Label("Your mantis is played on a private marsh on this computer. Online play opens again with your next life.", UiTheme.Muted16);
             else if (manager.IsListening) DrawInSession(manager);
             else if (browsing) DrawBrowser();
             else DrawOffline(manager);

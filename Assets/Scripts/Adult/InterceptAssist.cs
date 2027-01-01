@@ -43,7 +43,7 @@ namespace DragonflyHunter.Adult
 
         private static readonly Color Gold = new Color(1f, 0.85f, 0.2f);
         private static readonly Color ReadyColor = new Color(1.6f, 1.36f, 0.32f, 1f);
-        private static readonly Color OutOfReachColor = new Color(0.45f, 0.6f, 0.7f, 1f);
+        private static readonly Color OutOfReachColor = new Color(0.65f, 0.88f, 1f, 1f);
         private static readonly Color BusyColor = new Color(0.8f, 0.76f, 0.62f, 1f);
         private static readonly Color NoStaminaColor = new Color(1.1f, 0.22f, 0.16f, 1f);
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");

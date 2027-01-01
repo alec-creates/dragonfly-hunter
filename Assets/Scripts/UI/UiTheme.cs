@@ -119,11 +119,17 @@ namespace DragonflyHunter.UI
         /// <summary>Darkens the whole screen.</summary>
         public static void Dim(float alpha) => Fill(new Rect(0f, 0f, Screen.width, Screen.height), new Color(0.02f, 0.05f, 0.05f, alpha));
 
+        /// <summary>
+        /// The colour to hand a style so its text shows as <paramref name="color"/>. In linear colour space IMGUI darkens
+        /// text colours but not textures, which turned the accent brown and the warning red nearly black.
+        /// </summary>
+        private static Color Drawn(Color color) => QualitySettings.activeColorSpace == ColorSpace.Linear ? color.gamma : color;
+
         /// <summary>Text in a style with a colour, without changing the style.</summary>
         public static void Label(Rect rect, string text, GUIStyle style, Color color)
         {
             Color old = style.normal.textColor;
-            style.normal.textColor = color;
+            style.normal.textColor = Drawn(color);
             GUI.Label(rect, text, style);
             style.normal.textColor = old;
         }
@@ -170,7 +176,7 @@ namespace DragonflyHunter.UI
                 richText = false,
                 clipping = TextClipping.Overflow,
             };
-            style.normal.textColor = color;
+            style.normal.textColor = Drawn(color);
             return style;
         }
 
@@ -238,9 +244,9 @@ namespace DragonflyHunter.UI
             skin.button.border = Offset(r, r, r, r);
             skin.button.normal.background = Solid("button", Raised, r, LineStrong);
             skin.button.hover.background = Solid("buttonHover", Hover, r, LineStrong);
-            skin.button.hover.textColor = Text;
+            skin.button.hover.textColor = Drawn(Text);
             skin.button.active.background = Solid("buttonActive", Hover, r, Accent);
-            skin.button.active.textColor = Text;
+            skin.button.active.textColor = Drawn(Text);
             skin.button.wordWrap = true;
 
             skin.toggle = MakeText(Regular, 15f, Text, TextAnchor.MiddleLeft);
@@ -253,9 +259,9 @@ namespace DragonflyHunter.UI
             skin.toggle.onNormal.background = CheckBox(true);
             skin.toggle.hover.background = CheckBox(false);
             skin.toggle.onHover.background = CheckBox(true);
-            skin.toggle.hover.textColor = Text;
-            skin.toggle.onNormal.textColor = Text;
-            skin.toggle.onHover.textColor = Text;
+            skin.toggle.hover.textColor = Drawn(Text);
+            skin.toggle.onNormal.textColor = Drawn(Text);
+            skin.toggle.onHover.textColor = Drawn(Text);
             skin.toggle.contentOffset = Vector2.zero;
 
             skin.textField = MakeText(Regular, 15f, Text, TextAnchor.MiddleLeft);
@@ -264,8 +270,8 @@ namespace DragonflyHunter.UI
             skin.textField.border = Offset(4, 4, 4, 4);
             skin.textField.normal.background = Solid("field", Ink, 4, LineStrong);
             skin.textField.focused.background = Solid("fieldFocus", Ink, 4, Accent);
-            skin.textField.focused.textColor = Text;
-            skin.textField.hover.textColor = Text;
+            skin.textField.focused.textColor = Drawn(Text);
+            skin.textField.hover.textColor = Drawn(Text);
             skin.textArea = new GUIStyle(skin.textField) { wordWrap = true };
 
             skin.scrollView = new GUIStyle();

@@ -79,7 +79,8 @@ namespace DragonflyHunter.UI
             if (text.Length == 0) return;
             line ??= new GUIStyle(UiTheme.Small) { alignment = TextAnchor.UpperCenter };
             line.fontSize = UiTheme.TextSize(15f);
-            UiTheme.Label(new Rect(0f, middle + UiTheme.S(LineTop), Screen.width, UiTheme.S(LineHeight)), text, line,
+            // Over the body and the marsh behind it, so it needs an edge of its own.
+            UiTheme.OutlinedLabel(new Rect(0f, middle + UiTheme.S(LineTop), Screen.width, UiTheme.S(LineHeight)), text, line,
                           missed ? UiTheme.Text : ColorOf(mood));
         }
 
