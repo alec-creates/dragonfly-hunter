@@ -1,3 +1,93 @@
+# Next pass: session report
+
+The known gaps are fixed, other players' animation follows what really happened, the dragonfly and mantis have jointed legs and bending abdomens, and the HUD scales with the screen.
+
+**No person has played this yet, and it has not run on two machines.** I checked poses and HUD screens in still pictures. Feel, motion and real online play still need you: see [What needs your playtest](#what-needs-your-playtest).
+
+| | |
+| --- | --- |
+| Started from | `claude/procedural-animation` at `e8c0a3f` |
+| Work | `claude/next-pass-jan` (pushed, unmerged, no pull request) |
+| Tests | 1203 of 1203 EditMode, including 38 of 38 Smoke. Before: 1184 |
+| Compile | 0 errors, the same 2 old CS0618 warnings |
+
+Builds from this branch do not meet older builds online, because the network version went from 5 to 6.
+
+## What changed
+
+**The eight known gaps**
+
+| Gap | Now |
+| --- | --- |
+| Time of day jumped online | Hosting and leaving keep your hour. Joining changes it once, to the host's hour |
+| Another player looked small and green on a slow connection | They stay hidden until their real size and colours arrive, for at most 10 s |
+| A mantis stood 0.1 m above small logs | It stands about 0.03 m above small logs and 0.06 m above the largest |
+| Two Arena parts promised "+1 egg per clutch" | They say "No bonus in the Arena" |
+| A mantis could not let go when a bird called | Press grab again to let go, or pounce to let go and leap away |
+| The pacing log credited a late catch to the next strike | Each catch counts for its own strike |
+| Eaten flies stayed away after long camping | They come back in another part of the marsh |
+| Old evolution point values | Cleared from 7 prefabs and `MarshRun` |
+
+**Other players' animation**
+- A strike shows from the speed its owner already shares. The host shows the real catcher, and a client guesses at most one.
+- A player who starves or gives up a life leaves a corpse. A bird carries its catch away, so that leaves none.
+- Bugs that the host removes to save work now go only when no player is within 40 m, or after 20 s. Before, they could drop a false corpse near you.
+- **Focus is still not shown to others.** Nothing that is already shared says who is focusing, and the brief ruled out new network variables.
+- **A mantis that starves still vanishes** on other screens. What is shared cannot tell that death from an open menu.
+
+**Legs and abdomens**
+- The dragonfly's four walking legs have knees. They fold in flight, stand on a perch and close round prey. Its abdomen bends in four pieces. The front legs were separate already.
+- The mantis's walking legs have knees, and each foot stands on the ground under it, slopes included. Its abdomen bends in three pieces.
+- Wild mantises have walking legs for the first time.
+- The new pieces are in `DragonflyStyleBSplit.fbx` and `MantisStyleBSplit.fbx`. The original models are unchanged. If a piece is missing, the old whole legs or abdomen show instead.
+
+**Screen**
+- HUD text, bars and badges now scale together. No in-play text is smaller than 11 pixels, apart from group names in the Controls list at 720p.
+- Fixed overlaps: the dive warning on the clock, hatch protection on the egg prompt, combat messages on the "grabbed" card, and "New Seed" running off the marsh panel.
+- The intercept marker has a dark outline. Its "out of reach" state is larger and brighter, because it was almost invisible at dusk. In pictures at noon and dusk over the pond, all four states show.
+- Coloured and grey text was drawn much darker than the theme colours, so red warnings were hard to read. It now matches them.
+- The pond label no longer slides behind the marsh panel.
+- **Checked in pictures:** all of the HUD at 720p, and most of it at 2560x1440. At true 4K I saw only the marsh panel, the top-left bars and the "Life ended" card. The stamina bar, territory badge and dive warning still need a look at 4K.
+- The Controls list shows "Let go of prey".
+
+**Dead code.** I removed the unused plating and catch rules, and the recap fields from the extraction mode. Old saves still load.
+
+## Decisions made without Alec
+
+- **I worked in a separate checkout,** `C:\DragonflyGame\worktrees\next-pass`, because `C:\dragonfly-hunter` had uncommitted work. I did not change that work.
+- **Joining snaps to the host's hour** instead of blending, so your sky always matches the night danger the host uses.
+- **Letting go early is not free.** A bug that had begun to break loose cannot be grabbed again straight away. A press in the first 0.15 s of a hold is ignored, so hammering the button never drops prey.
+- **A pounce that is still cooling down keeps the prey** instead of dropping it for nothing.
+- **Wrong size for a moment, or hidden for a moment:** I chose hidden. A changed game that never sends its size could stay unseen for 10 s.
+- **I left these models alone:** fly wings, dragonfly nymph parts and the fish body. The brief listed them as lower priority.
+- **Text is brighter everywhere,** menus included, because the colour fix is in the shared theme.
+- **No tuning changed:** pacing thresholds, strike overshoot and mantis timings are as they were.
+
+## What needs your playtest
+
+Use the existing lists: [single player](#play-mode-checklist-single-player), [host and client](#play-mode-checklist-host-and-client), and the short [animation list](#play-mode-checklist). Look at these as well:
+
+- [ ] Grab a bug as a mantis and let go with grab, then with a pounce. Does either ever happen by accident?
+- [ ] Walk a mantis over logs, rocks and steep banks. Do any feet reach too high or fold oddly?
+- [ ] Perch a dragonfly on the ground, a lily pad, a reed tip and a slope. Do its feet meet the surface?
+- [ ] Focus over bright water at noon and again at dusk. Can you read the marker?
+- [ ] Host, then join from a second machine. Watch the hour, the other player's first moments, and their strikes and deaths.
+- [ ] Camp in the center circle for several minutes, then leave. Do flies come back?
+
+## Known limits
+
+- On 16:10 and 4:3 screens, the "Marsh defended" notice can touch "Well fed" for 6 s, and at 4:3 the rare catch message can run under the marsh panel. 16:9 is clear.
+- Other players' perched dragonflies stand level on slopes and wide on reed tips.
+- A dead mantis can settle with its head partly in the ground.
+
+## Next steps
+
+1. Play the lists above and note anything that feels wrong.
+2. Decide whether this branch can merge. It contains the focus pass and the animation pass too.
+3. Then tune pacing, strike overshoot and mantis timings from what you felt and from the `[Pacing]` lines.
+
+---
+
 # Procedural animation: session report
 
 The dragonfly, mantis, prey, juveniles and NPCs now move with code-driven animation. There are no Animator controllers, clips, or scene, prefab, material or model edits, and no new NetworkVariables.
@@ -33,27 +123,21 @@ The three workstreams were each reviewed separately. The two serious findings ar
 ## What other players do not see
 
 - **Focus** is not synced, so only the player who is focusing sees that pose.
-- **A strike** is inferred from speed, and **a catch** from a fly vanishing nearby. A fly caught beside another dragonfly can make both grab.
-- **A remote player's corpse** shows only when it was eaten. Starvation and bird deaths just vanish.
+- **A strike, a catch and a corpse** were guesses in this pass. The [next pass](#next-pass-session-report) made them follow what the game already shares.
 - **On a client**, an NPC removed within 30 m can leave a corpse, because the client cannot tell removal from a kill. A moth killed within 8 m of a dragonfly or bird leaves none.
 
 ## Limits of this version
 
-- Mantis legs have no knees. Each leg turns at the hip and changes length slightly to keep its foot down. Feet are set on a flat plane under the body, not on the slope itself.
+- Mantis legs had no knees here and stood on a flat plane. The next pass gave them knees and puts each foot on the ground under it.
 - The mantis nymph's feet slide a little at full speed.
 - Springtails are not animated.
 
 ## Blender splits needed
 
-What is separate today: the dragonfly's four wings, head, thorax and abdomen, and the mantis's head, eyes, antennae, thorax, abdomen, four walking legs, wings and three-part forelegs.
+The next pass split the dragonfly's legs and abdomen and the mantis's legs and abdomen, and gave the NPC mantis walking legs. These are left:
 
 | Model | Split needed | What it allows |
 | --- | --- | --- |
-| `DragonflyStyleB.fbx` | Abdomen into 3 or more segments (now one piece) | A real bend and lag along the tail |
-| `DragonflyStyleB.fbx` | Six separate legs, ideally with a knee (now one mesh) | Legs that reach, grip a perch and form a basket |
-| `MantisStyleB.fbx` | Each walking leg into upper and lower parts | Knees, longer steps and feet on slopes |
-| `MantisStyleB.fbx` | Abdomen segments | A curl and a breathing abdomen |
-| `NpcMantis.prefab` | Walking legs. It has none, so it only bobs and sways | An NPC that walks |
 | Fly | Left and right wings (now one flat plate) | A true wing beat |
 | Dragonfly nymph | Head, abdomen, legs and wing pads (now one body and a jaw) | A nymph that crawls |
 | Fish | A body that bends (now rigid, with a tail) | A swimming wave |
@@ -113,7 +197,7 @@ Every pass was reviewed separately before it landed, and review findings were fi
 
 **Pacing target:** Apex Elder in about 20 to 25 minutes of good play. The current numbers predict about 16 minutes of adult life for an average dragonfly, so expect to tune once real logs exist.
 
-**Evolution points (EP), removed afterwards.** This hidden counter bought nothing. Its genetic memory, the point bonus for a new lineage, went with it. Catches feed and grow you exactly as before. Old saves of every version still load, and the old values are dropped at the next save. Some prefabs and `MarshRun` still hold unused point values, which Unity ignores and clears when they are next saved.
+**Evolution points (EP), removed afterwards.** This hidden counter bought nothing. Its genetic memory, the point bonus for a new lineage, went with it. Catches feed and grow you exactly as before. Old saves of every version still load, and the old values are dropped at the next save. The unused point values in prefabs and `MarshRun` were cleared in the next pass.
 
 In a simulation of one crowned dragonfly that never leaves the circle:
 
@@ -248,14 +332,8 @@ None. All earlier questions are answered above.
 ## Known gaps
 
 - Unity plans to drop the symbol that puts the pacing log in development builds in version 6000.8. The file says what to use then.
-- On a slow connection, the pacing log can credit a catch to the next strike.
-- After long camping in the circle, one or two eaten flies can stay away until there is room again.
-- Two Arena parts still say "+1 egg per clutch", which does nothing.
-- The time of day jumps when you start or leave an online marsh.
-- On a connection slower than about half a second, another player can still appear small and green for a moment.
-- A mantis stands about 0.1 m above some small logs.
+- The other gaps first listed here are fixed. See the [next pass](#next-pass-session-report).
 - Bloodline shimmer and scars show only to the player who has them.
-- A mantis that starts a grab just as a bird calls cannot let go, and can only pounce away afterwards.
 
 ## Next
 
